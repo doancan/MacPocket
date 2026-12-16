@@ -1,0 +1,512 @@
+import AppKit
+import MacPocketCore
+import Observation
+
+/// State of Geliştirici › Homebrew. It lives as long as the app, not the tab: an upgrade can run for half an hour,
+/// and leaving the page must neither orphan brew nor lose its output. What was read is kept for the session and
+/// read again only on Refresh or after a change.
+@MainActor
+@Observable
+final class HomebrewModel {
+    static let shared = HomebrewModel()
+
+    enum Phase: Equatable {
+        case idle, loading, loaded, notInstalled
+        case failed(String)
+    }
+
+    enum Section: String, CaseIterable, Identifiable {
+        case overview, updates, installed, services
+        var id: String { rawValue }
+    }
+
+    enum RequestFilter: String, CaseIterable, Identifiable {
+        case all, requested, dependencies
+        var id: String { rawValue }
+    }
+
+    struct Notice: Equatable {
+        let text: String
+        let tone: PocketTone
+        let id = UUID()
+    }
+
+    /// The change running now, or the last one, with how it ended.
+    struct Run: Equatable, Identifiable {
+        enum State: Equatable {
+            case running
+            case succeeded
+            case cancelled
+            case failed(String)
+            /// Needs sudo; `command` is what to run in a terminal.
+            case needsPassword(command: String)
+            /// Another brew holds Homebrew's lock.
+            case locked
+        }
+
+        let id = UUID()
+        let operation: HomebrewOperation
+        let title: String
+        let command: String
+        var state: State
+
+        var isRunning: Bool { state == .running }
+    }
+
+    /// The removal being decided: dependents are asked from brew first.
+    enum Removal: Equatable {
+        case checking(HomebrewPackage)
+        case confirm(HomebrewPackage)
+        case blocked(HomebrewPackage, dependents: [String])
+
+        var package: HomebrewPackage {
+            switch self {
+            case .checking(let package), .confirm(let package), .blocked(let package, _): package
+            }
+        }
+    }
+
+    /// The last `brew doctor`, kept across launches for the summary.
+    struct DoctorRecord: Codable, Equatable {
+        let date: Date
+        let warningCount: Int
+    }
+
+    static let greedyKey = "MacPocket.developer.homebrew.greedy"
+    static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
+
+    private(set) var phase = Phase.idle
+    private(set) var refreshing = false
+    private(set) var summary: HomebrewSummary?
+    private(set) var inventory: HomebrewInventory?
+    private(set) var cacheSize: DeveloperStorageSize?
+    private(set) var run: Run?
+    /// The output of `run`, kept apart so streaming text redraws only the log.
+    let log = HomebrewLog()
+    private(set) var doctorReport: HomebrewDoctorReport?
+    private(set) var doctorRunning = false
+    private(set) var lastDoctor: DoctorRecord?
+    private(set) var cleanupPreview: HomebrewCleanupPreview?
+    private(set) var autoremovePreview: [String]?
+    private(set) var previewing = false
+    var removal: Removal?
+    var notice: Notice?
+    var section = Section.overview
+    var search = ""
+    var kind = HomebrewPackageKind.formula
+    var requestFilter = RequestFilter.all
+    var greedy: Bool {
+        didSet { defaults.set(greedy, forKey: Self.greedyKey) }
+    }
+
+    @ObservationIgnored private var client: HomebrewClient?
+    @ObservationIgnored private var runTask: Task<Void, Never>?
+    @ObservationIgnored private var cacheTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private let makeClient: @Sendable () async -> HomebrewClient?
+    @ObservationIgnored private let measure: @Sendable (String) async -> DeveloperStorageSize?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let busy: (Bool) -> Void
+    @ObservationIgnored private let now: () -> Date
+
+    init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
+         measure: @escaping @Sendable (String) async -> DeveloperStorageSize? = ToolchainModel.measureFolder,
+         defaults: UserDefaults = .standard,
+         busy: @escaping (Bool) -> Void = { running in
+             if running { PocketOperationState.shared.begin(.homebrew) } else { PocketOperationState.shared.end(.homebrew) }
+         },
+         now: @escaping () -> Date = Date.init) {
+        self.makeClient = makeClient
+        self.measure = measure
+        self.defaults = defaults
+        self.busy = busy
+        self.now = now
+        greedy = defaults.bool(forKey: Self.greedyKey)
+        lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
+    }
+
+    /// brew found where Homebrew installs it, with the cache folder Storage Location may have moved.
+    nonisolated static let systemClient: @Sendable () async -> HomebrewClient? = {
+        guard let executable = HomebrewLocator.locate() else { return nil }
+        let session = try? await BoundedProcess.run("/bin/launchctl", ["getenv", "HOMEBREW_CACHE"], timeout: 5)
+        let cache = session.flatMap { $0.status == 0 ? $0.output.trimmingCharacters(in: .whitespacesAndNewlines) : nil }
+        let environment = BrewProcessRunner.environment(executable: executable, read: true, cache: cache)
+        return HomebrewClient(executable: executable, runner: BrewProcessRunner(executable: executable, environment: environment))
+    }
+
+    var isRunning: Bool { run?.isRunning == true }
+    var brewPath: String? { client?.executable }
+
+    // MARK: Reading
+
+    /// Reads once per session; the tab calls it each time it appears.
+    func loadIfNeeded() async {
+        guard phase == .idle else { return }
+        await load()
+    }
+
+    /// Reads everything again: the summary, the lists and the cache size.
+    func load() async {
+        generation += 1
+        let current = generation
+        if phase != .loaded { phase = .loading }
+        refreshing = true
+        defer { if current == generation { refreshing = false } }
+        clearPreviews()
+        if client == nil { client = await makeClient() }
+        guard let client else {
+            phase = .notInstalled
+            return
+        }
+        async let summary = client.summary()
+        let inventory: Result<HomebrewInventory, HomebrewCommandError>
+        do { inventory = .success(try await client.inventory(greedy: greedy)) } catch { inventory = .failure(error) }
+        let read = await summary
+        guard current == generation else { return }
+        self.summary = read
+        switch inventory {
+        case .success(let value):
+            self.inventory = value
+            phase = .loaded
+        case .failure(.cancelled):
+            if phase == .loading { phase = .idle }
+        case .failure(let error):
+            if phase == .loaded {
+                notice = Notice(text: error.localizedDescription, tone: .warning)
+            } else {
+                phase = .failed(error.localizedDescription)
+            }
+        }
+        measureCache(read.cachePath)
+    }
+
+    /// Reads again only what a change can have changed.
+    private func refresh(_ parts: Set<HomebrewDataPart>) async {
+        guard let client, let inventory else { return await load() }
+        refreshing = true
+        defer { refreshing = false }
+        do {
+            var packages = inventory.packages, outdated = inventory.outdated, services = inventory.services
+            if parts.contains(.packages) {
+                async let readPackages = client.packages()
+                async let readOutdated = client.outdated(greedy: greedy)
+                (packages, outdated) = try await (readPackages, readOutdated)
+            }
+            if parts.contains(.services) { services = try await client.services() }
+            self.inventory = HomebrewInventory(packages: packages, outdated: outdated, services: services)
+        } catch {
+            notice = Notice(text: String(localized: "Liste yenilenemedi: \(error.localizedDescription)"), tone: .warning)
+        }
+        if parts.contains(.summary) {
+            let read = Self.merged(await client.summary(), keeping: summary)
+            summary = read
+            cacheSize = nil
+            measureCache(read.cachePath)
+        }
+    }
+
+    /// A value brew did not answer this time keeps the one read before, so a failed read never blanks the summary.
+    static func merged(_ read: HomebrewSummary, keeping old: HomebrewSummary?) -> HomebrewSummary {
+        HomebrewSummary(executable: read.executable, version: read.version ?? old?.version, prefix: read.prefix ?? old?.prefix,
+                        cachePath: read.cachePath ?? old?.cachePath, lastUpdate: read.lastUpdate ?? old?.lastUpdate)
+    }
+
+    /// The greedy choice changes what counts as outdated.
+    func greedyChanged() async {
+        guard let client, let inventory else { return }
+        do {
+            let outdated = try await client.outdated(greedy: greedy)
+            self.inventory = HomebrewInventory(packages: inventory.packages, outdated: outdated, services: inventory.services)
+        } catch {
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
+    private func measureCache(_ path: String?) {
+        cacheTask?.cancel()
+        guard let path, cacheSize == nil else { return }
+        let measure = measure
+        cacheTask = Task { [weak self] in
+            let size = await measure(path)
+            guard !Task.isCancelled, let self else { return }
+            self.cacheSize = size ?? .unknown
+        }
+    }
+
+    // MARK: Lists
+
+    /// Installed packages of the chosen kind that match the search and filter, for the Installed section.
+    var visiblePackages: [HomebrewPackage] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kind = kind, filter = requestFilter
+        return (inventory?.packages ?? []).filter { package in
+            guard package.kind == kind else { return false }
+            switch filter {
+            case .all: break
+            case .requested: guard package.installedOnRequest else { return false }
+            case .dependencies: guard package.isDependency else { return false }
+            }
+            guard !query.isEmpty else { return true }
+            return package.name.localizedStandardContains(query) || package.title.localizedStandardContains(query)
+                || (package.summary?.localizedStandardContains(query) ?? false)
+        }
+    }
+
+    // MARK: Changes
+
+    /// Starts a change; refused with a message while another runs.
+    func perform(_ operation: HomebrewOperation) {
+        guard let client else { return }
+        guard !isRunning else {
+            notice = Notice(text: String(localized: "Önce süren işlem bitmeli: \(run?.title ?? "")"), tone: .warning)
+            return
+        }
+        let command = operation.commandLine(brew: client.executable)
+        run = Run(operation: operation, title: title(of: operation), command: command, state: .running)
+        log.reset()
+        // A dry run shown before this change may no longer be what a cleanup or autoremove would do.
+        clearPreviews()
+        busy(true)
+        let sink = log.sink
+        runTask = Task { [weak self] in
+            let state: Run.State
+            do {
+                try await client.perform(operation, label: command, onOutput: sink)
+                state = .succeeded
+            } catch let error as HomebrewCommandError {
+                state = Self.state(for: error)
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            guard let self else { return }
+            self.finish(state, operation: operation)
+            // A stopped change may have done part of its work. The reads run in a task of their own: this one is
+            // cancelled, and brew started from it would be stopped at once.
+            self.refreshing = true
+            self.refreshTask = Task { [weak self] in await self?.refresh(operation.changes) }
+        }
+    }
+
+    private func finish(_ state: Run.State, operation: HomebrewOperation) {
+        busy(false)
+        runTask = nil
+        run?.state = state
+        if case .failed(let message) = state { notice = Notice(text: message, tone: .warning) }
+        if case .uninstall = operation { removal = nil }
+    }
+
+    static func state(for error: HomebrewCommandError) -> Run.State {
+        switch error {
+        case .cancelled: .cancelled
+        case .locked: .locked
+        case .needsPassword(let command): .needsPassword(command: command)
+        default: .failed(error.localizedDescription)
+        }
+    }
+
+    /// Asks brew to stop: SIGINT, then SIGTERM if it does not.
+    func cancelRun() { runTask?.cancel() }
+
+    /// Tries the last change again, after another brew let go of the lock.
+    func retry() {
+        guard let run, !run.isRunning else { return }
+        perform(run.operation)
+    }
+
+    func dismissRun() {
+        guard run?.isRunning == false else { return }
+        run = nil
+        log.reset()
+    }
+
+    /// At quit: brew gets SIGINT now, not after MacPocket is gone.
+    func stopForQuit() { runTask?.cancel() }
+
+    func upgradeAll() { perform(.upgradeAll(greedy: greedy)) }
+
+    // MARK: Removal
+
+    /// Asks brew which installed packages need it, then asks the person; a needed package is not offered for removal.
+    func requestUninstall(_ package: HomebrewPackage) async {
+        guard let client, !isRunning else { return }
+        removal = .checking(package)
+        do {
+            let dependents = try await client.dependents(of: package.id)
+            guard removal == .checking(package) else { return }
+            removal = dependents.isEmpty ? .confirm(package) : .blocked(package, dependents: dependents)
+        } catch {
+            removal = nil
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
+    /// Removes the package the confirmation named; the alert passes it, so the order in which SwiftUI closes the
+    /// alert and runs the button does not matter.
+    func confirmUninstall(_ package: HomebrewPackage) {
+        removal = nil
+        perform(.uninstall(package.id))
+    }
+
+    // MARK: Maintenance
+
+    func runDoctor() async {
+        guard let client, !doctorRunning else { return }
+        doctorRunning = true
+        defer { doctorRunning = false }
+        do {
+            let report = try await client.doctor()
+            doctorReport = report
+            let record = DoctorRecord(date: now(), warningCount: report.warnings.count)
+            lastDoctor = record
+            if let data = try? JSONEncoder().encode(record) { defaults.set(data, forKey: Self.doctorKey) }
+        } catch .cancelled {
+            return
+        } catch {
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
+    /// `brew cleanup -n`: what a cleanup would remove, before anything is removed.
+    func previewCleanup() async {
+        guard let client, !previewing else { return }
+        previewing = true
+        defer { previewing = false }
+        do { cleanupPreview = try await client.cleanupPreview() } catch .cancelled { return } catch {
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
+    /// `brew autoremove -n`: the dependencies nothing needs any more, before anything is removed.
+    func previewAutoremove() async {
+        guard let client, !previewing else { return }
+        previewing = true
+        defer { previewing = false }
+        do { autoremovePreview = try await client.autoremovePreview() } catch .cancelled { return } catch {
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
+    private func clearPreviews() {
+        cleanupPreview = nil
+        autoremovePreview = nil
+    }
+
+    func dismissCleanupPreview() { cleanupPreview = nil }
+    func dismissAutoremovePreview() { autoremovePreview = nil }
+
+    // MARK: Hand-off
+
+    func copy(_ text: String, confirmation: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        notice = Notice(text: confirmation, tone: .success)
+    }
+
+    /// Opens the command in Terminal through a private script that holds only the command; the password is typed
+    /// there, never into MacPocket.
+    func openInTerminal(_ command: String) {
+        do {
+            let folder = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
+                .appending(path: "Homebrew")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let script = folder.appending(path: "homebrew-step.command")
+            try HomebrewTerminalHandOff.script(command: command).write(to: script, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
+        } catch {
+            notice = Notice(text: String(localized: "Terminal açılamadı; komutu kopyalayıp kendin çalıştır."), tone: .warning)
+        }
+    }
+
+    func openHomepage(_ package: HomebrewPackage) {
+        guard let url = package.homepage else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    // MARK: Text
+
+    func title(of operation: HomebrewOperation) -> String {
+        switch operation {
+        case .upgrade(let id): String(localized: "\(id.name) güncelleniyor")
+        case .upgradeAll: String(localized: "Tüm paketler güncelleniyor")
+        case .uninstall(let id): String(localized: "\(id.name) kaldırılıyor")
+        case .pin(let id): String(localized: "\(id.name) sabitleniyor")
+        case .unpin(let id): String(localized: "\(id.name) sabitlemesi kaldırılıyor")
+        case .service(.start, let service): String(localized: "\(service.name) servisi başlatılıyor")
+        case .service(.stop, let service): String(localized: "\(service.name) servisi durduruluyor")
+        case .service(.restart, let service): String(localized: "\(service.name) servisi yeniden başlatılıyor")
+        case .update: String(localized: "Homebrew güncelleniyor")
+        case .cleanup: String(localized: "Homebrew temizleniyor")
+        case .autoremove: String(localized: "Gereksiz bağımlılıklar kaldırılıyor")
+        }
+    }
+}
+
+/// The streamed output of the current change. Text arrives on a reader thread; it is gathered and handed to the
+/// main thread in order, a batch at a time, so a chatty brew does not redraw the page per line.
+@MainActor
+@Observable
+final class HomebrewLog {
+    /// Enough for any upgrade's log, in bytes; older lines are dropped first.
+    static let characterLimit = 200_000
+
+    private(set) var text = ""
+    /// Counts appends, so the view scrolls on a number instead of comparing the whole text.
+    private(set) var revision = 0
+    @ObservationIgnored private let pending = PendingText()
+
+    /// Called from any thread with brew's output.
+    nonisolated var sink: @Sendable (String) -> Void {
+        let pending = pending
+        return { [weak self] chunk in
+            guard pending.append(chunk) else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.drain() }
+            }
+        }
+    }
+
+    func reset() {
+        _ = pending.take()
+        text = ""
+    }
+
+    func append(_ chunk: String) {
+        text += chunk
+        // `utf8.count` is constant time for a native string, `count` would walk every character.
+        if text.utf8.count > Self.characterLimit { text = String(decoding: text.utf8.suffix(Self.characterLimit), as: UTF8.self) }
+        revision += 1
+    }
+
+    private func drain() {
+        let chunk = pending.take()
+        if !chunk.isEmpty { append(chunk) }
+    }
+}
+
+/// Text waiting for the main thread. `append` says whether a drain must be scheduled (none is queued yet).
+private final class PendingText: @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var buffer = ""
+    private var scheduled = false
+
+    func append(_ chunk: String) -> Bool {
+        lock.withLock {
+            buffer += chunk
+            defer { scheduled = true }
+            return !scheduled
+        }
+    }
+
+    func take() -> String {
+        lock.withLock {
+            defer {
+                buffer = ""
+                scheduled = false
+            }
+            return buffer
+        }
+    }
+}

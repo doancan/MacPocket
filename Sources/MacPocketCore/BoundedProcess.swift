@@ -103,7 +103,7 @@ public enum BoundedProcess {
 
     /// SIGTERM to the process and its direct children, SIGKILL after the grace period for whatever is left.
     /// The grace period is a timer, not a sleep, so no thread waits on it and it outlives a cancelled watchdog.
-    private static func stop(_ process: Process) {
+    static func stop(_ process: Process) {
         guard process.isRunning else { return }
         let pid = process.processIdentifier
         guard pid > 1 else { return }
@@ -120,7 +120,7 @@ public enum BoundedProcess {
         }
     }
 
-    private static func childPIDs(of pid: pid_t) -> [pid_t] {
+    static func childPIDs(of pid: pid_t) -> [pid_t] {
         let count = proc_listchildpids(pid, nil, 0)
         guard count > 0 else { return [] }
         var buffer = [pid_t](repeating: 0, count: Int(count) * 2)

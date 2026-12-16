@@ -1,0 +1,9 @@
+[
+  {
+    "name": "postgresql@18",
+    "status": "none",
+    "user": null,
+    "file": "/opt/homebrew/opt/postgresql@18/sh.brew.postgresql@18.plist",
+    "exit_code": null
+  }
+]

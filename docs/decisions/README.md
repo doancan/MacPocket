@@ -29,6 +29,7 @@ old one and update the old record's status.
 | [0018](0018-antigravity-quota-through-its-own-oauth-client.md) | Reading Antigravity quotas through its own OAuth client | Accepted |
 | [0019](0019-storing-ai-usage-api-keys-in-the-keychain.md) | Storing AI usage API keys in the Keychain | Accepted |
 | [0020](0020-settings-listeners-follow-their-own-keys.md) | Settings listeners follow their own keys | Accepted |
+| [0022](0022-running-homebrew-commands.md) | Running Homebrew commands | Accepted |
 
 ## Template
 

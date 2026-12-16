@@ -117,7 +117,7 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
 /// The tabs of Geliştirici. Raw values are stable identifiers (stored, and used as command-bar ids).
 enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
     case storageLocation = "developer-storage-location", simulators = "developer-simulators", projects = "developer-projects"
-    case toolchain = "developer-toolchain"
+    case toolchain = "developer-toolchain", homebrew = "developer-homebrew"
     var id: String { rawValue }
 
     var symbol: String {
@@ -126,6 +126,7 @@ enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
         case .simulators: "iphone"
         case .projects: "folder"
         case .toolchain: "wrench.and.screwdriver"
+        case .homebrew: "mug"
         }
     }
     var localizedTitle: String {
@@ -134,6 +135,7 @@ enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
         case .simulators: String(localized: "Simülatörler")
         case .projects: String(localized: "Projeler")
         case .toolchain: String(localized: "Araç Zinciri")
+        case .homebrew: "Homebrew"
         }
     }
 }

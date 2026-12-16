@@ -8,6 +8,7 @@ extension DeveloperTab {
         case .simulators: "iOS simülatörlerini başlat, kapat, sıfırla; uygulama verisini aç, bağlantı ve bildirim gönder."
         case .projects: "Projelerinin git durumu, build klasörleri ve çalışan yerel sunucuları."
         case .toolchain: "Hangi Xcode ve Swift’in seçili olduğu, yeni bir kabuğun PATH’i ve komutların nereden çalıştığı."
+        case .homebrew: "Homebrew paketlerini güncelle, kaldır ve servislerini yönet; bakım komutlarını önce önizle."
         }
     }
 
@@ -18,6 +19,7 @@ extension DeveloperTab {
         case .simulators: String(localized: "iOS simülatörleri: başlat, kapat, deep link, push, temiz durum çubuğu")
         case .projects: String(localized: "Git dalları, push edilmemiş işler, worktree’ler ve build klasörleri")
         case .toolchain: String(localized: "Kurulu Xcode’lar, xcode-select, Swift sürümü ve PATH denetimi")
+        case .homebrew: String(localized: "Homebrew paketleri, güncellemeler, servisler ve bakım")
         }
     }
 
@@ -28,6 +30,7 @@ extension DeveloperTab {
         case .simulators: "simülatör simulator simctl ios iphone ipad cihaz device deep link openurl push bildirim notification durum çubuğu status bar"
         case .projects: "proje project git dal branch worktree commit push build klasör folder localhost port"
         case .toolchain: "araç zinciri toolchain xcode xcode-select command line tools komut satırı araçları swift sürüm version path ortam environment which homebrew brew nvm asdf mise pyenv rbenv node python ruby java"
+        case .homebrew: "homebrew brew paket package formül formula cask güncelleme upgrade outdated servis service doctor cleanup temizlik autoremove pin sabitle kaldır uninstall"
         }
     }
 }
@@ -58,6 +61,7 @@ struct DeveloperView: View {
             case .simulators: DeveloperSimulatorsView(model: simulators)
             case .projects: DeveloperProjectsView(model: projects)
             case .toolchain: DeveloperToolchainView(model: toolchain)
+            case .homebrew: DeveloperHomebrewView(model: HomebrewModel.shared)
             }
         }
         .pocketPage()
@@ -68,6 +72,7 @@ struct DeveloperView: View {
         case .simulators: DeveloperSimulatorsActions(model: simulators)
         case .projects: DeveloperProjectsActions(model: projects)
         case .toolchain: DeveloperToolchainActions(model: toolchain)
+        case .homebrew: DeveloperHomebrewActions(model: HomebrewModel.shared)
         case .storageLocation: EmptyView()
         }
     }

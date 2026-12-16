@@ -1,0 +1,402 @@
+import Foundation
+
+/// Why a brew command did not do what was asked.
+public enum HomebrewCommandError: Error, Equatable, Sendable, LocalizedError {
+    case notInstalled
+    case timedOut
+    /// Stopped by the person, or the page that waited went away.
+    case cancelled
+    /// Another change is running in MacPocket; only one runs at a time.
+    case busy(running: String)
+    /// Another brew process (a terminal, another app) holds Homebrew's lock.
+    case locked
+    /// The step needs an administrator password; `command` is what to run in a terminal instead.
+    case needsPassword(command: String)
+    /// Installed packages still need it; removing it would break them.
+    case hasDependents([String])
+    case invalidName
+    case malformed
+    /// brew's own last lines.
+    case failed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notInstalled: String(localized: "Homebrew bulunamadı.")
+        case .timedOut: String(localized: "Homebrew zamanında bitmedi; işlem durduruldu.")
+        case .cancelled: String(localized: "İşlem durduruldu.")
+        case .busy(let running): String(localized: "Önce süren işlem bitmeli: \(running)")
+        case .locked: String(localized: "Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde olabilir). O bitince yeniden dene.")
+        case .needsPassword: String(localized: "Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz; komutu Terminal’de sen çalıştır.")
+        case .hasDependents(let names):
+            String(localized: "Kaldırılmadı: kurulu \(names.count) paket buna bağlı (\(names.joined(separator: ", "))).")
+        case .invalidName: String(localized: "Paket adı geçerli değil.")
+        case .malformed: String(localized: "Homebrew yanıtı okunamadı.")
+        case .failed(let detail): detail.isEmpty ? String(localized: "Homebrew işlemi tamamlayamadı.")
+            : String(localized: "Homebrew işlemi tamamlayamadı: \(detail)")
+        }
+    }
+}
+
+/// Reads what a finished brew command printed: the cases a person has to act on, the rest as a failure.
+public enum HomebrewOutputClassifier {
+    /// What sudo and brew print when a step needs a password and there is no terminal to type it into.
+    static let passwordSignals = ["a terminal is required to read the password", "no tty present", "a password is required",
+                                  "no askpass program", "askpass helper", "sudo: unable to read password"]
+    /// Homebrew's two lock messages: the shell lock (`brew update`) and the Ruby lock on a keg or the cache.
+    static let lockSignals = ["process is already running", "has already locked"]
+
+    public static func error(status: Int32, output: String, command: String) -> HomebrewCommandError? {
+        guard status != 0 else { return nil }
+        let lowered = output.lowercased()
+        if lockSignals.contains(where: lowered.contains) { return .locked }
+        if passwordSignals.contains(where: lowered.contains) { return .needsPassword(command: command) }
+        return .failed(lastError(in: output))
+    }
+
+    /// The `Error:` lines brew ended with, or the last non-empty lines; at most 600 characters.
+    static func lastError(in output: String) -> String {
+        let lines = output.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let errors = lines.filter { $0.hasPrefix("Error:") }
+        let chosen = errors.isEmpty ? Array(lines.suffix(3)) : Array(errors.suffix(3))
+        let text = chosen.joined(separator: "\n")
+        return text.count > 600 ? String(text.suffix(600)) : text
+    }
+}
+
+/// What the Homebrew tab asks brew to change. Each one runs alone (see `HomebrewOperationGate`).
+public enum HomebrewOperation: Equatable, Sendable {
+    public enum ServiceAction: String, Sendable { case start, stop, restart }
+
+    case upgrade(HomebrewPackageID)
+    /// Everything outdated except pinned packages; brew skips pinned ones itself.
+    case upgradeAll(greedy: Bool)
+    case uninstall(HomebrewPackageID)
+    case pin(HomebrewPackageID)
+    case unpin(HomebrewPackageID)
+    case service(ServiceAction, HomebrewService)
+    case update
+    /// Run after `brew cleanup -n` was shown and confirmed.
+    case cleanup
+    /// Run after `brew autoremove -n` was shown and confirmed.
+    case autoremove
+
+    /// brew's arguments.
+    public var arguments: [String] {
+        switch self {
+        case .upgrade(let id): ["upgrade", id.kind.flag, id.name]
+        case .upgradeAll(let greedy): greedy ? ["upgrade", "--greedy"] : ["upgrade"]
+        // Never `--ignore-dependencies` or `--force`: brew refuses to break dependents, and so does MacPocket.
+        case .uninstall(let id): ["uninstall", id.kind.flag, id.name]
+        case .pin(let id): ["pin", id.kind.flag, id.name]
+        case .unpin(let id): ["unpin", id.kind.flag, id.name]
+        case .service(let action, let service): ["services", action.rawValue, service.name]
+        case .update: ["update"]
+        case .cleanup: ["cleanup"]
+        case .autoremove: ["autoremove"]
+        }
+    }
+
+    /// Long enough for a large upgrade on a slow connection; a stuck brew still ends.
+    public var timeout: TimeInterval {
+        switch self {
+        case .upgrade, .upgradeAll: 30 * 60
+        case .update, .uninstall, .cleanup, .autoremove: 10 * 60
+        case .service: 2 * 60
+        case .pin, .unpin: 60
+        }
+    }
+
+    /// The names it hands to brew, checked before anything runs.
+    var names: [String] {
+        switch self {
+        case .upgrade(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
+        case .service(_, let service): [service.name]
+        case .upgradeAll, .update, .cleanup, .autoremove: []
+        }
+    }
+
+    /// What it changes, so only that is read again afterwards.
+    public var changes: Set<HomebrewDataPart> {
+        switch self {
+        case .upgrade, .upgradeAll, .uninstall, .autoremove: [.packages, .services, .summary]
+        case .pin, .unpin: [.packages]
+        case .service: [.services]
+        case .update: [.packages, .summary]
+        case .cleanup: [.summary]
+        }
+    }
+
+    /// The command as a person types it, with the full path to brew; also the hand-off when a password is needed.
+    public func commandLine(brew: String) -> String {
+        let command = ([HomebrewTerminalHandOff.quoted(brew)] + arguments).joined(separator: " ")
+        if case .service(_, let service) = self, service.runsAsRoot { return "sudo " + command }
+        return command
+    }
+}
+
+/// The parts of the tab that a change can make stale.
+public enum HomebrewDataPart: Hashable, Sendable { case packages, services, summary }
+
+/// One Homebrew change at a time across MacPocket: the Homebrew tab and the Applications page both take it.
+/// Homebrew has its own lock too; this one turns a second click into a clear message instead of a brew error.
+public actor HomebrewOperationGate {
+    public static let shared = HomebrewOperationGate()
+
+    public private(set) var running: String?
+
+    public init() {}
+
+    /// True when the gate was free and is now held under `label`.
+    public func enter(_ label: String) -> Bool {
+        guard running == nil else { return false }
+        running = label
+        return true
+    }
+
+    public func leave() { running = nil }
+}
+
+/// Runs brew. `Sendable`: commands run off the main thread.
+public protocol HomebrewRunning: Sendable {
+    /// A read-only command; the output is collected.
+    func read(_ arguments: [String], timeout: TimeInterval) async throws(HomebrewCommandError) -> BoundedProcess.Result
+    /// A change; the output is passed on line by line while it runs.
+    func change(_ arguments: [String], timeout: TimeInterval,
+                onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result
+}
+
+/// brew through `BoundedProcess`, with an environment of its own: no inherited variables, no terminal, and
+/// nothing sudo could use to ask for a password.
+public struct BrewProcessRunner: HomebrewRunning {
+    public let executable: String
+    private let environment: [String: String]
+
+    public init(executable: String, environment: [String: String]) {
+        self.executable = executable
+        self.environment = environment
+    }
+
+    /// brew's environment. `HOMEBREW_NO_AUTO_UPDATE` only for reads: a read must not start a `brew update`, a change
+    /// may. `HOMEBREW_NO_AUTOREMOVE` always: `uninstall` and `cleanup` would otherwise also remove dependencies nobody
+    /// saw listed; that happens only through Autoremove, after its own dry run (`brew autoremove` ignores the
+    /// variable). The person's analytics and other settings are left as they are. `cache` is the `HOMEBREW_CACHE` that
+    /// Storage Location may have set for the session.
+    public static func environment(executable: String, read: Bool, home: String = NSHomeDirectory(),
+                                   temporaryDirectory: String = NSTemporaryDirectory(), user: String? = ProcessInfo.processInfo.environment["USER"],
+                                   cache: String? = nil) -> [String: String] {
+        let folder = (executable as NSString).deletingLastPathComponent
+        var environment = ["PATH": "\(folder):/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home, "TMPDIR": temporaryDirectory,
+                           "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8",
+                           "HOMEBREW_NO_ENV_HINTS": "1", "NONINTERACTIVE": "1", "HOMEBREW_NO_COLOR": "1", "HOMEBREW_NO_AUTOREMOVE": "1"]
+        if read { environment["HOMEBREW_NO_AUTO_UPDATE"] = "1" }
+        if let user, !user.isEmpty { environment["USER"] = user }
+        if let cache, cache.hasPrefix("/") { environment["HOMEBREW_CACHE"] = cache }
+        return environment
+    }
+
+    public func read(_ arguments: [String], timeout: TimeInterval) async throws(HomebrewCommandError) -> BoundedProcess.Result {
+        do {
+            return try await BoundedProcess.run(executable, arguments, timeout: timeout, environment: readEnvironment)
+        } catch {
+            throw Self.translate(error)
+        }
+    }
+
+    public func change(_ arguments: [String], timeout: TimeInterval,
+                       onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
+        var changing = environment
+        changing.removeValue(forKey: "HOMEBREW_NO_AUTO_UPDATE")
+        do {
+            return try await BoundedProcess.stream(executable, arguments, timeout: timeout, environment: changing, onOutput: onOutput)
+        } catch {
+            throw Self.translate(error)
+        }
+    }
+
+    private var readEnvironment: [String: String] {
+        var reading = environment
+        reading["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        return reading
+    }
+
+    static func translate(_ error: any Error) -> HomebrewCommandError {
+        switch error {
+        case BoundedProcess.Failure.timedOut: .timedOut
+        case BoundedProcess.Failure.cancelled, is CancellationError: .cancelled
+        default: .failed(error.localizedDescription)
+        }
+    }
+}
+
+/// Reads Homebrew and runs one change at a time. Every change checks its names first, and removal asks brew for
+/// the installed dependents at the moment it acts, whatever the list on screen said.
+public struct HomebrewClient: Sendable {
+    public let executable: String
+    private let runner: any HomebrewRunning
+    private let gate: HomebrewOperationGate
+    private let modificationDate: @Sendable (String) -> Date?
+
+    public init(executable: String, runner: any HomebrewRunning, gate: HomebrewOperationGate = .shared,
+                modificationDate: @escaping @Sendable (String) -> Date? = HomebrewClient.fileModificationDate) {
+        self.executable = executable
+        self.runner = runner
+        self.gate = gate
+        self.modificationDate = modificationDate
+    }
+
+    static let readTimeout: TimeInterval = 120
+    static let doctorTimeout: TimeInterval = 5 * 60
+
+    // MARK: Reads
+
+    /// Installed packages, outdated packages and services, read side by side.
+    public func inventory(greedy: Bool) async throws(HomebrewCommandError) -> HomebrewInventory {
+        async let packages = packages()
+        async let outdated = outdated(greedy: greedy)
+        async let services = services()
+        do {
+            return try await HomebrewInventory(packages: packages, outdated: outdated, services: services)
+        } catch let error as HomebrewCommandError {
+            throw error
+        } catch {
+            throw .failed(error.localizedDescription)
+        }
+    }
+
+    public func packages() async throws(HomebrewCommandError) -> [HomebrewPackage] {
+        let data = try await readJSON(["info", "--json=v2", "--installed"])
+        do { return try HomebrewParsers.installed(data) } catch { throw .malformed }
+    }
+
+    public func outdated(greedy: Bool) async throws(HomebrewCommandError) -> [HomebrewOutdatedItem] {
+        let data = try await readJSON(["outdated", "--json=v2"] + (greedy ? ["--greedy"] : []))
+        do { return try HomebrewParsers.outdated(data) } catch { throw .malformed }
+    }
+
+    public func services() async throws(HomebrewCommandError) -> [HomebrewService] {
+        let data = try await readJSON(["services", "list", "--json"])
+        do { return try HomebrewParsers.services(data) } catch { throw .malformed }
+    }
+
+    /// Version and folders; each of these is answered by brew's shell part, without starting Ruby.
+    public func summary() async -> HomebrewSummary {
+        async let version = line(["--version"])
+        async let prefix = line(["--prefix"])
+        async let cache = line(["--cache"])
+        async let repository = line(["--repository"])
+        let (versionText, prefixPath, cachePath, repositoryPath) = await (version, prefix, cache, repository)
+        return HomebrewSummary(executable: executable, version: versionText.flatMap(HomebrewParsers.version), prefix: prefixPath,
+                               cachePath: cachePath, lastUpdate: lastUpdate(repository: repositoryPath, cache: cachePath))
+    }
+
+    /// `brew update` fetches the repository; with the API it also downloads the package lists into the cache.
+    func lastUpdate(repository: String?, cache: String?) -> Date? {
+        let candidates = [repository.map { $0 + "/.git/FETCH_HEAD" }, cache.map { $0 + "/api/formula.jws.json" }].compactMap { $0 }
+        return candidates.compactMap(modificationDate).max()
+    }
+
+    /// Installed formulae and casks that need `formula`, directly or not.
+    public func dependents(of id: HomebrewPackageID) async throws(HomebrewCommandError) -> [String] {
+        guard HomebrewNames.isValid(id.name) else { throw .invalidName }
+        // `brew uses` takes a formula; a cask can only be needed by another cask, which brew checks itself.
+        guard id.kind == .formula else { return [] }
+        let result = try await runner.read(["uses", "--installed", "--recursive", id.name], timeout: Self.readTimeout)
+        if let error = HomebrewOutputClassifier.error(status: result.status, output: result.errorOutput + result.output,
+                                                      command: "brew uses") { throw error }
+        return HomebrewParsers.names(result.output).filter { $0 != id.name }
+    }
+
+    /// `brew doctor` exits with 1 when it has warnings; that is a report, not a failure.
+    public func doctor() async throws(HomebrewCommandError) -> HomebrewDoctorReport {
+        let result = try await runner.read(["doctor"], timeout: Self.doctorTimeout)
+        let text = [result.output, result.errorOutput].filter { !$0.isEmpty }.joined(separator: "\n")
+        let report = HomebrewParsers.doctor(text)
+        if result.status != 0, report.isHealthy {
+            throw HomebrewOutputClassifier.error(status: result.status, output: text, command: "brew doctor") ?? .malformed
+        }
+        return report
+    }
+
+    public func cleanupPreview() async throws(HomebrewCommandError) -> HomebrewCleanupPreview {
+        HomebrewParsers.cleanup(try await readText(["cleanup", "-n"]))
+    }
+
+    public func autoremovePreview() async throws(HomebrewCommandError) -> [String] {
+        HomebrewParsers.autoremove(try await readText(["autoremove", "-n"]))
+    }
+
+    // MARK: Changes
+
+    /// Runs one change, passing its output on as it comes. Throws `.busy` while another change runs anywhere in
+    /// MacPocket, `.needsPassword` with the command to run in a terminal when the step needs sudo, `.locked` when
+    /// another brew holds Homebrew's lock.
+    public func perform(_ operation: HomebrewOperation, label: String,
+                        onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) {
+        guard operation.names.allSatisfy(HomebrewNames.isValid) else { throw .invalidName }
+        let command = operation.commandLine(brew: executable)
+        // A launch daemon is stopped and started with sudo; that is handed over before anything runs.
+        if case .service(_, let service) = operation, service.runsAsRoot { throw .needsPassword(command: command) }
+        guard await gate.enter(label) else { throw .busy(running: await gate.running ?? label) }
+        do {
+            try await run(operation, command: command, onOutput: onOutput)
+        } catch {
+            await gate.leave()
+            throw error
+        }
+        await gate.leave()
+    }
+
+    private func run(_ operation: HomebrewOperation, command: String,
+                     onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) {
+        if case .uninstall(let id) = operation {
+            let dependents = try await dependents(of: id)
+            guard dependents.isEmpty else { throw .hasDependents(dependents) }
+        }
+        onOutput("$ " + command + "\n")
+        let result = try await runner.change(operation.arguments, timeout: operation.timeout, onOutput: onOutput)
+        if let error = HomebrewOutputClassifier.error(status: result.status, output: result.output, command: command) { throw error }
+    }
+
+    // MARK: Helpers
+
+    private func readJSON(_ arguments: [String]) async throws(HomebrewCommandError) -> Data {
+        Data(try await readText(arguments).utf8)
+    }
+
+    private func readText(_ arguments: [String]) async throws(HomebrewCommandError) -> String {
+        let result = try await runner.read(arguments, timeout: Self.readTimeout)
+        let command = ([executable] + arguments).joined(separator: " ")
+        if let error = HomebrewOutputClassifier.error(status: result.status, output: result.errorOutput + "\n" + result.output,
+                                                      command: command) { throw error }
+        return result.output
+    }
+
+    private func line(_ arguments: [String]) async -> String? {
+        guard let result = try? await runner.read(arguments, timeout: 30), result.status == 0 else { return nil }
+        let text = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    public static let fileModificationDate: @Sendable (String) -> Date? = { path in
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+}
+
+/// The script that opens a command in the person's terminal when brew needs a password. It holds only the
+/// command, built from checked names; the terminal asks for the password, never MacPocket.
+public enum HomebrewTerminalHandOff {
+    /// A path as one shell word: as it is when it holds only safe characters, in single quotes otherwise.
+    static func quoted(_ path: String) -> String {
+        guard path.range(of: #"^[A-Za-z0-9_./@+-]+$"#, options: .regularExpression) == nil else { return path }
+        return "'" + path.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+    }
+
+    public static func script(command: String) -> String {
+        """
+        #!/bin/sh
+        # Opened by MacPocket: this Homebrew step needs your administrator password.
+        set -x
+        \(command)
+        """ + "\n"
+    }
+}

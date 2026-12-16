@@ -397,8 +397,11 @@ public struct HomebrewCask: Identifiable, Sendable, Equatable {
 
 public enum HomebrewError: Error, LocalizedError {
     case unavailable, failed(String), malformed, invalidToken, notInstalled
+    /// Another Homebrew change in MacPocket is running (`HomebrewOperationGate`).
+    case busy(String)
     public var errorDescription: String? {
         switch self {
+        case .busy(let running): String(localized: "Önce süren işlem bitmeli: \(running)")
         case .unavailable: String(localized: "Homebrew bulunamadı. Homebrew güncellemeleri bu Mac'te kullanılamıyor.")
         case .failed(let output): String(localized: "Homebrew işlemi tamamlanamadı: \(output.suffix(2000))")
         case .malformed: String(localized: "Homebrew yanıtı okunamadı.")
@@ -422,12 +425,27 @@ public actor HomebrewApplications {
         guard Self.validToken(token) else { throw HomebrewError.invalidToken }
         let applications = try await installed()
         guard applications.contains(where: { $0.token == token && !$0.pinned }) else { throw HomebrewError.notInstalled }
-        return try await command(["upgrade", "--cask", token], timeout: 600)
+        return try await exclusively("brew upgrade --cask \(token)") { try await command(["upgrade", "--cask", token], timeout: 600) }
     }
     public func uninstall(_ token: String) async throws -> String {
         guard Self.validToken(token) else { throw HomebrewError.invalidToken }
         guard try await installed().contains(where: { $0.token == token }) else { throw HomebrewError.notInstalled }
-        return try await command(["uninstall", "--cask", token], timeout: 600)
+        return try await exclusively("brew uninstall --cask \(token)") { try await command(["uninstall", "--cask", token], timeout: 600) }
+    }
+
+    /// Holds the gate the Developer page's Homebrew tab shares, so two changes never run at once.
+    private func exclusively(_ label: String, _ work: () async throws -> String) async throws -> String {
+        guard await HomebrewOperationGate.shared.enter(label) else {
+            throw HomebrewError.busy(await HomebrewOperationGate.shared.running ?? label)
+        }
+        do {
+            let output = try await work()
+            await HomebrewOperationGate.shared.leave()
+            return output
+        } catch {
+            await HomebrewOperationGate.shared.leave()
+            throw error
+        }
     }
 
     static func validToken(_ token: String) -> Bool {
@@ -467,7 +485,7 @@ public actor HomebrewApplications {
     }
 
     private func command(_ arguments: [String], timeout: TimeInterval) async throws -> String {
-        guard let executable = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw HomebrewError.unavailable }
+        guard let executable = HomebrewLocator.locate() else { throw HomebrewError.unavailable }
         // stderr stays separate so JSON on stdout parses; a long upgrade is never killed for being chatty,
         // and cancellation interrupts brew first so it can stop its own child processes.
         let runner = SystemDiagnosticCommandRunner(executable: executable, arguments: arguments, timeout: timeout, outputLimit: 4_194_304,

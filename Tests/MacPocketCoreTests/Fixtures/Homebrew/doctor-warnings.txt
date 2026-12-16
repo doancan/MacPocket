@@ -1,0 +1,18 @@
+Please note that these warnings are just used to help the Homebrew maintainers
+with debugging if you file an issue. If everything you use Homebrew for is
+working fine: please don't worry or file an issue; just ignore this. Thanks!
+
+Warning: Some installed formulae are deprecated or disabled.
+You should find replacements for the following formulae:
+
+  icu4c@78
+
+Warning: /usr/bin occurs before /opt/homebrew/bin in your PATH.
+This means that system-provided programs will be used instead of those
+provided by Homebrew.
+
+The following tools exist at both paths:
+  openssl
+
+Consider setting your PATH for example like so:
+  printf '%s\n' export\ PATH\=/opt/homebrew/bin:\$PATH >> /Users/me/.zshrc
