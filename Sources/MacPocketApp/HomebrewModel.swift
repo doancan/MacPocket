@@ -226,7 +226,8 @@ final class HomebrewModel {
     /// Installed packages of the chosen kind that match the search and filter, for the Installed section.
     var visiblePackages: [HomebrewPackage] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let kind = kind, filter = requestFilter
+        // The request filter is offered for formulae only; casks are always installed by name.
+        let kind = kind, filter = kind == .formula ? requestFilter : .all
         return (inventory?.packages ?? []).filter { package in
             guard package.kind == kind else { return false }
             switch filter {

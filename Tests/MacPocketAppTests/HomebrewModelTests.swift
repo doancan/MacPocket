@@ -132,6 +132,17 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(model.visiblePackages.map(\.title), ["Example Editor"])
     }
 
+    func testTheFormulaFilterDoesNotHideCasks() async {
+        let model = makeModel()
+        await model.load()
+        for filter in [HomebrewModel.RequestFilter.dependencies, .requested] {
+            model.requestFilter = filter
+            model.kind = .cask
+            XCTAssertEqual(model.visiblePackages.map(\.name), ["example-editor"], "the filter is shown for formulae only")
+            model.kind = .formula
+        }
+    }
+
     func testAChangeRunsHoldsTheQuitGuardAndRefreshes() async throws {
         let model = makeModel()
         await model.load()
