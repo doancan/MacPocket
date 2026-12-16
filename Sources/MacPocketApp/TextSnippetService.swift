@@ -61,6 +61,8 @@ final class TextSnippetService: ObservableObject {
     private var creationFailed = false
     private var permissionWatch: AnyCancellable?
     private var activationObserver: NSObjectProtocol?
+    /// Settings › Import and Reset write the preferences directly; this follows them while the module runs.
+    private var settingsObserver: AnyCancellable?
     private var appObserver: NSObjectProtocol?
     private var layoutObserver: NSObjectProtocol?
     private var saveTask: Task<Void, Never>?
@@ -97,6 +99,10 @@ final class TextSnippetService: ObservableObject {
         guard !moduleRunning, PocketModule.textSnippets.isAvailable() else { return }
         moduleRunning = true
         loadLibraryIfNeeded()
+        reloadSettings()
+        settingsObserver = DefaultsKeyObserver.shared.observe(TextSnippetSettings.storageKeys, in: defaults) { [weak self] in
+            self?.reloadSettings()
+        }
         observeActivation()
         configure(retryFailedTap: true)
     }
@@ -105,10 +111,16 @@ final class TextSnippetService: ObservableObject {
         moduleRunning = false
         removeTap()
         permissionWatch = nil
+        settingsObserver = nil
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
         activationObserver = nil
         inserter.restorePendingClipboard()
         flushSave()
+    }
+
+    private func reloadSettings() {
+        let stored = TextSnippetSettings.load(from: defaults)
+        if stored != settings { settings = stored }
     }
 
     /// Installs or removes the tap to match the module, the switch, the snippets and the permission.
@@ -424,7 +436,7 @@ final class TextSnippetService: ObservableObject {
 #if DEBUG
 extension TextSnippetService {
     var moduleDiagnosticResources: [String: Int] {
-        ["tap": tap == nil ? 0 : 1, "appObserver": appObserver == nil ? 0 : 1, "layoutObserver": layoutObserver == nil ? 0 : 1,
+        ["tap": tap == nil ? 0 : 1, "settingsObserver": settingsObserver == nil ? 0 : 1, "appObserver": appObserver == nil ? 0 : 1, "layoutObserver": layoutObserver == nil ? 0 : 1,
          "permissionWatch": permissionWatch == nil ? 0 : 1]
     }
 }
