@@ -605,7 +605,9 @@ enum MenuBarRenderer {
         let samples = settings.graphWidth.samples
         switch settings.style {
         case .gauge, .pie, .ring, .bar:
-            levels.append(Int((reading.fraction ?? history.graph(for: module, settings: settings, count: 1).last ?? 0) * 40))
+            // No level at all draws the symbol instead of an empty graphic, so it can't share a key with 0 %.
+            levels.append(hasNoLevel(module, settings: settings, reading: reading, history: history)
+                ? -1 : Int((reading.fraction ?? history.graph(for: module, settings: settings, count: 1).last ?? 0) * 40))
         case .cores:
             levels += (snapshot?.cpuCorePercents ?? []).map { Int($0 / 100 * 16) }
         case .graph:

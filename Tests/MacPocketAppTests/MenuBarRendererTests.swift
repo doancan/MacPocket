@@ -409,6 +409,10 @@ import XCTest
             settings.style = style
             XCTAssertEqual(try XCTUnwrap(bitmap(render(.awake, settings, history, snapshot, external: off), scale: 2)).tiffRepresentation,
                            expected, "\(style)")
+            let empty = MenuBarReading(lines: [""], reserve: [""], fraction: 0, magnitude: nil, accessibility: "x", symbol: off.symbol)
+            XCTAssertNotEqual(MenuBarRenderer.moduleKey(.awake, settings: settings, reading: off, snapshot: snapshot, history: history),
+                              MenuBarRenderer.moduleKey(.awake, settings: settings, reading: empty, snapshot: snapshot, history: history),
+                              "\(style): no level and a level of 0 draw different items")
             let running = render(.awake, settings, history, snapshot, external: sample(.awake))
             XCTAssertNotEqual(try XCTUnwrap(bitmap(running, scale: 2)).tiffRepresentation, expected, "\(style) running draws its graphic")
         }
