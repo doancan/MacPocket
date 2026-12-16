@@ -63,7 +63,7 @@ All network tools live on one page with tabs.
 | Clipboard history | Searchable history with preview | – |
 | Command bar | Global search over pages and tools | – |
 | Quick actions | Common Finder and system actions in one place | Automation |
-| Close protection | Require a hold or a double press before ⌘Q or ⌘W reaches the app | Accessibility |
+| Close protection | Require a hold or a double press before ⌘Q or ⌘W reaches the app. Close behavior: chosen apps quit when their last window is closed (after a short wait and a recount; minimized windows and windows on other Spaces count, panels and sheets do not; not in the first seconds after the app starts; the app may still ask to save). Finder, MacPocket and menu bar or background apps are never quit | Accessibility |
 | App freezer | Pause chosen background apps, helper processes included, until they come forward or are thawed | – |
 | Dock previews, file shelf | Window previews on the Dock in three sizes, sorted by recent use, name or opening order, with keyboard (1–9, ⌘W, M) and middle-click actions and app actions (new window, hide, quit, exclude); drag-and-drop shelf | Accessibility, Screen Recording |
 

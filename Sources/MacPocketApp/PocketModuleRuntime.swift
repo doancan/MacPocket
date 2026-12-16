@@ -27,7 +27,13 @@ final class PocketModuleRuntime: ObservableObject {
             .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { WindowSwitcherHotkeyController.shared.stopForModule() }),
             .windowLayout: .init(start: { WindowLayoutService.shared.start() }, stop: { WindowLayoutService.shared.stopForModule() }),
             .clipboard: .init(start: { ClipboardService.shared.start() }, stop: { ClipboardService.shared.stopForModule() }),
-            .quitGuard: .init(start: { QuitGuardService.shared.start() }, stop: { QuitGuardService.shared.stopForModule() }),
+            .quitGuard: .init(start: {
+                QuitGuardService.shared.start()
+                LastWindowQuitService.shared.start()
+            }, stop: {
+                LastWindowQuitService.shared.stopForModule()
+                QuitGuardService.shared.stopForModule()
+            }),
             .displays: .init(start: {
                 DisplayBrightnessService.shared.start()
                 NightModeService.shared.start()

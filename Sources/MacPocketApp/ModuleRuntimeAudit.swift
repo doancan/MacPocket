@@ -264,6 +264,7 @@ enum ModuleRuntimeAudit {
             "windowLayout": WindowLayoutService.shared.moduleDiagnosticResources,
             "clipboard": ClipboardService.shared.moduleDiagnosticResources,
             "quitGuard": QuitGuardService.shared.moduleDiagnosticResources,
+            "lastWindowQuit": LastWindowQuitService.shared.moduleDiagnosticResources,
             "brightness": DisplayBrightnessService.shared.moduleDiagnosticResources,
             "night": NightModeService.shared.moduleDiagnosticResources,
             "displaySettings": DisplaySettingsService.shared.moduleDiagnosticResources,
