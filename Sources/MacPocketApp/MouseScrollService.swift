@@ -3,7 +3,9 @@ import ApplicationServices
 import Combine
 import MacPocketCore
 
-/// Mouse-wheel rewriting for the Fare Kaydırma ve İmleç module.
+/// Scroll direction per device and mouse-wheel rewriting for the Fare Kaydırma ve İmleç module. The tap runs while
+/// a direction is chosen or the wheel settings are on; nothing it does outlives it, so stopping, quitting or a
+/// crash leaves scrolling exactly as macOS has it (ADR 0023).
 @MainActor
 final class MouseScrollService: ObservableObject {
     static let shared = MouseScrollService()
@@ -20,16 +22,20 @@ final class MouseScrollService: ObservableObject {
         }
     }
     @Published private(set) var tapActive = false
+    /// macOS's own direction setting, followed while the module runs and the page is shown.
+    @Published private(set) var systemNatural: Bool
     /// Set when macOS refused the event tap; cleared by a retry, a settings change or a permission change.
     @Published private(set) var failure: String?
 
     private var activationObserver: NSObjectProtocol?
     private var workspaceObserver: NSObjectProtocol?
+    private var systemDirectionObserver: NSObjectProtocol?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     /// Follows Accessibility being granted or revoked while MacPocket is in the background.
     private var permissionWatch: AnyCancellable?
-    private var trusted: Bool
+    /// Accessibility as the last check saw it; the direction card warns when a choice cannot apply without it.
+    @Published private(set) var trusted: Bool
     private let defaults: UserDefaults
     private let isTrusted: @MainActor () -> Bool
     /// Installs the event tap; false when macOS refused it. Replaced in tests, which never touch real input.
@@ -39,15 +45,33 @@ final class MouseScrollService: ObservableObject {
     private var frameTimer: Timer?
     nonisolated static let marker: Int64 = 0x4D50_5343
     private var glideTarget: pid_t?
+    private var directionLatch = ScrollGestureLatch()
+    private let senders: PointerSenderDirectory
+    /// The session event field behind `NSEvent.isDirectionInvertedFromDevice`: 1 when macOS turned the event
+    /// around for natural scrolling. Undocumented; ADR 0023 says how it was found.
+    nonisolated static let invertedFromDeviceField = CGEventField(rawValue: 137)
     private static let frameRate = 60.0
 
     init(defaults: UserDefaults = .standard, isTrusted: @escaping @MainActor () -> Bool = { AccessibilityTrustMonitor.shared.isTrusted() },
-         tapInstaller: ((MouseScrollService) -> Bool)? = nil) {
+         tapInstaller: ((MouseScrollService) -> Bool)? = nil, senders: PointerSenderDirectory = .shared,
+         systemNatural: @escaping @MainActor () -> Bool = { SystemScrollDirection.isNatural(in: .standard) }) {
         self.defaults = defaults
         self.isTrusted = isTrusted
         self.tapInstaller = tapInstaller
+        self.senders = senders
+        self.readSystemNatural = systemNatural
         trusted = isTrusted()
-        settings = MouseScrollSettings.load(from: defaults)
+        let natural = systemNatural()
+        self.systemNatural = natural
+        settings = MouseScrollSettings.load(from: defaults, systemNatural: natural)
+    }
+
+    private let readSystemNatural: @MainActor () -> Bool
+
+    /// Reads macOS's direction setting again; the page calls it when it appears.
+    func refreshSystemDirection() {
+        let natural = readSystemNatural()
+        if systemNatural != natural { systemNatural = natural }
     }
 
     func stopForModule() {
@@ -61,15 +85,28 @@ final class MouseScrollService: ObservableObject {
         activationObserver = nil
         if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
         workspaceObserver = nil
+        if let systemDirectionObserver { DistributedNotificationCenter.default().removeObserver(systemDirectionObserver) }
+        systemDirectionObserver = nil
+        PointerSenderTracking.release(self)
         glideTarget = nil
+        directionLatch.reset()
     }
 
     func start() {
         guard !moduleRunning, PocketModule.mouseScroll.isAvailable(in: defaults) else { return }
         moduleRunning = true
+        PointerSenderTracking.retain(self)
+        refreshSystemDirection()
         configureTap(resetFailure: true)
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.configureTap(resetFailure: true) }
+            MainActor.assumeIsolated {
+                self?.refreshSystemDirection()
+                self?.configureTap(resetFailure: true)
+            }
+        }
+        // Only for what the page shows: each event carries the direction macOS gave it, which is what the tap reads.
+        systemDirectionObserver = DistributedNotificationCenter.default().addObserver(forName: SystemScrollDirection.changeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshSystemDirection() }
         }
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopGlide() }
@@ -85,8 +122,8 @@ final class MouseScrollService: ObservableObject {
             creationFailed = false
             if failure != nil { failure = nil }
         }
-        trusted = nowTrusted
-        let enabled = moduleRunning && settings.enabled
+        if trusted != nowTrusted { trusted = nowTrusted }
+        let enabled = moduleRunning && (settings.enabled || settings.choosesDirection)
         let wanted = enabled && nowTrusted
         if wanted && tap == nil && !creationFailed {
             if !(tapInstaller ?? { $0.installTap() })(self) {
@@ -100,7 +137,7 @@ final class MouseScrollService: ObservableObject {
             self.tap = nil
             source = nil
         }
-        if !wanted { frameTimer?.invalidate(); frameTimer = nil; scroller = SmoothScroller() }
+        if !wanted { frameTimer?.invalidate(); frameTimer = nil; scroller = SmoothScroller(); directionLatch.reset() }
         if tapActive != (tap != nil) { tapActive = tap != nil }
         schedulePermissionCheck(enabled)
     }
@@ -138,12 +175,16 @@ final class MouseScrollService: ObservableObject {
     /// Returns false to drop the event (replaced by a glide).
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // Events went by untouched while the tap was off: the next gesture decides afresh.
+            directionLatch.reset()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         }
         guard type == .scrollWheel, event.getIntegerValueField(.eventSourceUserData) != Self.marker else { return true }
         if MouseInputClaims.claims(event) { stopGlide(); return true }
-        if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, settings.excludedBundleIDs.contains(front) { return true }
+        let excluded = NSWorkspace.shared.frontmostApplication?.bundleIdentifier.map(settings.excludedBundleIDs.contains) ?? false
+        applyDirection(event, excluded: excluded)
+        guard !excluded else { return true }
         let plan = MouseScrollTransform.plan(vertical: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
                                              horizontal: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis2)),
                                              isContinuous: event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0,
@@ -170,6 +211,35 @@ final class MouseScrollService: ObservableObject {
             startGlide()
             return false
         }
+    }
+
+    /// Turns the event around when its device's chosen direction differs from the one macOS gave it. One decision
+    /// holds for a whole gesture, momentum included (`ScrollGestureLatch`).
+    private func applyDirection(_ event: CGEvent, excluded: Bool) {
+        let phases = ScrollEventPhases(scroll: event.getIntegerValueField(.scrollWheelEventScrollPhase),
+                                       momentum: event.getIntegerValueField(.scrollWheelEventMomentumPhase))
+        let flip = directionLatch.decision(for: phases) {
+            guard !excluded, settings.choosesDirection else { return false }
+            let device = ScrollDirectionPolicy.device(isContinuous: event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0,
+                                                      origin: senders.origin(of: event))
+            // Without the flag the direction macOS gave the event is unknown, so it is left alone.
+            guard let flag = Self.invertedFromDeviceField else { return false }
+            return ScrollDirectionPolicy.shouldFlip(device: device, eventIsNatural: event.getIntegerValueField(flag) != 0, settings: settings)
+        }
+        if flip { Self.reverse(event) }
+    }
+
+    /// Negates every delta an app may read, both axes, and the inverted-from-device flag, so the event looks as if
+    /// macOS had the other setting. Line deltas first: writing them makes the system recompute the point deltas.
+    nonisolated static func reverse(_ event: CGEvent, hid: HIDEventAccess = .shared) {
+        let lines = [CGEventField.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2].map { ($0, event.getIntegerValueField($0)) }
+        let fixed = [CGEventField.scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2].map { ($0, event.getDoubleValueField($0)) }
+        let points = [CGEventField.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2].map { ($0, event.getIntegerValueField($0)) }
+        for (field, value) in lines { event.setIntegerValueField(field, value: -value) }
+        for (field, value) in fixed { event.setDoubleValueField(field, value: -value) }
+        for (field, value) in points { event.setIntegerValueField(field, value: -value) }
+        if let flag = invertedFromDeviceField { event.setIntegerValueField(flag, value: event.getIntegerValueField(flag) == 0 ? 1 : 0) }
+        hid.negateScroll(of: event)
     }
 
     static func modifiers(_ flags: CGEventFlags) -> MouseScrollModifiers {

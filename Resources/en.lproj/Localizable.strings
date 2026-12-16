@@ -1628,12 +1628,10 @@
 "Son okunan metin" = "Last text read";
 "SwiftUI" = "SwiftUI";
 "%lld ms" = "%lld ms";
-"Dikey kaydırmayı ters çevir" = "Reverse vertical scrolling";
 "Dokunulmayacak uygulamalar" = "Apps left alone";
 "Doğrusal kaydırma (hızlı çevirince hızlanmasın)" = "Linear scrolling (no speed-up when spinning fast)";
 "Hız" = "Speed";
 "Kayma süresi" = "Glide duration";
-"Trackpad’de doğal kaydırmayı açık bırakıp farede klasik yönü kullanabilirsin." = "Keep natural scrolling on the trackpad and use the classic direction on the mouse.";
 "Yatay kaydırmayı ters çevir" = "Reverse horizontal scrolling";
 "Yumuşak kaydırma" = "Smooth scrolling";
 "Yön" = "Direction";
@@ -5922,6 +5920,15 @@
 "Hızlı kaydır ×%lld" = "Fast scroll ×%lld";
 "Kaydırma" = "Scrolling";
 "Kaydırma ayarlarını kullan" = "Use scrolling settings";
+"Cihaza göre kaydırma yönü" = "Scroll direction per device";
+"macOS’e uy" = "Follow macOS";
+"Doğal" = "Natural";
+"Standart" = "Standard";
+"macOS’te doğal kaydırma açık." = "Natural scrolling is on in macOS.";
+"macOS’te doğal kaydırma kapalı." = "Natural scrolling is off in macOS.";
+"Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır; uygulamaların gönderdiği kaydırmalar değişmez." = "In the natural direction, content moves with your fingers. Magic Mouse counts as a mouse; scrolling sent by apps isn’t changed.";
+"Erişilebilirlik izni olmadan seçtiğin yön uygulanmaz; kaydırma macOS’in ayarıyla çalışır." = "Without Accessibility permission your choice isn’t applied; scrolling follows the macOS setting.";
+"Kaydırma yönü %@ modülüyle çalışır; modül kapalı." = "Scroll direction works with the %@ module, which is off.";
 "Kısayol kaydedilene kadar bu hareket bir şey yapmaz." = "This gesture does nothing until a shortcut is recorded.";
 "Orta tıklama, Dock Önizlemeleri’nde pencereyi kapatır ve tarayıcılarda bağlantıyı yeni sekmede açar." = "A middle click closes the window in Dock Previews and opens a link in a new tab in browsers.";
 "Sistem Değerine Dön" = "Use System Value";
@@ -5935,7 +5942,7 @@
 "Trackpad’in imleç hızı ve ivmesi yalnız Sistem Ayarları’ndan değişir; macOS bu ayarları başka uygulamalara açmıyor." = "The trackpad’s pointer speed and acceleration can only be changed in System Settings; macOS doesn’t open these settings to other apps.";
 "Tuş atamalarını kullan" = "Use button bindings";
 "Tuşlar" = "Buttons";
-"Tuşlara eylem ata, kaydırmayı ve imleci farene göre ayarla. Trackpad etkilenmez." = "Assign actions to buttons and tune scrolling and the pointer for your mouse. The trackpad isn’t affected.";
+"Tuşlara eylem ata, kaydırmayı ve imleci farene göre ayarla." = "Assign actions to buttons and tune scrolling and the pointer for your mouse.";
 "Tuşları ve kaydırmayı değiştirmek için." = "To change buttons and scrolling.";
 "Tuşu Algıla…" = "Detect a Button…";
 "Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, bu kısayolları destekleyen Finder ve tarayıcılarda çalışır. Yan teker, hareket serisi başına bir kez tetikler." = "App profiles inherit global bindings for buttons you have not changed. Actions for disabled MacPocket modules are skipped, preserving the button’s normal behavior. Back and forward work in Finder and browsers that support these shortcuts. The side wheel triggers once per movement burst.";

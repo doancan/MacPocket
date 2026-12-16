@@ -24,14 +24,13 @@ final class MouseScrollTransformTests: XCTestCase {
         XCTAssertEqual(MouseScrollTransform.plan(vertical: 9, horizontal: 0, isContinuous: false, settings: accelerated), .lines(vertical: 9, horizontal: 0))
     }
 
-    func testReversesEachAxisIndependently() {
+    func testReversesOnlyTheHorizontalAxis() {
         var reversed = settings
-        reversed.reverseVertical = true
         XCTAssertEqual(MouseScrollTransform.plan(vertical: 2, horizontal: -1, isContinuous: false, settings: reversed),
-                       .lines(vertical: -3, horizontal: -3))
+                       .lines(vertical: 3, horizontal: -3))
         reversed.reverseHorizontal = true
         XCTAssertEqual(MouseScrollTransform.plan(vertical: 2, horizontal: -1, isContinuous: false, settings: reversed),
-                       .lines(vertical: -3, horizontal: 3))
+                       .lines(vertical: 3, horizontal: 3), "the vertical direction is the mouse's scroll direction")
     }
 
     func testSpeedAndAtLeastOneLine() {
@@ -145,9 +144,9 @@ final class SmoothScrollerTests: XCTestCase {
         let defaults = temporaryDefaults()
         let legacy = #"{"enabled":true,"reverseVertical":true,"reverseHorizontal":false,"linear":true,"linesPerNotch":4,"smooth":false,"smoothDurationMilliseconds":200,"speed":2,"excludedBundleIDs":["com.example.game"]}"#
         defaults.set(Data(legacy.utf8), forKey: MouseScrollSettings.storageKey)
-        let loaded = MouseScrollSettings.load(from: defaults)
+        let loaded = MouseScrollSettings.load(from: defaults, systemNatural: true)
         XCTAssertTrue(loaded.enabled)
-        XCTAssertTrue(loaded.reverseVertical)
+        XCTAssertEqual(loaded.mouseDirection, .standard, "the reversed wheel keeps scrolling against macOS")
         XCTAssertEqual(loaded.linesPerNotch, 4)
         XCTAssertEqual(loaded.smoothDurationMilliseconds, 200)
         XCTAssertEqual(loaded.verticalSpeed, 2)

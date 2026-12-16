@@ -25,6 +25,8 @@ final class InputToolsRenderTests: XCTestCase {
         for enabled in [false, true] {
             buttons.settings.enabled = enabled
             scroll.settings.enabled = enabled
+            scroll.settings.trackpadDirection = enabled ? .natural : nil
+            scroll.settings.mouseDirection = enabled ? .standard : nil
             pointer.settings.enabled = enabled
             trackpad.settings.enabled = enabled
             let state = enabled ? "on" : "off"

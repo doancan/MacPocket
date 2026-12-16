@@ -1,3 +1,4 @@
+import AppKit
 import MacPocketCore
 import XCTest
 @testable import MacPocketApp
@@ -66,5 +67,92 @@ final class MouseScrollServiceTests: XCTestCase {
         XCTAssertNotNil(service.failure)
         service.stopForModule()
         XCTAssertNil(service.failure)
+    }
+
+    func testAChosenDirectionRunsTheTapWithoutTheWheelSettings() {
+        let fixture = Fixture()
+        fixture.trusted = true
+        let defaults = temporaryDefaults()
+        let service = MouseScrollService(defaults: defaults, isTrusted: { fixture.trusted },
+                                         tapInstaller: { _ in fixture.installs += 1; return true }, systemNatural: { true })
+        service.start()
+        defer { service.stopForModule() }
+        XCTAssertEqual(fixture.installs, 0, "following macOS needs no tap")
+        service.settings.mouseDirection = .standard
+        XCTAssertFalse(service.settings.enabled)
+        XCTAssertEqual(fixture.installs, 1)
+        service.settings.mouseDirection = nil
+        service.configureTap()
+        XCTAssertEqual(fixture.installs, 1, "back to macOS's setting wants no tap")
+    }
+
+    func testAStoppedModuleWantsNoTap() {
+        let fixture = Fixture()
+        fixture.trusted = true
+        let defaults = temporaryDefaults()
+        var settings = MouseScrollSettings()
+        settings.trackpadDirection = .standard
+        settings.save(to: defaults)
+        let service = MouseScrollService(defaults: defaults, isTrusted: { fixture.trusted },
+                                         tapInstaller: { _ in fixture.installs += 1; return true }, systemNatural: { true })
+        service.start()
+        XCTAssertEqual(fixture.installs, 1)
+        service.stopForModule()
+        service.configureTap()
+        XCTAssertEqual(fixture.installs, 1, "nothing of the direction outlives the module")
+    }
+}
+
+/// The reversal is checked on events built in memory and read back the way apps read them; nothing is posted.
+final class ScrollEventReversalTests: XCTestCase {
+    private func event(vertical: Int32, horizontal: Int32, continuous: Bool) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: continuous ? .pixel : .line, wheelCount: 2,
+                                          wheel1: vertical, wheel2: horizontal, wheel3: 0))
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: continuous ? 1 : 0)
+        return event
+    }
+
+    func testEveryDeltaAppsReadIsNegatedOnBothAxes() throws {
+        for continuous in [true, false] {
+            let original = try event(vertical: 7, horizontal: -3, continuous: continuous)
+            let reversed = try XCTUnwrap(original.copy())
+            MouseScrollService.reverse(reversed)
+            for field in [CGEventField.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2, .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2] {
+                XCTAssertEqual(reversed.getIntegerValueField(field), -original.getIntegerValueField(field), "\(field) continuous \(continuous)")
+            }
+            for field in [CGEventField.scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2] {
+                XCTAssertEqual(reversed.getDoubleValueField(field), -original.getDoubleValueField(field), "\(field) continuous \(continuous)")
+            }
+            let before = try XCTUnwrap(NSEvent(cgEvent: original)), after = try XCTUnwrap(NSEvent(cgEvent: reversed))
+            XCTAssertEqual(after.scrollingDeltaY, -before.scrollingDeltaY)
+            XCTAssertEqual(after.scrollingDeltaX, -before.scrollingDeltaX)
+            XCTAssertEqual(after.deltaY, -before.deltaY)
+            XCTAssertNotEqual(after.isDirectionInvertedFromDevice, before.isDirectionInvertedFromDevice,
+                              "apps that undo natural scrolling for their own controls see the new direction")
+        }
+    }
+
+    func testPhasesAreLeftAsTheyWere() throws {
+        let original = try event(vertical: 4, horizontal: 0, continuous: true)
+        original.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2)
+        original.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+        MouseScrollService.reverse(original)
+        XCTAssertEqual(original.getIntegerValueField(.scrollWheelEventScrollPhase), 2)
+        XCTAssertEqual(original.getIntegerValueField(.scrollWheelEventMomentumPhase), 0)
+    }
+
+    func testReversingTwiceRestoresTheEvent() throws {
+        let original = try event(vertical: 5, horizontal: 2, continuous: true)
+        let twice = try XCTUnwrap(original.copy())
+        MouseScrollService.reverse(twice)
+        MouseScrollService.reverse(twice)
+        let before = try XCTUnwrap(NSEvent(cgEvent: original)), after = try XCTUnwrap(NSEvent(cgEvent: twice))
+        XCTAssertEqual(after.scrollingDeltaY, before.scrollingDeltaY)
+        XCTAssertEqual(after.isDirectionInvertedFromDevice, before.isDirectionInvertedFromDevice)
+    }
+
+    func testAnEventPostedByAnAppHasNoSender() throws {
+        XCTAssertEqual(PointerSenderDirectory(access: HIDEventAccess()).origin(of: try event(vertical: 1, horizontal: 0, continuous: true)),
+                       HIDEventAccess().readsSender ? .posted : .unreadable)
     }
 }

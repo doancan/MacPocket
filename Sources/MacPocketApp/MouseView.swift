@@ -47,7 +47,7 @@ struct MouseView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Fare", subtitle: "Tuşlara eylem ata, kaydırmayı ve imleci farene göre ayarla. Trackpad etkilenmez.",
+            PocketPageHeading(title: "Fare", subtitle: "Tuşlara eylem ata, kaydırmayı ve imleci farene göre ayarla.",
                               icon: "computermouse") {
                 deviceBadge
             } summary: {
