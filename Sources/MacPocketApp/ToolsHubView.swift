@@ -116,10 +116,9 @@ struct ToolsHubView: View {
 
     // MARK: - Data
 
-    /// Stored favorites, minus tools that were removed from the catalog; ids of merged tools count as the tool
-    /// they became.
+    /// The favorites the hub shows: stored favorites of tools whose module is on.
     private var favoriteIDs: Set<String> {
-        Set(favorites.split(separator: ",").map { HubTool.canonicalID(String($0)) }).intersection(shownCatalog.map(\.id))
+        HubTool.favoriteIDs(in: favorites).intersection(shownCatalog.map(\.id))
     }
 
     private var shownCatalog: [HubTool] { HubTool.shown(available: modules.available) }
@@ -131,9 +130,7 @@ struct ToolsHubView: View {
     private func open(_ tool: HubTool) { openTool(tool.id) }
 
     private func toggleFavorite(_ id: String) {
-        var ids = favoriteIDs
-        if !ids.insert(id).inserted { ids.remove(id) }
-        favorites = ids.sorted().joined(separator: ",")
+        favorites = HubTool.togglingFavorite(id, in: favorites)
     }
 }
 
@@ -339,6 +336,19 @@ extension HubTool {
         let entries = candidates.map(\.searchEntry)
         let matches = Set(CommandSearch.results(entries, query: query, limit: entries.count).map(\.id))
         return zip(candidates, entries).filter { matches.contains($0.1.id) }.map(\.0)
+    }
+
+    /// The stored favorites that are still in the catalog; ids of merged tools count as the tool they became.
+    static func favoriteIDs(in stored: String) -> Set<String> {
+        Set(stored.split(separator: ",").map { canonicalID(String($0)) }).intersection(catalog.map(\.id))
+    }
+
+    /// The stored favorites with `id` starred or unstarred. Favorites of tools whose module is off are kept, so they
+    /// come back when the module is turned on again; only tools that left the catalog are dropped.
+    static func togglingFavorite(_ id: String, in stored: String) -> String {
+        var ids = favoriteIDs(in: stored)
+        if !ids.insert(id).inserted { ids.remove(id) }
+        return ids.sorted().joined(separator: ",")
     }
 
     /// The id a tool is known by now: ids of tools merged into another one map to it, so stored favorites,
