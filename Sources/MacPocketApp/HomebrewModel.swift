@@ -422,6 +422,12 @@ final class HomebrewModel {
         switch operation {
         case .upgrade(let id): String(localized: "\(id.name) güncelleniyor")
         case .upgradeAll: String(localized: "Tüm paketler güncelleniyor")
+        case .install(let id): String(localized: "\(id.name) kuruluyor")
+        case .tap(let name): String(localized: "\(name) deposu ekleniyor")
+        case .untap(let name): String(localized: "\(name) deposu kaldırılıyor")
+        case .analytics(true): String(localized: "Homebrew analizleri açılıyor")
+        case .analytics(false): String(localized: "Homebrew analizleri kapatılıyor")
+        case .link(let names): String(localized: "\(names.formatted(.list(type: .and))) bağlanıyor")
         case .uninstall(let id): String(localized: "\(id.name) kaldırılıyor")
         case .pin(let id): String(localized: "\(id.name) sabitleniyor")
         case .unpin(let id): String(localized: "\(id.name) sabitlemesi kaldırılıyor")

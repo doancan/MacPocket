@@ -3,8 +3,9 @@ import Testing
 @testable import MacPocketCore
 
 /// Output captured from a real brew 7.0 with read-only commands, trimmed and anonymised; `outdated.json`,
-/// `services-states.json` and `autoremove-dry-run.txt` are written in brew's documented format because the Mac
-/// they came from had nothing outdated, no running service and nothing to autoremove.
+/// `services-states.json`, `autoremove-dry-run.txt` and `doctor-fixes.txt` are written in brew's documented format
+/// because the Mac they came from had nothing outdated, no running service, nothing to autoremove, no tap and no
+/// unlinked keg. `info-cask-not-installed.json` is a real cask's entry with its names replaced.
 enum HomebrewFixtures {
     static func data(_ name: String) -> Data {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Homebrew/" + name)

@@ -34,9 +34,18 @@ public struct HomebrewPackageID: Hashable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { name }
+
+    /// `formula:node`, `cask:example-editor`: how a chosen package is stored.
+    public var storageKey: String { "\(kind.rawValue):\(name)" }
+
+    public init?(storageKey: String) {
+        let parts = storageKey.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let kind = HomebrewPackageKind(rawValue: parts[0]), HomebrewNames.isValid(parts[1]) else { return nil }
+        self.init(kind: kind, name: parts[1])
+    }
 }
 
-/// One installed formula or cask, from `brew info --json=v2 --installed`.
+/// One formula or cask from `brew info --json=v2`: every installed one (`--installed`), or one looked up by name.
 public struct HomebrewPackage: Identifiable, Equatable, Sendable {
     public let id: HomebrewPackageID
     /// The cask's display name; the formula's name.
@@ -58,6 +67,12 @@ public struct HomebrewPackage: Identifiable, Equatable, Sendable {
     public let installedAt: Date?
     /// A cask that updates itself; brew lists it as outdated only with `--greedy-auto-updates`, which MacPocket passes.
     public let autoUpdates: Bool
+    /// False for a package looked up in Discover that is not on this Mac.
+    public let isInstalled: Bool
+    /// `homebrew/core`, `homebrew/cask`, `owner/repo`.
+    public let tap: String?
+    /// The apps a cask puts in the Applications folder (`Example Editor.app`).
+    public let appNames: [String]
 
     public var kind: HomebrewPackageKind { id.kind }
     public var name: String { id.name }
@@ -67,7 +82,8 @@ public struct HomebrewPackage: Identifiable, Equatable, Sendable {
 
     public init(id: HomebrewPackageID, title: String, summary: String?, homepage: URL?, installedVersion: String, latestVersion: String,
                 installedOnRequest: Bool, pinned: Bool, outdated: Bool, deprecated: Bool, disabled: Bool, dependencies: [String],
-                caveats: String?, hasService: Bool, installedAt: Date?, autoUpdates: Bool) {
+                caveats: String?, hasService: Bool, installedAt: Date?, autoUpdates: Bool, isInstalled: Bool = true, tap: String? = nil,
+                appNames: [String] = []) {
         self.id = id
         self.title = title
         self.summary = summary
@@ -84,6 +100,9 @@ public struct HomebrewPackage: Identifiable, Equatable, Sendable {
         self.hasService = hasService
         self.installedAt = installedAt
         self.autoUpdates = autoUpdates
+        self.isInstalled = isInstalled
+        self.tap = tap
+        self.appNames = appNames
     }
 }
 
@@ -251,6 +270,7 @@ public enum HomebrewParsers {
     /// The version brew gives a cask that always downloads the current release (`version :latest`).
     public static let unversioned = "latest"
 
+    /// Reads `brew info --json=v2`, for the installed list and for one package looked up by name alike.
     public static func installed(_ data: Data) throws(ParseError) -> [HomebrewPackage] {
         let root = try object(data)
         let formulae = (root["formulae"] as? [[String: Any]] ?? []).compactMap(formula)
@@ -266,7 +286,9 @@ public enum HomebrewParsers {
         let keg = kegs.first { ($0["version"] as? String) == linked } ?? kegs.last
         let versions = item["versions"] as? [String: Any]
         let installedVersion = (keg?["version"] as? String) ?? linked ?? "—"
-        let dependencies = (keg?["runtime_dependencies"] as? [[String: Any]] ?? []).compactMap { $0["full_name"] as? String }
+        // What an installed keg was built against; for a formula not installed, what it would bring.
+        let dependencies = keg.map { ($0["runtime_dependencies"] as? [[String: Any]] ?? []).compactMap { $0["full_name"] as? String } }
+            ?? (item["dependencies"] as? [String] ?? [])
         return HomebrewPackage(
             id: .init(kind: .formula, name: name), title: name, summary: nonEmpty(item["desc"]),
             homepage: url(item["homepage"]), installedVersion: installedVersion,
@@ -275,20 +297,36 @@ public enum HomebrewParsers {
             pinned: item["pinned"] as? Bool ?? false, outdated: item["outdated"] as? Bool ?? false,
             deprecated: item["deprecated"] as? Bool ?? false, disabled: item["disabled"] as? Bool ?? false,
             dependencies: dependencies, caveats: nonEmpty(item["caveats"]), hasService: item["service"] is [String: Any],
-            installedAt: (keg?["time"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }, autoUpdates: false)
+            installedAt: (keg?["time"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }, autoUpdates: false,
+            isInstalled: keg != nil, tap: nonEmpty(item["tap"]))
     }
 
     private static func cask(_ item: [String: Any]) -> HomebrewPackage? {
         guard let token = (item["full_token"] as? String) ?? (item["token"] as? String), HomebrewNames.isValid(token) else { return nil }
-        let installed = (item["installed"] as? String) ?? "—"
+        let installedVersion = nonEmpty(item["installed"])
+        let installed = installedVersion ?? "—"
+        let dependsOn = item["depends_on"] as? [String: Any]
+        let dependencies = (dependsOn?["formula"] as? [String] ?? []) + (dependsOn?["cask"] as? [String] ?? [])
         return HomebrewPackage(
             id: .init(kind: .cask, name: token), title: (item["name"] as? [String])?.first ?? token, summary: nonEmpty(item["desc"]),
             homepage: url(item["homepage"]), installedVersion: installed, latestVersion: (item["version"] as? String) ?? installed,
             installedOnRequest: true, pinned: item["pinned"] as? Bool ?? false, outdated: item["outdated"] as? Bool ?? false,
             deprecated: item["deprecated"] as? Bool ?? false, disabled: item["disabled"] as? Bool ?? false,
-            dependencies: [], caveats: nonEmpty(item["caveats"]), hasService: false,
+            dependencies: dependencies, caveats: nonEmpty(item["caveats"]), hasService: false,
             installedAt: (item["installed_time"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) },
-            autoUpdates: item["auto_updates"] as? Bool ?? false)
+            autoUpdates: item["auto_updates"] as? Bool ?? false, isInstalled: installedVersion != nil, tap: nonEmpty(item["tap"]),
+            appNames: appNames(item["artifacts"]))
+    }
+
+    /// `"artifacts": [{"app": ["Example Editor.app"], …}, …]`; an entry can also be `["Name.app", {"target": …}]`.
+    private static func appNames(_ value: Any?) -> [String] {
+        let names = (value as? [[String: Any]] ?? []).flatMap { artifact -> [String] in
+            let apps = (artifact["app"] as? [Any] ?? []).compactMap { $0 as? String }
+            // A renamed app is installed under its target's name.
+            let target = (artifact["target"] as? String).map { ($0 as NSString).lastPathComponent }
+            return (apps + [target].compactMap { $0 }).filter { $0.hasSuffix(".app") }
+        }
+        return names.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     /// A `version :latest` cask is dropped even when brew lists it (`HOMEBREW_UPGRADE_GREEDY` in a `brew.env` turns on

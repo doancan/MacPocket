@@ -1,0 +1,19 @@
+HOMEBREW_VERSION: 7.0.21
+ORIGIN: https://github.com/Homebrew/brew
+HEAD: 013bf00d550d9645bbbb3bc62071157d5069ec9f
+Last commit: 5 days ago
+Branch: stable
+Core tap JSON: 16 Dec 14:09 UTC
+Core cask tap JSON: 16 Dec 14:09 UTC
+HOMEBREW_PREFIX: /opt/homebrew
+HOMEBREW_NO_AUTO_UPDATE: set
+Homebrew Ruby: 4.0.10 => /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.10/bin/ruby
+CPU: deca-core 64-bit arm_firestorm_icestorm
+Clang: 21.0.0 build 2100
+Git: 2.54.0 => /Applications/Xcode.app/Contents/Developer/usr/bin/git
+Curl: 8.14.1 => /usr/bin/curl
+macOS: 27.3-arm64
+CLT: 27.3.0.0.1796019205
+Xcode: 27.3
+Metal Toolchain: N/A
+Rosetta 2: false

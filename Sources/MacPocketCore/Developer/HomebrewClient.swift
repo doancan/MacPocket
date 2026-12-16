@@ -68,6 +68,8 @@ public enum HomebrewOperation: Equatable, Sendable {
     public enum ServiceAction: String, Sendable { case start, stop, restart }
 
     case upgrade(HomebrewPackageID)
+    /// From Discover, by the exact name and kind chosen there.
+    case install(HomebrewPackageID)
     /// The packages the Updates list showed, by name: a bare `brew upgrade` would decide for itself what is outdated
     /// (self-updating casks, `HOMEBREW_UPGRADE_GREEDY` in a `brew.env`). Pinned packages are never passed.
     case upgradeAll([HomebrewPackageID])
@@ -75,6 +77,13 @@ public enum HomebrewOperation: Equatable, Sendable {
     case pin(HomebrewPackageID)
     case unpin(HomebrewPackageID)
     case service(ServiceAction, HomebrewService)
+    /// `owner/repo` from GitHub; never a URL.
+    case tap(String)
+    /// Refused while installed packages come from the tap; never `--force`.
+    case untap(String)
+    case analytics(enabled: Bool)
+    /// Kegs `brew doctor` found unlinked; never `--overwrite` or `--force`.
+    case link([String])
     case update
     /// Run after `brew cleanup -n` was shown and confirmed.
     case cleanup
@@ -95,7 +104,12 @@ public enum HomebrewOperation: Equatable, Sendable {
     private var arguments: [String] {
         switch self {
         case .upgrade(let id): ["upgrade", id.kind.flag, id.name]
+        case .install(let id): ["install", id.kind.flag, id.name]
         case .upgradeAll: []
+        case .tap(let name): ["tap", name]
+        case .untap(let name): ["untap", name]
+        case .analytics(let enabled): ["analytics", enabled ? "on" : "off"]
+        case .link(let names): ["link", "--formula"] + names
         // Never `--ignore-dependencies` or `--force`: brew refuses to break dependents, and so does MacPocket.
         case .uninstall(let id): ["uninstall", id.kind.flag, id.name]
         case .pin(let id): ["pin", id.kind.flag, id.name]
@@ -110,31 +124,34 @@ public enum HomebrewOperation: Equatable, Sendable {
     /// Long enough for a large upgrade on a slow connection; a stuck brew still ends.
     public var timeout: TimeInterval {
         switch self {
-        case .upgrade, .upgradeAll: 30 * 60
-        case .update, .uninstall, .cleanup, .autoremove: 10 * 60
-        case .service: 2 * 60
-        case .pin, .unpin: 60
+        case .upgrade, .upgradeAll, .install: 30 * 60
+        case .update, .uninstall, .cleanup, .autoremove, .tap, .untap: 10 * 60
+        case .service, .link: 2 * 60
+        case .pin, .unpin, .analytics: 60
         }
     }
 
     /// The names it hands to brew, checked before anything runs.
     var names: [String] {
         switch self {
-        case .upgrade(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
+        case .upgrade(let id), .install(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
         case .upgradeAll(let ids): ids.map(\.name)
+        case .link(let names): names
         case .service(_, let service): [service.name]
-        case .update, .cleanup, .autoremove: []
+        case .update, .cleanup, .autoremove, .tap, .untap, .analytics: []
         }
     }
 
     /// What it changes, so only that is read again afterwards.
     public var changes: Set<HomebrewDataPart> {
         switch self {
-        case .upgrade, .upgradeAll, .uninstall, .autoremove: [.packages, .services, .summary]
-        case .pin, .unpin: [.packages]
+        case .upgrade, .upgradeAll, .install, .uninstall, .autoremove: [.packages, .services, .summary]
+        case .pin, .unpin, .link: [.packages]
         case .service: [.services]
         case .update: [.packages, .summary]
         case .cleanup: [.summary]
+        case .tap, .untap: [.packages, .configuration]
+        case .analytics: [.configuration]
         }
     }
 
@@ -151,7 +168,17 @@ public enum HomebrewOperation: Equatable, Sendable {
 }
 
 /// The parts of the tab that a change can make stale.
-public enum HomebrewDataPart: Hashable, Sendable { case packages, services, summary }
+public enum HomebrewDataPart: Hashable, Sendable { case packages, services, summary, configuration }
+
+extension HomebrewOperation {
+    /// The tap a tap or untap names, checked before anything runs.
+    var tapName: String? {
+        switch self {
+        case .tap(let name), .untap(let name): name
+        default: nil
+        }
+    }
+}
 
 /// One Homebrew change at a time across MacPocket: the Homebrew tab and the Applications page both take it.
 /// Homebrew has its own lock too; this one turns a second click into a clear message instead of a brew error.
@@ -337,6 +364,65 @@ public struct HomebrewClient: Sendable {
         return report
     }
 
+    /// Installed formulae and casks that came from `tap`, asked at the moment of an untap.
+    public func packages(from tap: String) async throws(HomebrewCommandError) -> [String] {
+        try await packages().filter { $0.tap?.lowercased() == tap.lowercased() }.map(\.name)
+    }
+
+    // MARK: Discover
+
+    /// `brew search --formula` and `--cask` side by side: piped, brew prints a bare list only per kind.
+    public func search(_ text: String, installed: Set<HomebrewPackageID>) async throws(HomebrewCommandError) -> HomebrewSearchResults {
+        guard let query = HomebrewSearchQuery.validated(text) else { throw .invalidName }
+        async let formulae = searchNames(query, kind: .formula)
+        async let casks = searchNames(query, kind: .cask)
+        do {
+            return try await HomebrewSearchResults.make(query: query, formulae: formulae, casks: casks, installed: installed)
+        } catch let error as HomebrewCommandError {
+            throw error
+        } catch {
+            throw .failed(error.localizedDescription)
+        }
+    }
+
+    private func searchNames(_ query: String, kind: HomebrewPackageKind) async throws(HomebrewCommandError) -> [String] {
+        let result = try await runner.read(["search", kind.flag, query], timeout: Self.readTimeout)
+        if HomebrewParsers.isEmptySearch(status: result.status, output: result.errorOutput + result.output) { return [] }
+        if let error = HomebrewOutputClassifier.error(status: result.status, output: result.errorOutput + "\n" + result.output,
+                                                      command: "brew search") { throw error }
+        return HomebrewParsers.searchNames(result.output)
+    }
+
+    /// `brew info --json=v2` for one package, installed or not.
+    public func info(_ id: HomebrewPackageID) async throws(HomebrewCommandError) -> HomebrewPackage {
+        guard HomebrewNames.isValid(id.name) else { throw .invalidName }
+        let data = try await readJSON(["info", "--json=v2", id.kind.flag, id.name])
+        let packages: [HomebrewPackage]
+        do { packages = try HomebrewParsers.installed(data) } catch { throw .malformed }
+        guard let package = packages.first(where: { $0.kind == id.kind }) else { throw .malformed }
+        return package
+    }
+
+    // MARK: Configuration
+
+    public func config() async throws(HomebrewCommandError) -> HomebrewConfig {
+        HomebrewConfig.parse(try await readText(["config"]))
+    }
+
+    /// Nil when brew's answer could not be read.
+    public func analyticsEnabled() async throws(HomebrewCommandError) -> Bool? {
+        HomebrewParsers.analyticsEnabled(try await readText(["analytics", "state"]))
+    }
+
+    public func taps() async throws(HomebrewCommandError) -> [String] {
+        HomebrewParsers.taps(try await readText(["tap"]))
+    }
+
+    /// `brew bundle dump --file=-`: a Brewfile of everything installed, printed rather than written anywhere.
+    public func brewfile() async throws(HomebrewCommandError) -> String {
+        try await readText(["bundle", "dump", "--file=-"])
+    }
+
     public func cleanupPreview() async throws(HomebrewCommandError) -> HomebrewCleanupPreview {
         HomebrewParsers.cleanup(try await readText(["cleanup", "-n"]))
     }
@@ -352,7 +438,9 @@ public struct HomebrewClient: Sendable {
     /// another brew holds Homebrew's lock.
     public func perform(_ operation: HomebrewOperation, label: String,
                         onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) {
-        guard operation.names.allSatisfy(HomebrewNames.isValid) else { throw .invalidName }
+        guard operation.names.allSatisfy(HomebrewNames.isValid), operation.tapName.map(HomebrewNames.isTap) ?? true else { throw .invalidName }
+        if case .upgradeAll(let ids) = operation, ids.isEmpty { return }
+        if case .link(let names) = operation, names.isEmpty { return }
         let command = operation.commandLine(brew: executable)
         // A launch daemon is stopped and started with sudo; that is handed over before anything runs.
         if case .service(_, let service) = operation, service.runsAsRoot { throw .needsPassword(command: command) }
@@ -371,6 +459,10 @@ public struct HomebrewClient: Sendable {
         if case .uninstall(let id) = operation {
             let dependents = try await dependents(of: id)
             guard dependents.isEmpty else { throw .hasDependents(dependents) }
+        }
+        if case .untap(let tap) = operation {
+            let installed = try await packages(from: tap)
+            guard installed.isEmpty else { throw .hasDependents(installed) }
         }
         // Every step runs even when one before it failed (as brew goes on past one failing package); a stop, the
         // time limit, a lock or a password ends the run. The first failure is reported, with its own command.

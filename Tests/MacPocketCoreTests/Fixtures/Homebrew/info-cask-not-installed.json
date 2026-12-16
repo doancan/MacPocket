@@ -1,0 +1,48 @@
+{
+  "formulae": [],
+  "casks": [
+    {
+      "token": "example-desktop",
+      "full_token": "example-desktop",
+      "tap": "homebrew/cask",
+      "name": [
+        "Example Desktop"
+      ],
+      "desc": "Container development environment",
+      "homepage": "https://example.com/desktop",
+      "version": "4.103.0,249122",
+      "installed": null,
+      "installed_time": null,
+      "outdated": false,
+      "auto_updates": true,
+      "caveats": "Example Desktop needs to be opened once to finish installing its helper.\n",
+      "depends_on": {
+        "macos": {
+          ">=": [
+            "14"
+          ]
+        },
+        "formula": [
+          "example-helper"
+        ]
+      },
+      "artifacts": [
+        {
+          "app": [
+            "Example Desktop.app"
+          ],
+          "target": "/Applications/Example Desktop.app"
+        },
+        {
+          "binary": [
+            "/Applications/Example Desktop.app/Contents/Resources/bin/example"
+          ],
+          "target": "/usr/local/bin/example"
+        }
+      ],
+      "deprecated": false,
+      "disabled": false,
+      "pinned": false
+    }
+  ]
+}
