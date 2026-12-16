@@ -9,23 +9,30 @@ enum PocketSyntheticKey {
 
 /// A session event tap for key and media-key events on its own thread. It sees every key press, so `filter`
 /// runs on the tap thread and must never wait for the main thread: it returns true to let an event through
-/// and false to swallow it. A tap macOS disables for being slow is re-enabled.
+/// and false to swallow it (a listen-only tap ignores the answer). A tap macOS disables for being slow is
+/// re-enabled.
 final class KeyEventTap: @unchecked Sendable {
     private let lock = NSLock()
     private var port: CFMachPort?
     private var runLoop: CFRunLoop?
     private let filter: @Sendable (CGEventType, CGEvent) -> Bool
+    private let onDisabled: (@Sendable () -> Void)?
+
+    static let keyAndMediaKeyMask = CGEventMask((1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << 14)) // 14: NX_SYSDEFINED
 
     /// Nil when the tap cannot be created (no Accessibility permission).
-    init?(name: String, filter: @escaping @Sendable (CGEventType, CGEvent) -> Bool) {
+    /// `onDisabled` runs (on the tap thread) when macOS had switched the tap off: key presses were missed meanwhile.
+    init?(name: String, mask: CGEventMask = KeyEventTap.keyAndMediaKeyMask, options: CGEventTapOptions = .defaultTap,
+          place: CGEventTapPlacement = .headInsertEventTap, onDisabled: (@Sendable () -> Void)? = nil,
+          filter: @escaping @Sendable (CGEventType, CGEvent) -> Bool) {
         self.filter = filter
-        let mask = CGEventMask((1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << 14)) // 14: NX_SYSDEFINED
+        self.onDisabled = onDisabled
         let callback: CGEventTapCallBack = { _, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }
             let tap = Unmanaged<KeyEventTap>.fromOpaque(context).takeUnretainedValue()
             return tap.handle(type, event) ? Unmanaged.passUnretained(event) : nil
         }
-        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: place, options: options,
                                               eventsOfInterest: mask, callback: callback,
                                               userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return nil }
         port = created
@@ -61,6 +68,7 @@ final class KeyEventTap: @unchecked Sendable {
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let port = lock.withLock({ port }) { CGEvent.tapEnable(tap: port, enable: true) }
+            onDisabled?()
             return true
         }
         return filter(type, event)

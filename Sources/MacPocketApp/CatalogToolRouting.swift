@@ -12,6 +12,7 @@ extension PocketModel {
         case "command-bar": navigation.open(.commandBar)
         case "shelf": navigation.open(.shelf)
         case "dock-preview": navigation.open(.dockPreview)
+        case "text-snippets": navigation.open(.textSnippets)
         case "practical-tools": navigation.open(.practical)
         case "screen-cleaning": navigation.open(.screenCleaning)
         case "quick-actions": navigation.open(.quickActions)

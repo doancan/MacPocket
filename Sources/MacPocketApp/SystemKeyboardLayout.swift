@@ -42,3 +42,21 @@ struct SystemKeyboardLayout: KeyboardLayout {
         }
     }
 }
+
+extension SystemKeyboardLayout {
+    /// The key that types `character` while ⌘ is held on the selected layout (falling back to the last ASCII-capable
+    /// one, as macOS does for shortcuts), or `fallback`. Text Snippets uses it for ⌘V.
+    static func shortcutKeyCode(typing character: Character, fallback: UInt16) -> UInt16 {
+        let current = SystemKeyboardLayout(source: TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue())
+        let asciiCapable = SystemKeyboardLayout(source: TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue())
+        return current?.keyCode(typing: character) ?? asciiCapable?.keyCode(typing: character) ?? fallback
+    }
+
+    /// The selected layout's key data, for translating key presses on an event tap's thread (the Text Input Sources
+    /// calls themselves belong on the main thread). Nil for an input method without key data.
+    static func currentKeyLayoutData() -> CFData? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        return Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
+    }
+}

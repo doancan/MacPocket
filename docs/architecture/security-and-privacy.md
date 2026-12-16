@@ -35,6 +35,7 @@ MacPocket keeps what it writes for itself in its support folder (`PocketIdentity
 | Developer storage location: every old setting it changed, and its moves | `developer-storage.json`, `developer-storage-history.json` |
 | AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/accounts.json`, `AIUsage/ClaudeProfiles/`, `AIUsage/Login/` (folders `0700`) |
 | SSH manager backups | `SSH/Backups/` |
+| Text snippets: triggers, texts, per-snippet excluded apps and usage counts (the on/off switch and the tool-wide exclusions are preferences) | `text-snippets.json` |
 
 The widget is sandboxed and may read only `system-data-summary.json`.
 
@@ -58,7 +59,7 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 
 | Permission | Used for |
 | --- | --- |
-| Accessibility | Window switcher, window layout, menu bar editor, mouse buttons |
+| Accessibility | Window switcher, window layout, menu bar editor, mouse buttons, text snippets |
 | Screen Recording | Window thumbnails, screenshots, screen recording |
 | Full Disk Access | Disk analysis and cleanup of protected locations |
 | Input Monitoring | Reading battery levels of Logitech devices over HID++ |
@@ -74,6 +75,15 @@ The debug build adds debugger access (`get-task-allow`); release builds do not. 
 embedded, `scripts/build/embed-network-filter.sh` adds the content-filter and system-extension install entitlements
 that its provisioning profiles grant. The filter (`Resources/NetworkFilter/Provider.entitlements`) and the widget
 (`Resources/Widget/MacPocketWidget.entitlements`) run sandboxed.
+
+### Text snippets
+
+While text snippets are on, a listen-only keyboard tap reads key presses in every app to spot a trigger. Only as many
+characters as the longest trigger are kept, in memory, and they are dropped on every click, arrow key, shortcut and
+app switch; nothing typed is logged, stored or sent. Nothing is read or inserted while Secure Input is on, in a
+password field or in a password manager. The expansion is pasted through the clipboard marked as transient and
+concealed, so clipboard histories skip it, and the person's clipboard is put back right after
+([ADR 0025](../decisions/0025-text-snippet-insertion.md)).
 
 ## Privileged helper and administrator prompts
 

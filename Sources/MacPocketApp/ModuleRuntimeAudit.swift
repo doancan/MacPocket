@@ -259,6 +259,7 @@ enum ModuleRuntimeAudit {
             "commandBar": CommandBarService.shared.moduleDiagnosticResources,
             "shelf": ShelfService.shared.moduleDiagnosticResources,
             "dockPreview": DockPreviewService.shared.moduleDiagnosticResources,
+            "textSnippets": TextSnippetService.shared.moduleDiagnosticResources,
             "menuBarOrganizer": MenuBarOrganizerService.shared.moduleDiagnosticResources,
             "windowSwitcher": WindowSwitcherHotkeyController.shared.moduleDiagnosticResources,
             "windowLayout": WindowLayoutService.shared.moduleDiagnosticResources,

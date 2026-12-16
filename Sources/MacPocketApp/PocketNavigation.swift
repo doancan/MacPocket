@@ -160,6 +160,7 @@ enum PocketTool: String, CaseIterable, Identifiable {
     case shelf = "Dosya Rafı"
     case menuBarOrganizer = "Menü Çubuğu Düzenleyici"
     case dockPreview = "Dock Önizlemeleri"
+    case textSnippets = "Metin Kısayolları"
     var id: String { rawValue }
 
     /// A stored tool name, including the names of tools merged into another one ("Fare Tuşları" and "Fare

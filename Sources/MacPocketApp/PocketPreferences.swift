@@ -207,6 +207,7 @@ extension PocketTool {
         case .commandBar: String(localized: "Komut Çubuğu")
         case .shelf: String(localized: "Dosya Rafı")
         case .dockPreview: String(localized: "Dock Önizlemeleri")
+        case .textSnippets: String(localized: "Metin Kısayolları")
         case .menuBarOrganizer: String(localized: "Menü Çubuğu Düzenleyici")
         case .powerSchedule: String(localized: "Güç Zamanlaması")
         case .startupItems: String(localized: "Başlangıç Öğeleri")

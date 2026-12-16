@@ -557,5 +557,40 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld push bekleyen dal</string>
 	</dict>
+	<key>%lld kez kullanıldı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kez kullanıldı</string>
+	</dict>
+	<key>%lld kez</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kez</string>
+	</dict>
+	<key>%lld kısayol dışa aktarıldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kısayol dışa aktarıldı.</string>
+	</dict>
+	<key>%lld kısayol silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kısayol silindi.</string>
+	</dict>
+	<key>%lld kısayol eklendi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kısayol eklendi.</string>
+	</dict>
+	<key>%lld kısayol zaten vardı, atlandı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kısayol zaten vardı, atlandı.</string>
+	</dict>
+	<key>Sınıra ulaşıldı: %lld kısayol eklenmedi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Sınıra ulaşıldı: %lld kısayol eklenmedi.</string>
+	</dict>
 </dict>
 </plist>
