@@ -113,7 +113,9 @@ public final class SSHRuntime {
     public func stop() {
         panel?.close()
         panel = nil
-        KeyboardShortcuts.disable(.quickConnect)
+        // Removing the handler (not only disabling the key) keeps a later start from adding a second one, which
+        // would toggle the panel twice per press.
+        KeyboardShortcuts.removeHandler(for: .quickConnect)
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers.removeAll()
         model.connectionTests.cancelAll()
