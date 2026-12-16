@@ -44,7 +44,7 @@ final class ModuleCatalogTests: XCTestCase {
 
     func testEssentialsIsLightAndDeveloperAddsDeveloperTools() {
         let essentials = PocketModulePreset.essentials.modules
-        XCTAssertTrue(essentials.isSuperset(of: [.clipboard, .windowSwitcher, .windowLayout, .forgottenProcesses]))
+        XCTAssertTrue(essentials.isSuperset(of: [.clipboard, .textSnippets, .windowSwitcher, .windowLayout, .forgottenProcesses]))
         XCTAssertTrue(essentials.isDisjoint(with: [.recorder, .mixer, .trackpad, .developer, .ssh, .aiUsage, .networkTools]))
         let developer = PocketModulePreset.developer.modules
         XCTAssertTrue(developer.isSuperset(of: essentials))
