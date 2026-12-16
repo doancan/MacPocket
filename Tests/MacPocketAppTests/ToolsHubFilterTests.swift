@@ -73,3 +73,15 @@ final class ToolsHubFilterTests: XCTestCase {
         XCTAssertTrue(ids(String(repeating: "a", count: 300)).isEmpty)
     }
 }
+
+final class ToolsHubFavoritesTests: XCTestCase {
+    func testTogglingAFavoriteKeepsFavoritesOfToolsThatAreHidden() {
+        // Clipboard's module is off, so the hub does not show it; starring another tool must not drop it.
+        XCTAssertEqual(HubTool.togglingFavorite("mouse", in: "clipboard,shelf"), "clipboard,mouse,shelf")
+        XCTAssertEqual(HubTool.togglingFavorite("shelf", in: "clipboard,shelf"), "clipboard")
+    }
+
+    func testTogglingAFavoriteDropsRemovedToolsAndMapsMergedOnes() {
+        XCTAssertEqual(HubTool.togglingFavorite("shelf", in: "mouse-scroll,no-such-tool"), "mouse,shelf")
+    }
+}

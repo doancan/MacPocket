@@ -47,6 +47,18 @@ final class TextSnippetServiceTests: XCTestCase {
         XCTAssertFalse(service.settings.enabled, "the switch follows the stored preferences")
     }
 
+    func testTheShortcutsSwitchKeepsPreferencesImportedWhileTheModuleIsOff() {
+        let service = makeService()
+        // Settings › Import writes the preferences directly while the module is off.
+        var imported = TextSnippetSettings()
+        imported.excludedApps = ["com.example.Terminal"]
+        imported.save(to: defaults)
+        service.setEnabled(true)
+        let stored = TextSnippetSettings.load(from: defaults)
+        XCTAssertTrue(stored.enabled)
+        XCTAssertEqual(stored.excludedApps, ["com.example.Terminal"], "the switch must not write back an older copy")
+    }
+
     func testEditsAreSavedAndLoadBack() throws {
         let service = makeService()
         service.loadLibraryIfNeeded()

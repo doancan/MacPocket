@@ -76,6 +76,9 @@ public final class MicrophoneMuteController {
 
     public private(set) var engaged = false
     private var entries: [MicrophoneMuteEntry]
+    /// Devices this mute changed since the last release. An entry left by an earlier mute, of a device that stays
+    /// disconnected, is still restored when the device returns, but does not make every later unmute look pending.
+    private var changedSinceRelease: Set<String> = []
     private let access: any MicrophoneInputAccess
     private let defaults: UserDefaults
     private let markerKey: String
@@ -91,6 +94,8 @@ public final class MicrophoneMuteController {
 
     /// Mutes the default input device.
     public func engage() -> Outcome {
+        // A mute that ended without a release (unmuted elsewhere, or it failed) no longer owns what it changed.
+        if !engaged { changedSinceRelease = [] }
         guard let uid = access.defaultInputUID() else { return .noInput }
         switch mute(uid) {
         case .held:
@@ -105,12 +110,15 @@ public final class MicrophoneMuteController {
         }
     }
 
-    /// Puts every changed device back. `.restorePending` when a device could not be put back yet.
+    /// Puts every changed device back. `.restorePending` when a device this mute changed, or one that is connected,
+    /// could not be put back yet.
     @discardableResult
     public func release() -> Outcome {
         engaged = false
         restoreAll()
-        guard entries.isEmpty else { return .restorePending }
+        let changed = changedSinceRelease
+        changedSinceRelease = []
+        guard !entries.contains(where: { changed.contains($0.uid) || access.isPresent($0.uid) }) else { return .restorePending }
         // A device muted by someone else stays muted: the page must not say the microphone is on.
         if let uid = access.defaultInputUID(), isSilent(uid) { return .alreadyMuted(uid: uid) }
         return .unmuted
@@ -201,6 +209,7 @@ public final class MicrophoneMuteController {
     }
 
     private func record(_ entry: MicrophoneMuteEntry) {
+        changedSinceRelease.insert(entry.uid)
         entries.removeAll { $0.uid == entry.uid }
         entries.append(entry)
         if entries.count > Self.entryLimit { entries.removeFirst(entries.count - Self.entryLimit) }

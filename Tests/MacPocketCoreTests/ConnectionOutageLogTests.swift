@@ -58,6 +58,18 @@ final class ConnectionOutageLogTests: XCTestCase {
         XCTAssertEqual(restored.outages.count, 1, "the hours the app was closed are not logged as an outage")
     }
 
+    func testStoppingTheWatchEndsTheOpenOutageWithoutRecordingIt() {
+        var log = ConnectionOutageLog()
+        _ = log.update(online: true, at: t0)
+        _ = log.update(online: false, at: t0 + 10)
+        _ = log.update(online: true, at: t0 + 70)
+        _ = log.update(online: false, at: t0 + 100)
+        log.stopWatching()
+        XCTAssertNil(log.ongoingSince)
+        XCTAssertNil(log.update(online: true, at: t0 + 3_600), "the first reading after a restart is a new baseline")
+        XCTAssertEqual(log.outages, [ConnectionOutage(start: t0 + 10, end: t0 + 70)], "finished outages are kept")
+    }
+
     func testAFileSavedWithTheOldStateStillLoads() throws {
         let json = #"{"outages":[{"start":800000010,"end":800000070}],"ongoingSince":800000100,"online":false}"#
         let restored = try JSONDecoder().decode(ConnectionOutageLog.self, from: Data(json.utf8))

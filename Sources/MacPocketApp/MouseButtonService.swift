@@ -42,6 +42,8 @@ final class MouseButtonService: ObservableObject {
     private let defaults: UserDefaults
     private let usesHardware: Bool
     private let executor: any InputActionPerforming
+    /// A monotonic clock in seconds, read as each wheel tick is handled.
+    private let now: () -> TimeInterval
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var observers: [NSObjectProtocol] = []
@@ -55,10 +57,12 @@ final class MouseButtonService: ObservableObject {
     private var creationFailed = false
     nonisolated static let marker = SystemInputActions.marker
 
-    init(defaults: UserDefaults = .standard, usesHardware: Bool = true, executor: (any InputActionPerforming)? = nil) {
+    init(defaults: UserDefaults = .standard, usesHardware: Bool = true, executor: (any InputActionPerforming)? = nil,
+         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.defaults = defaults
         self.usesHardware = usesHardware
         self.executor = executor ?? SystemInputActions.shared
+        self.now = now
         settings = MouseButtonSettings.load(from: defaults)
     }
     func start() {
@@ -198,7 +202,8 @@ final class MouseButtonService: ObservableObject {
         let decision: MouseButtonRouter.Decision
         if type == .scrollWheel {
             guard let input = Self.wheelInput(event) else { return true }
-            decision = router.wheel(input, at: Double(event.timestamp) / 1_000_000_000, proposed: resolved(input))
+            // Timed when handled, not from `event.timestamp`, whose unit cannot be relied on.
+            decision = router.wheel(input, at: now(), proposed: resolved(input))
         } else {
             let phase: MouseButtonRouter.Phase
             switch type { case .otherMouseDown: phase = .down; case .otherMouseUp: phase = .up; case .otherMouseDragged: phase = .drag; default: return true }

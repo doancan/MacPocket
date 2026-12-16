@@ -11,7 +11,9 @@ import SwiftUI
         guard let store = try? AuditDefaults(), let defaults = store.make() else { return ["mouseDefaults": false] }
         let recorder = RecordingInputActions(defaults: defaults)
         var actions: [MouseButtonBinding] { recorder.performed }
-        let service = MouseButtonService(defaults: defaults, usesHardware: false, executor: recorder)
+        // Wheel ticks are timed by the clock the router reads, so the audit sets it for each tick.
+        let clock = AuditClock()
+        let service = MouseButtonService(defaults: defaults, usesHardware: false, executor: recorder, now: { clock.now })
         defer { service.stopForModule(); store.remove() }
         NSApp.activate(ignoringOtherApps: true)
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 960, height: 760), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -63,18 +65,22 @@ import SwiftUI
         service.recordingShortcut = false
 
         service.settings.bindings["100"] = .init(.copy)
-        let wheel = wheelEvent(horizontal: 2, at: 1)
+        let wheel = wheelEvent(horizontal: 2)
+        clock.now = 1
         service.diagnosticInstallClaims()
         checks["mouseMappedSideWheelClaimsBeforeScrollTransform"] = MouseInputClaims.claims(wheel)
         checks["mouseSideWheelConsumesInput"] = !service.handle(.scrollWheel, wheel)
-        checks["mouseSideWheelChatterConsumed"] = !service.handle(.scrollWheel, wheelEvent(horizontal: 2, at: 1.01))
+        clock.now = 1.01
+        checks["mouseSideWheelChatterConsumed"] = !service.handle(.scrollWheel, wheelEvent(horizontal: 2))
         let beforeWheel = actions.count
         await settle()
         checks["mouseSideWheelDispatchesOnce"] = actions.count == beforeWheel + 1
-        let continuous = wheelEvent(horizontal: 2, at: 2)
+        let continuous = wheelEvent(horizontal: 2)
+        clock.now = 2
         continuous.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
         checks["mouseTrackpadScrollNotClaimed"] = service.handle(.scrollWheel, continuous) && !MouseInputClaims.claims(continuous)
-        let synthetic = wheelEvent(horizontal: 2, at: 3)
+        let synthetic = wheelEvent(horizontal: 2)
+        clock.now = 3
         synthetic.setIntegerValueField(.eventSourceUserData, value: MouseScrollService.marker)
         checks["mouseSyntheticGlideIgnored"] = service.handle(.scrollWheel, synthetic) && !MouseInputClaims.claims(synthetic)
 
@@ -186,11 +192,10 @@ import SwiftUI
         event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
         return event
     }
-    private static func wheelEvent(horizontal: Int32, at time: Double) -> CGEvent {
-        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: horizontal, wheel3: 0)!
-        event.timestamp = UInt64(time * 1_000_000_000)
-        return event
+    private static func wheelEvent(horizontal: Int32) -> CGEvent {
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: horizontal, wheel3: 0)!
     }
+    @MainActor private final class AuditClock { var now: TimeInterval = 0 }
     private static func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
     /// The tab content inside the frame the Fare page gives it.
     private static func auditPage(_ content: MouseButtonsView) -> some View {

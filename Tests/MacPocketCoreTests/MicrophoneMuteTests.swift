@@ -171,6 +171,32 @@ final class MicrophoneMuteControllerTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: key))
     }
 
+    func testADeviceThatStaysAwayDoesNotBlockLaterUnmutes() {
+        inputs.defaultUID = "usb"
+        let mute = controller()
+        _ = mute.engage()
+        inputs.devices.removeValue(forKey: "usb") // unplugged while muted and never plugged back in
+        inputs.defaultUID = "builtin"
+        XCTAssertEqual(mute.release(), .restorePending)
+        XCTAssertEqual(mute.engage(), .muted(uid: "builtin"))
+        XCTAssertEqual(mute.release(), .unmuted, "the microphone in use is live again")
+        XCTAssertEqual(inputs.devices["builtin"]?.mute, false)
+        XCTAssertTrue(mute.hasPendingRestore, "the absent device is still put back when it returns")
+    }
+
+    func testADeviceThatStaysAwayDoesNotBlockUnmutesAfterAnUnmuteElsewhere() {
+        inputs.defaultUID = "usb"
+        let mute = controller()
+        _ = mute.engage()
+        inputs.devices.removeValue(forKey: "usb")
+        inputs.defaultUID = "builtin"
+        XCTAssertEqual(mute.defaultInputChanged(), .muted(uid: "builtin"))
+        inputs.devices["builtin"]?.mute = false // unmuted in System Settings
+        XCTAssertFalse(mute.reconcile())
+        XCTAssertEqual(mute.engage(), .muted(uid: "builtin"))
+        XCTAssertEqual(mute.release(), .unmuted)
+    }
+
     func testRecoversAfterACrash() {
         _ = controller().engage() // the process dies holding the mute
         XCTAssertEqual(inputs.devices["builtin"]?.mute, true)

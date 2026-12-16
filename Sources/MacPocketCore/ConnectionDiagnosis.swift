@@ -285,4 +285,11 @@ public struct ConnectionOutageLog: Codable, Sendable, Equatable {
     }
 
     public mutating func clear() { outages = [] }
+
+    /// Watching stopped: like a quit, an offline spell in progress says nothing about the time nobody watched, so
+    /// the next reading is a new baseline. Finished outages are kept.
+    public mutating func stopWatching() {
+        online = nil
+        ongoingSince = nil
+    }
 }

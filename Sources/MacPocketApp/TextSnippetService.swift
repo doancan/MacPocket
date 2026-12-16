@@ -118,6 +118,13 @@ final class TextSnippetService: ObservableObject {
         flushSave()
     }
 
+    /// The switch, from Shortcuts. While the module is off nothing follows the stored preferences, so they are read
+    /// first: an import or reset made meanwhile must not be overwritten with the older copy.
+    func setEnabled(_ enabled: Bool) {
+        reloadSettings()
+        settings.enabled = enabled
+    }
+
     private func reloadSettings() {
         let stored = TextSnippetSettings.load(from: defaults)
         if stored != settings { settings = stored }
