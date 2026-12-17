@@ -545,7 +545,6 @@
 "Kullanıcı Library içindeki yedi konumun her birinde en fazla 10.000 doğrudan öğe incelenir; erişilemeyen klasörler atlanır." = "Up to 10,000 top-level items are checked in each of seven locations in your Library folder; inaccessible folders are skipped.";
 "Kullanıcı etkin" = "User active";
 "Kullanıcı etkinliği" = "User activity";
-"Kullanıcı sütununu göster" = "Show User column";
 "Kullanıcı verisi" = "User data";
 "Kullanılabilir (boyut)" = "Available (size)";
 "Kullanılabilir çekirdek" = "Available cores";
@@ -1081,7 +1080,6 @@
 "İçini tara ve aç" = "Scan and open";
 "İş parç." = "Threads";
 "İş parçacığı" = "Threads";
-"İş parçacığı sütununu göster" = "Show Threads column";
 "İşlem iptal edildi." = "Operation canceled.";
 "İşlem, sürecin kimliği yeniden doğrulandıktan sonra uygulanır." = "The action runs only after the process’s identity is verified again.";
 "İşlemci" = "CPU";
