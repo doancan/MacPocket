@@ -7,6 +7,18 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.2 — December 17, 2026
+
+### Features
+- **Hava Durumu:** Menü çubuğu öğesi sıcaklığın ardından şehri de gösterebilir, örneğin “18° İzmir”.
+- **Hava Durumu:** Renkli hava simgesi seçeneği güneşi sarı, yağmuru mavi, karı camgöbeği çizer; açık ve koyu menü çubuğunda okunur.
+
+### Fixed
+- **AI Kullanımı:** Klasörü kaybolan bir Claude profili seni girişe yönlendirmek yerine “Profil klasörü bulunamadı” der.
+- **AI Kullanımı:** Bu hesabın kartı “Takibi Kaldır” seçeneğini sunar; klasör bağlı olmayan bir diskte olabileceği için hiçbir şey kendiliğinden kaldırılmaz.
+- **Hava Durumu:** Menü çubuğu öğesi metni kadar geniştir; sıcaklığın yanında boşluk kalmaz.
+- **Hava Durumu:** Yerler bildiğin adla görünür, örneğin “Izmir İzmir Türkiye” yerine “İzmir”.
+
 ## 1.5.1 — December 16, 2026
 
 ### Features
