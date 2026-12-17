@@ -146,7 +146,14 @@ final class WeatherProviderTests: XCTestCase {
         let configuration = WeatherProviderClient.privateSession.configuration
         XCTAssertNil(configuration.urlCache)
         XCTAssertNil(configuration.httpCookieStorage)
+        XCTAssertNil(configuration.urlCredentialStorage)
         XCTAssertFalse(configuration.httpShouldSetCookies)
+    }
+    func testDefaultSessionGivesUpAfterThirtySeconds() {
+        let configuration = WeatherProviderClient.privateSession.configuration
+        XCTAssertEqual(configuration.timeoutIntervalForRequest, 30)
+        XCTAssertEqual(configuration.timeoutIntervalForResource, 30)
+        XCTAssertFalse(configuration.waitsForConnectivity)
     }
     func testTransportSanitizesAuthAndRateErrorsAndHonorsExpiry() async throws {
         let configuration = URLSessionConfiguration.ephemeral
