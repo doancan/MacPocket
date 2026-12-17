@@ -16,9 +16,10 @@ enum UpdateRuntimeAudit {
         subscription = service.$status.combineLatest(service.$canCheck).receive(on: RunLoop.main).sink { status, canCheck in
             MainActor.assumeIsolated {
                 guard case .available = status.phase, !status.checking, canCheck else { return }
+                // `canCheck` arrives a little after Sparkle's own flag; wait for the next change if it lagged.
+                guard service.start(.install) else { return }
                 subscription = nil
                 UpdateService.logger.notice("Update runtime audit: installing \(status.phase.version ?? "", privacy: .public)")
-                service.installUpdate()
             }
         }
     }

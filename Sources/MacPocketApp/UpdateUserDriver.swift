@@ -6,6 +6,10 @@ import Sparkle
 /// driver: each callback becomes an `UpdateEvent`, and the person's choices become Sparkle's replies. Sparkle
 /// calls these on the main thread.
 ///
+/// `showUpdateInFocus` is left out on purpose: with it, Sparkle reports that a check can start while a found
+/// update is still being answered, and a check started then only brings that update forward instead of reading
+/// the feed.
+///
 /// Replies keep Sparkle from holding anything back: a scheduled find is dismissed at once (nothing is downloaded
 /// or kept to resume), so the next check always reads the feed again and finds the newest release.
 extension UpdateService: @MainActor SPUUserDriver {
@@ -116,10 +120,6 @@ extension UpdateService: @MainActor SPUUserDriver {
 
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
         acknowledgement()
-    }
-
-    func showUpdateInFocus() {
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     func dismissUpdateInstallation() {

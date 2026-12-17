@@ -100,11 +100,15 @@ final class UpdateService: NSObject, ObservableObject {
         start(.install)
     }
 
-    private func start(_ request: Request) {
-        guard let updater, updater.canCheckForUpdates, !status.phase.isUnderway else { return }
+    /// False when no check can start now (one is running, or an update is on its way); the buttons are disabled
+    /// then too.
+    @discardableResult
+    func start(_ request: Request) -> Bool {
+        guard let updater, updater.canCheckForUpdates, !status.phase.isUnderway else { return false }
         self.request = request
         send(.checkStarted)
         updater.checkForUpdates()
+        return true
     }
 
     /// The cue's button: Update for an available release, Restart for one waiting on a running operation.

@@ -40,6 +40,9 @@ copies that had it on).
 - Check for Updates always reaches the newest release; nothing can be stuck on an older staged version.
 - An update is no longer installed silently on quit. Updating is one click and takes the download time, a few
   seconds on a normal connection.
-- The update UI (alerts, cue, Settings) is MacPocket's to maintain. Sparkle's user driver callbacks are called by
-  selector, so `UpdateIndicatorTests` checks the optional ones are reachable.
+- The update UI (alerts, cue, Settings) is MacPocket's to maintain. The driver leaves out Sparkle's optional
+  `showUpdateInFocus`: with it, Sparkle allows a new check while a found update is still being answered, and that
+  check only brings the old update forward. `UpdateIndicatorTests` checks it stays out.
+- Checked end to end with a test-signed local feed (docs/development/testing.md): a copy that found 1.5.1 and was
+  not updated installed nothing on quit, and Update installed 1.5.2 once the feed offered it and opened What's New.
 - Copies before 1.5.3 still run the standard driver: the update to 1.5.3 itself behaves as before.

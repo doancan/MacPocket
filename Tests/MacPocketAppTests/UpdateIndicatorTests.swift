@@ -20,9 +20,10 @@ final class UpdateServiceDelegateTests: XCTestCase {
         }
     }
 
-    /// The user driver's optional method is reached by selector too.
-    func testTheUserDriverAnswersSparklesFocusRequest() {
-        XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showUpdateInFocus")))
+    /// Without `showUpdateInFocus` Sparkle keeps checks disabled until a found update is answered, so Update never
+    /// lands in a session that is ending and gets lost.
+    func testTheUserDriverLeavesOutTheFocusRequest() {
+        XCTAssertFalse(UpdateService.instancesRespond(to: NSSelectorFromString("showUpdateInFocus")))
         XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showUpdateNotFoundWithError:acknowledgement:")))
         XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showReadyToInstallAndRelaunch:")))
     }
