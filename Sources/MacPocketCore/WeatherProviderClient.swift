@@ -52,14 +52,23 @@ public enum WeatherProviderClient {
 
     /// Ephemeral, no URL cache and no cookie jar: request URLs carry the user's coordinates and, for keyed providers, the API key,
     /// so neither the requests nor their responses may reach disk.
-    public static let privateSession: URLSession = {
+    public static let privateSession = URLSession(configuration: privateConfiguration())
+
+    /// A forecast answer is small and quick: a request that has not finished in `timeout` seconds is given up.
+    static let timeout: TimeInterval = 30
+
+    static func privateConfiguration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: configuration)
-    }()
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        configuration.waitsForConnectivity = false
+        return configuration
+    }
 
     public static func fetch(source: WeatherSource, location: WeatherLocation, language: String, apiKey: String? = nil,
                              session: URLSession = privateSession, at date: Date = Date()) async throws -> WeatherSnapshot {
