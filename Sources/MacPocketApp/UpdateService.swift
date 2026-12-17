@@ -246,13 +246,13 @@ struct UpdateStatusRow: View {
         } else {
             switch status.phase {
             case .available:
-                Button(status.problem == nil ? "Şimdi Denetle" : "Tekrar Dene", action: checkNow).disabled(!canCheck)
+                Button(status.problem == nil ? "Güncellemeleri Denetle" : "Tekrar Dene", action: checkNow).disabled(!canCheck)
                 Button("Güncelle", action: action).buttonStyle(.borderedProminent).disabled(!canCheck)
             case .ready:
                 // The verified update waits only for the restart; a new check can't start until it is installed.
                 Button("Yeniden Başlat", action: action).buttonStyle(.borderedProminent).disabled(blocker != nil)
             case .idle, .downloading, .preparing, .installing:
-                Button(status.problem == nil ? "Şimdi Denetle" : "Tekrar Dene", action: checkNow).disabled(!canCheck)
+                Button(status.problem == nil ? "Güncellemeleri Denetle" : "Tekrar Dene", action: checkNow).disabled(!canCheck)
             }
         }
     }
