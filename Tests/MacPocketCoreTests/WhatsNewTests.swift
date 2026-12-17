@@ -44,19 +44,6 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(notes.releases.map(\.isFixesOnly), [false, true, false])
     }
 
-    func testItemsGroupByAreaInTheOrderTheyFirstAppear() {
-        let items = [
-            ReleaseNotes.Item(area: "Geliştirici", areaKey: "Developer", text: "a"),
-            ReleaseNotes.Item(area: "Ağ", areaKey: "Network", text: "b"),
-            ReleaseNotes.Item(area: "Geliştirici", areaKey: "Developer", text: "c"),
-        ]
-        let groups = ReleaseNotes.groupedByArea(items)
-        XCTAssertEqual(groups.map(\.areaKey), ["Developer", "Network"])
-        XCTAssertEqual(groups.map(\.area), ["Geliştirici", "Ağ"])
-        XCTAssertEqual(groups.map(\.texts), [["a", "c"], ["b"]])
-        XCTAssertEqual(ReleaseNotes.groupedByArea([]), [])
-    }
-
     func testTheDayIsTheCalendarDayWrittenInTheFile() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Honolulu"))

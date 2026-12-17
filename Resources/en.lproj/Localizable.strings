@@ -2413,6 +2413,7 @@
 "Değişen" = "Changed";
 "Kaldırılan" = "Removed";
 "Düzeltilen" = "Fixed";
+"Özellikler" = "Features";
 "%@ aç" = "Open %@";
 "MacPocket %@ hazır" = "MacPocket %@ is ready";
 "Güncelleme hazır" = "Update ready";
