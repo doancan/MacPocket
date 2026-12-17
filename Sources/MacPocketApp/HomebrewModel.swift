@@ -310,6 +310,20 @@ final class HomebrewModel {
             await estimateCleanup()
         }
         if parts.contains(.configuration), configuration != nil { await loadConfiguration() }
+        if parts.contains(.catalog) { await refreshDiscover() }
+    }
+
+    /// A new catalog or tap can add packages: what Discover remembered (the answers, the descriptions, the popular
+    /// list) is dropped, and what it shows is read again.
+    private func refreshDiscover() async {
+        discoverDetails = [:]
+        switch searchState {
+        case .results, .failed:
+            searchState = .idle
+            await search(discoverQuery)
+        case .idle, .searching, .invalid: break
+        }
+        if popularState != .idle { await loadPopular(force: true) }
     }
 
     /// After an unattended run upgraded something: the lists and the summary are read again.

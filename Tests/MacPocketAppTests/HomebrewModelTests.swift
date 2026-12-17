@@ -307,6 +307,32 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertGreaterThan(brew.reads.count, readsBefore, "the lists were read again")
     }
 
+    func testDiscoverSearchesAgainAfterTheCatalogChanges() async throws {
+        for operation in [HomebrewOperation.update, .tap("owner/more"), .untap("owner/tools")] {
+            let model = makeModel()
+            await model.load()
+            model.discoverQuery = "node"
+            await model.search("node")
+            let searchesBefore = brew.reads.filter { $0.first == "search" }.count
+            model.perform(operation)
+            try await waitUntilIdle(model)
+            XCTAssertEqual(brew.reads.filter { $0.first == "search" }.count, searchesBefore * 2,
+                           "\(operation) asks brew for the same search again")
+            guard case .results = model.searchState else { return XCTFail("results are shown again: \(model.searchState)") }
+        }
+    }
+
+    func testAChangeThatLeavesTheCatalogAloneKeepsTheSearchResults() async throws {
+        let model = makeModel()
+        await model.load()
+        model.discoverQuery = "node"
+        await model.search("node")
+        let searchesBefore = brew.reads.filter { $0.first == "search" }.count
+        model.perform(.cleanup)
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.reads.filter { $0.first == "search" }.count, searchesBefore)
+    }
+
     func testASecondChangeWaitsForTheFirst() async throws {
         let model = makeModel()
         await model.load()

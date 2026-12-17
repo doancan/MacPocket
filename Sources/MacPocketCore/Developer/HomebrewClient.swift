@@ -162,9 +162,9 @@ public enum HomebrewOperation: Equatable, Sendable {
         case .upgrade, .upgradeAll, .install, .reinstall, .uninstall, .autoremove: [.packages, .services, .summary]
         case .pin, .unpin, .link: [.packages]
         case .service: [.services]
-        case .update: [.packages, .summary]
+        case .update: [.packages, .summary, .catalog]
         case .cleanup: [.summary]
-        case .tap, .untap: [.packages, .configuration]
+        case .tap, .untap: [.packages, .configuration, .catalog]
         case .analytics: [.configuration]
         }
     }
@@ -181,8 +181,8 @@ public enum HomebrewOperation: Equatable, Sendable {
     }
 }
 
-/// The parts of the tab that a change can make stale.
-public enum HomebrewDataPart: Hashable, Sendable { case packages, services, summary, configuration }
+/// The parts of the tab that a change can make stale. `catalog` is what Discover shows: the packages brew can install.
+public enum HomebrewDataPart: Hashable, Sendable { case packages, services, summary, configuration, catalog }
 
 extension HomebrewOperation {
     /// The tap a tap or untap names, checked before anything runs.
