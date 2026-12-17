@@ -14,7 +14,7 @@ number of open pull requests.
 
 A pull request does not edit the changelogs. It adds one file, `changelog.d/<name>.md`, named after its branch,
 that holds its entries in both languages in the changelogs' own format: `## en`, then `## tr`, each with
-`### Section` headings and `- **Area:** text` bullets (`changelog.d/README.md`). New files never conflict.
+`### Section` headings and plain `- text` bullets (`changelog.d/README.md`; before 1.5.4 they read `- **Area:** text`). New files never conflict.
 
 - `scripts/site/build-changelog.py` is the one parser of the fragments. Every check that reads `## Unreleased`
   (the parity check, the site check run by `make verify-localizations`, the release preflight) folds the pending

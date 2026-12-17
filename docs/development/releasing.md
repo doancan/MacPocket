@@ -75,9 +75,10 @@ Below it, use only these subheadings, in this order, and omit the empty ones:
 | `### Removed` | A feature or option that was taken out |
 | `### Security` | Permissions, credentials, data protection or hardening |
 
-Bullets read `- **Area:** One short sentence.` where *Area* is the feature or
-page name. One fact per bullet, at most 160 characters after the label (the parity check
-enforces it); a bigger change becomes several bullets with the same area. Write in the third person, state what changed and what users notice, and
+Bullets read `- One short sentence.` that names the feature or page itself, with no area label in front
+(`- Homebrew’s Updates section has Check for Updates, …`). Releases before 1.5.4 used `- **Area:** text`; the
+tools still read those. One fact per bullet, at most 160 characters (the parity check enforces it); a bigger
+change becomes several bullets. Write in the third person, state what changed and what users notice, and
 leave out internal task names, commit or issue links and emoji. Items in the
 changelog that are visible to users become the GitHub release notes, the notes in the update feed (shown in the
 update window by versions before 1.5.3) and the app's What's New window, so write them for users, not for maintainers.
@@ -91,9 +92,9 @@ update window by versions before 1.5.3) and the app's What's New window, so writ
   the date in Turkish (`6 Aralık 2026`);
 - the same `###` subheadings, in English, in the same order;
 - the same number of bullets in each section, in the same order, each translating its English twin;
-- the area label translated, with the app's Turkish name for the tool or page (`- **Başlangıç Öğeleri:** …`).
-  The English label is the entry's key (`areaKey` in the app's release notes), so one English label always gets
-  the same Turkish label.
+- the app's Turkish name for the tool or page in the sentence (`- Başlangıç Öğeleri …`). In the older labelled
+  entries the English label is the entry's key (`areaKey` in the app's release notes), so one English label always
+  gets the same Turkish label, and a label is on both twins or on neither.
 
 Write in a calm tone, address the reader as *sen*, keep product names (Finder, Liquid Glass, Thunderbolt) and
 symbols (⌘, ⇧) as they are, quote buttons with the app's Turkish text, and use no exclamation marks.
@@ -122,7 +123,7 @@ The release notes files hold every released version (never `Unreleased`), newest
 ```
 
 `kind` is the subheading in lower case; `area` is the label in the file's language and `areaKey` the English
-label in both files. Inline markup is removed and intro paragraphs are left out. A change to this shape is a
+label in both files, both empty for an entry without a label. Inline markup is removed and intro paragraphs are left out. A change to this shape is a
 change to the app's contract: raise `schema` and update the app's decoder in the same pull request.
 
 ## What the pipeline does

@@ -63,8 +63,8 @@ DOWNLOAD = "https://github.com/doancan/MacPocket/releases/latest/download/MacPoc
 HIGHLIGHT_SECTIONS = ("Features", "Improved")
 HIGHLIGHT_LIMIT = 4
 RELEASE_NOTES_SCHEMA = 1
-# The longest an entry's text (after its area label) may be. Entries are read as one line in What's New, the
-# update dialog and the GitHub release; a longer change is split into several entries with the same area.
+# The longest an entry's text (after its area label, if it has one) may be. Entries are read as one line in What's
+# New and the GitHub release; a longer change is split into several entries.
 ENTRY_LIMIT = 160
 
 
@@ -119,9 +119,10 @@ def released(releases):
 
 
 def entry(item):
-    """(area, text) of a `**Area:** text` bullet, or None when the bullet has no area."""
+    """(area, text) of a bullet. Entries from 1.5.4 on are a plain sentence and their area is ""; earlier ones
+    read `**Area:** text`."""
     match = ENTRY.match(item)
-    return (match[1], match[2]) if match else None
+    return (match[1], match[2]) if match else ("", item)
 
 
 # --- parity of the two changelogs -----------------------------------------------------------------------------
@@ -131,9 +132,9 @@ def parity(english, turkish):
 
     Both lists come from parse(..., include_unreleased=True). Checked: the same versions and dates in the same
     order, the same known subheadings in each release, the same number of bullets in each section and of intro
-    paragraphs, every bullet in `**Area:** text` form in both files with at most ENTRY_LIMIT characters of text,
-    and one Turkish label per English area label across all releases (the English label is the area's key, so it
-    must always mean the same thing)."""
+    paragraphs, every bullet at most ENTRY_LIMIT characters of text, an area label on both twins or on neither, and
+    one Turkish label per English area label across all releases (the English label is the area's key, so it must
+    always mean the same thing)."""
     problems = []
     for name, releases in (("CHANGELOG.md", english), ("CHANGELOG.tr.md", turkish)):
         versions = [r["version"] for r in releases]
@@ -171,12 +172,13 @@ def parity(english, turkish):
             for number, (en_item, tr_item) in enumerate(zip(en_items, tr_items), start=1):
                 en_entry, tr_entry = entry(en_item), entry(tr_item)
                 for name, parsed, raw in (("CHANGELOG.md", en_entry, en_item), ("CHANGELOG.tr.md", tr_entry, tr_item)):
-                    if parsed is None:
-                        problems.append(f"{version} {title} #{number}: {name} entry does not read '- **Area:** text': {raw[:60]!r}")
-                    elif len(plain(parsed[1])) > ENTRY_LIMIT:
+                    if len(plain(parsed[1])) > ENTRY_LIMIT:
                         problems.append(f"{version} {title} #{number}: {name} entry is {len(plain(parsed[1]))} characters; "
-                                        f"keep it to {ENTRY_LIMIT} or split it into entries with the same area: {raw[:60]!r}")
-                if en_entry and tr_entry:
+                                        f"keep it to {ENTRY_LIMIT} or split it into several entries: {raw[:60]!r}")
+                if bool(en_entry[0]) != bool(tr_entry[0]):
+                    problems.append(f"{version} {title} #{number}: an area label in one changelog only; "
+                                    f"write the entry with no label in both: {en_item[:60]!r}")
+                elif en_entry[0]:
                     labels[en_entry[0]].add(tr_entry[0])
     for area, translations in sorted(labels.items()):
         if len(translations) > 1:
@@ -446,9 +448,10 @@ def highlights(release, limit=HIGHLIGHT_LIMIT):
                 continue
             for item in items:
                 parsed = entry(item)
-                if not parsed or parsed[0] in seen:
+                key = parsed[0] or parsed[1]
+                if key in seen:
                     continue
-                seen.add(parsed[0])
+                seen.add(key)
                 sentence = re.split(r"(?<=[.;:])\s", parsed[1], maxsplit=1)[0].rstrip(".;: ")
                 found.append((parsed[0], sentence + "."))
                 if len(found) == limit:
@@ -457,7 +460,8 @@ def highlights(release, limit=HIGHLIGHT_LIMIT):
 
 
 def highlights_html(release):
-    rows = [f"          <li><strong>{inline(area)}</strong><span>{inline(sentence)}</span></li>" for area, sentence in highlights(release)]
+    rows = [f"          <li><strong>{inline(area)}</strong><span>{inline(sentence)}</span></li>" if area
+            else f"          <li><span>{inline(sentence)}</span></li>" for area, sentence in highlights(release)]
     return "\n" + "\n".join(rows) + "\n" if rows else "\n"
 
 
@@ -613,7 +617,7 @@ def self_test_parity():
         "a missing subheading": SAMPLE_TR.replace("### Improved\n", ""),
         "an extra entry": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.\n", "- **Notlar:** Öne çıkan değil.\n- **Notlar:** Fazladan.\n"),
         "an untranslated Unreleased entry": SAMPLE_TR.replace("- **Tepsi:** Henüz yayınlanmadı.\n", ""),
-        "an entry without an area": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- Öne çıkan değil."),
+        "a label in one changelog only": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- Öne çıkan değil."),
         "two labels for one area": SAMPLE_TR.replace("- **Performans:** Aynı alan", "- **Kıyaslama:** Aynı alan"),
         "a missing intro": SAMPLE_TR.replace("İlk sürüm.\n\n### Features", "### Features"),
         "an unknown subheading": SAMPLE_TR.replace("### Fixed\n- **Notlar:**", "### Bugs\n- **Notlar:**"),
@@ -623,6 +627,11 @@ def self_test_parity():
     }
     for name, markdown in broken.items():
         assert parity(english, parse(markdown, include_unreleased=True)), f"parity accepted {name}"
+    plain_en = parse(SAMPLE_EN.replace("- **Notes:** Not a highlight.", "- Notes are not a highlight."), include_unreleased=True)
+    plain_tr = parse(SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- Notlar öne çıkan değil."), include_unreleased=True)
+    assert parity(plain_en, plain_tr) == [], "an entry without a label in both changelogs is in step"
+    item = release_notes(plain_en, plain_tr)["en"]["releases"][0]["sections"][-1]["items"][-1]
+    assert item == {"area": "", "areaKey": "", "text": "Notes are not a highlight."}, item
 
 
 def self_test_parse_strict():
@@ -713,7 +722,7 @@ def self_test_fragments():
             "an unknown section": FRAGMENT.replace("### Fixed", "### Bugs"),
             "an entry that is too long": FRAGMENT.replace("Bir düzeltme.", "uzun " * 40),
             "an area translated twice": FRAGMENT.replace("**Notlar:** Bir", "**Notlarım:** Bir"),
-            "an entry without an area": FRAGMENT.replace("- **Notlar:** Bir düzeltme.", "- Bir düzeltme."),
+            "a label in one language only": FRAGMENT.replace("- **Notlar:** Bir düzeltme.", "- Bir düzeltme."),
         }
         for name, text in not_in_step.items():
             (directory / "c-broken.md").write_text(text, encoding="utf-8")
@@ -769,7 +778,7 @@ def self_test_release_notes():
             for section in generated["sections"]:
                 assert section["kind"] in {s.lower() for s in SECTIONS}
                 for item in section["items"]:
-                    assert item["area"] and item["areaKey"] and item["text"], (lang, release["version"], item)
+                    assert item["text"] and bool(item["area"]) == bool(item["areaKey"]), (lang, release["version"], item)
                     assert "**" not in item["text"] and "`" not in item["text"], (lang, release["version"], item["text"])
     assert [i["areaKey"] for r in notes["en"]["releases"] for s in r["sections"] for i in s["items"]] == \
         [i["areaKey"] for r in notes["tr"]["releases"] for s in r["sections"] for i in s["items"]]
