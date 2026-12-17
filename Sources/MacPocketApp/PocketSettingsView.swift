@@ -281,8 +281,6 @@ LabeledContent("Görünüm") {
 struct PocketMonitoringSettings: View {
     @Bindable var model: PocketModel
     @ObservedObject private var modules = PocketModuleRuntime.shared
-    @AppStorage("manager.showUser") private var showUser = true
-    @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage(ProcessCPUScale.key) private var cpuScale = ProcessCPUScale.defaultValue
     @AppStorage(PowerHistoryRetention.key) private var historyDays = PowerHistoryRetention.defaultDays
     @AppStorage(ResourceAlertSettings.enabledKey(.lowDisk)) private var alertDisk = false
@@ -379,8 +377,6 @@ struct PocketMonitoringSettings: View {
             }
 
             Section {
-                Toggle("Kullanıcı sütununu göster", isOn: $showUser)
-                Toggle("İş parçacığı sütununu göster", isOn: $showThreads)
                 Picker("Süreç CPU yüzdesi", selection: $cpuScale) {
                     ForEach(ProcessCPUScale.allCases) { Text($0.title).tag($0) }
                 }
