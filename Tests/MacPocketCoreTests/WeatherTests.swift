@@ -32,7 +32,12 @@ final class WeatherTests: XCTestCase {
         var reading = MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather)
         XCTAssertEqual(reading.magnitude, -3.5)
         XCTAssertTrue(reading.lines[0].hasSuffix("°"))
-        XCTAssertTrue(reading.accessibility.contains(location.name))
+        XCTAssertTrue(reading.accessibility.contains(location.cityName))
+        XCTAssertEqual(reading.reserve, reading.lines, "the item is as wide as its text, with no gap beside it")
+        settings.showCity = true
+        XCTAssertEqual(MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather).lines,
+                       [reading.lines[0] + " Berlin"])
+        settings.showCity = false
         settings.value = .weatherApparent
         reading = MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather)
         XCTAssertEqual(reading.magnitude, -7)
@@ -51,5 +56,27 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(name("New York New York, ABD"), "New York, ABD")
         XCTAssertEqual(name("Kadıköy İstanbul, Türkiye"), "Kadıköy İstanbul, Türkiye")
         XCTAssertEqual(name("Paris"), "Paris")
+        XCTAssertEqual(name("Izmir İzmir Türkiye"), "İzmir Türkiye")
+    }
+
+    func testCityNameUsesTheCatalogSpellingNearItsCoordinate() {
+        func city(_ value: String, _ latitude: Double, _ longitude: Double) -> String {
+            WeatherLocation(name: value, latitude: latitude, longitude: longitude).cityName
+        }
+        XCTAssertEqual(city("Izmir İzmir Türkiye", 38.42, 27.14), "İzmir")
+        XCTAssertEqual(city("Izmir, Türkiye", 38.42, 27.14), "İzmir")
+        XCTAssertEqual(city("Ankara Ankara, Türkiye", 39.93, 32.86), "Ankara")
+        XCTAssertEqual(city("Kadıköy İstanbul, Türkiye", 40.99, 29.03), "Kadıköy İstanbul")
+        // A same-named place far from the catalog city keeps its own name.
+        XCTAssertEqual(city("Paris, Texas", 33.66, -95.55), "Paris")
+        XCTAssertEqual(city("Springfield", 39.8, -89.6), "Springfield")
+    }
+
+    func testShowCityDecodesAsOffForOlderSettings() throws {
+        let data = try JSONEncoder().encode(MenuBarModuleSettings.defaults(for: .weather))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["showCity"] = nil
+        let decoded = try JSONDecoder().decode(MenuBarModuleSettings.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertFalse(decoded.showCity)
     }
 }

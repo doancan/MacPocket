@@ -40,6 +40,14 @@ final class UsageSnapshotTests: XCTestCase {
         XCTAssertEqual(merged.status, .stale(reason: "offline"))
     }
 
+    func testMergeSourceMissingKeepsPreviousLimits() {
+        let previous = snap(limits: [limit("session", 40)], fetchedAt: 100, status: .ok)
+        let fetched = snap(limits: [], fetchedAt: 200, status: .sourceMissing)
+        let merged = fetched.mergingLastGood(previous: previous)
+        XCTAssertEqual(merged.limits, previous.limits)
+        XCTAssertEqual(merged.status, .sourceMissing)
+    }
+
     func testMergeErrorEmptyKeepsPreviousLimits() {
         let previous = snap(limits: [limit("session", 40)], fetchedAt: 100, status: .ok)
         let fetched = snap(limits: [], fetchedAt: 200, status: .error(message: "HTTP 500"))

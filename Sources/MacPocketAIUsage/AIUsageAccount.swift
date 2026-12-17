@@ -309,7 +309,7 @@ public enum AIUsageText {
     /// A problem the user can act on, as opposed to a reading that is current or only waiting.
     public static func needsAttention(_ snapshot: UsageSnapshot?) -> Bool {
         switch snapshot?.status {
-        case .stale, .error, .needsSignIn, .keychainDenied: true
+        case .stale, .error, .needsSignIn, .keychainDenied, .sourceMissing: true
         case .ok, .rateLimited, nil: false
         }
     }
@@ -325,6 +325,7 @@ public enum AIUsageText {
             case .xai: return String(localized: "Giriş gerekli: Grok CLI’da grok login çalıştır.")
             case .antigravity: return String(localized: "Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap.")
             }
+        case .sourceMissing: return String(localized: "Profil klasörü bulunamadı")
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
         case .stale(let reason):

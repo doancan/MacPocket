@@ -43,6 +43,7 @@ enum AIUsagePalette {
         case .ok: return "checkmark.circle"
         case .needsSignIn: return "person.crop.circle.badge.questionmark"
         case .keychainDenied: return "lock.slash"
+        case .sourceMissing: return "folder.badge.questionmark"
         case .rateLimited: return "hourglass"
         case .stale: return "clock.badge.exclamationmark"
         case .error: return "exclamationmark.triangle"

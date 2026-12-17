@@ -15,9 +15,27 @@ public struct WeatherLocation: Codable, Equatable, Sendable, Identifiable {
     /// MapKit addresses can repeat the place ("Ankara Ankara, Türkiye"); shown with the repeat dropped.
     public var displayName: String { Self.collapsingRepeatedPrefix(name) }
 
+    /// The place alone, for tight spots (menu bar, popover title): "Izmir İzmir Türkiye" → "İzmir". A catalog city
+    /// named first and lying near the coordinate gives its own spelling; otherwise the part before the first comma.
+    public var cityName: String {
+        let display = displayName
+        let first = display.split(whereSeparator: { $0 == " " || $0 == "," }).first.map(String.init) ?? display
+        let here = Coordinate(latitude: latitude, longitude: longitude)
+        if let city = CityCatalog.all.first(where: { Self.folded($0.name) == Self.folded(first) }),
+           CityCatalog.distance(here, city.coordinate) <= 50 { return city.name }
+        let head = display.split(separator: ",", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        return head.isEmpty ? display : head
+    }
+
+    /// Case and accents ignored, so MapKit's "Izmir" matches "İzmir" (whose lowercase keeps a combining dot).
+    static func folded(_ word: some StringProtocol) -> String {
+        word.trimmingCharacters(in: CharacterSet(charactersIn: ","))
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     static func collapsingRepeatedPrefix(_ text: String) -> String {
         let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
-        func bare(_ word: String) -> String { word.trimmingCharacters(in: CharacterSet(charactersIn: ",")).lowercased() }
+        func bare(_ word: String) -> String { folded(word) }
         for length in stride(from: words.count / 2, through: 1, by: -1) {
             let head = words[0..<length].map(bare), next = words[length..<(2 * length)].map(bare)
             if head == next { return words[length...].joined(separator: " ") }

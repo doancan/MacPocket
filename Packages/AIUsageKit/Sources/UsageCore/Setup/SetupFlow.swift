@@ -168,6 +168,7 @@ public final class SetupFlow {
         case .keychainDenied: return "keychainDenied"
         case .error: return "error"
         case .rateLimited: return "rateLimited"
+        case .sourceMissing: return "sourceMissing"
         case nil: return "missing"
         }
     }

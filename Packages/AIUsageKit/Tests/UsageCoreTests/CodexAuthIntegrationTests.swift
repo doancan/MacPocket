@@ -15,6 +15,7 @@ final class CodexAuthIntegrationTests: XCTestCase {
         case .ok, .needsSignIn, .stale, .rateLimited: break
         case .error(let message): XCTFail("unexpected error: \(message)")
         case .keychainDenied: XCTFail("keychainDenied is not a Codex status")
+        case .sourceMissing: XCTFail("sourceMissing is set only by the app's profile guard")
         }
     }
 }
