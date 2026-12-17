@@ -740,6 +740,8 @@
 "Seçimi Kaldır" = "Deselect";
 "Seçimi Temizle" = "Clear Selection";
 "Simge" = "Icon";
+"Şehir adı" = "City name";
+"Renkli hava simgesi" = "Colorful weather symbol";
 "Sistem" = "System";
 "Sistem %@" = "System %@";
 "Sistem Ayarları" = "System Settings";
@@ -3553,6 +3555,7 @@
 "Diğer limit (%@)" = "Other limit (%@)";
 "Ekle ve Giriş Yap" = "Add and Sign In";
 "Geçerli CLI oturumunu kullan" = "Use the current CLI session";
+"Profil klasörü bulunamadı" = "Profile folder not found";
 "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et." = "Could not open sign-in. Check that Claude Code is installed.";
 "Gösterim" = "Display";
 "Güncel" = "Up to date";
