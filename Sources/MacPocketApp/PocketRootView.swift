@@ -431,10 +431,10 @@ struct PocketCommands: Commands {
                 .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!showMenuBar)
             Divider()
             // A page of a module that is off leaves its number unused, so the others keep theirs.
-            ForEach(Array(PocketPage.allCases.prefix(9).enumerated()), id: \.element.id) { index, page in
+            ForEach(PocketPage.allCases) { page in
                 if ModuleVisibility.isVisible(owners: page.owners, available: modules.available) {
                     Button(page.localizedTitle) { navigation.select(page); showPocketWindow(openWindow) }
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                        .keyboardShortcut(page.menuShortcutKey.map { KeyboardShortcut(KeyEquivalent($0), modifiers: .command) })
                 }
             }
             Divider()

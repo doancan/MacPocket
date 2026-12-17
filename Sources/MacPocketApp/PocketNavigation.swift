@@ -15,6 +15,13 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
     case benchmark = "Performans"
     case developer = "Geliştirici"
     var id: String { rawValue }
+
+    /// The digit of the page's ⌘ shortcut in the Git menu; pages after the ninth are listed without one.
+    var menuShortcutKey: Character? {
+        guard let index = Self.allCases.firstIndex(of: self), index < 9 else { return nil }
+        return Character(String(index + 1))
+    }
+
     var icon: String {
         switch self {
         case .overview: "square.grid.2x2.fill"
