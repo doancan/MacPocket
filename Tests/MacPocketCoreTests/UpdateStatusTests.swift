@@ -60,11 +60,14 @@ final class UpdateStatusTests: XCTestCase {
                        .available(version: "1.5.2"))
     }
 
-    func testAWaitingRestartSurvivesTheEndOfTheSession() {
+    /// Sparkle ends the session only when it won't relaunch (an error, a cancelled administrator prompt): the
+    /// restart has nothing left to install, so Update is offered again.
+    func testAnEndedSessionLeavesNothingToRestartInto() {
         XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .readyToInstall, .sessionFinished).phase,
-                       .ready(version: "1.5.2"))
+                       .available(version: "1.5.2"))
         XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .readyToInstall, .restartRequested, .sessionFinished).phase,
-                       .installing(version: "1.5.2"))
+                       .available(version: "1.5.2"))
+        XCTAssertEqual(status(.sessionFinished).phase, .idle)
     }
 
     func testRestartingKeepsTheVersionAndACancelledQuitGoesBackToReady() {

@@ -31,15 +31,22 @@ copies that had it on).
   the download's progress shows in the cue, the update is verified by Sparkle as before (signed feed and archive,
   [0009](0009-require-a-signed-update-feed.md)), and MacPocket relaunches into it at once. When an operation that
   must not be cut short is running, the restart waits with a Restart button, as the cue did before.
-- **Check for Updates** stays in the menu and Settings in every phase, reads the feed and answers with an alert:
-  up to date, an offer to update, or the problem.
+- **Check for Updates** stays in the menu and Settings whatever was found before, reads the feed and answers with
+  an alert: up to date, an offer to update, or the problem. It is only unavailable while an update downloads or
+  waits to restart, when there is nothing newer to look for in that session.
 - What's New opens after the relaunch, so the release notes are read after the update rather than before it.
 
 ## Consequences
 
 - Check for Updates always reaches the newest release; nothing can be stuck on an older staged version.
-- An update is no longer installed silently on quit. Updating is one click and takes the download time, a few
-  seconds on a normal connection.
+- Nothing is downloaded or installed unless the person chose Update. Updating is one click and takes the download
+  time, a few seconds on a normal connection. One exception follows from Sparkle's installer: an update that was
+  downloaded on request and waits for a running operation (Restart disabled) installs when MacPocket quits, without
+  the relaunch.
+- When Sparkle ends a session without relaunching (an install error, a cancelled administrator prompt), the update
+  goes back to available, so Update starts over instead of a Restart with nothing behind it.
+- Restart skips the Keep Awake question only when it was started from the cue, which says beforehand that Keep
+  Awake will end; the menu, Settings and the alert go through the usual quit confirmation.
 - The update UI (alerts, cue, Settings) is MacPocket's to maintain. The driver leaves out Sparkle's optional
   `showUpdateInFocus`: with it, Sparkle allows a new check while a found update is still being answered, and that
   check only brings the old update forward. `UpdateIndicatorTests` checks it stays out.

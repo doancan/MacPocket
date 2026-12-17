@@ -37,12 +37,13 @@ final class UpdateService: NSObject, ObservableObject {
     var pendingRestart: ((SPUUserUpdateChoice) -> Void)?
     /// Given by Sparkle once it asked MacPocket to quit; asks again after a refused quit.
     var retryTermination: (() -> Void)?
-    var cancelDownload: (() -> Void)?
     var expectedDownloadLength: UInt64 = 0
     var receivedDownloadLength: UInt64 = 0
     private var restartFallback: Task<Void, Never>?
-    /// The person chose to restart, which the cue already said ends Keep Awake; the quit guard skips asking about
-    /// it again for this quit only.
+    /// The cue started this update, and it says before the click that Keep Awake will end.
+    private var startedFromCue = false
+    /// The restart was started from the cue, which already said Keep Awake will end; the quit guard skips asking
+    /// about it again for this quit only. Other ways in (the menu, Settings, the alert) still ask.
     private(set) static var restartingFromCue = false
     private var subscriptions = Set<AnyCancellable>()
     static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "Updates")
@@ -96,7 +97,8 @@ final class UpdateService: NSObject, ObservableObject {
     }
 
     /// Update: reads the feed again and installs the newest release it lists.
-    func installUpdate() {
+    @discardableResult
+    func installUpdate() -> Bool {
         start(.install)
     }
 
@@ -114,8 +116,11 @@ final class UpdateService: NSObject, ObservableObject {
     /// The cue's button: Update for an available release, Restart for one waiting on a running operation.
     func performCueAction() {
         switch status.phase {
-        case .available: installUpdate()
-        case .ready: restartToInstall()
+        case .available:
+            if installUpdate() { startedFromCue = true }
+        case .ready:
+            startedFromCue = true
+            restartToInstall()
         case .idle, .downloading, .preparing, .installing: break
         }
     }
@@ -137,7 +142,7 @@ final class UpdateService: NSObject, ObservableObject {
     /// Marks the coming quit as the person's restart into the update, then watches for a refused quit.
     func beginRestart() {
         send(.restartRequested)
-        Self.restartingFromCue = true
+        Self.restartingFromCue = startedFromCue
         // Set on every attempt: Sparkle reports the relaunch only once per update, and a refused quit clears it.
         WhatsNewModel.markRelaunchedByUpdate()
         restartFallback?.cancel()
@@ -159,11 +164,27 @@ final class UpdateService: NSObject, ObservableObject {
 
     private func terminationWasCancelled() {
         guard case .installing = status.phase else { return }
+        endRestart()
+        send(.terminationCancelled)
+    }
+
+    /// Sparkle ended the update session without relaunching (an error, or the person cancelled the administrator
+    /// prompt during the install). Nothing is left to restart into: the update goes back to available, and the
+    /// next quit is an ordinary one.
+    func sessionEnded() {
+        switch status.phase {
+        case .ready, .installing: endRestart()
+        case .idle, .available, .downloading, .preparing: break
+        }
+        startedFromCue = false
+        send(.sessionFinished)
+    }
+
+    private func endRestart() {
         Self.restartingFromCue = false
         WhatsNewModel.clearRelaunchMarker()
         restartFallback?.cancel()
         restartFallback = nil
-        send(.terminationCancelled)
     }
 
     func send(_ event: UpdateEvent) {

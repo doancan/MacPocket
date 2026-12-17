@@ -130,12 +130,10 @@ public struct UpdateStatus: Equatable, Sendable {
             if let version = phase.version { next.phase = .installing(version: version) }
         case .sessionFinished:
             next.checking = false
-            // A download that stopped before it was ready (cancelled, or failed: the failure is recorded on its
-            // own) leaves the update available to try again.
-            switch phase {
-            case .downloading(let version, _), .preparing(let version): next.phase = .available(version: version)
-            case .idle, .available, .ready, .installing: break
-            }
+            // The session ended without a relaunch (Sparkle ends it only that way): a download that stopped, or an
+            // install that failed or whose administrator prompt was cancelled. The update stays available to try
+            // again; nothing is left to restart into.
+            if let version = phase.version { next.phase = .available(version: version) }
         case .failed(let problem):
             next.failureInCycle = problem
             next.record(problem)

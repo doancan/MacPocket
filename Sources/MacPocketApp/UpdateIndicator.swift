@@ -15,7 +15,7 @@ struct UpdateIndicator: View {
             if updates.phase != .idle {
                 UpdateCue(placement: placement, phase: updates.phase, blocker: PocketActivity.blocker,
                           endsKeepAwake: PocketApplicationState.shared.model.awakeSession?.active == true,
-                          action: updates.performCueAction)
+                          canStart: updates.canCheck, action: updates.performCueAction)
                     .padding(insets)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
             }
@@ -39,6 +39,8 @@ struct UpdateCue: View {
     let blocker: BusyActivity?
     /// Restarting ends Keep Awake; said before the click rather than in a surprise alert.
     let endsKeepAwake: Bool
+    /// Update starts a new check, which waits while Sparkle is still answering the last one.
+    var canStart = true
     let action: () -> Void
 
     var body: some View {
@@ -169,6 +171,7 @@ struct UpdateCue: View {
         case .available(let version):
             Button(action: action) { Text("Güncelle").frame(maxWidth: fill) }
                 .buttonStyle(.pocketPrimary)
+                .disabled(!canStart)
                 .help(String(localized: "MacPocket’in en yeni sürümünü (\(version) ya da daha yenisi) kurup yeniden başlat"))
         case .ready(let version):
             Button(action: action) { Text("Yeniden Başlat").frame(maxWidth: fill) }
@@ -210,12 +213,17 @@ struct UpdateToolbarButton: View {
             Label(title, systemImage: "arrow.down.circle.fill")
         }
         .tint(PocketTheme.accent)
-        .disabled(updates.phase.isUnderway || (isReady && blocker != nil))
+        .disabled(updates.phase.isUnderway || (isReady && blocker != nil) || (isAvailable && !updates.canCheck))
         .help(blocker.flatMap { isReady ? $0.restartHint : nil } ?? title)
     }
 
     private var isReady: Bool {
         if case .ready = updates.phase { return true }
+        return false
+    }
+
+    private var isAvailable: Bool {
+        if case .available = updates.phase { return true }
         return false
     }
 

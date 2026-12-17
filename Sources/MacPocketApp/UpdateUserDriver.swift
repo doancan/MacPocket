@@ -25,13 +25,14 @@ extension UpdateService: @MainActor SPUUserDriver {
 
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         let version = appcastItem.displayVersionString
-        // Kept until the session ends, so a failed download of an update the person asked for is reported.
-        send(.found(version: version))
         guard !appcastItem.isInformationOnlyUpdate else {
             // Not installable from the app; never published for MacPocket.
             reply(.dismiss)
             return
         }
+        // `request` is kept until the session ends, so a failed download of an update the person asked for is
+        // reported.
+        send(.found(version: version))
         switch request {
         case .install?:
             reply(.install)
@@ -73,7 +74,6 @@ extension UpdateService: @MainActor SPUUserDriver {
     }
 
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
-        cancelDownload = cancellation
         expectedDownloadLength = 0
         receivedDownloadLength = 0
         send(.downloadStarted)
@@ -95,7 +95,6 @@ extension UpdateService: @MainActor SPUUserDriver {
     }
 
     func showDownloadDidStartExtractingUpdate() {
-        cancelDownload = nil
         send(.preparing)
     }
 
@@ -124,10 +123,9 @@ extension UpdateService: @MainActor SPUUserDriver {
 
     func dismissUpdateInstallation() {
         request = nil
-        cancelDownload = nil
         pendingRestart = nil
         retryTermination = nil
-        send(.sessionFinished)
+        sessionEnded()
     }
 }
 
