@@ -73,6 +73,7 @@ struct AIUsageDashboardView: View {
     @ObservedObject var service: AIUsageService
     let onAdd: () -> Void
     let onCustomize: () -> Void
+    var onRemove: ((AIUsageAccount) -> Void)?
     var body: some View {
         if service.settings.accounts.isEmpty { AIUsageEmptyView(onAdd: onAdd).frame(maxWidth: .infinity, maxHeight: .infinity) }
         else if service.enabledAccounts.isEmpty {
@@ -85,7 +86,8 @@ struct AIUsageDashboardView: View {
                     if service.panelAccounts.isEmpty { AIUsageAllHiddenNotice(onCustomize: onCustomize).padding(.vertical, PocketSpacing.m) }
                     ForEach(service.panelAccounts) { account in
                         AIUsageAccountQuotaView(account: account, snapshot: service.panelSnapshot(for: account), settings: service.settings,
-                            refreshing: service.refreshing.contains(account.id), service: service, onCustomize: onCustomize)
+                            refreshing: service.refreshing.contains(account.id), service: service, onCustomize: onCustomize,
+                            onRemove: onRemove.map { remove in { remove(account) } })
                             .padding(14).background(.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 12))
                             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)) }
                     }
@@ -134,6 +136,8 @@ struct AIUsageAccountQuotaView: View {
     /// Adds the right-click menus that place the account and each limit.
     var service: AIUsageService?
     var onCustomize: (() -> Void)?
+    /// Offered only when the account's source is gone; the caller confirms before removing.
+    var onRemove: (() -> Void)?
 
     private var warning: (title: LocalizedStringKey, symbol: String, color: Color)? {
         guard snapshot?.status == .ok, let used = snapshot?.headlineLimit?.percentUsed, used.isFinite else { return nil }
@@ -190,7 +194,12 @@ struct AIUsageAccountQuotaView: View {
                 ForEach(scoped) { limit in lane(limit) }
             }
             if AIUsageText.needsAttention(snapshot) {
-                AIUsageNoticeLabel(text: AIUsageText.status(snapshot), symbol: AIUsagePalette.symbol(snapshot))
+                HStack {
+                    AIUsageNoticeLabel(text: AIUsageText.status(snapshot), symbol: AIUsagePalette.symbol(snapshot))
+                    if snapshot?.status == .sourceMissing, let onRemove {
+                        Button("Takibi Kaldır", role: .destructive, action: onRemove).controlSize(.small)
+                    }
+                }
             } else if snapshot?.status != .ok || snapshot?.limits.isEmpty == true {
                 Label(AIUsageText.status(snapshot), systemImage: AIUsagePalette.symbol(snapshot))
                     .font(.callout).foregroundStyle(AIUsagePalette.secondaryText)

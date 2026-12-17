@@ -7,6 +7,9 @@ public enum FetchStatus: Codable, Sendable, Equatable {
     case keychainDenied
     case error(message: String)
     case rateLimited(until: Date, wait: TimeInterval)
+    /// The account's local source (e.g. a profile folder) is not on disk. Signing in cannot fix it:
+    /// the folder was deleted, or it lives on a disk that is not mounted right now.
+    case sourceMissing
 
     /// Problems the setup window can fix, as opposed to ones that pass by themselves.
     public var needsSetup: Bool {
@@ -57,6 +60,8 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
         case .stale, .error, .rateLimited: keep = true
         case .needsSignIn: keep = requestSent || previous.status == .needsSignIn
         case .ok, .keychainDenied: keep = false
+        // A missing folder may be a disk that is only unmounted: the last values stay, dimmed, until it returns.
+        case .sourceMissing: keep = true
         }
         guard keep else { return self }
         return UsageSnapshot(provider: provider, fetchedAt: previous.fetchedAt, limits: previous.limits, status: status)

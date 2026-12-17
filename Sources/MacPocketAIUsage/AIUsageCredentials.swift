@@ -121,9 +121,10 @@ public enum AIUsageProviderFactory {
                 httpClient: http, baseURL: anthropic, warningThreshold: warning, criticalThreshold: critical,
                 renewer: renewer, renewsOnRateLimit: false)
         case .claudeProfile(let directory, let service):
-            return ClaudeUsageProvider(tokenReader: AIUsageCredentials.ProfileReader(directory: directory, service: service),
+            return ProfileDirectoryGuard(directory: directory, wrapped: ClaudeUsageProvider(
+                tokenReader: AIUsageCredentials.ProfileReader(directory: directory, service: service),
                 httpClient: http, baseURL: anthropic, warningThreshold: warning, criticalThreshold: critical,
-                renewer: renewer, renewsOnRateLimit: false)
+                renewer: renewer, renewsOnRateLimit: false))
         case .codexFile(let path):
             return OpenAIUsageProvider(authReader: FileCodexAuthReader(fileURL: URL(fileURLWithPath: path)),
                 httpClient: http, baseURL: URL(string: "https://chatgpt.com")!, warningThreshold: warning, criticalThreshold: critical)
@@ -139,6 +140,27 @@ public enum AIUsageProviderFactory {
             return ZAIUsageProvider(keyReader: AIUsageStoredKeyReader(secrets: AIUsageKeyStore(), reference: reference),
                 httpClient: http, region: region, warningThreshold: warning, criticalThreshold: critical)
         }
+    }
+}
+
+/// Checks the profile folder before any credential is read. The Keychain entry outlives a deleted folder,
+/// so without this a vanished profile would read as "sign in" (or even keep working) instead of "folder missing".
+/// Nothing is removed: the folder may be on a disk that is only unmounted for now.
+struct ProfileDirectoryGuard: UsageProvider {
+    let directory: String
+    let wrapped: any UsageProvider
+    var id: ProviderID { wrapped.id }
+    var minimumInterval: TimeInterval { wrapped.minimumInterval }
+    var manualMinimumInterval: TimeInterval { wrapped.manualMinimumInterval }
+    func credentialFingerprint() -> String? { wrapped.credentialFingerprint() }
+    func fetch() async throws -> FetchOutcome {
+        var isDirectory: ObjCBool = false
+        // fileExists follows symlinks, so a dangling link counts as missing too.
+        guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return FetchOutcome(snapshot: UsageSnapshot(provider: id, fetchedAt: Date(), limits: [], status: .sourceMissing),
+                                requestSent: false)
+        }
+        return try await wrapped.fetch()
     }
 }
 

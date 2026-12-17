@@ -88,7 +88,8 @@ struct AIUsageSettingsView: View {
             Divider()
             Group {
                 switch page {
-                case .overview: AIUsageDashboardView(service: service, onAdd: { adding = true }, onCustomize: { customizing = true })
+                case .overview: AIUsageDashboardView(service: service, onAdd: { adding = true }, onCustomize: { customizing = true },
+                                                     onRemove: { removing = $0 })
                 case .accounts: Form { accountSection }.formStyle(.grouped)
                 case .settings: Form { quotaSettings }.formStyle(.grouped)
                 }
@@ -285,8 +286,11 @@ struct AIUsageSettingsView: View {
                 }
                 .font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
                 Spacer()
-                // Signing in again only helps an account whose session is missing or could not be renewed.
-                if case .claudeProfile = account.source, AIUsageText.needsAttention(snapshot) || snapshot == nil {
+                // Signing in again only helps an account whose session is missing or could not be renewed; for a
+                // missing folder it would recreate the folder, so removal (confirmed) is offered instead.
+                if snapshot?.status == .sourceMissing {
+                    Button("Takibi Kaldır", role: .destructive) { removing = account }
+                } else if case .claudeProfile = account.source, AIUsageText.needsAttention(snapshot) || snapshot == nil {
                     Button("Profile Giriş Yap") {
                         do { try AIUsageIntegration.shared.beginClaudeLogin(account) }
                         catch { self.error = String(localized: "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et.") }

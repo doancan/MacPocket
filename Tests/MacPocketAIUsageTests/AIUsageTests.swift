@@ -29,6 +29,23 @@ final class AIUsageAccountTests: XCTestCase {
         XCTAssertEqual(settings.warning, 65)
         XCTAssertFalse(settings.alertsEnabled)
     }
+    func testMissingProfileFolderReportsSourceMissingWithoutReadingCredentials() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appending(path: "target"), link = root.appending(path: "profile-link")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        try FileManager.default.removeItem(at: target) // The link now dangles, as after removing a profile.
+        for directory in [root.appending(path: "gone").path, link.path] {
+            let account = AIUsageAccount(name: "Gone", source: .claudeProfile(directory: directory, service: "Claude Code-credentials-gone"))
+            let outcome = try await AIUsageProviderFactory.make(account, settings: AIUsageSettings()).fetch()
+            XCTAssertEqual(outcome.snapshot.status, .sourceMissing, directory)
+            XCTAssertFalse(outcome.requestSent)
+        }
+        XCTAssertEqual(AIUsageText.status(UsageSnapshot(provider: .claude, fetchedAt: .now, limits: [], status: .sourceMissing)),
+                       String(localized: "Profil klasörü bulunamadı"))
+    }
     func testClaudeCredentialFilesAreReadIndependently() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
