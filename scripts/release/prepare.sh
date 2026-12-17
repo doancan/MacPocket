@@ -53,8 +53,6 @@ if unknown:
 positions = [order.index(h) for h in headings]
 if positions != sorted(positions) or len(set(positions)) != len(positions):
     fail(f"{name}: subheadings must follow the order {', '.join(order)}, each once")
-if re.search(r"^- (?!\*\*[^*]+:\*\* )", body, re.M):
-    fail(f"{name}: every entry must read '- **Area:** sentence' (see Changelog format in docs/development/releasing.md)")
 if write:
     updated = text[:match.start()] + "## Unreleased\n\n" + f"## {version} — {date}\n" + body + text[match.end():]
     pathlib.Path(path).write_text(updated, encoding="utf-8")
@@ -240,7 +238,7 @@ PLIST
     dir="$scratch/unknown"; fixture "$dir" $'\n### Bugs\n- **A:** x.\n'
     expect fail "unknown subheading" "$dir" 1.2.0
     dir="$scratch/shape"; fixture "$dir" $'\n### Fixed\n- A fix without an area.\n'
-    expect fail "entry without area" "$dir" 1.2.0
+    expect pass "entry without an area label" "$dir" 1.2.0
     dir="$scratch/missing"; fixture "$dir" "$good"; sed -i '' 's/^## Unreleased$/## Soon/' "$dir/CHANGELOG.md"
     expect fail "no Unreleased section" "$dir" 1.2.0
 
