@@ -5,8 +5,8 @@ import XCTest
 import MacPocketCore
 import MacPocketTestSupport
 
-/// The Homebrew search fields sit in the window's toolbar, as in the main window: a split view whose sidebar has its
-/// own search and whose detail has toolbar buttons.
+/// The Homebrew search fields sit in the page under the section switcher, next to the filters they work with, never in
+/// the window's toolbar: a split view whose sidebar has its own search and whose detail has toolbar buttons.
 @MainActor
 final class HomebrewSearchPlacementTests: XCTestCase {
     private func searchItems(for section: HomebrewModel.Section) async throws -> [NSSearchToolbarItem] {
@@ -30,19 +30,10 @@ final class HomebrewSearchPlacementTests: XCTestCase {
         return (window.toolbar?.items ?? []).compactMap { $0 as? NSSearchToolbarItem }
     }
 
-    func testDiscoverSearchesFromTheToolbar() async throws {
-        let items = try await searchItems(for: .discover)
-        XCTAssertEqual(items.count, 1)
-        XCTAssertEqual(items.first?.searchField.placeholderString, "Formül ya da cask ara")
-    }
-
-    func testInstalledSearchesFromTheToolbar() async throws {
-        let items = try await searchItems(for: .installed)
-        XCTAssertEqual(items.first?.searchField.placeholderString, "Paket ara")
-    }
-
-    func testOtherSectionsHaveNoSearchField() async throws {
-        let items = try await searchItems(for: .overview)
-        XCTAssertTrue(items.isEmpty)
+    func testNoSectionPutsASearchFieldInTheToolbar() async throws {
+        for section in HomebrewModel.Section.allCases {
+            let items = try await searchItems(for: section)
+            XCTAssertTrue(items.isEmpty, "\(section)")
+        }
     }
 }

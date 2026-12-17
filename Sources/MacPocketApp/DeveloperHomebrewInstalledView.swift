@@ -6,11 +6,11 @@ import SwiftUI
 struct HomebrewInstalledSection: View {
     @Bindable var model: HomebrewModel
     @State private var selection: HomebrewPackageID?
-    @State private var searchPresented = false
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         let visible = model.visiblePackages
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
             controls
             if case .checking(let package) = model.removal {
                 ProgressView(String(localized: "\(package.name) için bağımlı paketler denetleniyor…")).controlSize(.small)
@@ -26,8 +26,7 @@ struct HomebrewInstalledSection: View {
                 table(visible)
             }
         }
-        .searchable(text: $model.installedSearch, isPresented: $searchPresented, placement: .toolbar, prompt: Text("Paket ara"))
-        .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchPresented = true }
+        .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
         .inspector(isPresented: Binding(get: { selectedPackage != nil }, set: { if !$0 { selection = nil } })) {
             if let package = selectedPackage {
                 HomebrewPackageInspector(package: package, model: model) { selection = nil }
@@ -87,14 +86,12 @@ struct HomebrewInstalledSection: View {
 
     private var controls: some View {
         let inventory = model.inventory
-        return HStack {
-            Picker("Tür", selection: $model.kind) {
-                Text("Formüller (\(inventory?.formulaCount ?? 0))").tag(HomebrewPackageKind.formula)
-                Text("Cask’ler (\(inventory?.caskCount ?? 0))").tag(HomebrewPackageKind.cask)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+        return HStack(spacing: PocketSpacing.m) {
+            GlassTabBar(tabs: [GlassTab(id: HomebrewPackageKind.formula, text: Text("Formüller (\(inventory?.formulaCount ?? 0))")),
+                               GlassTab(id: .cask, text: Text("Cask’ler (\(inventory?.caskCount ?? 0))"))],
+                        selection: $model.kind, tinted: false)
+                .frame(maxWidth: 330)
+                .accessibilityLabel("Tür")
             if model.kind == .formula {
                 Picker("Göster", selection: $model.requestFilter) {
                     Text("Tümü").tag(HomebrewModel.RequestFilter.all)
@@ -105,7 +102,7 @@ struct HomebrewInstalledSection: View {
                 .fixedSize()
                 .help("İstediklerin: adıyla kurduğun formüller. Bağımlılıklar: başka bir paket için kurulanlar. Bağımsızlar: başka hiçbir formülün ihtiyaç duymadıkları (brew leaves).")
             }
-            Spacer()
+            PocketSearchField("Paket ara", text: $model.installedSearch, focus: $searchFocused)
         }
     }
 

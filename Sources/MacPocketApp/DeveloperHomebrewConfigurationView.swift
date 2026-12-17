@@ -13,21 +13,20 @@ struct HomebrewConfigurationSection: View {
     var body: some View {
         Group {
             if let configuration = model.configuration {
-                Form {
-                    if !configuration.problems.isEmpty {
-                        Section {
-                            Label(configuration.problems.joined(separator: "\n"), systemImage: "exclamationmark.triangle")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                        if !configuration.problems.isEmpty {
+                            PocketMessage(configuration.problems.joined(separator: "\n"), tone: .warning)
                         }
+                        HomebrewSettingsSection(model: model, configuration: configuration)
+                        HomebrewShellSection(model: model, configuration: configuration)
+                        HomebrewTapsSection(model: model, configuration: configuration)
+                        HomebrewFactsSection(configuration: configuration, model: model)
                     }
-                    HomebrewSettingsSection(model: model, configuration: configuration)
-                    HomebrewShellSection(model: model, configuration: configuration)
-                    HomebrewTapsSection(model: model, configuration: configuration)
-                    HomebrewFactsSection(configuration: configuration, model: model)
+                    .padding(.bottom, PocketSpacing.l)
                 }
-                .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
             } else {
-                ProgressView("Homebrew yapılandırması okunuyor…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                PocketProgressRow(message: "Homebrew yapılandırması okunuyor…")
             }
         }
         .task { if model.configuration == nil { await model.loadConfiguration() } }
@@ -77,7 +76,8 @@ private struct HomebrewSettingsSection: View {
 
     var body: some View {
         let effective = configuration.effective
-        Section {
+        HomebrewCard("Ayarlar", icon: "slider.horizontal.3",
+                     footer: Text("Homebrew bu ayarları brew.env dosyalarından okur. MacPocket yalnız kendi dosyanı değiştirir ve yazmadan önce satırı gösterir. Kabuk başlangıç dosyalarındaki export satırları burada görünmez.")) {
             if configuration.shellMovesUserFile {
                 Label("Kabuğun XDG_CONFIG_HOME ayarlıyor: Terminal’deki brew ayarlarını $XDG_CONFIG_HOME/homebrew/brew.env dosyasından okur. Burada yapılan değişiklik MacPocket’in çalıştırdığı brew için geçerli; Terminal için aynı satırı o dosyaya ekle.",
                       systemImage: "exclamationmark.triangle")
@@ -96,10 +96,6 @@ private struct HomebrewSettingsSection: View {
                  detail: "Homebrew çıktısındaki “HOMEBREW_… ile kapatabilirsin” satırları.")
             appFolder(effective: effective)
             analytics(effective: effective)
-        } header: {
-            Text("Ayarlar")
-        } footer: {
-            Text("Homebrew bu ayarları brew.env dosyalarından okur. MacPocket yalnız kendi dosyanı değiştirir ve yazmadan önce satırı gösterir. Kabuk başlangıç dosyalarındaki export satırları burada görünmez.")
         }
     }
 
@@ -124,9 +120,7 @@ private struct HomebrewSettingsSection: View {
                       detail: LocalizedStringKey) -> some View {
         let value = effective[setting.key]
         return Toggle(isOn: Binding(get: { value == nil }, set: { on in model.proposeSetting(setting, value: on ? nil : "1") })) {
-            Text(title)
-            Text(detail)
-            Text(verbatim: source(value))
+            HomebrewRowLabel(title, detail: detail, source: source(value))
         }
     }
 
@@ -135,15 +129,20 @@ private struct HomebrewSettingsSection: View {
         let value = effective[setting.key]
         let current = value.flatMap { Int($0.value) } ?? defaultValue
         let all = options.contains(current) ? options : (options + [current]).sorted()
-        return Picker(selection: Binding(get: { current }, set: { chosen in
-            model.proposeSetting(setting, value: chosen == defaultValue ? nil : String(chosen))
-        })) {
-            ForEach(all, id: \.self) { option in
-                Text(verbatim: option == defaultValue ? String(localized: "\(label(option)) (varsayılan)") : label(option)).tag(option)
+        return LabeledContent {
+            Picker(selection: Binding(get: { current }, set: { chosen in
+                model.proposeSetting(setting, value: chosen == defaultValue ? nil : String(chosen))
+            })) {
+                ForEach(all, id: \.self) { option in
+                    Text(verbatim: option == defaultValue ? String(localized: "\(label(option)) (varsayılan)") : label(option)).tag(option)
+                }
+            } label: {
+                Text(title)
             }
+            .labelsHidden()
+            .fixedSize()
         } label: {
-            Text(title)
-            Text(verbatim: source(value))
+            HomebrewRowLabel(title, source: source(value))
         }
     }
 
@@ -152,18 +151,24 @@ private struct HomebrewSettingsSection: View {
         let current = HomebrewCaskOptions.appFolder(in: value?.value) ?? "/Applications"
         let userFolder = NSHomeDirectory() + "/Applications"
         let options = Array(Set(["/Applications", userFolder, current])).sorted()
-        return Picker(selection: Binding(get: { current }, set: { folder in
-            guard HomebrewCaskOptions.isUsableFolder(folder) else { return }
-            let options = HomebrewCaskOptions.setting(appFolder: folder == "/Applications" ? nil : folder, in: value?.value)
-            model.proposeSetting(.caskOptions, value: options)
-        })) {
-            ForEach(options, id: \.self) { folder in
-                Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath).tag(folder)
+        return LabeledContent {
+            Picker(selection: Binding(get: { current }, set: { folder in
+                guard HomebrewCaskOptions.isUsableFolder(folder) else { return }
+                let options = HomebrewCaskOptions.setting(appFolder: folder == "/Applications" ? nil : folder, in: value?.value)
+                model.proposeSetting(.caskOptions, value: options)
+            })) {
+                ForEach(options, id: \.self) { folder in
+                    Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath).tag(folder)
+                }
+            } label: {
+                Text("Uygulamaların kurulduğu klasör")
             }
+            .labelsHidden()
+            .fixedSize()
         } label: {
-            Text("Uygulamaların kurulduğu klasör")
-            Text("Cask’ler uygulamaları buraya koyar (HOMEBREW_CASK_OPTS --appdir); öteki seçenekler korunur.")
-            Text(verbatim: source(value))
+            HomebrewRowLabel("Uygulamaların kurulduğu klasör",
+                             detail: "Cask’ler uygulamaları buraya koyar (HOMEBREW_CASK_OPTS --appdir); öteki seçenekler korunur.",
+                             source: source(value))
         }
     }
 
@@ -171,13 +176,13 @@ private struct HomebrewSettingsSection: View {
         let forcedOff = effective[HomebrewSetting.noAnalytics.key]
         if let enabled = configuration.analyticsEnabled {
             Toggle(isOn: Binding(get: { enabled && forcedOff == nil }, set: { model.setAnalytics($0) })) {
-                Text("Kullanım analizleri")
-                Text(forcedOff != nil ? "brew.env’deki HOMEBREW_NO_ANALYTICS kapalı tutuyor; açmak için önce o satırı kaldır."
-                     : "Homebrew’a hangi paketlerin kurulduğunu adsız olarak bildirir (brew analytics).")
+                HomebrewRowLabel("Kullanım analizleri",
+                                 detail: forcedOff != nil ? "brew.env’deki HOMEBREW_NO_ANALYTICS kapalı tutuyor; açmak için önce o satırı kaldır."
+                                     : "Homebrew’a hangi paketlerin kurulduğunu adsız olarak bildirir (brew analytics).")
             }
             .disabled(forcedOff != nil || model.changesBlocked)
         } else {
-            LabeledContent("Kullanım analizleri", value: String(localized: "Bilinmiyor"))
+            LabeledContent("Kullanım analizleri") { Text("Bilinmiyor").foregroundStyle(.secondary) }
         }
     }
 }
@@ -191,7 +196,7 @@ private struct HomebrewShellSection: View {
     var body: some View {
         let fish = (ProcessInfo.processInfo.environment["SHELL"] ?? "").hasSuffix("/fish")
         let line = HomebrewShellCheck.shellenvLine(brew: model.brewPath ?? "/opt/homebrew/bin/brew", fish: fish)
-        Section("Kabuk") {
+        HomebrewCard("Kabuk", icon: "terminal") {
             switch configuration.shellFinding {
             case .fine:
                 Label("Yeni bir kabuk Homebrew komutlarını sistemdekilerden önce bulur.", systemImage: "checkmark.circle")
@@ -206,8 +211,11 @@ private struct HomebrewShellSection: View {
                     }
                     .accessibilityLabel("Kabuk Satırını Kopyala")
                 } label: {
-                    Text(verbatim: line).font(.callout.monospaced()).textSelection(.enabled)
-                    Text("Homebrew’un önerdiği satırı kabuğunun giriş dosyasına (zsh için ~/.zprofile) ekle. MacPocket bu dosyayı değiştirmez.")
+                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                        Text(verbatim: line).font(.callout.monospaced()).textSelection(.enabled)
+                        Text("Homebrew’un önerdiği satırı kabuğunun giriş dosyasına (zsh için ~/.zprofile) ekle. MacPocket bu dosyayı değiştirmez.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
         }
@@ -223,7 +231,8 @@ private struct HomebrewTapsSection: View {
 
     var body: some View {
         let blocked = model.changesBlocked
-        Section {
+        HomebrewCard("Depolar", icon: "point.3.connected.trianglepath.dotted",
+                     footer: Text("Yalnız GitHub’daki kullanıcı/depo adıyla eklenir (brew tap). Bir depo, Homebrew’un kendi listelerinde olmayan paketleri getirir; güvendiğin kaynakları ekle.")) {
             if configuration.taps.isEmpty {
                 Text("Ek depo yok. Homebrew kendi formül ve cask listelerini depo eklemeden okur.").foregroundStyle(.secondary)
             }
@@ -241,12 +250,9 @@ private struct HomebrewTapsSection: View {
                     .disabled(blocked || newTap.trimmingCharacters(in: .whitespaces).isEmpty)
             } label: {
                 TextField("Eklenecek depo", text: $newTap, prompt: Text("kullanıcı/depo"))
+                    .textFieldStyle(.roundedBorder)
                     .onSubmit(add)
             }
-        } header: {
-            Text("Depolar")
-        } footer: {
-            Text("Yalnız GitHub’daki kullanıcı/depo adıyla eklenir (brew tap). Bir depo, Homebrew’un kendi listelerinde olmayan paketleri getirir; güvendiğin kaynakları ekle.")
         }
     }
 
@@ -263,7 +269,7 @@ private struct HomebrewFactsSection: View {
     let model: HomebrewModel
 
     var body: some View {
-        Section("brew config") {
+        HomebrewCard("brew config", icon: "info.circle") {
             if let config = configuration.config {
                 if config.commandLineTools == nil {
                     LabeledContent {
@@ -274,7 +280,7 @@ private struct HomebrewFactsSection: View {
                 }
                 ForEach(config.facts) { entry in
                     LabeledContent {
-                        Text(verbatim: entry.value).textSelection(.enabled)
+                        Text(verbatim: entry.value).foregroundStyle(.secondary).textSelection(.enabled)
                     } label: {
                         Text(verbatim: entry.key)
                     }

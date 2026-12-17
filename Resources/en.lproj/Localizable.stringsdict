@@ -2077,5 +2077,75 @@
 			<string>%lld problems in the last run</string>
 		</dict>
 	</dict>
+	<key>%lld formül, %lld cask</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@formulae@, %#@casks@</string>
+		<key>formulae</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld formula</string>
+			<key>other</key>
+			<string>%lld formulae</string>
+		</dict>
+		<key>casks</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cask</string>
+			<key>other</key>
+			<string>%lld casks</string>
+		</dict>
+	</dict>
+	<key>Son %lld günde %lld kurulum</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Last %#@days@: %#@installs@</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld day</string>
+			<key>other</key>
+			<string>%lld days</string>
+		</dict>
+		<key>installs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld install</string>
+			<key>other</key>
+			<string>%lld installs</string>
+		</dict>
+	</dict>
+	<key>Kurulum (%lld gün)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Installs (%#@days@)</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld day</string>
+			<key>other</key>
+			<string>%lld days</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

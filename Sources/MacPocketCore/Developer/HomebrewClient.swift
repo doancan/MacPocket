@@ -418,6 +418,34 @@ public struct HomebrewClient: Sendable {
         return package
     }
 
+    /// Every name brew can install (`brew formulae` / `brew casks`, read from brew's own lists, without Ruby), so
+    /// names from elsewhere are checked before they become arguments.
+    public func availableNames(_ kind: HomebrewPackageKind) async throws(HomebrewCommandError) -> Set<String> {
+        Set(HomebrewParsers.names(try await readText([kind == .formula ? "formulae" : "casks"])).filter(HomebrewNames.isValid))
+    }
+
+    /// `brew info --json=v2` for many packages of one kind in one process: a list of 50 reads in about half a second,
+    /// one process per name would take half a minute. One unknown name fails brew's whole answer; brew names it, so
+    /// it is left out and the rest asked once more.
+    public func details(_ names: [String], kind: HomebrewPackageKind) async throws(HomebrewCommandError) -> [HomebrewPackage] {
+        var remaining = names.filter(HomebrewNames.isValid)
+        // Each failed round removes at least one name, so this many rounds always end in an answer or an error.
+        for _ in 0...remaining.count {
+            guard !remaining.isEmpty else { return [] }
+            let result = try await runner.read(["info", "--json=v2", kind.flag] + remaining, timeout: Self.readTimeout)
+            if result.status == 0 {
+                do { return try HomebrewParsers.installed(Data(result.output.utf8)).filter { $0.kind == kind } } catch { throw .malformed }
+            }
+            let unknown = HomebrewParsers.unknownNames(result.errorOutput + "\n" + result.output)
+            guard !unknown.isEmpty, remaining.contains(where: unknown.contains) else {
+                throw HomebrewOutputClassifier.error(status: result.status, output: result.errorOutput + "\n" + result.output,
+                                                     command: "brew info") ?? .malformed
+            }
+            remaining.removeAll(where: unknown.contains)
+        }
+        return []
+    }
+
     // MARK: Configuration
 
     public func config() async throws(HomebrewCommandError) -> HomebrewConfig {

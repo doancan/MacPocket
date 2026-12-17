@@ -174,23 +174,27 @@ final class DeveloperRenderTests: XCTestCase {
         updater.setChosen(.init(kind: .cask, name: "example-editor"), true)
         let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(1_300_000_000) }, defaults: defaults, busy: { _ in },
                                   files: files.localFiles(loginPath: ["/usr/bin", "/opt/homebrew/bin"]),
-                                  autoUpdater: updater)
+                                  autoUpdater: updater, popularLoader: HomebrewPopularLoader(source: FixedAnalytics(), cache: nil))
         await model.load()
         await model.runDoctor()
         await model.previewCleanup()
         await model.loadConfiguration()
-        model.discoverQuery = "node"
-        await model.search("node")
-        model.showDetails(.init(kind: .formula, name: "wget"))
-        while case .loading = model.lookup { try await Task.sleep(for: .milliseconds(20)) }
+        await model.loadPopular()
         brew.changeReplies = [.init(status: 1, output: "==> Downloading example-editor 3.3.0\nError: Download failed on Cask 'example-editor' with message: The requested URL returned error: 404\n", errorOutput: "")]
         model.perform(.upgrade(.init(kind: .cask, name: "example-editor")))
         while model.isRunning || model.refreshing { try await Task.sleep(for: .milliseconds(20)) }
         let selection = Binding.constant(DeveloperTab.homebrew)
         let variants = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 900, dark: false, scale: 1),
                         PageRenderHarness.Variant(name: "dark", width: 1_000, height: 900, dark: true, scale: 1)]
-        for section in HomebrewModel.Section.allCases {
+        let pages: [(HomebrewModel.Section, String?)] = HomebrewModel.Section.allCases.map { ($0, nil) } + [(.discover, "node")]
+        for (section, query) in pages {
             model.section = section
+            if let query {
+                model.discoverQuery = query
+                await model.search(query)
+                model.showDetails(.init(kind: .formula, name: "wget"))
+                while case .loading = model.lookup { try await Task.sleep(for: .milliseconds(20)) }
+            }
             try await PageRenderHarness.capture(VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.homebrew.subtitle, icon: PocketPage.developer.icon) {
                     DeveloperHomebrewActions(model: model)
@@ -201,7 +205,17 @@ final class DeveloperRenderTests: XCTestCase {
             }
             .environment(\.pocketTint, PocketPage.developer.tint)
             .buttonStyle(.pocketSecondary)
-            .pocketPage(), name: "developer-homebrew-\(section.rawValue)", into: directory, variants: variants)
+            .pocketPage(), name: "developer-homebrew-\(section.rawValue)\(query == nil ? "" : "-search")", into: directory, variants: variants)
         }
+    }
+}
+
+/// Homebrew's analytics as formulae.brew.sh sends them, for the popular list without the network.
+struct FixedAnalytics: HomebrewAnalyticsFetching {
+    func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data {
+        let text = kind == .formula
+            ? #"{"items":[{"number":1,"formula":"node","count":"280,132"},{"number":2,"formula":"wget","count":"120,004"},{"number":3,"formula":"owner/tap/tool","count":"90,000"},{"number":4,"formula":"abseil","count":"1,204"}]}"#
+            : #"{"items":[{"number":1,"cask":"example-desktop","count":"242,464"},{"number":2,"cask":"example-editor","count":"98,321"}]}"#
+        return Data(text.utf8)
     }
 }
