@@ -74,6 +74,9 @@ final class UpdateService: NSObject, ObservableObject {
         NotificationCenter.default.publisher(for: .pocketTerminationCancelled).receive(on: RunLoop.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.terminationWasCancelled() } }
             .store(in: &subscriptions)
+        #if DEBUG
+        UpdateRuntimeAudit.attach(to: self)
+        #endif
         // Started after the subscriptions, so the first scheduled check already reaches this driver.
         do {
             try updater.start()

@@ -70,3 +70,19 @@ app, which keeps its own preferences, and run it with the flag:
 
 The app quits when the report is written; `"passed": true` means every check held. It restores the Dev app's
 menu bar settings when it ends.
+
+## Checking an app update end to end
+
+Sparkle's flow (find, download, verify, install, relaunch) only runs in a signed bundle with a feed, so it is
+checked by hand before a change to `UpdateService` ships:
+
+1. Make a throwaway Ed25519 key (CryptoKit `Curve25519.Signing.PrivateKey`; the raw key, base64, is what
+   `sign_update --ed-key-file` reads) and never use the project key.
+2. Copy a development build and set, in its `Info.plist`, `SUFeedURL` to a local server
+   (`http://127.0.0.1:<port>/appcast.xml`), `SUPublicEDKey` to the throwaway public key,
+   `SUEnableAutomaticChecks` to true and an older version; re-sign it with the same identity.
+3. Serve a signed appcast (`sign_update` on the zip, then on the appcast) offering a newer copy, and start the app
+   with `SULastCheckTime` set in the past so the scheduled check runs at launch.
+4. `MACPOCKET_UPDATE_RUNTIME_AUDIT=install` in the environment (`open --env`) installs the first update found as if
+   Update had been clicked (development builds only). Swap the feed to a newer version between the find and the
+   install to check that Update installs the newest one.
