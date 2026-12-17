@@ -7350,7 +7350,6 @@
 "Adın bir kısmını yaz; Homebrew’un paket listesinde arar." = "Type part of a name; it searches Homebrew’s package list.";
 "Bu türde sonuç yok" = "No results of this kind";
 "Homebrew’un analiz verisi okunamadı." = "Homebrew’s analytics could not be read.";
-"Kurulum (30 gün)" = "Installs (30 days)";
 "Kurulum sayısı yok" = "No install count";
 "Paket türü" = "Package kind";
 "Popüler" = "Popular";
@@ -7366,3 +7365,7 @@
 "Homebrew.kind.formula" = "Formula";
 "Homebrew.kind.cask" = "Cask";
 "Homebrew.discover.action" = "Action";
+"Bu türde popüler paket yok" = "No popular packages of this kind";
+"Popüler cask’ler okunamadı: %@" = "Couldn’t read the popular casks: %@";
+"Popüler formüller okunamadı: %@" = "Couldn’t read the popular formulae: %@";
+"Türü Tümü yap ya da bir ad ara." = "Set the kind to All or search for a name.";

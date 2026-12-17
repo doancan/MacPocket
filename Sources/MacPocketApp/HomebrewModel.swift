@@ -137,9 +137,12 @@ final class HomebrewModel {
     var popularState = PopularState.idle
     /// The popular packages brew can install here, per kind, most installed first.
     var popular: [HomebrewPackageKind: [HomebrewPopularity]] = [:]
+    /// Why a kind's list is missing while the other one loaded (no download and nothing saved before).
+    var popularFailures: [HomebrewPackageKind: String] = [:]
     /// Install counts of every package in the analytics, for the popular list and next to search results.
     var installCounts: [HomebrewPackageID: Int] = [:]
-    /// What `brew info` said about packages Discover shows, read in batches.
+    /// What `brew info` said about packages Discover shows, read in batches; trimmed to the shown packages once it
+    /// grows past `discoverDetailsLimit`, so a long run of searches does not keep every answer.
     var discoverDetails: [HomebrewPackageID: HomebrewPackage] = [:]
     var configuration: HomebrewConfigurationSnapshot?
     var configurationLoading = false
@@ -270,6 +273,8 @@ final class HomebrewModel {
             }
         }
         measureCache(read.cachePath)
+        // Refresh reads Discover's popular list again too once it has been shown.
+        if popularState != .idle { await loadPopular(force: true) }
         await estimateCleanup()
     }
 

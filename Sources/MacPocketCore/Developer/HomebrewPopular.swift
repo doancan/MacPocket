@@ -84,9 +84,12 @@ public enum HomebrewPopularError: Error, Equatable, Sendable, LocalizedError {
     case unreachable
     case http(Int)
     case malformed
+    /// The download was stopped (the section was left): not a failure to report or to fall back from.
+    case cancelled
 
     public var errorDescription: String? {
         switch self {
+        case .cancelled: nil
         case .unreachable: String(localized: "formulae.brew.sh’e ulaşılamadı. İnternet bağlantını denetle.")
         case .http(let status): String(localized: "formulae.brew.sh yanıt vermedi (HTTP \(status)).")
         case .malformed: String(localized: "Homebrew’un analiz verisi okunamadı.")
@@ -126,8 +129,10 @@ public struct HomebrewAnalyticsHTTP: HomebrewAnalyticsFetching {
         let data: Data, response: URLResponse
         do {
             (data, response) = try await Self.session.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            throw .cancelled
         } catch {
-            throw .unreachable
+            throw Task.isCancelled ? .cancelled : .unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw .malformed }
         guard (200..<300).contains(http.statusCode) else { throw .http(http.statusCode) }
@@ -154,7 +159,8 @@ public struct HomebrewPopularCache: Sendable {
     public func read(_ kind: HomebrewPackageKind) -> HomebrewPopularList? {
         guard let data = try? Data(contentsOf: file(kind)),
               let list = try? JSONDecoder().decode(HomebrewPopularList.self, from: data), list.kind == kind else { return nil }
-        return list
+        // The file is outside the app: its names become `brew` arguments, so they pass the same check as downloaded ones.
+        return HomebrewPopularList(kind: kind, items: list.items.filter { HomebrewNames.isValid($0.name) }, fetchedAt: list.fetchedAt)
     }
 
     public func write(_ list: HomebrewPopularList) throws {
@@ -202,7 +208,7 @@ public struct HomebrewPopularLoader: Sendable {
             try? cache?.write(list)
             return Result(list: list, isStale: false)
         } catch {
-            guard let cached else { throw error }
+            guard error != .cancelled, let cached else { throw error }
             return Result(list: cached, isStale: true)
         }
     }

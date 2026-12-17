@@ -62,11 +62,28 @@ struct HomebrewDiscoverSection: View {
                     Text("Son \(HomebrewAnalytics.periodDays) günde en çok kurulanlar · formulae.brew.sh")
                 }
                 if stale {
-                    PocketMessage("formulae.brew.sh’e ulaşılamadı; \(fetchedAt.formatted(.relative(presentation: .named).locale(pocketLocale))) alınan liste gösteriliyor.",
-                                  tone: .warning)
+                    retryMessage(String(localized: "formulae.brew.sh’e ulaşılamadı; \(fetchedAt.formatted(.relative(presentation: .named).locale(pocketLocale))) alınan liste gösteriliyor."))
                 }
-                HomebrewDiscoverTable(model: model, rows: model.discoverRows)
+                ForEach(HomebrewPackageKind.allCases.filter { model.popularFailures[$0] != nil && model.discoverKind.includes($0) }, id: \.self) { kind in
+                    retryMessage(kind == .formula ? String(localized: "Popüler formüller okunamadı: \(model.popularFailures[kind] ?? "")")
+                                                 : String(localized: "Popüler cask’ler okunamadı: \(model.popularFailures[kind] ?? "")"))
+                }
+                let rows = model.discoverRows
+                if rows.isEmpty {
+                    PocketEmptyState(title: "Bu türde popüler paket yok", systemImage: "line.3.horizontal.decrease.circle",
+                                     detail: "Türü Tümü yap ya da bir ad ara.")
+                } else {
+                    HomebrewDiscoverTable(model: model, rows: rows)
+                }
             }
+        }
+    }
+
+    /// A warning about the popular list with the button that downloads it again.
+    private func retryMessage(_ text: String) -> some View {
+        HStack(spacing: PocketSpacing.m) {
+            PocketMessage(text, tone: .warning)
+            Button("Yeniden Dene") { Task { await model.loadPopular(force: true) } }
         }
     }
 
@@ -125,7 +142,7 @@ private struct HomebrewDiscoverTable: View {
                 HomebrewKindBadge(kind: row.kind)
             }
             .width(72)
-            TableColumn("Kurulum (30 gün)") { row in
+            TableColumn(Text("Kurulum (\(HomebrewAnalytics.periodDays) gün)")) { row in
                 installs(row)
             }
             .width(116)
@@ -151,7 +168,7 @@ private struct HomebrewDiscoverTable: View {
             Text(verbatim: installs.formatted(.number.locale(pocketLocale)))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Son 30 günde \(installs) kurulum"))
+                .accessibilityLabel(Text("Son \(HomebrewAnalytics.periodDays) günde \(installs) kurulum"))
         } else {
             Text(verbatim: "—").foregroundStyle(.tertiary).accessibilityLabel(Text("Kurulum sayısı yok"))
         }

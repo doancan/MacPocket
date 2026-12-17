@@ -96,6 +96,23 @@ private final class ScriptedAnalytics: HomebrewAnalyticsFetching, @unchecked Sen
         let garbled = HomebrewPopularLoader(source: ScriptedAnalytics(.success("not json")), cache: nil)
         await #expect(throws: HomebrewPopularError.malformed) { try await garbled.load(.cask) }
     }
+
+    @Test func aStoppedDownloadIsNotShownAsAnOldList() async throws {
+        let cache = temporaryCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start))
+        let stopped = HomebrewPopularLoader(source: ScriptedAnalytics(.failure(.cancelled)), cache: cache,
+                                            now: { [start] in start.addingTimeInterval(2 * 24 * 3600) })
+        await #expect(throws: HomebrewPopularError.cancelled) { try await stopped.load(.formula) }
+    }
+
+    @Test func aSavedListKeepsOnlyNamesBrewCanTake() throws {
+        let cache = temporaryCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "--force", installs: 9),
+                                                                    .init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start))
+        #expect(cache.read(.formula)?.items.map(\.name) == ["gh"])
+    }
 }
 
 @Suite struct HomebrewDiscoverRowTests {

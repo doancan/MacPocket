@@ -121,34 +121,53 @@ extension HomebrewModel {
     }
 
     /// The popular list: the analytics (from the cache while it is a day old at most) narrowed to what brew can install
-    /// here, then the descriptions of the packages shown. `force` downloads again (Refresh).
+    /// here, then the descriptions of the packages shown. Coming back to Discover reads again only when the list shown
+    /// is the saved one from a failed download or more than a day old; `force` downloads again (Refresh, Retry).
     func loadPopular(force: Bool = false) async {
         guard let popularLoader, let client = currentClient else { return }
+        let previous = popularState
         if !force {
-            switch popularState {
-            case .loading, .loaded: return
+            switch previous {
+            case .loading: return
+            case .loaded(let fetchedAt, let stale):
+                let age = now().timeIntervalSince(fetchedAt)
+                if !stale, popularFailures.isEmpty, age >= 0, age < HomebrewPopularCache.maximumAge { return }
             case .idle, .failed: break
             }
         }
-        if case .loaded = popularState {} else { popularState = .loading }
+        if case .loaded = previous {} else { popularState = .loading }
         async let formulaList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.formula, force: force) }
         async let caskList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.cask, force: force) }
         async let formulaNames = try? client.availableNames(.formula)
         async let caskNames = try? client.availableNames(.cask)
         let (formulae, casks, availableFormulae, availableCasks) = await (formulaList, caskList, formulaNames, caskNames)
-        let loaded = [try? formulae.get(), try? casks.get()].compactMap { $0 }
+        let results: [HomebrewPackageKind: Result<HomebrewPopularLoader.Result, HomebrewPopularError>] = [.formula: formulae, .cask: casks]
+        // Leaving Discover stops the download: what was shown stays, nothing is reported as a failure.
+        if Task.isCancelled || results.values.contains(.failure(.cancelled)) {
+            popularState = previous == .loading ? .idle : previous
+            return
+        }
+        let loaded = results.values.compactMap { try? $0.get() }
         guard !loaded.isEmpty else {
             if case .failure(let error) = formulae { popularState = .failed(error.localizedDescription) }
             return
         }
         var counts: [HomebrewPackageID: Int] = [:]
-        for result in loaded {
-            for item in result.list.items { counts[item.id] = item.installs }
-            // Without brew's own list the names are still valid ones; `brew info` drops any it does not know.
-            let names = result.list.kind == .formula ? availableFormulae : availableCasks
-            popular[result.list.kind] = names.map(result.list.available(in:)) ?? result.list.items
+        var failures: [HomebrewPackageKind: String] = [:]
+        for (kind, result) in results {
+            switch result {
+            case .success(let read):
+                for item in read.list.items { counts[item.id] = item.installs }
+                // Without brew's own list the names are still valid ones; `brew info` drops any it does not know.
+                let names = kind == .formula ? availableFormulae : availableCasks
+                popular[kind] = names.map(read.list.available(in:)) ?? read.list.items
+            case .failure(let error):
+                popular[kind] = nil
+                failures[kind] = error.localizedDescription
+            }
         }
         installCounts = counts
+        popularFailures = failures
         popularState = .loaded(fetchedAt: loaded.map(\.list.fetchedAt).min() ?? now(), stale: loaded.contains(where: \.isStale))
         let shown = HomebrewDiscover.popular(formulae: popular[.formula] ?? [], casks: popular[.cask] ?? [], filter: .all)
         await loadDiscoverDetails(shown.map(\.id))
@@ -159,6 +178,9 @@ extension HomebrewModel {
         do { return .success(try await body()) } catch { return .failure(error) }
     }
 
+    /// Room for the popular list (two kinds of `HomebrewDiscover.popularPerKind`) and several searches.
+    static let discoverDetailsLimit = 400
+
     /// Descriptions for Discover's rows, one `brew info` per kind for the ones not read yet. Installed packages are
     /// described by the installed list already. Rows without one still show; the inspector reads it again on demand.
     func loadDiscoverDetails(_ ids: [HomebrewPackageID]) async {
@@ -166,6 +188,11 @@ extension HomebrewModel {
         let installed = Set(inventory?.packages.map(\.id) ?? [])
         let missing = ids.filter { discoverDetails[$0] == nil && !installed.contains($0) }
         guard !missing.isEmpty else { return }
+        if discoverDetails.count + missing.count > Self.discoverDetailsLimit {
+            let popularIDs = HomebrewDiscover.popular(formulae: popular[.formula] ?? [], casks: popular[.cask] ?? [], filter: .all).map(\.id)
+            let kept = Set(popularIDs + ids)
+            discoverDetails = discoverDetails.filter { kept.contains($0.key) }
+        }
         async let formulae = try? client.details(missing.filter { $0.kind == .formula }.map(\.name), kind: .formula)
         async let casks = try? client.details(missing.filter { $0.kind == .cask }.map(\.name), kind: .cask)
         for package in (await formulae ?? []) + (await casks ?? []) { discoverDetails[package.id] = package }

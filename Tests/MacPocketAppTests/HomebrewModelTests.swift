@@ -177,6 +177,80 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(model.installedSearch, "example-editor")
     }
 
+    private func popularModel(_ source: SwitchingAnalytics, cache: HomebrewPopularCache? = nil) -> HomebrewModel {
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        return HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: temporaryDefaults(), busy: { _ in },
+                             popularLoader: HomebrewPopularLoader(source: source, cache: cache))
+    }
+
+    func testAnOldListIsReadAgainAndRefreshDownloadsAgain() async throws {
+        let cache = HomebrewPopularCache(directory: FileManager.default.temporaryDirectory.appending(path: "popular-\(UUID().uuidString)"))
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        let fetched = Date().addingTimeInterval(-3 * 24 * 3600)
+        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "wget", installs: 5)], fetchedAt: fetched))
+        try cache.write(HomebrewPopularList(kind: .cask, items: [.init(kind: .cask, name: "example-desktop", installs: 3)], fetchedAt: fetched))
+        let source = SwitchingAnalytics()
+        source.failure = .unreachable
+        let model = popularModel(source, cache: cache)
+        await model.load()
+        await model.loadPopular()
+        XCTAssertEqual(model.popularState, .loaded(fetchedAt: fetched, stale: true), "offline: the saved list, marked old")
+
+        source.failure = nil
+        await model.loadPopular()
+        guard case .loaded(_, stale: false) = model.popularState else { return XCTFail("coming back reads an old list again: \(model.popularState)") }
+        XCTAssertEqual(model.discoverRows.first?.name, "node")
+        let downloads = source.downloads
+        await model.loadPopular()
+        XCTAssertEqual(source.downloads, downloads, "a fresh list is not downloaded again")
+
+        await model.load()
+        XCTAssertEqual(source.downloads, downloads + 2, "Refresh downloads both kinds again")
+    }
+
+    func testAKindThatCouldNotBeReadSaysSo() async {
+        let source = SwitchingAnalytics()
+        source.failingKind = .cask
+        let model = popularModel(source)
+        await model.load()
+        await model.loadPopular()
+        guard case .loaded(_, stale: false) = model.popularState else { return XCTFail("\(model.popularState)") }
+        XCTAssertNotNil(model.popularFailures[.cask])
+        XCTAssertNil(model.popularFailures[.formula])
+        model.discoverKind = .casks
+        XCTAssertTrue(model.discoverRows.isEmpty)
+
+        source.failingKind = nil
+        await model.loadPopular()
+        XCTAssertTrue(model.popularFailures.isEmpty, "a list with a missing kind is read again")
+        XCTAssertEqual(model.discoverRows.map(\.name), ["example-desktop", "example-editor"])
+    }
+
+    func testLeavingDiscoverDuringTheDownloadReportsNothing() async {
+        let source = SwitchingAnalytics()
+        source.failure = .cancelled
+        let model = popularModel(source)
+        await model.load()
+        await model.loadPopular()
+        XCTAssertEqual(model.popularState, .idle, "a stopped download is neither a failure nor an old list")
+        XCTAssertTrue(model.popularFailures.isEmpty)
+    }
+
+    func testDescriptionsAreTrimmedOnceThereAreMany() async throws {
+        let model = popularModel(SwitchingAnalytics())
+        await model.load()
+        await model.loadPopular()
+        let wget = HomebrewPackageID(kind: .formula, name: "wget")
+        let described = try XCTUnwrap(model.discoverDetails[wget])
+        for index in 0..<HomebrewModel.discoverDetailsLimit {
+            model.discoverDetails[HomebrewPackageID(kind: .formula, name: "earlier\(index)")] = described
+        }
+        await model.loadDiscoverDetails([HomebrewPackageID(kind: .formula, name: "node@22")])
+        XCTAssertNil(model.discoverDetails[HomebrewPackageID(kind: .formula, name: "earlier0")], "earlier searches' answers are let go")
+        XCTAssertNotNil(model.discoverDetails[wget], "the popular list keeps its descriptions")
+    }
+
     func testWithoutAnAnalyticsSourceDiscoverDownloadsNothing() async {
         let model = makeModel()
         await model.load()
@@ -360,5 +434,32 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(lines.first, "line 0")
         log.append(String(repeating: "x", count: HomebrewLog.characterLimit + 10))
         XCTAssertEqual(log.text.count, HomebrewLog.characterLimit)
+    }
+}
+
+/// Fixed analytics that can fail, for every kind or for one, and count the downloads.
+private final class SwitchingAnalytics: HomebrewAnalyticsFetching, @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var state: (failure: HomebrewPopularError?, failingKind: HomebrewPackageKind?, downloads: Int) = (nil, nil, 0)
+
+    var failure: HomebrewPopularError? {
+        get { lock.withLock { state.failure } }
+        set { lock.withLock { state.failure = newValue } }
+    }
+    var failingKind: HomebrewPackageKind? {
+        get { lock.withLock { state.failingKind } }
+        set { lock.withLock { state.failingKind = newValue } }
+    }
+    var downloads: Int { lock.withLock { state.downloads } }
+
+    func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data {
+        let (failure, failingKind) = lock.withLock {
+            state.downloads += 1
+            return (state.failure, state.failingKind)
+        }
+        if let failure { throw failure }
+        if failingKind == kind { throw .http(503) }
+        return try await FixedAnalytics().data(for: kind)
     }
 }
