@@ -38,6 +38,13 @@ struct HomebrewDiscoverSection: View {
                                GlassTab(id: .casks, title: "Cask’ler")], selection: $model.discoverKind, tinted: false)
                 .frame(maxWidth: 330)
                 .accessibilityLabel("Paket türü")
+            Picker("Dönem", selection: Binding(get: { model.popularPeriod }, set: { period in Task { await model.choosePopularPeriod(period) } })) {
+                ForEach(HomebrewAnalyticsPeriod.allCases) { Text($0.title).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help("Kurulum sayılarının toplandığı dönem")
+            .accessibilityLabel("Kurulum dönemi")
             PocketSearchField("Formül ya da cask ara", text: $model.discoverQuery, focus: $searchFocused)
                 .onSubmit { Task { await model.search(model.discoverQuery) } }
         }
@@ -59,7 +66,7 @@ struct HomebrewDiscoverSection: View {
         case .loaded(let fetchedAt, let stale):
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 PocketSectionHeader("Popüler", icon: "chart.bar.xaxis") {
-                    Text("Son \(HomebrewAnalytics.periodDays) günde en çok kurulanlar · formulae.brew.sh")
+                    Text("Son \(model.popularPeriod.days) günde en çok kurulanlar · formulae.brew.sh")
                 }
                 if stale {
                     retryMessage(String(localized: "formulae.brew.sh’e ulaşılamadı; \(fetchedAt.formatted(.relative(presentation: .named).locale(pocketLocale))) alınan liste gösteriliyor."))
@@ -142,10 +149,10 @@ private struct HomebrewDiscoverTable: View {
                 HomebrewKindBadge(kind: row.kind)
             }
             .width(72)
-            TableColumn(Text("Kurulum (\(HomebrewAnalytics.periodDays) gün)")) { row in
+            TableColumn(Text("Kurulum (\(model.popularPeriod.days) gün)")) { row in
                 installs(row)
             }
-            .width(116)
+            .width(min: 116, ideal: 140)
             .alignment(.trailing)
             TableColumn("Durum") { row in
                 HomebrewStateBadge(state: row.state)
@@ -168,7 +175,7 @@ private struct HomebrewDiscoverTable: View {
             Text(verbatim: installs.formatted(.number.locale(pocketLocale)))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Son \(HomebrewAnalytics.periodDays) günde \(installs) kurulum"))
+                .accessibilityLabel(Text("Son \(model.popularPeriod.days) günde \(installs) kurulum"))
         } else {
             Text(verbatim: "—").foregroundStyle(.tertiary).accessibilityLabel(Text("Kurulum sayısı yok"))
         }
@@ -334,6 +341,16 @@ private struct HomebrewLookupPane: View {
                 Text("Kurulu değil")
             }
             .help(Text(verbatim: "brew install \(package.kind == .formula ? "--formula" : "--cask") \(package.name)"))
+        }
+    }
+}
+
+private extension HomebrewAnalyticsPeriod {
+    var title: String {
+        switch self {
+        case .month: String(localized: "30 gün")
+        case .quarter: String(localized: "90 gün")
+        case .year: String(localized: "365 gün")
         }
     }
 }

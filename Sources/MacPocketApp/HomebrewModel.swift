@@ -111,6 +111,8 @@ final class HomebrewModel {
     static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
     /// The section shown last, opened again on the next visit and launch.
     static let sectionKey = "MacPocket.developer.homebrew.section"
+    /// The span Discover's install counts add up (30, 90 or 365 days).
+    static let discoverPeriodKey = "MacPocket.developer.homebrew.discoverPeriod"
 
     private(set) var phase = Phase.idle
     private(set) var refreshing = false
@@ -135,6 +137,9 @@ final class HomebrewModel {
     var lookup: Lookup?
     var discoverKind = HomebrewKindFilter.all
     var popularState = PopularState.idle
+    var popularPeriod = HomebrewAnalyticsPeriod.month {
+        didSet { if popularPeriod != oldValue { defaults.set(popularPeriod.rawValue, forKey: Self.discoverPeriodKey) } }
+    }
     /// The popular packages brew can install here, per kind, most installed first.
     var popular: [HomebrewPackageKind: [HomebrewPopularity]] = [:]
     /// Why a kind's list is missing while the other one loaded (no download and nothing saved before).
@@ -203,6 +208,7 @@ final class HomebrewModel {
                                                               busy: { _ in })
         defaults.removeObject(forKey: Self.retiredGreedyKey)
         section = defaults.string(forKey: Self.sectionKey).flatMap(Section.init(rawValue:)) ?? .overview
+        popularPeriod = HomebrewAnalyticsPeriod(rawValue: defaults.integer(forKey: Self.discoverPeriodKey)) ?? .month
         lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
         self.autoUpdater.onFinish = { [weak self] in self?.refreshAfterAutomaticUpdate() }
     }
