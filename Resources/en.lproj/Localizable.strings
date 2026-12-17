@@ -2419,6 +2419,8 @@
 "Güncelleme hazır" = "Update ready";
 "Güncelleme var" = "Update available";
 "MacPocket %@ var" = "MacPocket %@ is available";
+"Bu sürümde neler var" = "What’s in this version";
+"Bu Sürümde Neler Var" = "What’s in This Version";
 "MacPocket %@ hazır · Yeniden Başlat" = "MacPocket %@ is ready · Relaunch";
 "MacPocket %@ sürümünü kurup yeniden başlat" = "Install MacPocket %@ and relaunch";
 "Yeniden başlatılıyor…" = "Relaunching…";

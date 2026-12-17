@@ -139,6 +139,13 @@ final class WhatsNewLinkTests: XCTestCase {
         XCTAssertEqual(PocketLinks.changelog(language: "de").absoluteString, "https://macpocket.app/changelog/",
                        "a language added later reads the English changelog")
     }
+
+    func testAVersionLinksToItsEntryOnTheChangelogPage() {
+        XCTAssertEqual(PocketLinks.changelog(version: "1.5.4", language: "en").absoluteString,
+                       "https://macpocket.app/changelog/#v1-5-4")
+        XCTAssertEqual(PocketLinks.changelog(version: "1.10.0", language: "tr").absoluteString,
+                       "https://macpocket.app/tr/changelog/#v1-10-0")
+    }
 }
 
 /// Images of the Yenilikler window with one and three versions (long Turkish text, collapsed fixes and earlier

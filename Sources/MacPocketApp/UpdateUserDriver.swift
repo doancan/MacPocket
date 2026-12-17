@@ -139,8 +139,16 @@ enum UpdateAlerts {
         alert.informativeText = String(localized: "Güncelle’ye basınca indirilir, imzası doğrulanır ve MacPocket yeni sürümle yeniden açılır. Yenilikler açılışta gösterilir.")
         alert.addButton(withTitle: String(localized: "Güncelle"))
         alert.addButton(withTitle: String(localized: "Sonra"))
+        alert.addButton(withTitle: String(localized: "Bu Sürümde Neler Var"))
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn
+        // The third button opens the site and asks again, so the choice stays Update or Later.
+        while true {
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: return true
+            case .alertThirdButtonReturn: NSWorkspace.shared.open(PocketLinks.changelog(version: version))
+            default: return false
+            }
+        }
     }
 
     static func upToDate(installedVersion: String) {

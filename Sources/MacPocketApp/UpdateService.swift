@@ -266,6 +266,12 @@ struct UpdateStatusRow: View {
         if case .ready = status.phase, let blocker {
             Text(verbatim: blocker.restartHint).font(.callout).foregroundStyle(.secondary)
         }
+        switch status.phase {
+        case .available(let version), .ready(let version):
+            Link("Bu sürümde neler var", destination: PocketLinks.changelog(version: version))
+        case .idle, .downloading, .preparing, .installing:
+            EmptyView()
+        }
     }
 
     @ViewBuilder private var buttons: some View {
