@@ -4,7 +4,7 @@ import Foundation
 public struct HomebrewPopularity: Codable, Equatable, Sendable, Identifiable {
     public let kind: HomebrewPackageKind
     public let name: String
-    /// Installs in the analytics period (`HomebrewAnalytics.periodDays`).
+    /// Installs in the analytics period (`HomebrewAnalyticsPeriod`).
     public let installs: Int
 
     public var id: HomebrewPackageID { HomebrewPackageID(kind: kind, name: name) }
@@ -34,20 +34,28 @@ public struct HomebrewPopularList: Codable, Equatable, Sendable {
     }
 }
 
-/// Homebrew's public install analytics on formulae.brew.sh: anonymous totals for the last 30 days, the same numbers
-/// the website shows. Homebrew has no categories; the kind (formula or cask) is the only grouping it publishes.
+/// The span the install counts add up, as formulae.brew.sh publishes them.
+public enum HomebrewAnalyticsPeriod: Int, CaseIterable, Identifiable, Sendable {
+    case month = 30, quarter = 90, year = 365
+
+    public var id: Int { rawValue }
+    public var days: Int { rawValue }
+}
+
+/// Homebrew's public install analytics on formulae.brew.sh: anonymous totals for the last 30, 90 or 365 days, the same
+/// numbers the website shows. Homebrew has no categories; the kind (formula or cask) is the only grouping it publishes.
 public enum HomebrewAnalytics {
-    public static let periodDays = 30
     /// Kept per kind: enough for any filter and for install counts next to search results, small on disk.
     public static let keptPerKind = 500
 
     /// Formulae count installs asked for by name (`install-on-request`), so dependencies pulled in by others do not
     /// crowd the list; casks are only ever installed by name.
-    public static func url(for kind: HomebrewPackageKind) -> URL {
-        switch kind {
-        case .formula: URL(string: "https://formulae.brew.sh/api/analytics/install-on-request/30d.json")!
-        case .cask: URL(string: "https://formulae.brew.sh/api/analytics/cask-install/30d.json")!
+    public static func url(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) -> URL {
+        let folder = switch kind {
+        case .formula: "install-on-request"
+        case .cask: "cask-install"
         }
+        return URL(string: "https://formulae.brew.sh/api/analytics/\(folder)/\(period.days)d.json")!
     }
 
     /// Reads `{"items": [{"number": 1, "formula": "gh", "count": "381,644", …}, …]}` (`"cask"` for casks).
@@ -99,7 +107,7 @@ public enum HomebrewPopularError: Error, Equatable, Sendable, LocalizedError {
 
 /// Downloads one kind's analytics. A protocol so tests never touch the network.
 public protocol HomebrewAnalyticsFetching: Sendable {
-    func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data
+    func data(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) async throws(HomebrewPopularError) -> Data
 }
 
 /// A plain HTTPS GET with no cookies, credentials or URL cache; nothing about the person or the Mac is sent.
@@ -122,8 +130,8 @@ public struct HomebrewAnalyticsHTTP: HomebrewAnalyticsFetching {
         return URLSession(configuration: configuration)
     }()
 
-    public func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data {
-        var request = URLRequest(url: HomebrewAnalytics.url(for: kind))
+    public func data(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) async throws(HomebrewPopularError) -> Data {
+        var request = URLRequest(url: HomebrewAnalytics.url(for: kind, period: period))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("MacPocket", forHTTPHeaderField: "User-Agent")
         let data: Data, response: URLResponse
@@ -142,9 +150,9 @@ public struct HomebrewAnalyticsHTTP: HomebrewAnalyticsFetching {
     }
 }
 
-/// The last list of each kind, kept in the Caches folder so Discover opens at once and still has a list offline.
+/// The last list of each kind and period, kept in the Caches folder so Discover opens at once and still has a list offline.
 public struct HomebrewPopularCache: Sendable {
-    /// The analytics are totals over 30 days; a day-old list is still the same list.
+    /// The analytics are totals over 30 days or more; a day-old list is still the same list.
     public static let maximumAge: TimeInterval = 24 * 60 * 60
 
     public let directory: URL
@@ -153,20 +161,20 @@ public struct HomebrewPopularCache: Sendable {
         self.directory = directory
     }
 
-    private func file(_ kind: HomebrewPackageKind) -> URL {
-        directory.appending(path: "homebrew-popular-\(kind.rawValue).json", directoryHint: .notDirectory)
+    private func file(_ kind: HomebrewPackageKind, _ period: HomebrewAnalyticsPeriod) -> URL {
+        directory.appending(path: "homebrew-popular-\(kind.rawValue)-\(period.days)d.json", directoryHint: .notDirectory)
     }
 
-    public func read(_ kind: HomebrewPackageKind) -> HomebrewPopularList? {
-        guard let data = try? Data(contentsOf: file(kind)),
+    public func read(_ kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) -> HomebrewPopularList? {
+        guard let data = try? Data(contentsOf: file(kind, period)),
               let list = try? JSONDecoder().decode(HomebrewPopularList.self, from: data), list.kind == kind else { return nil }
         // The file is outside the app: its names become `brew` arguments, so they pass the same check as downloaded ones.
         return HomebrewPopularList(kind: kind, items: list.items.filter { HomebrewNames.isValid($0.name) }, fetchedAt: list.fetchedAt)
     }
 
-    public func write(_ list: HomebrewPopularList) throws {
+    public func write(_ list: HomebrewPopularList, period: HomebrewAnalyticsPeriod) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(list).write(to: file(list.kind), options: .atomic)
+        try JSONEncoder().encode(list).write(to: file(list.kind, period), options: .atomic)
     }
 
     /// Fresh for a day; a list dated in the future (the clock was changed) is read again.
@@ -196,17 +204,17 @@ public struct HomebrewPopularLoader: Sendable {
     }
 
     /// `force` downloads even when the cached list is fresh (Refresh).
-    public func load(_ kind: HomebrewPackageKind, force: Bool = false) async throws(HomebrewPopularError) -> Result {
-        let cached = cache?.read(kind)
+    public func load(_ kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod, force: Bool = false) async throws(HomebrewPopularError) -> Result {
+        let cached = cache?.read(kind, period: period)
         if !force, let cached, HomebrewPopularCache.isFresh(cached, now: now()) {
             return Result(list: cached, isStale: false)
         }
         do throws(HomebrewPopularError) {
-            let data = try await source.data(for: kind)
+            let data = try await source.data(for: kind, period: period)
             let list: HomebrewPopularList
             do { list = try HomebrewAnalytics.parse(data, kind: kind, fetchedAt: now()) } catch { throw .malformed }
             // Only a cache: a list that cannot be saved is still shown, and downloaded again next time.
-            try? cache?.write(list)
+            try? cache?.write(list, period: period)
             return Result(list: list, isStale: false)
         } catch {
             guard error != .cancelled, let cached else { throw error }

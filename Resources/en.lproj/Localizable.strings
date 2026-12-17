@@ -7370,6 +7370,12 @@
 "Homebrew’un analiz verisi okunamadı." = "Homebrew’s analytics could not be read.";
 "Kurulum sayısı yok" = "No install count";
 "Paket türü" = "Package kind";
+"Dönem" = "Period";
+"Kurulum dönemi" = "Install period";
+"Kurulum sayılarının toplandığı dönem" = "The period the install counts add up";
+"30 gün" = "30 days";
+"90 gün" = "90 days";
+"365 gün" = "365 days";
 "Popüler" = "Popular";
 "Popüler paketler okunamadı" = "Couldn’t read popular packages";
 "Popüler paketler okunuyor…" = "Reading popular packages…";

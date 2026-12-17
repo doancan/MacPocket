@@ -188,8 +188,8 @@ final class HomebrewModelTests: XCTestCase {
         let cache = HomebrewPopularCache(directory: FileManager.default.temporaryDirectory.appending(path: "popular-\(UUID().uuidString)"))
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         let fetched = Date().addingTimeInterval(-3 * 24 * 3600)
-        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "wget", installs: 5)], fetchedAt: fetched))
-        try cache.write(HomebrewPopularList(kind: .cask, items: [.init(kind: .cask, name: "example-desktop", installs: 3)], fetchedAt: fetched))
+        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "wget", installs: 5)], fetchedAt: fetched), period: .month)
+        try cache.write(HomebrewPopularList(kind: .cask, items: [.init(kind: .cask, name: "example-desktop", installs: 3)], fetchedAt: fetched), period: .month)
         let source = SwitchingAnalytics()
         source.failure = .unreachable
         let model = popularModel(source, cache: cache)
@@ -207,6 +207,26 @@ final class HomebrewModelTests: XCTestCase {
 
         await model.load()
         XCTAssertEqual(source.downloads, downloads + 2, "Refresh downloads both kinds again")
+    }
+
+    func testChoosingAnotherPeriodReadsItsListAndIsRemembered() async {
+        let defaults = temporaryDefaults()
+        let source = SwitchingAnalytics()
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let loader = HomebrewPopularLoader(source: source, cache: nil)
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in }, popularLoader: loader)
+        await model.load()
+        XCTAssertEqual(model.popularPeriod, .month, "30 days until another is chosen")
+        await model.loadPopular()
+        XCTAssertEqual(Set(source.periods), [.month])
+        await model.choosePopularPeriod(.year)
+        XCTAssertEqual(model.popularPeriod, .year)
+        XCTAssertEqual(source.periods.suffix(2).map(\.days), [365, 365], "both kinds are asked for the chosen period")
+        guard case .loaded(_, stale: false) = model.popularState else { return XCTFail("\(model.popularState)") }
+        XCTAssertFalse(model.discoverRows.isEmpty)
+        let reopened = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in }, popularLoader: loader)
+        XCTAssertEqual(reopened.popularPeriod, .year, "the choice outlives the app")
     }
 
     func testAKindThatCouldNotBeReadSaysSo() async {
@@ -453,13 +473,18 @@ private final class SwitchingAnalytics: HomebrewAnalyticsFetching, @unchecked Se
     }
     var downloads: Int { lock.withLock { state.downloads } }
 
-    func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data {
+    /// The periods asked for, in order.
+    var periods: [HomebrewAnalyticsPeriod] { lock.withLock { requested } }
+    private var requested: [HomebrewAnalyticsPeriod] = []
+
+    func data(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) async throws(HomebrewPopularError) -> Data {
         let (failure, failingKind) = lock.withLock {
             state.downloads += 1
+            requested.append(period)
             return (state.failure, state.failingKind)
         }
         if let failure { throw failure }
         if failingKind == kind { throw .http(503) }
-        return try await FixedAnalytics().data(for: kind)
+        return try await FixedAnalytics().data(for: kind, period: period)
     }
 }

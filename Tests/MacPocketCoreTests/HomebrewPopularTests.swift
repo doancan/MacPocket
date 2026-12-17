@@ -13,7 +13,7 @@ private final class ScriptedAnalytics: HomebrewAnalyticsFetching, @unchecked Sen
 
     var downloads: Int { lock.withLock { count } }
 
-    func data(for kind: HomebrewPackageKind) async throws(HomebrewPopularError) -> Data {
+    func data(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) async throws(HomebrewPopularError) -> Data {
         lock.withLock { count += 1 }
         return Data(try reply.get().utf8)
     }
@@ -61,19 +61,36 @@ private final class ScriptedAnalytics: HomebrewAnalyticsFetching, @unchecked Sen
         #expect(!HomebrewPopularCache.isFresh(list, now: start.addingTimeInterval(-60)), "a list from the future is read again")
     }
 
+    @Test func eachPeriodHasItsOwnFileAndItsOwnCachedList() async throws {
+        #expect(HomebrewAnalytics.url(for: .formula, period: .month).absoluteString == "https://formulae.brew.sh/api/analytics/install-on-request/30d.json")
+        #expect(HomebrewAnalytics.url(for: .formula, period: .quarter).absoluteString == "https://formulae.brew.sh/api/analytics/install-on-request/90d.json")
+        #expect(HomebrewAnalytics.url(for: .cask, period: .year).absoluteString == "https://formulae.brew.sh/api/analytics/cask-install/365d.json")
+        let cache = temporaryCache()
+        defer { try? FileManager.default.removeItem(at: cache.directory) }
+        let source = ScriptedAnalytics(.success(Self.formulae))
+        let loader = HomebrewPopularLoader(source: source, cache: cache, now: { [start] in start })
+        _ = try await loader.load(.formula, period: .month)
+        _ = try await loader.load(.formula, period: .month)
+        #expect(source.downloads == 1, "30 days is kept")
+        _ = try await loader.load(.formula, period: .year)
+        #expect(source.downloads == 2, "365 days is not answered with the 30-day list")
+        #expect(cache.read(.formula, period: .quarter) == nil)
+        #expect(cache.read(.formula, period: .year) != nil)
+    }
+
     @Test func aFreshCacheIsUsedWithoutDownloading() async throws {
         let cache = temporaryCache()
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         let source = ScriptedAnalytics(.success(Self.formulae))
         let first = HomebrewPopularLoader(source: source, cache: cache, now: { [start] in start })
-        let downloaded = try await first.load(.formula)
+        let downloaded = try await first.load(.formula, period: .month)
         #expect(!downloaded.isStale)
         #expect(source.downloads == 1)
         let later = HomebrewPopularLoader(source: source, cache: cache, now: { [start] in start.addingTimeInterval(3600) })
-        let cached = try await later.load(.formula)
+        let cached = try await later.load(.formula, period: .month)
         #expect(cached.list == downloaded.list)
         #expect(source.downloads == 1, "an hour later the saved list is shown")
-        _ = try await later.load(.formula, force: true)
+        _ = try await later.load(.formula, period: .month, force: true)
         #expect(source.downloads == 2, "Refresh downloads again")
     }
 
@@ -81,37 +98,37 @@ private final class ScriptedAnalytics: HomebrewAnalyticsFetching, @unchecked Sen
         let cache = temporaryCache()
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         let saved = HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start)
-        try cache.write(saved)
+        try cache.write(saved, period: .month)
         let offline = HomebrewPopularLoader(source: ScriptedAnalytics(.failure(.unreachable)), cache: cache,
                                             now: { [start] in start.addingTimeInterval(2 * 24 * 3600) })
-        let result = try await offline.load(.formula)
+        let result = try await offline.load(.formula, period: .month)
         #expect(result.list == saved)
         #expect(result.isStale)
-        #expect(cache.read(.cask) == nil, "each kind has its own file")
+        #expect(cache.read(.cask, period: .month) == nil, "each kind has its own file")
     }
 
     @Test func withoutASavedListTheFailureIsReported() async {
         let loader = HomebrewPopularLoader(source: ScriptedAnalytics(.failure(.http(503))), cache: temporaryCache())
-        await #expect(throws: HomebrewPopularError.http(503)) { try await loader.load(.cask) }
+        await #expect(throws: HomebrewPopularError.http(503)) { try await loader.load(.cask, period: .month) }
         let garbled = HomebrewPopularLoader(source: ScriptedAnalytics(.success("not json")), cache: nil)
-        await #expect(throws: HomebrewPopularError.malformed) { try await garbled.load(.cask) }
+        await #expect(throws: HomebrewPopularError.malformed) { try await garbled.load(.cask, period: .month) }
     }
 
     @Test func aStoppedDownloadIsNotShownAsAnOldList() async throws {
         let cache = temporaryCache()
         defer { try? FileManager.default.removeItem(at: cache.directory) }
-        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start))
+        try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start), period: .month)
         let stopped = HomebrewPopularLoader(source: ScriptedAnalytics(.failure(.cancelled)), cache: cache,
                                             now: { [start] in start.addingTimeInterval(2 * 24 * 3600) })
-        await #expect(throws: HomebrewPopularError.cancelled) { try await stopped.load(.formula) }
+        await #expect(throws: HomebrewPopularError.cancelled) { try await stopped.load(.formula, period: .month) }
     }
 
     @Test func aSavedListKeepsOnlyNamesBrewCanTake() throws {
         let cache = temporaryCache()
         defer { try? FileManager.default.removeItem(at: cache.directory) }
         try cache.write(HomebrewPopularList(kind: .formula, items: [.init(kind: .formula, name: "--force", installs: 9),
-                                                                    .init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start))
-        #expect(cache.read(.formula)?.items.map(\.name) == ["gh"])
+                                                                    .init(kind: .formula, name: "gh", installs: 1)], fetchedAt: start), period: .month)
+        #expect(cache.read(.formula, period: .month)?.items.map(\.name) == ["gh"])
     }
 }
 

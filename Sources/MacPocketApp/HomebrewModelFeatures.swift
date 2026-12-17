@@ -125,6 +125,7 @@ extension HomebrewModel {
     /// is the saved one from a failed download or more than a day old; `force` downloads again (Refresh, Retry).
     func loadPopular(force: Bool = false) async {
         guard let popularLoader, let client = currentClient else { return }
+        let period = popularPeriod
         let previous = popularState
         if !force {
             switch previous {
@@ -136,11 +137,13 @@ extension HomebrewModel {
             }
         }
         if case .loaded = previous {} else { popularState = .loading }
-        async let formulaList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.formula, force: force) }
-        async let caskList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.cask, force: force) }
+        async let formulaList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.formula, period: period, force: force) }
+        async let caskList = Self.result { () async throws(HomebrewPopularError) in try await popularLoader.load(.cask, period: period, force: force) }
         async let formulaNames = try? client.availableNames(.formula)
         async let caskNames = try? client.availableNames(.cask)
         let (formulae, casks, availableFormulae, availableCasks) = await (formulaList, caskList, formulaNames, caskNames)
+        // Another period was chosen meanwhile: this answer is for a list that is no longer shown.
+        guard period == popularPeriod else { return }
         let results: [HomebrewPackageKind: Result<HomebrewPopularLoader.Result, HomebrewPopularError>] = [.formula: formulae, .cask: casks]
         // Leaving Discover stops the download: what was shown stays, nothing is reported as a failure.
         if Task.isCancelled || results.values.contains(.failure(.cancelled)) {
@@ -171,6 +174,17 @@ extension HomebrewModel {
         popularState = .loaded(fetchedAt: loaded.map(\.list.fetchedAt).min() ?? now(), stale: loaded.contains(where: \.isStale))
         let shown = HomebrewDiscover.popular(formulae: popular[.formula] ?? [], casks: popular[.cask] ?? [], filter: .all)
         await loadDiscoverDetails(shown.map(\.id))
+    }
+
+    /// Counts installs over another span: the list shown is dropped, the saved one of that span (or a download) replaces it.
+    func choosePopularPeriod(_ period: HomebrewAnalyticsPeriod) async {
+        guard period != popularPeriod else { return }
+        popularPeriod = period
+        popular = [:]
+        installCounts = [:]
+        popularFailures = [:]
+        popularState = .idle
+        await loadPopular()
     }
 
     private static func result<Value: Sendable>(_ body: @Sendable () async throws(HomebrewPopularError) -> Value) async
