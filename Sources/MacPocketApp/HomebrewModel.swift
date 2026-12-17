@@ -375,6 +375,8 @@ final class HomebrewModel {
         log.reset()
         // A dry run shown before this change may no longer be what a cleanup or autoremove would do.
         clearPreviews()
+        // The doctor's warnings and the repairs it offers describe the install as it was before this change.
+        doctorReport = nil
         busy(true)
         let sink = log.sink
         let log = log
