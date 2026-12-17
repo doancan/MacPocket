@@ -6930,7 +6930,7 @@
 "Servisler" = "Services";
 "Silinecek bir şey yok." = "There is nothing to delete.";
 "Son güncelleme" = "Last update";
-"Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır." = "No package needs an update according to the last list. To see new versions, run Update in Overview.";
+"Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Güncellemeleri Denetle’yi kullan." = "No package needs an update according to the last list. To see new versions, use Check for Updates.";
 "Son sürüm" = "Latest version";
 "Tamamlanamadı" = "Did not complete";
 "Tamamlandı" = "Completed";
@@ -7250,7 +7250,6 @@
 "Homebrew yapılandırması okunuyor…" = "Reading the Homebrew configuration…";
 "Homebrew çıktısındaki “HOMEBREW_… ile kapatabilirsin” satırları." = "The “you can turn this off with HOMEBREW_…” lines in Homebrew’s output.";
 "Homebrew’a hangi paketlerin kurulduğunu adsız olarak bildirir (brew analytics)." = "Tells Homebrew anonymously which packages are installed (brew analytics).";
-"Homebrew’u Güncelle" = "Update Homebrew";
 "Homebrew’un klasörü yeni bir kabuğun PATH’inde yok; brew ile kurulan komutlar Terminal’de bulunmaz." = "Homebrew’s folder isn’t in a new shell’s PATH; commands installed with brew aren’t found in Terminal.";
 "Homebrew’un önerdiği satırı kabuğunun giriş dosyasına (zsh için ~/.zprofile) ekle. MacPocket bu dosyayı değiştirmez." = "Add the line Homebrew suggests to your shell’s login file (~/.zprofile for zsh). MacPocket doesn’t change that file.";
 "Kabuk" = "Shell";

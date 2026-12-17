@@ -283,12 +283,15 @@ private struct HomebrewUpdatesSection: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 HomebrewCard("Güncellemeler", icon: "arrow.up.circle", footer: unversionedFooter(unversioned)) {
+                    Button("Güncellemeleri Denetle") { model.perform(.update) }
+                        .disabled(blocked)
+                        .help("Paket listelerini yeniler (brew update); yeni sürümler ondan sonra görünür.")
                     Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
                         .disabled(blocked || upgradable == 0)
                         .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
                 } content: {
                     if outdated.isEmpty {
-                        Label("Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.",
+                        Label("Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Güncellemeleri Denetle’yi kullan.",
                               systemImage: "checkmark.circle")
                     } else {
                         ForEach(outdated) { item in
