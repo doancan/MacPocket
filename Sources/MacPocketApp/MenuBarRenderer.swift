@@ -291,9 +291,9 @@ enum MenuBarRenderer {
         /// The small mark before a value (VPN lock, charging bolt): the size of the label text it sits with.
         static func badge(scale: CGFloat) -> SymbolStyle { SymbolStyle(pointSize: max(TypeSize.label, TypeSize.label * scale), weight: .medium) }
 
-        func image(_ name: String, palette: NSColor? = nil) -> NSImage? {
+        func image(_ name: String, palette: [NSColor]? = nil) -> NSImage? {
             var configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-            if let palette { configuration = configuration.applying(.init(paletteColors: [palette])) }
+            if let palette { configuration = configuration.applying(.init(paletteColors: palette)) }
             return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
         }
 
@@ -314,10 +314,26 @@ enum MenuBarRenderer {
 
     /// Draws an SF Symbol in `style` with its left edge at `x`, centered on `centerY`, on whole device pixels.
     private static func drawSymbol(_ name: String, x: CGFloat, centerY: CGFloat = height / 2, style: SymbolStyle,
-                                   within limit: NSSize = NSSize(width: CGFloat.infinity, height: symbolHeightLimit), tinted: Bool = false) {
-        guard let image = style.image(name, palette: ink.colored ? (tinted ? ink.emphasis : ink.neutral) : nil) else { return }
+                                   within limit: NSSize = NSSize(width: CGFloat.infinity, height: symbolHeightLimit), tinted: Bool = false,
+                                   multicolor: Bool = false) {
+        let palette = multicolor ? weatherPalette(name) : ink.colored ? [tinted ? ink.emphasis : ink.neutral] : nil
+        guard let image = style.image(name, palette: palette) else { return }
         let drawn = style.size(name, within: limit)
         image.draw(in: NSRect(x: snapped(x), y: snapped(centerY - drawn.height / 2), width: drawn.width, height: drawn.height))
+    }
+
+    /// Colors of a weather symbol's layers. The system's multicolor variants draw clouds and the moon white, which
+    /// vanishes on a light menu bar; here they take the bar's label color and only the sun, rain and snow are
+    /// colored. Palette layers follow the symbol's order: the cloud first, then what falls from or shines behind it.
+    static func weatherPalette(_ name: String) -> [NSColor] {
+        let label = ink.neutral
+        let accent: NSColor? = if name.hasPrefix("sun") || name.contains(".sun") { .systemYellow }
+            else if name.contains("bolt") { .systemYellow }
+            else if name.contains("snow") || name.contains("sleet") || name.contains("hail") { .systemCyan }
+            else if name.contains("rain") || name.contains("drizzle") { .systemBlue }
+            else { nil }
+        guard let accent else { return [label, label] }
+        return name.hasPrefix("sun") ? [accent] : [label, accent]
     }
 
     /// Nearest device pixel of the context being drawn into.
@@ -633,15 +649,23 @@ enum MenuBarRenderer {
     /// caller must re-render when it changes (put it in the render key).
     static func module(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
                        snapshot: SystemSnapshot?, history: MenuBarHistory, appearance: NSAppearance? = nil) -> NSImage {
+        // A template image is tinted in one color by the menu bar, so a colorful symbol needs a colored image;
+        // its text then takes the label color of the bar's appearance (the caller re-renders when that changes).
         let color = itemColor(level: MenuBarThresholds.level(reading, settings: settings), accent: settings.accent)
+            ?? (colorfulSymbol(module, settings) ? NSColor.labelColor : nil)
         let layout = moduleLayout(module, settings: settings, reading: reading, snapshot: snapshot, history: history)
         return image(width: layout.width, color: color, appearance: appearance) { for operation in layout.operations { operation() } }
+    }
+
+    static func colorfulSymbol(_ module: MenuBarModule, _ settings: MenuBarModuleSettings) -> Bool {
+        module == .weather && settings.colorfulSymbol
     }
 
     private static func moduleLayout(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
                                      snapshot: SystemSnapshot?, history: MenuBarHistory) -> (width: CGFloat, operations: [() -> Void]) {
         let symbolName = itemSymbol(module, settings: settings, reading: reading, snapshot: snapshot)
         let shortLabel = settings.label(for: module)
+        let multicolor = colorfulSymbol(module, settings)
         let scale = CGFloat(settings.textSize.scale)
         let compact = settings.density == .compact
         // Graphics stay within the item: the standard 16 pt, 14 pt when small, 18 pt when large; always even,
@@ -654,7 +678,7 @@ enum MenuBarRenderer {
                                      levelIsMissing: hasNoLevel(module, settings: settings, reading: reading))
         let iconStyle = SymbolStyle.icon(scale: scale)
         if layout.symbolOnly {
-            return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle) }])
+            return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle, multicolor: multicolor) }])
         }
         let showText = layout.value
         let twoLines = reading.lines.count > 1
@@ -682,7 +706,7 @@ enum MenuBarRenderer {
         }
         func addIcon() {
             let tinted = layout.tintsMarks
-            add(width: iconStyle.slotWidth(symbolName)) { start in drawSymbol(symbolName, x: start, style: iconStyle, tinted: tinted) }
+            add(width: iconStyle.slotWidth(symbolName)) { start in drawSymbol(symbolName, x: start, style: iconStyle, tinted: tinted, multicolor: multicolor) }
         }
 
         if let badge = leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) {

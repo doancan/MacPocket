@@ -589,6 +589,8 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
     public var visibility: MenuBarItemVisibility
     /// Weather module: the place's name after the temperature ("18° İzmir").
     public var showCity: Bool
+    /// Weather module: the condition symbol in its own colors (yellow sun, blue rain) instead of the bar's ink.
+    public var colorfulSymbol: Bool
 
     /// The thresholds in effect for the current value, or nil when it has no scale.
     public var thresholds: (warning: Double, critical: Double)? {
@@ -623,7 +625,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                 timeZoneID: String = "", worldClocks: [String] = [], parts: MenuBarItemParts? = nil,
                 iconPosition: MenuBarIconPosition = .leading, customSymbol: String = "", customLabel: String = "",
                 density: MenuBarDensity = .standard, rateUnit: MenuBarRateUnit = .bytes, visibility: MenuBarItemVisibility = .always,
-                showCity: Bool = false) {
+                showCity: Bool = false, colorfulSymbol: Bool = false) {
         self.parts = parts
         self.iconPosition = iconPosition
         self.customSymbol = customSymbol
@@ -632,6 +634,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         self.rateUnit = rateUnit
         self.visibility = visibility
         self.showCity = showCity
+        self.colorfulSymbol = colorfulSymbol
         self.timeZoneID = timeZoneID
         self.worldClocks = worldClocks
         self.textAlignment = textAlignment
@@ -677,7 +680,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks, parts, iconPosition, customSymbol, customLabel, density, rateUnit, visibility, showCity }
+    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks, parts, iconPosition, customSymbol, customLabel, density, rateUnit, visibility, showCity, colorfulSymbol }
 
     /// Missing or unknown fields fall back to defaults, so stored settings survive future additions.
     public init(from decoder: Decoder) throws {
@@ -714,7 +717,8 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                   density: (try? container.decodeIfPresent(MenuBarDensity.self, forKey: .density)) ?? .standard,
                   rateUnit: (try? container.decodeIfPresent(MenuBarRateUnit.self, forKey: .rateUnit)) ?? .bytes,
                   visibility: (try? container.decodeIfPresent(MenuBarItemVisibility.self, forKey: .visibility)) ?? .always,
-                  showCity: (try? container.decodeIfPresent(Bool.self, forKey: .showCity)) ?? false)
+                  showCity: (try? container.decodeIfPresent(Bool.self, forKey: .showCity)) ?? false,
+                  colorfulSymbol: (try? container.decodeIfPresent(Bool.self, forKey: .colorfulSymbol)) ?? false)
     }
 
     /// Keeps `value` within the module's options (e.g. after decoding a hand-edited plist).

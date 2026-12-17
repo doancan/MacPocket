@@ -286,6 +286,10 @@ struct MenuBarModuleInspector: View {
                 StudioToggle(title: "Şehir adı", isOn: settings.showCity)
                 Divider()
             }
+            if module == .weather && layout.icon {
+                StudioToggle(title: "Renkli hava simgesi", isOn: settings.colorfulSymbol)
+                Divider()
+            }
             if takesCustomSymbol {
                 ItemSymbolButton(symbol: settings.customSymbol, module: module,
                                  moduleSymbol: MenuBarRenderer.symbol(for: module, value: current.value, snapshot: model.system))

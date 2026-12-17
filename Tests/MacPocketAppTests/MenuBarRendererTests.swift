@@ -741,4 +741,20 @@ import XCTest
         NSGraphicsContext.restoreGraphicsState()
         return rep.representation(using: .png, properties: [:])!
     }
+
+    func testColorfulWeatherSymbolIsAColoredImageWithReadableClouds() {
+        var settings = MenuBarModuleSettings.defaults(for: .weather)
+        let reading = MenuBarReading(lines: ["18°"], reserve: ["18°"], fraction: nil, magnitude: 18, accessibility: "")
+        let (history, snapshot) = history()
+        XCTAssertTrue(MenuBarRenderer.module(.weather, settings: settings, reading: reading, snapshot: snapshot, history: history).isTemplate)
+        settings.colorfulSymbol = true
+        // Template images are tinted in one color by the bar; a colorful symbol must keep its own.
+        XCTAssertFalse(MenuBarRenderer.module(.weather, settings: settings, reading: reading, snapshot: snapshot, history: history,
+                                              appearance: NSAppearance(named: .aqua)).isTemplate)
+        XCTAssertEqual(MenuBarRenderer.weatherPalette("sun.max.fill"), [.systemYellow])
+        XCTAssertEqual(MenuBarRenderer.weatherPalette("cloud.rain.fill").last, .systemBlue)
+        XCTAssertEqual(MenuBarRenderer.weatherPalette("cloud.snow.fill").last, .systemCyan)
+        // Clouds and the moon are never drawn white, which a light menu bar would hide.
+        XCTAssertFalse(MenuBarRenderer.weatherPalette("cloud.fog.fill").contains(.white))
+    }
 }
