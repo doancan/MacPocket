@@ -47,7 +47,7 @@ private struct HomebrewStatusSection: View {
                     .disabled(blocked)
                     .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
             } else {
-                Button("Homebrew’u Güncelle") { model.perform(.update) }
+                Button("Güncellemeleri Denetle") { model.perform(.update) }
                     .disabled(blocked)
                     .help("Paket listelerini yeniler (brew update); yeni sürümler ondan sonra görünür.")
             }
