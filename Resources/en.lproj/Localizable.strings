@@ -586,7 +586,6 @@
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
 "Ölçüm güncel değil" = "Measurement out of date";
 "Library konumlarını tara" = "Scan Library locations";
-"Liquid Glass; kenar çubuğu, araç çubuğu ve hızlı kontrollerde kullanılır. Saydamlığı azalt tercihin macOS Erişilebilirlik ayarlarından takip edilir." = "Liquid Glass is used in the sidebar, toolbar and quick controls. The Reduce Transparency setting in macOS Accessibility is respected.";
 "Listeden çıkar" = "Remove from list";
 "Mac boşta kaldığında ayarlara göre uyuyabilir." = "The Mac can sleep when idle, according to its settings.";
 "Mac son açılıştan beri uyumamış olabilir. Uyku olayları burada nedenleriyle listelenir." = "The Mac may not have slept since it started up. Sleep events are listed here with their reasons.";
@@ -616,7 +615,6 @@
 "Maksimum kapasite" = "Maximum capacity";
 "Mantıksal çekirdek" = "Logical cores";
 "Masaüstü" = "Desktop";
-"Materyaller" = "Materials";
 "MenuBar.decimalSeparator" = ".";
 "MenuBar.percentPattern" = "#%";
 "MenuBar.shortLabel.disk" = "DISK";
@@ -767,7 +765,6 @@
 "Sistem İzleme" = "System Monitor";
 "Sistem, macOS dil sırasını izler. Türkçe ve İngilizce desteklenir." = "System follows your macOS language order. Turkish and English are supported.";
 "Sistemle aynı" = "Match System";
-"Sistemle bütünleşik gezinme ve kontroller" = "Navigation and controls that blend in with the system";
 "Son %lld ölçüm:" = "Last %lld samples:";
 "Son 12 saat · yerel kayıt" = "Last 12 hours · local record";
 "Son işlem tamamlandı" = "Last operation completed";

@@ -271,12 +271,6 @@ LabeledContent("Görünüm") {
                      : "Sayfa geçişlerini ve pencere geçişi animasyonlarını sadeleştirir.")
                     .font(.callout).foregroundStyle(.secondary)
             } header: { Text(String(localized: "Settings.motionSection", defaultValue: "Hareket")) }
-
-            Section {
-                Label("Sistemle bütünleşik gezinme ve kontroller", systemImage: "rectangle.3.group")
-                Text("Liquid Glass; kenar çubuğu, araç çubuğu ve hızlı kontrollerde kullanılır. Saydamlığı azalt tercihin macOS Erişilebilirlik ayarlarından takip edilir.")
-                    .foregroundStyle(.secondary)
-            } header: { Text("Materyaller") }
         }
         .formStyle(.grouped)
     }
