@@ -168,6 +168,17 @@ private final class ScriptedAnalytics: HomebrewAnalyticsFetching, @unchecked Sen
         #expect(try await client(fake).details([], kind: .cask).isEmpty)
     }
 
+    @Test func everyUnknownNameIsLeftOutHoweverManyThereAre() async throws {
+        let fake = FakeBrew()
+        fake.reads = [
+            "info --json=v2 --formula a b c wget": .init(status: 1, errorOutput: "Error: No available formula with the name \"a\".\n"),
+            "info --json=v2 --formula b c wget": .init(status: 1, errorOutput: "Error: No available formula with the name \"b\".\n"),
+            "info --json=v2 --formula c wget": .init(status: 1, errorOutput: "Error: No available formula with the name \"c\".\n"),
+            "info --json=v2 --formula wget": .init(output: HomebrewFixtures.text("info-formula-not-installed.json")),
+        ]
+        #expect(try await client(fake).details(["a", "b", "c", "wget"], kind: .formula).map(\.name) == ["wget"])
+    }
+
     @Test func anotherFailureIsReported() async {
         let fake = FakeBrew()
         fake.reads = ["info --json=v2 --formula wget": .init(status: 1, errorOutput: "Error: Failed to download the package lists\n")]

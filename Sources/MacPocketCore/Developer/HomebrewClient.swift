@@ -429,7 +429,8 @@ public struct HomebrewClient: Sendable {
     /// it is left out and the rest asked once more.
     public func details(_ names: [String], kind: HomebrewPackageKind) async throws(HomebrewCommandError) -> [HomebrewPackage] {
         var remaining = names.filter(HomebrewNames.isValid)
-        for _ in 0..<2 {
+        // Each failed round removes at least one name, so this many rounds always end in an answer or an error.
+        for _ in 0...remaining.count {
             guard !remaining.isEmpty else { return [] }
             let result = try await runner.read(["info", "--json=v2", kind.flag] + remaining, timeout: Self.readTimeout)
             if result.status == 0 {
@@ -442,7 +443,7 @@ public struct HomebrewClient: Sendable {
             }
             remaining.removeAll(where: unknown.contains)
         }
-        throw .malformed
+        return []
     }
 
     // MARK: Configuration
