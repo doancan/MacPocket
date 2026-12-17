@@ -493,6 +493,15 @@ enum PocketLinks {
         case .english: site.appending(path: "changelog/")
         }
     }
+
+    /// One version's entry on the changelog page; the site anchors each release as `v1-5-4`.
+    static func changelog(version: String, language: String?) -> URL {
+        var components = URLComponents(url: changelog(language: language), resolvingAgainstBaseURL: false)!
+        components.fragment = "v" + version.replacingOccurrences(of: ".", with: "-")
+        return components.url!
+    }
+
+    static func changelog(version: String) -> URL { changelog(version: version, language: Bundle.main.preferredLocalizations.first) }
 }
 
 /// What the main window's toolbar carries, so it only offers what the page in view uses.

@@ -83,7 +83,7 @@ final class UpdateIndicatorRenderTests: XCTestCase {
                                     canCheck: true, blocker: nil, action: {}, checkNow: {})
                 }
             }.formStyle(.grouped), name: "update-status-\(index)", into: directory,
-            variants: [PageRenderHarness.Variant(name: "settings", width: 620, height: 160, dark: false)])
+            variants: [false, true].map { PageRenderHarness.Variant(name: "settings\($0 ? "-dark" : "")", width: 620, height: 190, dark: $0) })
         }
     }
 }
