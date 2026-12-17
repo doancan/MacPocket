@@ -60,7 +60,7 @@ struct WeatherDetail: View {
             } else {
                 Image(systemName: "mappin").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
                 if let location = service.location {
-                    Text(verbatim: location.name).font(.headline).lineLimit(1).truncationMode(.middle).help(location.name)
+                    Text(verbatim: location.cityName).font(.headline).lineLimit(1).truncationMode(.middle).help(location.displayName)
                         .accessibilityAddTraits(.isHeader)
                 } else { Text("Hava Durumu").font(.headline).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: PocketSpacing.s)

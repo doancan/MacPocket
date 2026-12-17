@@ -51,5 +51,19 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(name("New York New York, ABD"), "New York, ABD")
         XCTAssertEqual(name("Kadıköy İstanbul, Türkiye"), "Kadıköy İstanbul, Türkiye")
         XCTAssertEqual(name("Paris"), "Paris")
+        XCTAssertEqual(name("Izmir İzmir Türkiye"), "İzmir Türkiye")
+    }
+
+    func testCityNameUsesTheCatalogSpellingNearItsCoordinate() {
+        func city(_ value: String, _ latitude: Double, _ longitude: Double) -> String {
+            WeatherLocation(name: value, latitude: latitude, longitude: longitude).cityName
+        }
+        XCTAssertEqual(city("Izmir İzmir Türkiye", 38.42, 27.14), "İzmir")
+        XCTAssertEqual(city("Izmir, Türkiye", 38.42, 27.14), "İzmir")
+        XCTAssertEqual(city("Ankara Ankara, Türkiye", 39.93, 32.86), "Ankara")
+        XCTAssertEqual(city("Kadıköy İstanbul, Türkiye", 40.99, 29.03), "Kadıköy İstanbul")
+        // A same-named place far from the catalog city keeps its own name.
+        XCTAssertEqual(city("Paris, Texas", 33.66, -95.55), "Paris")
+        XCTAssertEqual(city("Springfield", 39.8, -89.6), "Springfield")
     }
 }
