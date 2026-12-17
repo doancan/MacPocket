@@ -51,6 +51,13 @@ final class DeveloperNavigationTests: XCTestCase {
         XCTAssertFalse(PocketPage.allCases.prefix(9).contains(.developer), "⌘1…⌘9 keep their pages")
     }
 
+    func testTheGoMenuShortcutsStopAtNineAndEveryPageStillHasAnEntry() {
+        XCTAssertEqual(PocketPage.allCases.compactMap(\.menuShortcutKey).map(String.init), (1...9).map(String.init))
+        XCTAssertNil(PocketPage.benchmark.menuShortcutKey)
+        XCTAssertNil(PocketPage.developer.menuShortcutKey)
+        XCTAssertEqual(PocketPage.overview.menuShortcutKey, "1")
+    }
+
     func testSearchFindsEveryTab() {
         for tab in DeveloperTab.allCases {
             let ids = SidebarSearchIndex.shared.results(for: tab.localizedTitle).map(\.id)
