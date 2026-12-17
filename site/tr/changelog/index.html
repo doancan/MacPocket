@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.1<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.2<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-2">1.5.2</a></li>
           <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
           <li><a href="#v1-4-4">1.4.4</a></li>
@@ -151,8 +152,23 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-2">
+          <h2>1.5.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-17">17 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>Hava Durumu:</strong> Menü çubuğu öğesi sıcaklığın ardından şehri de gösterebilir, örneğin “18° İzmir”.</li>
+            <li><strong>Hava Durumu:</strong> Renkli hava simgesi seçeneği güneşi sarı, yağmuru mavi, karı camgöbeği çizer; açık ve koyu menü çubuğunda okunur.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>AI Kullanımı:</strong> Klasörü kaybolan bir Claude profili seni girişe yönlendirmek yerine “Profil klasörü bulunamadı” der.</li>
+            <li><strong>AI Kullanımı:</strong> Bu hesabın kartı “Takibi Kaldır” seçeneğini sunar; klasör bağlı olmayan bir diskte olabileceği için hiçbir şey kendiliğinden kaldırılmaz.</li>
+            <li><strong>Hava Durumu:</strong> Menü çubuğu öğesi metni kadar geniştir; sıcaklığın yanında boşluk kalmaz.</li>
+            <li><strong>Hava Durumu:</strong> Yerler bildiğin adla görünür, örneğin “Izmir İzmir Türkiye” yerine “İzmir”.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-1">
-          <h2>1.5.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-16">16 Aralık 2026</time></h2>
+          <h2>1.5.1 <time datetime="2026-12-16">16 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>Geliştirici:</strong> Homebrew sekmesi paket arayıp kurar, ayarları ve depoları satırı göstererek değiştirir, seçtiğin paketleri belirlenen sıklıkta günceller.</li>
@@ -1404,7 +1420,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.1<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.2<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

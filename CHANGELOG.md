@@ -5,6 +5,18 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.2 — December 17, 2026
+
+### Features
+- **Weather:** The menu bar item can show the city after the temperature, such as “18° İzmir”.
+- **Weather:** A colorful weather symbol option draws the sun yellow, rain blue and snow cyan, readable on light and dark menu bars.
+
+### Fixed
+- **AI Usage:** A Claude profile whose folder is gone says “Profile folder not found” instead of asking you to sign in.
+- **AI Usage:** That account’s card offers Remove Tracking; nothing is removed on its own, as the folder may be on an unmounted disk.
+- **Weather:** The menu bar item is as wide as its text, without an empty gap beside the temperature.
+- **Weather:** Places are named as you know them, such as “İzmir” instead of “Izmir İzmir Türkiye”.
+
 ## 1.5.1 — December 16, 2026
 
 ### Features

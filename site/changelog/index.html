@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.1<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.2<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-2">1.5.2</a></li>
           <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
           <li><a href="#v1-4-4">1.4.4</a></li>
@@ -151,8 +152,23 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-2">
+          <h2>1.5.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-17">December 17, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li><strong>Weather:</strong> The menu bar item can show the city after the temperature, such as “18° İzmir”.</li>
+            <li><strong>Weather:</strong> A colorful weather symbol option draws the sun yellow, rain blue and snow cyan, readable on light and dark menu bars.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li><strong>AI Usage:</strong> A Claude profile whose folder is gone says “Profile folder not found” instead of asking you to sign in.</li>
+            <li><strong>AI Usage:</strong> That account’s card offers Remove Tracking; nothing is removed on its own, as the folder may be on an unmounted disk.</li>
+            <li><strong>Weather:</strong> The menu bar item is as wide as its text, without an empty gap beside the temperature.</li>
+            <li><strong>Weather:</strong> Places are named as you know them, such as “İzmir” instead of “Izmir İzmir Türkiye”.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-1">
-          <h2>1.5.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-16">December 16, 2026</time></h2>
+          <h2>1.5.1 <time datetime="2026-12-16">December 16, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li><strong>Developer:</strong> The Homebrew tab finds and installs packages, changes Homebrew settings and taps after showing the line, and updates chosen packages on a schedule.</li>
@@ -1404,7 +1420,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.1<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.2<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
