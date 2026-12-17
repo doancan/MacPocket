@@ -200,7 +200,8 @@ final class HomebrewAutoUpdater {
             }
         }
         finish(HomebrewAutoUpdateRecord(date: now(), outcomes: outcomes, problem: problem))
-        if !plan.upgrades.isEmpty { onFinish?() }
+        // `brew update` ran whether or not anything was upgraded, so the lists may have changed either way.
+        onFinish?()
     }
 
     private func finish(_ record: HomebrewAutoUpdateRecord) {
