@@ -342,6 +342,21 @@ final class HomebrewModelTests: XCTestCase {
         }
     }
 
+    func testDiscoverSearchesAgainAfterAScheduledUpdate() async throws {
+        let model = makeModel()
+        await model.load()
+        model.discoverQuery = "node"
+        await model.search("node")
+        let searchesBefore = brew.reads.filter { $0.first == "search" }.count
+        model.refreshAfterAutomaticUpdate()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while brew.reads.filter({ $0.first == "search" }).count < searchesBefore * 2, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(brew.reads.filter { $0.first == "search" }.count, searchesBefore * 2,
+                       "the scheduled run's brew update can add packages")
+    }
+
     func testAChangeThatLeavesTheCatalogAloneKeepsTheSearchResults() async throws {
         let model = makeModel()
         await model.load()

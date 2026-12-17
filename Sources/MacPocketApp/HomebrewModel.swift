@@ -332,10 +332,11 @@ final class HomebrewModel {
         if popularState != .idle { await loadPopular(force: true) }
     }
 
-    /// After an unattended run upgraded something: the lists and the summary are read again.
+    /// After an unattended run, which always starts with `brew update`: the lists, the summary and what Discover
+    /// shows are read again.
     func refreshAfterAutomaticUpdate() {
         guard phase == .loaded, !isRunning else { return }
-        refreshTask = Task { [weak self] in await self?.refresh([.packages, .services, .summary]) }
+        refreshTask = Task { [weak self] in await self?.refresh([.packages, .services, .summary, .catalog]) }
     }
 
     /// A value brew did not answer this time keeps the one read before, so a failed read never blanks the summary.
