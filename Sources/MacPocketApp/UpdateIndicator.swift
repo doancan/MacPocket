@@ -63,6 +63,7 @@ struct UpdateCue: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
+            progress
             // What the restart waits for or ends is read before the button, not after the click.
             if let note {
                 Text(verbatim: note).font(.caption).foregroundStyle(.secondary)
@@ -82,6 +83,7 @@ struct UpdateCue: View {
             symbol.font(.title3)
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 title.font(.callout.weight(.semibold))
+                progress
                 if let note {
                     Text(verbatim: note).font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -97,9 +99,10 @@ struct UpdateCue: View {
     }
 
     @ViewBuilder private var symbol: some View {
-        if case .installing = phase {
+        switch phase {
+        case .preparing, .installing:
             ProgressView().controlSize(.small).accessibilityHidden(true)
-        } else {
+        default:
             Image(systemName: "arrow.down.circle.fill")
                 .foregroundStyle(PocketTheme.accent)
                 .accessibilityHidden(true)
@@ -110,6 +113,8 @@ struct UpdateCue: View {
         switch phase {
         case .idle: ""
         case .available: String(localized: "Güncelleme var")
+        case .downloading: String(localized: "İndiriliyor…")
+        case .preparing: String(localized: "Hazırlanıyor…")
         case .ready: String(localized: "Güncelleme hazır")
         case .installing: String(localized: "Yeniden başlatılıyor…")
         }
@@ -123,41 +128,69 @@ struct UpdateCue: View {
         switch phase {
         case .idle: ""
         case .available(let version): String(localized: "MacPocket \(version) var")
+        case .downloading(let version, _): String(localized: "MacPocket \(version) indiriliyor…")
+        case .preparing(let version): String(localized: "MacPocket \(version) hazırlanıyor…")
         case .ready(let version): String(localized: "MacPocket \(version) hazır")
         case .installing: String(localized: "Yeniden başlatılıyor…")
+        }
+    }
+
+    /// The download's progress under the headline while it runs; indeterminate until the size is known.
+    @ViewBuilder private var progress: some View {
+        if case .downloading(let version, let fraction) = phase {
+            let percent = fraction.map { $0.formatted(.percent.precision(.fractionLength(0)).locale(pocketLocale)) }
+            HStack(spacing: PocketSpacing.s) {
+                ProgressView(value: fraction ?? 0, total: 1)
+                    .progressViewStyle(.linear)
+                    .controlSize(.small)
+                    .tint(PocketTheme.accent)
+                if let percent {
+                    Text(verbatim: percent).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(localized: "MacPocket \(version) indiriliyor"))
+            .accessibilityValue(percent ?? "")
         }
     }
 
     private var hasButton: Bool {
         switch phase {
         case .ready, .available: true
-        case .idle, .installing: false
+        case .idle, .downloading, .preparing, .installing: false
         }
     }
 
-    /// The single action: Restart for a ready update (prominent, it is the reason the cue exists), View for one
-    /// that still has to be downloaded.
+    /// The single action: Update for a release that was found (it downloads, installs and relaunches in one go),
+    /// Restart for one that waited for a running operation.
     @ViewBuilder private var actionButton: some View {
         let fill: CGFloat? = placement == .sidebar ? .infinity : nil
         switch phase {
+        case .available(let version):
+            Button(action: action) { Text("Güncelle").frame(maxWidth: fill) }
+                .buttonStyle(.pocketPrimary)
+                .help(String(localized: "MacPocket’in en yeni sürümünü (\(version) ya da daha yenisi) kurup yeniden başlat"))
         case .ready(let version):
             Button(action: action) { Text("Yeniden Başlat").frame(maxWidth: fill) }
                 .buttonStyle(.pocketPrimary)
                 .disabled(blocker != nil)
                 .help(blocker?.restartHint ?? String(localized: "MacPocket \(version) sürümünü kurup yeniden başlat"))
-        case .available(let version):
-            Button(action: action) { Text("Göster").frame(maxWidth: fill) }
-                .buttonStyle(.pocketSecondary)
-                .help(String(localized: "MacPocket \(version) sürümünün notlarını göster"))
-        case .idle, .installing:
+        case .idle, .downloading, .preparing, .installing:
             EmptyView()
         }
     }
 
+    /// What the restart waits for or ends, read before the button rather than after the click.
     private var note: String? {
-        guard case .ready = phase else { return nil }
-        if let blocker { return blocker.restartHint }
-        return endsKeepAwake ? String(localized: "Uyanık tutma sona erecek") : nil
+        switch phase {
+        case .available, .downloading, .preparing:
+            return endsKeepAwake ? String(localized: "Uyanık tutma sona erecek") : nil
+        case .ready:
+            if let blocker { return blocker.restartHint }
+            return endsKeepAwake ? String(localized: "Uyanık tutma sona erecek") : nil
+        case .idle, .installing:
+            return nil
+        }
     }
 
     private var surface: some View {
@@ -177,7 +210,7 @@ struct UpdateToolbarButton: View {
             Label(title, systemImage: "arrow.down.circle.fill")
         }
         .tint(PocketTheme.accent)
-        .disabled(isReady && blocker != nil)
+        .disabled(updates.phase.isUnderway || (isReady && blocker != nil))
         .help(blocker.flatMap { isReady ? $0.restartHint : nil } ?? title)
     }
 
@@ -188,8 +221,10 @@ struct UpdateToolbarButton: View {
 
     private var title: String {
         switch updates.phase {
+        case .available(let version): String(localized: "MacPocket \(version) var · Güncelle")
+        case .downloading(let version, _): String(localized: "MacPocket \(version) indiriliyor…")
+        case .preparing(let version): String(localized: "MacPocket \(version) hazırlanıyor…")
         case .ready(let version): String(localized: "MacPocket \(version) hazır · Yeniden Başlat")
-        case .available(let version): String(localized: "MacPocket \(version) var · Göster")
         case .installing: String(localized: "Yeniden başlatılıyor…")
         case .idle: ""
         }

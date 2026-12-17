@@ -11,21 +11,64 @@ final class UpdateStatusTests: XCTestCase {
         XCTAssertEqual(status(.found(version: "1.4.0")).phase, .available(version: "1.4.0"))
     }
 
-    func testABackgroundDownloadMakesTheUpdateReady() {
-        XCTAssertEqual(status(.found(version: "1.4.0"), .downloaded(version: "1.4.0")).phase, .ready(version: "1.4.0"))
-        XCTAssertEqual(status(.downloaded(version: "1.4.0")).phase, .ready(version: "1.4.0"))
+    /// The release found earlier was not installed and a newer one came out: checking again shows the newer one.
+    func testACheckAfterANewerReleaseReplacesTheVersionFoundEarlier() {
+        let found = status(.found(version: "1.5.0"), .sessionFinished)
+        let rechecked = status(.checkStarted, .found(version: "1.5.2"), .sessionFinished, from: found)
+        XCTAssertEqual(rechecked.phase, .available(version: "1.5.2"))
+        XCTAssertFalse(rechecked.checking)
     }
 
-    func testAttentionAndAFinishedSessionClearOnlyAnAvailableUpdate() {
-        XCTAssertEqual(status(.found(version: "1.4.0"), .attended).phase, .idle)
-        XCTAssertEqual(status(.found(version: "1.4.0"), .sessionFinished).phase, .idle)
-        // Sparkle can end the driver session right after handing over the install-on-quit block.
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .sessionFinished, .attended).phase, .ready(version: "1.4.0"))
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .restartRequested, .sessionFinished).phase, .installing(version: "1.4.0"))
+    func testACheckKeepsTheFoundUpdateShownWhileItRuns() {
+        let checking = status(.found(version: "1.5.0"), .checkStarted)
+        XCTAssertTrue(checking.checking)
+        XCTAssertEqual(checking.phase, .available(version: "1.5.0"))
+        XCTAssertFalse(status(.checkStarted, .cycleFinished(.offline)).checking, "a failed check ends too")
+    }
+
+    func testAPulledReleaseNoLongerShowsAsAvailable() {
+        XCTAssertEqual(status(.found(version: "1.5.0"), .checkStarted, .checked).phase, .idle)
+    }
+
+    func testUpdateDownloadsPreparesAndRestarts() {
+        var result = status(.found(version: "1.5.2"), .downloadStarted)
+        XCTAssertEqual(result.phase, .downloading(version: "1.5.2", progress: nil))
+        result = status(.downloadProgress(0.42), from: result)
+        XCTAssertEqual(result.phase, .downloading(version: "1.5.2", progress: 0.42))
+        result = status(.preparing, from: result)
+        XCTAssertEqual(result.phase, .preparing(version: "1.5.2"))
+        result = status(.readyToInstall, .restartRequested, from: result)
+        XCTAssertEqual(result.phase, .installing(version: "1.5.2"))
+    }
+
+    func testProgressIsClampedAndIgnoredOutsideADownload() {
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .downloadProgress(1.7)).phase,
+                       .downloading(version: "1.5.2", progress: 1))
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadProgress(0.5)).phase, .available(version: "1.5.2"))
+    }
+
+    func testAFindDoesNotInterruptAnUpdateOnItsWay() {
+        XCTAssertEqual(status(.found(version: "1.5.0"), .downloadStarted, .found(version: "1.5.2")).phase,
+                       .downloading(version: "1.5.0", progress: nil))
+        XCTAssertEqual(status(.found(version: "1.5.0"), .downloadStarted, .readyToInstall, .found(version: "1.5.2")).phase,
+                       .ready(version: "1.5.0"))
+    }
+
+    func testAStoppedDownloadLeavesTheUpdateAvailable() {
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .sessionFinished).phase, .available(version: "1.5.2"))
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .preparing, .sessionFinished).phase,
+                       .available(version: "1.5.2"))
+    }
+
+    func testAWaitingRestartSurvivesTheEndOfTheSession() {
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .readyToInstall, .sessionFinished).phase,
+                       .ready(version: "1.5.2"))
+        XCTAssertEqual(status(.found(version: "1.5.2"), .downloadStarted, .readyToInstall, .restartRequested, .sessionFinished).phase,
+                       .installing(version: "1.5.2"))
     }
 
     func testRestartingKeepsTheVersionAndACancelledQuitGoesBackToReady() {
-        let restarting = status(.downloaded(version: "1.4.0"), .restartRequested)
+        let restarting = status(.found(version: "1.4.0"), .downloadStarted, .readyToInstall, .restartRequested)
         XCTAssertEqual(restarting.phase, .installing(version: "1.4.0"))
         XCTAssertEqual(status(.terminationCancelled, from: restarting).phase, .ready(version: "1.4.0"))
     }
@@ -34,34 +77,41 @@ final class UpdateStatusTests: XCTestCase {
         XCTAssertEqual(status(.restartRequested).phase, .idle)
         XCTAssertEqual(status(.found(version: "1.4.0"), .restartRequested).phase, .available(version: "1.4.0"))
         XCTAssertEqual(status(.terminationCancelled).phase, .idle)
-    }
-
-    func testANewerFindDoesNotHideAReadyUpdate() {
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .found(version: "1.5.0")).phase, .ready(version: "1.4.0"))
+        XCTAssertEqual(status(.readyToInstall).phase, .idle)
     }
 
     func testSparklesOwnRelaunchShowsRestarting() {
         XCTAssertEqual(status(.found(version: "1.4.0"), .relaunching).phase, .installing(version: "1.4.0"))
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .relaunching).phase, .installing(version: "1.4.0"))
         XCTAssertEqual(status(.relaunching).phase, .idle, "no version to name")
     }
 
-    func testAConnectionProblemKeepsAReadyUpdate() {
-        let result = status(.downloaded(version: "1.4.0"), .failed(.offline))
-        XCTAssertEqual(result.phase, .ready(version: "1.4.0"))
+    func testAConnectionProblemKeepsAFoundUpdate() {
+        let result = status(.found(version: "1.4.0"), .checkStarted, .failed(.offline))
+        XCTAssertEqual(result.phase, .available(version: "1.4.0"))
         XCTAssertEqual(result.problem, .offline)
     }
 
-    func testDownloadVerificationAndInstallFailuresDropTheCue() {
-        XCTAssertEqual(status(.found(version: "1.4.0"), .failed(.downloadFailed(version: "1.4.0"))).phase, .idle)
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .failed(.notVerified)).phase, .idle)
-        XCTAssertEqual(status(.downloaded(version: "1.4.0"), .restartRequested, .failed(.installFailed)).phase, .idle)
+    func testDownloadVerificationAndInstallFailuresLeaveTheUpdateToTryAgain() {
+        XCTAssertEqual(status(.found(version: "1.4.0"), .downloadStarted, .failed(.downloadFailed(version: "1.4.0"))).phase,
+                       .available(version: "1.4.0"))
+        XCTAssertEqual(status(.found(version: "1.4.0"), .downloadStarted, .preparing, .failed(.notVerified)).phase,
+                       .available(version: "1.4.0"))
+        XCTAssertEqual(status(.failed(.installFailed)).phase, .idle)
     }
 
     func testASuccessfulCheckClearsTheProblem() {
         XCTAssertNil(status(.aborted(.offline), .cycleFinished(nil), .checked).problem)
         XCTAssertNil(status(.failed(.checkFailed), .found(version: "1.4.0")).problem)
-        XCTAssertNil(status(.failed(.checkFailed), .downloaded(version: "1.4.0")).problem)
+        XCTAssertNil(status(.found(version: "1.4.0"), .failed(.downloadFailed(version: "1.4.0")), .downloadStarted).problem)
+    }
+
+    func testOnlyAnUpdateOnItsWayIsUnderway() {
+        XCTAssertTrue(UpdatePhase.downloading(version: "1", progress: nil).isUnderway)
+        XCTAssertTrue(UpdatePhase.preparing(version: "1").isUnderway)
+        XCTAssertTrue(UpdatePhase.installing(version: "1").isUnderway)
+        XCTAssertFalse(UpdatePhase.available(version: "1").isUnderway)
+        XCTAssertFalse(UpdatePhase.ready(version: "1").isUnderway)
+        XCTAssertFalse(UpdatePhase.idle.isUnderway)
     }
 
     /// Sparkle's order for a background download that fails: failedToDownloadUpdate (with the update), then

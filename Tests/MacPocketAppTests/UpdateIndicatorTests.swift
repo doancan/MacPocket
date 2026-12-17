@@ -9,21 +9,22 @@ import XCTest
 final class UpdateServiceDelegateTests: XCTestCase {
     func testEveryDelegateMethodMatchesSparklesSelector() {
         let selectors = [
-            "updater:willInstallUpdateOnQuit:immediateInstallationBlock:",
             "updaterWillRelaunchApplication:",
             "updaterDidNotFindUpdate:",
             "updater:failedToDownloadUpdate:error:",
             "updater:didAbortWithError:",
             "updater:didFinishUpdateCycleForUpdateCheck:error:",
-            "supportsGentleScheduledUpdateReminders",
-            "standardUserDriverShouldHandleShowingScheduledUpdate:andInImmediateFocus:",
-            "standardUserDriverWillHandleShowingUpdate:forUpdate:state:",
-            "standardUserDriverDidReceiveUserAttentionForUpdate:",
-            "standardUserDriverWillFinishUpdateSession",
         ]
         for selector in selectors {
             XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString(selector)), selector)
         }
+    }
+
+    /// The user driver's optional method is reached by selector too.
+    func testTheUserDriverAnswersSparklesFocusRequest() {
+        XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showUpdateInFocus")))
+        XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showUpdateNotFoundWithError:acknowledgement:")))
+        XCTAssertTrue(UpdateService.instancesRespond(to: NSSelectorFromString("showReadyToInstallAndRelaunch:")))
     }
 }
 
@@ -40,6 +41,9 @@ final class UpdateIndicatorRenderTests: XCTestCase {
 
     private let cases = [
         Case(name: "available", phase: .available(version: "1.4.0")),
+        Case(name: "available-awake", phase: .available(version: "1.4.0"), endsKeepAwake: true),
+        Case(name: "downloading", phase: .downloading(version: "1.4.0", progress: 0.42)),
+        Case(name: "preparing", phase: .preparing(version: "1.4.0")),
         Case(name: "ready", phase: .ready(version: "1.4.0")),
         Case(name: "ready-busy", phase: .ready(version: "1.4.0"), blocker: .screenRecording),
         Case(name: "ready-awake", phase: .ready(version: "1.4.0"), endsKeepAwake: true),
@@ -67,7 +71,9 @@ final class UpdateIndicatorRenderTests: XCTestCase {
             try PageRenderHarness.render(cue(.panel).padding(PocketSpacing.s), name: "update-cue-\(item.name)", into: directory,
                                          variants: panel)
         }
-        let statuses = [UpdateStatus(), UpdateStatus(phase: .ready(version: "1.4.0")), UpdateStatus(problem: .offline),
+        let statuses = [UpdateStatus(), UpdateStatus(phase: .available(version: "1.4.0")),
+                        UpdateStatus(phase: .downloading(version: "1.4.0", progress: 0.42)), UpdateStatus(checking: true),
+                        UpdateStatus(phase: .ready(version: "1.4.0")), UpdateStatus(problem: .offline),
                         UpdateStatus(problem: .notVerified), UpdateStatus(problem: .downloadFailed(version: "1.4.0"))]
         for (index, status) in statuses.enumerated() {
             try PageRenderHarness.render(Form {

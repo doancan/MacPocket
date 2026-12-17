@@ -2,8 +2,8 @@ import MacPocketCore
 import SwiftUI
 
 /// What MacPocket is in the middle of right now. The quit guard (`applicationShouldTerminate`) and the update
-/// cue both ask this one place, so they never disagree about whether it is safe to quit. Sparkle's own Install
-/// and Relaunch goes through the quit guard too: when it refuses, Sparkle closes its window and keeps the update.
+/// cue both ask this one place, so they never disagree about whether it is safe to quit. The restart into an
+/// update goes through the quit guard too: when it refuses, the cue offers Restart again.
 @MainActor
 enum PocketActivity {
     /// Reads `@Observable` state only, so a SwiftUI body that calls it redraws when an operation starts or ends.

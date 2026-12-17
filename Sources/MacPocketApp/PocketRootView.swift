@@ -381,12 +381,18 @@ struct PocketCommands: Commands {
             Button("MacPocket Penceresini Göster") { showPocketWindow(openWindow) }.keyboardShortcut("0", modifiers: .command)
         }
         CommandGroup(after: .appInfo) {
-            if case .ready = updates.phase {
+            // Check stays in the menu whatever was found before: it reads the feed again.
+            Button("Güncellemeleri Denetle…") { updates.checkForUpdates() }
+                .disabled(!updates.canCheck || updates.phase.isUnderway)
+            switch updates.phase {
+            case .available:
+                Button("Güncelle ve Yeniden Başlat") { updates.installUpdate() }
+                    .disabled(!updates.canCheck)
+            case .ready:
                 Button("Güncellemeyi Kur ve Yeniden Başlat") { updates.restartToInstall() }
                     .disabled(PocketActivity.blocker != nil)
-            } else {
-                Button("Güncellemeleri Denetle…") { updates.checkForUpdates() }
-                    .disabled(!updates.canCheck)
+            case .idle, .downloading, .preparing, .installing:
+                EmptyView()
             }
             Button("Yenilikler…") { showWhatsNew(since: nil, openWindow: openWindow) }
         }
