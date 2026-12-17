@@ -16,7 +16,7 @@ public struct InstalledRelease: Equatable, Sendable {
 /// How the launch after an update shows what changed.
 public enum WhatsNewDecision: Equatable, Sendable {
     case none
-    /// The Yenilikler window, once: the person restarted into the update themselves.
+    /// The Yenilikler window, once: the person restarted into the update themselves (a fixes-only release too).
     case window(since: String?)
     /// A dismissible Overview card: the update was installed on quit or MacPocket started at login, so no window
     /// pops up uninvited.
@@ -42,8 +42,12 @@ public enum WhatsNewDecision: Equatable, Sendable {
             since = stored.version
         }
         let releases = notes?.releases(after: since, through: current.version) ?? []
+        // The person chose the update and restarted into it: the notes answer "what did I just install?", fixes
+        // included.
+        if relaunchedByUpdate, !onboardingPending, !releases.isEmpty { return .window(since: since) }
+        // Otherwise a card only for something worth a look; a fixes-only update stays quiet.
         guard releases.contains(where: { !$0.isFixesOnly }) else { return .none }
-        return relaunchedByUpdate && !onboardingPending ? .window(since: since) : .card(since: since)
+        return .card(since: since)
     }
 }
 

@@ -44,6 +44,19 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(notes.releases.map(\.isFixesOnly), [false, true, false])
     }
 
+    func testItemsGroupByAreaInTheOrderTheyFirstAppear() {
+        let items = [
+            ReleaseNotes.Item(area: "Geliştirici", areaKey: "Developer", text: "a"),
+            ReleaseNotes.Item(area: "Ağ", areaKey: "Network", text: "b"),
+            ReleaseNotes.Item(area: "Geliştirici", areaKey: "Developer", text: "c"),
+        ]
+        let groups = ReleaseNotes.groupedByArea(items)
+        XCTAssertEqual(groups.map(\.areaKey), ["Developer", "Network"])
+        XCTAssertEqual(groups.map(\.area), ["Geliştirici", "Ağ"])
+        XCTAssertEqual(groups.map(\.texts), [["a", "c"], ["b"]])
+        XCTAssertEqual(ReleaseNotes.groupedByArea([]), [])
+    }
+
     func testTheDayIsTheCalendarDayWrittenInTheFile() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Honolulu"))
@@ -117,9 +130,12 @@ final class WhatsNewDecisionTests: XCTestCase {
         XCTAssertEqual(try decide(stored: InstalledRelease(build: 150, version: "1.5.0"), relaunched: true), .none)
     }
 
-    func testAFixesOnlyUpdateShowsNothing() throws {
+    func testAFixesOnlyUpdateOpensTheWindowOnlyAfterTheRestartThePersonChose() throws {
         let fixesOnly = InstalledRelease(build: 132, version: "1.3.2")
-        XCTAssertEqual(try decide(stored: InstalledRelease(build: 131, version: "1.3.1"), current: fixesOnly, relaunched: true), .none)
+        let previous = InstalledRelease(build: 131, version: "1.3.1")
+        XCTAssertEqual(try decide(stored: previous, current: fixesOnly, relaunched: true), .window(since: "1.3.1"))
+        XCTAssertEqual(try decide(stored: previous, current: fixesOnly), .none, "installed on quit or started at login")
+        XCTAssertEqual(try decide(stored: previous, current: fixesOnly, relaunched: true, onboarding: true), .none)
         // Skipping the fix release still shows the feature release that came with it.
         XCTAssertEqual(try decide(stored: InstalledRelease(build: 130, version: "1.3.0"), current: fixesOnly), .card(since: "1.3.0"))
     }
