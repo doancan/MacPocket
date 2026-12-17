@@ -467,12 +467,21 @@ private struct PocketToolbarChrome: ViewModifier {
     }
 }
 
-/// Public pages the Help menu opens; the project's README is the user guide.
+/// Public pages the Help menu opens.
 enum PocketLinks {
     static let repository = URL(string: "https://github.com/doancan/MacPocket")!
     static let site = URL(string: "https://macpocket.app/")!
-    static let help = repository.appending(path: "blob/main/README.md")
     static let issues = repository.appending(path: "issues/new")
+
+    /// The website's home page in the app's language: what MacPocket does and how to use each page.
+    static var help: URL { help(language: Bundle.main.preferredLocalizations.first) }
+
+    static func help(language: String?) -> URL {
+        switch ReleaseNotes.Language(appLanguage: language) {
+        case .turkish: site.appending(path: "tr/")
+        case .english: site
+        }
+    }
 
     /// The site's changelog in the app's language: released versions only, unlike CHANGELOG.md on GitHub, which
     /// also carries the unreleased section.
