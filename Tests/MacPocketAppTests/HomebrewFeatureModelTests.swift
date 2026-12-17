@@ -225,6 +225,17 @@ final class HomebrewFeatureModelTests: XCTestCase {
         XCTAssertEqual(HomebrewAutoUpdateState.load(from: defaults).history.count, 1, "the history outlives the app")
     }
 
+    func testARunThatUpgradedNothingStillSaysTheListsMayHaveChanged() async throws {
+        let updater = makeUpdater(defaults: temporaryDefaults())
+        var finished = 0
+        updater.onFinish = { finished += 1 }
+        updater.setChosen(.init(kind: .formula, name: "abseil"), true)
+        updater.runNow()
+        try await waitForRun(updater)
+        XCTAssertEqual(brew.changes, [["update"]], "the chosen package is up to date, so only the catalog is updated")
+        XCTAssertEqual(finished, 1)
+    }
+
     func testAnOpenAppIsSkippedAndAPasswordStepIsNeverRun() async throws {
         let defaults = temporaryDefaults()
         let updater = makeUpdater(defaults: defaults, runningApps: ["Example Editor.app"])
