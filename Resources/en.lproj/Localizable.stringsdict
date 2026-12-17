@@ -2077,5 +2077,48 @@
 			<string>%lld problems in the last run</string>
 		</dict>
 	</dict>
+	<key>Son 30 günde %lld kurulum</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld install in the last 30 days</string>
+			<key>other</key>
+			<string>%lld installs in the last 30 days</string>
+		</dict>
+	</dict>
+	<key>%lld formül, %lld cask</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@formulae@, %#@casks@</string>
+		<key>formulae</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld formula</string>
+			<key>other</key>
+			<string>%lld formulae</string>
+		</dict>
+		<key>casks</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cask</string>
+			<key>other</key>
+			<string>%lld casks</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

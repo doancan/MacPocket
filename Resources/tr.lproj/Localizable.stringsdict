@@ -647,5 +647,15 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Son çalışmada %lld sorun</string>
 	</dict>
+	<key>Son 30 günde %lld kurulum</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Son 30 günde %lld kurulum</string>
+	</dict>
+	<key>%lld formül, %lld cask</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld formül, %lld cask</string>
+	</dict>
 </dict>
 </plist>

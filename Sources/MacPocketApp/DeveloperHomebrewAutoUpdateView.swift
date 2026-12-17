@@ -8,7 +8,16 @@ struct HomebrewAutoUpdateSections: View {
 
     var body: some View {
         let settings = autoUpdater.settings
-        Section {
+        HomebrewCard("Otomatik Güncelleme", icon: "arrow.triangle.2.circlepath",
+                     footer: Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz.")) {
+            if autoUpdater.running {
+                HStack(spacing: PocketSpacing.s) {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: autoUpdater.currentStep ?? String(localized: "Çalışıyor…")).font(.callout).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } content: {
             if !autoUpdater.isPermitted {
                 Label("Bu MacPocket kopyası paketleri kendiliğinden güncellemez (geliştirme sürümü). Seçimler kaydedilir; yayımlanan sürümde çalışır.",
                       systemImage: "info.circle")
@@ -16,30 +25,14 @@ struct HomebrewAutoUpdateSections: View {
             chosenRows(settings)
             addMenu
             if settings.isActive { controls(settings) }
-        } header: {
-            HStack {
-                Text("Otomatik Güncelleme")
-                Spacer()
-                if autoUpdater.running {
-                    ProgressView().controlSize(.small)
-                    Text(verbatim: autoUpdater.currentStep ?? String(localized: "Çalışıyor…"))
-                }
-            }
-            .accessibilityElement(children: .combine)
-        } footer: {
-            Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz.")
         }
         if !autoUpdater.state.history.isEmpty {
-            Section {
+            HomebrewCard("Geçmiş", icon: "clock.arrow.circlepath") {
+                Button("Temizle") { autoUpdater.clearHistory() }
+                    .disabled(autoUpdater.running)
+            } content: {
                 ForEach(autoUpdater.state.history.prefix(5)) { record in
                     HomebrewAutoUpdateRecordRow(record: record)
-                }
-            } header: {
-                HStack {
-                    Text("Geçmiş")
-                    Spacer()
-                    Button("Temizle") { autoUpdater.clearHistory() }
-                        .disabled(autoUpdater.running)
                 }
             }
         }
@@ -59,9 +52,9 @@ struct HomebrewAutoUpdateSections: View {
                     HomebrewVersionChange(from: waiting.installedVersions.joined(separator: ", "), to: waiting.latestVersion)
                 }
                 if package == nil, model.inventory != nil {
-                    Text("Kurulu değil")
+                    Text("Kurulu değil").foregroundStyle(.secondary)
                 } else if package?.pinned == true {
-                    Label("Sabit", systemImage: "pin.fill")
+                    Label("Sabit", systemImage: "pin.fill").foregroundStyle(.secondary)
                 }
                 Button("Çıkar") { autoUpdater.setChosen(id, false) }
                     .help("Otomatik güncellemeden çıkar")
@@ -99,25 +92,34 @@ struct HomebrewAutoUpdateSections: View {
     }
 
     @ViewBuilder private func controls(_ settings: HomebrewAutoUpdateSettings) -> some View {
-        Picker("Sıklık", selection: Binding(get: { settings.schedule }, set: { autoUpdater.setSchedule($0) })) {
-            Text("Her gün").tag(HomebrewAutoUpdateSettings.Schedule.daily)
-            Text("Her hafta").tag(HomebrewAutoUpdateSettings.Schedule.weekly)
+        LabeledContent {
+            Picker("Sıklık", selection: Binding(get: { settings.schedule }, set: { autoUpdater.setSchedule($0) })) {
+                Text("Her gün").tag(HomebrewAutoUpdateSettings.Schedule.daily)
+                Text("Her hafta").tag(HomebrewAutoUpdateSettings.Schedule.weekly)
+            }
+            .labelsHidden()
+            .fixedSize()
+        } label: {
+            Text("Sıklık")
         }
         Toggle(isOn: Binding(get: { settings.notifies }, set: { autoUpdater.setNotifies($0) })) {
-            Text("Sonucu bildir")
-            Text("Kapalıyken sessiz çalışır; sorunlar yine de burada, geçmişte görünür.")
+            HomebrewRowLabel("Sonucu bildir", detail: "Kapalıyken sessiz çalışır; sorunlar yine de burada, geçmişte görünür.")
         }
         LabeledContent {
             Button("Şimdi Çalıştır") { autoUpdater.runNow() }
                 .disabled(autoUpdater.running || model.isRunning || !autoUpdater.isPermitted)
                 .help("Seçili paketleri şimdi denetleyip günceller; ilk adım brew update.")
         } label: {
-            if let next = autoUpdater.nextRun, autoUpdater.isPermitted, !autoUpdater.running {
-                Text("Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
-            } else {
-                Text("Seçili paketleri şimdi güncelle")
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                if let next = autoUpdater.nextRun, autoUpdater.isPermitted, !autoUpdater.running {
+                    Text("Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
+                } else {
+                    Text("Seçili paketleri şimdi güncelle")
+                }
+                if let notStarted = autoUpdater.notStarted {
+                    Text(verbatim: notStarted).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            if let notStarted = autoUpdater.notStarted { Text(verbatim: notStarted) }
         }
     }
 }
@@ -127,20 +129,22 @@ private struct HomebrewAutoUpdateRecordRow: View {
 
     var body: some View {
         Label {
-            Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
-            Text(verbatim: HomebrewAutoUpdateText.summary(record))
-            ForEach(record.outcomes) { outcome in
-                if case .upgraded(let from, let to) = outcome.result {
-                    HStack {
-                        Text(verbatim: outcome.package)
-                        HomebrewVersionChange(from: from, to: to)
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+                Text(verbatim: HomebrewAutoUpdateText.summary(record)).foregroundStyle(.secondary)
+                ForEach(record.outcomes) { outcome in
+                    if case .upgraded(let from, let to) = outcome.result {
+                        HStack {
+                            Text(verbatim: outcome.package)
+                            HomebrewVersionChange(from: from, to: to)
+                        }
                     }
                 }
+                ForEach(record.outcomes.filter { if case .upgraded = $0.result { false } else { true } }) { outcome in
+                    Text(verbatim: "\(outcome.package): \(HomebrewAutoUpdateText.detail(outcome.result))").foregroundStyle(.secondary)
+                }
+                if let problem = record.problem { Text(verbatim: problem).foregroundStyle(.secondary) }
             }
-            ForEach(record.outcomes.filter { if case .upgraded = $0.result { false } else { true } }) { outcome in
-                Text(verbatim: "\(outcome.package): \(HomebrewAutoUpdateText.detail(outcome.result))")
-            }
-            if let problem = record.problem { Text(verbatim: problem) }
         } icon: {
             Image(systemName: record.failureCount > 0 ? "exclamationmark.triangle" : record.upgradedCount > 0 ? "checkmark.circle" : "info.circle")
                 .foregroundStyle(record.failureCount > 0 ? Color.orange : record.upgradedCount > 0 ? Color.green : Color.secondary)

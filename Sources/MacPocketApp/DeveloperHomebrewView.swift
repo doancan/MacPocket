@@ -37,8 +37,9 @@ struct DeveloperHomebrewView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .idle, .loading:
-            ProgressView("Homebrew okunuyor…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Pinned under the heading like the other tabs' first read, not floating in the middle of the page.
+            PocketProgressRow(message: "Homebrew okunuyor…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .notInstalled:
             HomebrewInstallGuide(model: model)
         case .failed(let message):
@@ -50,10 +51,11 @@ struct DeveloperHomebrewView: View {
                 Button("Yeniden Dene") { Task { await model.load() } }
             }
         case .loaded:
-            VStack(alignment: .leading) {
+            // The switcher stays where it is; what a change reports appears under it, above the section it belongs to.
+            VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                HomebrewSectionPicker(model: model)
                 if model.run != nil { HomebrewRunPanel(model: model, log: model.log) }
                 if let notice = model.notice { HomebrewNoticeRow(notice: notice) { model.notice = nil } }
-                HomebrewSectionPicker(model: model)
                 switch model.section {
                 case .overview: HomebrewOverview(model: model)
                 case .discover: HomebrewDiscoverSection(model: model)
@@ -63,6 +65,7 @@ struct DeveloperHomebrewView: View {
                 case .configuration: HomebrewConfigurationSection(model: model)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 }
@@ -73,21 +76,7 @@ private struct HomebrewNoticeRow: View {
     let dismiss: () -> Void
 
     var body: some View {
-        GroupBox {
-            HStack {
-                Label {
-                    Text(verbatim: notice.text)
-                } icon: {
-                    Image(systemName: notice.tone.symbol).foregroundStyle(notice.tone.color)
-                }
-                Spacer()
-                Button("Kapat", systemImage: "xmark", action: dismiss)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .help("Kapat")
-            }
-        }
-        .accessibilityElement(children: .combine)
+        PocketMessage(notice.text, tone: notice.tone).dismissible(dismiss)
     }
 }
 
@@ -123,22 +112,21 @@ private struct HomebrewInstallGuide: View {
 
 // MARK: - Sections
 
+/// The tab's own sections, as wide as the content under them: the app's tab bar, untinted so it reads as one level
+/// below the page's tabs above.
 private struct HomebrewSectionPicker: View {
     @Bindable var model: HomebrewModel
 
     var body: some View {
         let outdated = model.inventory?.outdated.count ?? 0
-        Picker("Bölüm", selection: $model.section) {
-            Text("Genel Bakış").tag(HomebrewModel.Section.overview)
-            Text("Keşfet").tag(HomebrewModel.Section.discover)
-            Text(outdated > 0 ? "Güncellemeler (\(outdated))" : "Güncellemeler").tag(HomebrewModel.Section.updates)
-            Text("Kurulu").tag(HomebrewModel.Section.installed)
-            Text("Servisler").tag(HomebrewModel.Section.services)
-            Text("Yapılandırma").tag(HomebrewModel.Section.configuration)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
+        GlassTabBar(tabs: [
+            GlassTab(id: HomebrewModel.Section.overview, title: "Genel Bakış", symbol: "square.grid.2x2"),
+            GlassTab(id: .discover, title: "Keşfet", symbol: "sparkle.magnifyingglass"),
+            GlassTab(id: .updates, text: outdated > 0 ? Text("Güncellemeler (\(outdated))") : Text("Güncellemeler"), symbol: "arrow.up.circle"),
+            GlassTab(id: .installed, title: "Kurulu", symbol: "shippingbox"),
+            GlassTab(id: .services, title: "Servisler", symbol: "gearshape.2"),
+            GlassTab(id: .configuration, title: "Yapılandırma", symbol: "slider.horizontal.3"),
+        ], selection: $model.section, tinted: false)
         .accessibilityLabel("Homebrew bölümü")
     }
 }
@@ -154,35 +142,34 @@ private struct HomebrewRunPanel: View {
 
     var body: some View {
         if let run = model.run {
-            GroupBox {
-                VStack(alignment: .leading) {
-                    HStack(alignment: .firstTextBaseline) {
-                        status(run)
-                        VStack(alignment: .leading) {
-                            Text(verbatim: headline(run)).font(.headline)
-                            if let sentence = sentence(run) {
-                                Text(verbatim: sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    status(run)
+                    VStack(alignment: .leading) {
+                        Text(verbatim: headline(run)).font(.headline)
+                        if let sentence = sentence(run) {
+                            Text(verbatim: sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
-                        actions(run)
                     }
-                    DisclosureGroup("Ayrıntılar", isExpanded: $showsDetails) {
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text(verbatim: run.command).font(.callout.monospaced()).foregroundStyle(.secondary)
-                                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                                Spacer()
-                                Button("Komutu Kopyala") {
-                                    model.copy(run.command, confirmation: String(localized: "Komut kopyalandı."))
-                                }
-                                .controlSize(.small)
+                    Spacer()
+                    actions(run)
+                }
+                DisclosureGroup("Ayrıntılar", isExpanded: $showsDetails) {
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Text(verbatim: run.command).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                            Spacer()
+                            Button("Komutu Kopyala") {
+                                model.copy(run.command, confirmation: String(localized: "Komut kopyalandı."))
                             }
-                            HomebrewLogView(log: log)
                         }
+                        HomebrewLogView(log: log)
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
             .accessibilityElement(children: .contain)
             .onChange(of: run.id) { showsDetails = false }
             .onChange(of: run.state) { _, state in
@@ -293,36 +280,35 @@ private struct HomebrewUpdatesSection: View {
         let upgradable = model.inventory?.upgradable.count ?? 0
         let unversioned = model.inventory?.unversionedCasks.count ?? 0
         let blocked = model.changesBlocked
-        Form {
-            Section {
-                if outdated.isEmpty {
-                    Label("Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.",
-                          systemImage: "checkmark.circle")
-                } else {
-                    ForEach(outdated) { item in
-                        HomebrewOutdatedRow(item: item, disabled: blocked, automatic: model.isChosenForAutoUpdate(item)) {
-                            model.perform(.upgrade(item.id))
-                        }
-                    }
-                }
-            } header: {
-                HStack {
-                    Text("Güncellemeler")
-                    Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                HomebrewCard("Güncellemeler", icon: "arrow.up.circle", footer: unversionedFooter(unversioned)) {
                     Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
                         .disabled(blocked || upgradable == 0)
                         .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
+                } content: {
+                    if outdated.isEmpty {
+                        Label("Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.",
+                              systemImage: "checkmark.circle")
+                    } else {
+                        ForEach(outdated) { item in
+                            HomebrewOutdatedRow(item: item, disabled: blocked, automatic: model.isChosenForAutoUpdate(item)) {
+                                model.perform(.upgrade(item.id))
+                            }
+                        }
+                    }
                 }
-            } footer: {
-                if unversioned > 0 {
-                    Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
-                        .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
-                }
+                HomebrewAutoUpdateSections(model: model, autoUpdater: model.autoUpdater)
             }
-            HomebrewAutoUpdateSections(model: model, autoUpdater: model.autoUpdater)
+            .padding(.bottom, PocketSpacing.l)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+    }
+
+    private func unversionedFooter(_ count: Int) -> Text? {
+        guard count > 0 else { return nil }
+        // Two sentences, each translated whole.
+        return Text(verbatim: String(localized: "Sürümü “latest” olan \(count) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
+            + " " + String(localized: "Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan."))
     }
 }
 

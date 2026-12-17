@@ -3,38 +3,18 @@ import MacPocketCore
 import SwiftUI
 
 /// Geliştirici › Homebrew › Genel Bakış: the state of Homebrew at a glance, each row with the one action it leads to,
-/// then the installation's facts and the maintenance commands. A grouped form, as in System Settings.
+/// then the installation's facts and the maintenance commands, in cards that span the page.
 struct HomebrewOverview: View {
     let model: HomebrewModel
 
     var body: some View {
-        Form {
-            HomebrewStatusSection(model: model, autoUpdater: model.autoUpdater)
-            HomebrewInstallationSection(model: model)
-            HomebrewMaintenanceSection(model: model)
-        }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-    }
-}
-
-/// A form row's title with a secondary line under it, the way grouped forms show a subtitle.
-struct HomebrewRowLabel: View {
-    let title: LocalizedStringKey
-    var systemImage: String?
-    let detail: String
-
-    var body: some View {
-        if let systemImage {
-            Label {
-                Text(title)
-                Text(verbatim: detail)
-            } icon: {
-                Image(systemName: systemImage)
+        ScrollView {
+            VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                HomebrewStatusSection(model: model, autoUpdater: model.autoUpdater)
+                HomebrewInstallationSection(model: model)
+                HomebrewMaintenanceSection(model: model)
             }
-        } else {
-            Text(title)
-            Text(verbatim: detail)
+            .padding(.bottom, PocketSpacing.l)
         }
     }
 }
@@ -47,7 +27,7 @@ private struct HomebrewStatusSection: View {
 
     var body: some View {
         let blocked = model.changesBlocked
-        Section("Durum") {
+        HomebrewCard("Durum", icon: "gauge.with.dots.needle.67percent") {
             updates(blocked: blocked)
             doctor
             cleanup(blocked: blocked)
@@ -61,7 +41,7 @@ private struct HomebrewStatusSection: View {
         let pinned = (model.inventory?.outdated.count ?? 0) - upgradable
         let detail = pinned > 0 ? String(localized: "Sabitlenmiş \(pinned) paket ayrıca bekliyor") : updateDetail
         return LabeledContent {
-            Text(verbatim: upgradable > 0 ? "\(upgradable)" : String(localized: "Güncel")).monospacedDigit()
+            Text(verbatim: upgradable > 0 ? "\(upgradable)" : String(localized: "Güncel")).monospacedDigit().foregroundStyle(.secondary)
             if upgradable > 0 {
                 Button("Tümünü Güncelle") { model.upgradeAll() }
                     .disabled(blocked)
@@ -91,7 +71,7 @@ private struct HomebrewStatusSection: View {
         let detail = record.map { String(localized: "Doctor \($0.date.formatted(.relative(presentation: .named).locale(pocketLocale))) çalıştı") }
             ?? String(localized: "Doctor henüz çalışmadı")
         return LabeledContent {
-            Text(verbatim: value)
+            Text(verbatim: value).foregroundStyle(.secondary)
             if model.doctorRunning {
                 ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor")
             } else {
@@ -111,7 +91,7 @@ private struct HomebrewStatusSection: View {
         case let preview?: String(localized: "\(preview.items.count) eski sürüm ve indirme")
         }
         return LabeledContent {
-            Text(verbatim: value).monospacedDigit()
+            Text(verbatim: value).monospacedDigit().foregroundStyle(.secondary)
             Button("Önizle") { Task { await model.previewCleanup() } }
                 .disabled(blocked || model.previewing || preview?.isEmpty == true)
                 .help("brew cleanup -n ile neyin silineceğini gösterir; onaylamadan hiçbir şey silinmez.")
@@ -127,7 +107,7 @@ private struct HomebrewStatusSection: View {
         let detail = failing > 0 ? String(localized: "\(failing) servis hata verdi")
             : all.isEmpty ? String(localized: "Kurulu paketlerin servisi yok") : String(localized: "Toplam \(all.count) servis")
         return LabeledContent {
-            Text(verbatim: "\(running)").monospacedDigit()
+            Text(verbatim: "\(running)").monospacedDigit().foregroundStyle(.secondary)
             Button("Servisleri Göster") { model.section = .services }
                 .disabled(all.isEmpty)
         } label: {
@@ -152,7 +132,7 @@ private struct HomebrewStatusSection: View {
             detail = String(localized: "Seçtiğin paketleri kendiliğinden günceller")
         }
         return LabeledContent {
-            Text(verbatim: value)
+            Text(verbatim: value).foregroundStyle(.secondary)
             Button(settings.isActive ? "Ayarları Göster" : "Paket Seç") { model.section = .updates }
         } label: {
             HomebrewRowLabel(title: "Otomatik Güncelleme", systemImage: "arrow.triangle.2.circlepath", detail: detail)
@@ -168,7 +148,7 @@ private struct HomebrewInstallationSection: View {
     var body: some View {
         let summary = model.summary
         let inventory = model.inventory
-        Section {
+        HomebrewCard("Kurulum", icon: "shippingbox") {
             fact("Sürüm", summary?.version.map { "Homebrew \($0)" } ?? "—")
             fact("Konum", summary?.prefix ?? "—")
             fact("Son güncelleme", summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(pocketLocale)) }
@@ -176,7 +156,7 @@ private struct HomebrewInstallationSection: View {
             fact("Formül", "\(inventory?.formulaCount ?? 0)")
             fact("Cask", "\(inventory?.caskCount ?? 0)")
             LabeledContent {
-                Text(verbatim: "\(inventory?.leaves.count ?? 0)").monospacedDigit()
+                Text(verbatim: "\(inventory?.leaves.count ?? 0)").monospacedDigit().foregroundStyle(.secondary)
                 Button("Göster") {
                     model.kind = .formula
                     model.requestFilter = .leaves
@@ -185,11 +165,11 @@ private struct HomebrewInstallationSection: View {
                 .disabled(inventory?.leaves.isEmpty ?? true)
                 .accessibilityLabel("Bağımsız Formülleri Göster")
             } label: {
-                Text("Bağımsız formül")
-                Text("Başka hiçbir kurulu formülün ihtiyaç duymadığı formüller (brew leaves); artık kullanmadığın bir araç bunların arasındadır.")
+                HomebrewRowLabel("Bağımsız formül",
+                                 detail: "Başka hiçbir kurulu formülün ihtiyaç duymadığı formüller (brew leaves); artık kullanmadığın bir araç bunların arasındadır.")
             }
             LabeledContent {
-                Text(verbatim: cacheText).monospacedDigit()
+                Text(verbatim: cacheText).monospacedDigit().foregroundStyle(.secondary)
                 if let cache = summary?.cachePath {
                     Button("Finder’da Göster") {
                         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cache, isDirectory: true)])
@@ -199,8 +179,6 @@ private struct HomebrewInstallationSection: View {
             } label: {
                 Text("İndirme önbelleği")
             }
-        } header: {
-            Text("Kurulum")
         }
     }
 
@@ -215,7 +193,7 @@ private struct HomebrewInstallationSection: View {
 
     private func fact(_ title: LocalizedStringKey, _ value: String) -> some View {
         LabeledContent(title) {
-            Text(verbatim: value).monospacedDigit().textSelection(.enabled)
+            Text(verbatim: value).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
 }
@@ -227,41 +205,36 @@ private struct HomebrewMaintenanceSection: View {
 
     var body: some View {
         let blocked = model.changesBlocked
-        Section("Bakım") {
+        HomebrewCard("Bakım", icon: "wrench.and.screwdriver") {
             LabeledContent {
                 Button("Güncelle") { model.perform(.update) }.disabled(blocked)
             } label: {
-                Text("Güncelle")
-                Text("Homebrew’u ve paket listelerini yeniler (brew update).")
+                HomebrewRowLabel("Güncelle", detail: "Homebrew’u ve paket listelerini yeniler (brew update).")
             }
             LabeledContent {
                 if model.doctorRunning { ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor") }
                 Button("Doctor’ı Çalıştır") { Task { await model.runDoctor() } }.disabled(model.doctorRunning)
             } label: {
-                Text("Doctor")
-                Text("Kurulumdaki sorunları brew doctor ile arar; düzeltilebilenler için yolunu gösterir.")
+                HomebrewRowLabel("Doctor", detail: "Kurulumdaki sorunları brew doctor ile arar; düzeltilebilenler için yolunu gösterir.")
             }
             if let report = model.doctorReport { doctor(report, blocked: blocked) }
             LabeledContent {
                 Button("Önizle") { Task { await model.previewCleanup() } }.disabled(blocked || model.previewing)
             } label: {
-                Text("Temizlik")
-                Text("Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup).")
+                HomebrewRowLabel("Temizlik", detail: "Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup).")
             }
             if let preview = model.cleanupPreview { cleanup(preview, blocked: blocked) }
             LabeledContent {
                 Button("Önizle") { Task { await model.previewAutoremove() } }.disabled(blocked || model.previewing)
             } label: {
-                Text("Gereksiz bağımlılıklar")
-                Text("Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove).")
+                HomebrewRowLabel("Gereksiz bağımlılıklar", detail: "Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove).")
             }
             if let names = model.autoremovePreview { autoremove(names, blocked: blocked) }
             LabeledContent {
                 if model.exportingBrewfile { ProgressView().controlSize(.small).accessibilityLabel("Brewfile hazırlanıyor") }
                 Button("Dışa Aktar…") { Task { await model.exportBrewfile() } }.disabled(model.exportingBrewfile)
             } label: {
-                Text("Brewfile")
-                Text("Kurulu formül, cask ve depoları bir dosyaya yazar; başka bir Mac’te brew bundle ile aynısı kurulur.")
+                HomebrewRowLabel("Brewfile", detail: "Kurulu formül, cask ve depoları bir dosyaya yazar; başka bir Mac’te brew bundle ile aynısı kurulur.")
             }
         }
     }
@@ -290,7 +263,7 @@ private struct HomebrewMaintenanceSection: View {
         } else {
             ForEach(preview.items) { item in
                 LabeledContent {
-                    if let size = item.sizeText { Text(verbatim: size).monospacedDigit() }
+                    if let size = item.sizeText { Text(verbatim: size).monospacedDigit().foregroundStyle(.secondary) }
                 } label: {
                     Text(verbatim: (item.path as NSString).abbreviatingWithTildeInPath)
                         .font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).help(item.path)
@@ -359,7 +332,6 @@ private struct HomebrewDoctorWarningRow: View {
                                     model.copy(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"),
                                                confirmation: String(localized: "Komut kopyalandı."))
                                 }
-                                .controlSize(.small)
                                 .accessibilityLabel(Text("Komutu kopyala"))
                             }
                         }

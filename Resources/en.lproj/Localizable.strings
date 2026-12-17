@@ -7179,9 +7179,7 @@
 "%@ otomatik güncellemeden çıkar" = "Remove %@ from automatic updates";
 "1 gün" = "1 day";
 "1 hafta" = "1 week";
-"Adın bir kısmını yaz; Homebrew’un paket listesinde arar. Liste son brew update’ten gelir." = "Type part of a name to search Homebrew’s package list. The list comes from the last brew update.";
 "Adıyla kurduğun formüller ve cask’ler; bağımlılıklar onları kuran paketle güncellenir." = "Formulae and casks you installed by name; dependencies update with the package that installed them.";
-"Aranıyor" = "Searching";
 "Artık kurulu değil." = "No longer installed.";
 "Ayar dosyası yazılamadı: %@" = "Couldn’t write the settings file: %@";
 "Ayar ipuçlarını göster" = "Show setting hints";
@@ -7347,3 +7345,24 @@
 "Başlamadı: önce süren işlem bitmeli (%@). Sonraki denetimde yeniden denenir." = "Didn’t start: the running change has to finish first (%@). It’s tried again at the next check.";
 "Başlamadı: Homebrew başka bir işlemle meşgul (bir Terminal penceresinde olabilir). Sonraki denetimde yeniden denenir." = "Didn’t start: Homebrew is busy with another process (maybe in a Terminal window). It’s tried again at the next check.";
 "Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz, komutu kopyalamak için gösterir." = "System services (those running as root) change only when brew itself runs as an administrator; MacPocket doesn’t do that and shows the command to copy.";
+
+/* Homebrew › Discover */
+"Adın bir kısmını yaz; Homebrew’un paket listesinde arar." = "Type part of a name; it searches Homebrew’s package list.";
+"Bu türde sonuç yok" = "No results of this kind";
+"Homebrew’un analiz verisi okunamadı." = "Homebrew’s analytics could not be read.";
+"Kurulum (30 gün)" = "Installs (30 days)";
+"Kurulum sayısı yok" = "No install count";
+"Paket türü" = "Package kind";
+"Popüler" = "Popular";
+"Popüler paketler okunamadı" = "Couldn’t read popular packages";
+"Popüler paketler okunuyor…" = "Reading popular packages…";
+"Son %lld günde en çok kurulanlar · formulae.brew.sh" = "Most installed in the last %lld days · formulae.brew.sh";
+"Türü Tümü yap ya da başka bir ad dene." = "Set the kind to All or try another name.";
+"formulae.brew.sh yanıt vermedi (HTTP %lld)." = "formulae.brew.sh did not respond (HTTP %lld).";
+"formulae.brew.sh’e ulaşılamadı. İnternet bağlantını denetle." = "Couldn’t reach formulae.brew.sh. Check your internet connection.";
+"formulae.brew.sh’e ulaşılamadı; %@ alınan liste gösteriliyor." = "Couldn’t reach formulae.brew.sh; showing the list fetched %@.";
+"formulae.brew.sh’te Aç" = "Open on formulae.brew.sh";
+"“%@” için sonuçlar" = "Results for “%@”";
+"Homebrew.kind.formula" = "Formula";
+"Homebrew.kind.cask" = "Cask";
+"Homebrew.discover.action" = "Action";

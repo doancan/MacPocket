@@ -413,11 +413,21 @@ struct PocketStatusBadge: View {
     let text: Text
     var systemImage: String?
     var tone: PocketTone = .neutral
+    /// A colour of its own instead of the tone's, for a badge that names a kind rather than a state.
+    var tint: Color?
+    /// On a selected table or list row the highlight is the background: the badge turns white like the row's text.
+    @Environment(\.backgroundProminence) private var prominence
 
     init(text: LocalizedStringKey, systemImage: String? = nil, tone: PocketTone = .neutral) {
         self.text = Text(text)
         self.systemImage = systemImage
         self.tone = tone
+    }
+
+    init(_ text: Text, systemImage: String? = nil, tint: Color) {
+        self.text = text
+        self.systemImage = systemImage
+        self.tint = tint
     }
 
     /// A composed text, such as a label with a running timer.
@@ -436,6 +446,7 @@ struct PocketStatusBadge: View {
     }
 
     var body: some View {
+        let selected = prominence == .increased
         Group {
             if let systemImage {
                 Label { text } icon: { Image(systemName: systemImage) }
@@ -444,10 +455,12 @@ struct PocketStatusBadge: View {
             }
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(tone.readableTextColor)
+        .foregroundStyle(selected ? Color.white : tint?.readableOnTintedFill ?? tone.readableTextColor)
         .padding(.horizontal, PocketSpacing.s)
         .padding(.vertical, PocketSpacing.xxs + 1)
-        .background(tone.color.opacity(0.12), in: Capsule())
+        // Selected: no fill, so the white text keeps the row text's own contrast on the highlight; an outline keeps the shape.
+        .background((tint ?? tone.color).opacity(selected ? 0 : 0.12), in: Capsule())
+        .overlay { if selected { Capsule().strokeBorder(Color.white.opacity(0.7), lineWidth: 1) } }
     }
 }
 

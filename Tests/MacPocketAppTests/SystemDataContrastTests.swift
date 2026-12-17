@@ -52,4 +52,21 @@ final class SystemDataContrastTests: XCTestCase {
         }
         print("CONTRAST\n" + report.joined(separator: "\n"))
     }
+
+    /// Homebrew's kind badges (their own tints) and its state badges, the same capsule as every status badge.
+    func testHomebrewBadgesMeetWCAGAAForSmallText() {
+        var report: [String] = []
+        let badges: [(String, Color)] = [("formula", HomebrewKindBadge.tint(.formula)), ("cask", HomebrewKindBadge.tint(.cask)),
+                                         ("installed", PocketTone.success.color), ("update", PocketTone.accent.color)]
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let panel = resolved(PocketTheme.panel, appearance)
+            for (name, tint) in badges {
+                let badgeBackground = over(resolved(tint, appearance, over: panel), alpha: 0.12, on: panel)
+                let value = ratio(resolved(tint.readableOnTintedFill, appearance, over: badgeBackground), badgeBackground)
+                report.append("\(appearance.rawValue.suffix(8)) badge \(name): \(String(format: "%.2f", value)):1")
+                XCTAssertGreaterThanOrEqual(value, 4.5, "\(name) badge in \(appearance.rawValue)")
+            }
+        }
+        print("CONTRAST\n" + report.joined(separator: "\n"))
+    }
 }
