@@ -132,6 +132,12 @@ final class WhatsNewLinkTests: XCTestCase {
         }
     }
 
+    func testHelpOpensTheSiteInTheAppsLanguage() {
+        XCTAssertEqual(PocketLinks.help(language: "tr").absoluteString, "https://macpocket.app/tr/")
+        XCTAssertEqual(PocketLinks.help(language: "en").absoluteString, "https://macpocket.app/")
+        XCTAssertEqual(PocketLinks.help(language: nil).absoluteString, "https://macpocket.app/")
+    }
+
     func testTheChangelogLinkIsTheSitePageInTheAppsLanguage() {
         XCTAssertEqual(PocketLinks.changelog(language: "tr").absoluteString, "https://macpocket.app/tr/changelog/")
         XCTAssertEqual(PocketLinks.changelog(language: "en").absoluteString, "https://macpocket.app/changelog/")
