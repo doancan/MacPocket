@@ -167,7 +167,7 @@ extension ReleaseNotes.SectionKind {
     var whatsNewTitle: LocalizedStringKey {
         switch self {
         case .security: "Güvenlik"
-        case .features: "Yeni"
+        case .features: "Özellikler"
         case .improved: "İyileştirilen"
         case .changed: "Değişen"
         case .removed: "Kaldırılan"
@@ -212,47 +212,36 @@ private struct WhatsNewReleaseBody: View {
     }
 
     private func rows(_ items: [ReleaseNotes.Item]) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            ForEach(ReleaseNotes.groupedByArea(items)) { group in
-                WhatsNewAreaGroup(group: group, open: open)
+        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                WhatsNewItemLine(item: item, open: open)
             }
         }
     }
 }
 
-/// One area's changes: the area named once, with a quiet "Aç" link when it has a page and `open` is given, then
-/// each change on its own dashed line.
-private struct WhatsNewAreaGroup: View {
-    let group: ReleaseNotes.AreaGroup
+/// One change on its own dashed line, without its area; a quiet "Aç" link follows when the area has a page and
+/// `open` is given.
+private struct WhatsNewItemLine: View {
+    let item: ReleaseNotes.Item
     let open: ((WhatsNewLink) -> Void)?
 
-    private var link: WhatsNewLink? { WhatsNewLink.destination(forArea: group.areaKey) }
+    private var link: WhatsNewLink? { WhatsNewLink.destination(forArea: item.areaKey) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-                Text(verbatim: group.area)
-                    .font(.callout.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if let link, let open {
-                    Button("Aç") { open(link) }
-                        .buttonStyle(.link)
-                        .font(.callout)
-                        .accessibilityLabel(String(localized: "\(group.area) aç"))
-                }
-            }
-            ForEach(Array(group.texts.enumerated()), id: \.offset) { _, text in
-                HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-                    Text(verbatim: "–").foregroundStyle(.secondary).accessibilityHidden(true)
-                    Text(verbatim: text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                    Spacer(minLength: 0)
-                }
-                .font(.callout)
+        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
+            Text(verbatim: "–").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(verbatim: item.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Spacer(minLength: PocketSpacing.s)
+            if let link, let open {
+                Button("Aç") { open(link) }
+                    .buttonStyle(.link)
+                    .accessibilityLabel(String(localized: "\(item.area) aç"))
             }
         }
+        .font(.callout)
     }
 }
 
