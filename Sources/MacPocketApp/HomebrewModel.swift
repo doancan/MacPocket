@@ -8,7 +8,7 @@ import Observation
 @MainActor
 @Observable
 final class HomebrewModel {
-    static let shared = HomebrewModel(autoUpdater: .shared, passwords: HomebrewPasswordPrompter.shared)
+    static let shared = HomebrewModel(autoUpdater: .shared, passwords: HomebrewPasswordPrompter.shared, popularLoader: .live)
 
     enum Phase: Equatable {
         case idle, loading, loaded, notInstalled
@@ -34,6 +34,14 @@ final class HomebrewModel {
         case results(HomebrewSearchResults)
         /// What was typed cannot be a package name.
         case invalid
+        case failed(String)
+    }
+
+    /// Discover's popular list, from Homebrew's public analytics.
+    enum PopularState: Equatable {
+        case idle, loading
+        /// `stale`: the download failed and the list is the one saved before, from `fetchedAt`.
+        case loaded(fetchedAt: Date, stale: Bool)
         case failed(String)
     }
 
@@ -101,6 +109,8 @@ final class HomebrewModel {
     /// The 1.5.0 "include apps that update themselves" switch; such casks are always listed now, the value is removed.
     static let retiredGreedyKey = "MacPocket.developer.homebrew.greedy"
     static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
+    /// The section shown last, opened again on the next visit and launch.
+    static let sectionKey = "MacPocket.developer.homebrew.section"
 
     private(set) var phase = Phase.idle
     private(set) var refreshing = false
@@ -123,6 +133,14 @@ final class HomebrewModel {
     // Set by the Discover and Configuration code in HomebrewModelFeatures.swift.
     var searchState = SearchState.idle
     var lookup: Lookup?
+    var discoverKind = HomebrewKindFilter.all
+    var popularState = PopularState.idle
+    /// The popular packages brew can install here, per kind, most installed first.
+    var popular: [HomebrewPackageKind: [HomebrewPopularity]] = [:]
+    /// Install counts of every package in the analytics, for the popular list and next to search results.
+    var installCounts: [HomebrewPackageID: Int] = [:]
+    /// What `brew info` said about packages Discover shows, read in batches.
+    var discoverDetails: [HomebrewPackageID: HomebrewPackage] = [:]
     var configuration: HomebrewConfigurationSnapshot?
     var configurationLoading = false
     /// A change asked for the configuration while it was being read: it is read once more when that read ends.
@@ -134,7 +152,9 @@ final class HomebrewModel {
     var exportingBrewfile = false
     let autoUpdater: HomebrewAutoUpdater
     var notice: Notice?
-    var section = Section.overview
+    var section: Section {
+        didSet { if section != oldValue { defaults.set(section.rawValue, forKey: Self.sectionKey) } }
+    }
     var installedSearch = ""
     var kind = HomebrewPackageKind.formula
     var requestFilter = RequestFilter.all
@@ -148,12 +168,14 @@ final class HomebrewModel {
     @ObservationIgnored private let measure: @Sendable (String) async -> DeveloperStorageSize?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let busy: (Bool) -> Void
-    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let now: () -> Date
     @ObservationIgnored let files: HomebrewLocalFiles
     /// Asks for the administrator password when a change started here runs sudo; nil where there is no helper.
     @ObservationIgnored private let passwords: HomebrewPasswordPrompter?
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var lookupTask: Task<Void, Never>?
+    /// Nil where Discover has no popular list (tests that do not ask for one).
+    @ObservationIgnored let popularLoader: HomebrewPopularLoader?
 
     init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
          measure: @escaping @Sendable (String) async -> DeveloperStorageSize? = ToolchainModel.measureFolder,
@@ -164,7 +186,8 @@ final class HomebrewModel {
          now: @escaping () -> Date = Date.init,
          files: HomebrewLocalFiles = .live,
          autoUpdater: HomebrewAutoUpdater? = nil,
-         passwords: HomebrewPasswordPrompter? = nil) {
+         passwords: HomebrewPasswordPrompter? = nil,
+         popularLoader: HomebrewPopularLoader? = nil) {
         self.makeClient = makeClient
         self.measure = measure
         self.defaults = defaults
@@ -172,9 +195,11 @@ final class HomebrewModel {
         self.now = now
         self.files = files
         self.passwords = passwords
+        self.popularLoader = popularLoader
         self.autoUpdater = autoUpdater ?? HomebrewAutoUpdater(defaults: defaults, makeClient: makeClient, permitted: { false }, notify: { _ in },
                                                               busy: { _ in })
         defaults.removeObject(forKey: Self.retiredGreedyKey)
+        section = defaults.string(forKey: Self.sectionKey).flatMap(Section.init(rawValue:)) ?? .overview
         lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
         self.autoUpdater.onFinish = { [weak self] in self?.refreshAfterAutomaticUpdate() }
     }

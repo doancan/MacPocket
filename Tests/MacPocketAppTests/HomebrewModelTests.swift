@@ -68,6 +68,8 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         case "tap": "owner/tools\n"
         case "bundle": "brew \"node\"\n"
         case "outdated": Self.outdated
+        case "formulae": "abseil\nnode\nwget\n"
+        case "casks": "example-desktop\nexample-editor\n"
         case "services": Self.services
         case "--version": "Homebrew 7.0.21\n"
         case "--prefix", "--repository": "/opt/homebrew\n"
@@ -131,6 +133,56 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(brew.reads.count, reads, "coming back to the tab reads nothing")
         await model.load()
         XCTAssertGreaterThan(brew.reads.count, reads, "Refresh reads again")
+    }
+
+    func testRemembersTheSectionAcrossLaunches() {
+        let defaults = temporaryDefaults()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: ScriptedBrew(), gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let first = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in })
+        XCTAssertEqual(first.section, .overview)
+        first.section = .discover
+        let reopened = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in })
+        XCTAssertEqual(reopened.section, .discover)
+        defaults.set("retired-section", forKey: HomebrewModel.sectionKey)
+        XCTAssertEqual(HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in }).section, .overview)
+    }
+
+    func testDiscoverListsPopularPackagesWithTheirInstalledState() async {
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: temporaryDefaults(), busy: { _ in },
+                                  popularLoader: HomebrewPopularLoader(source: FixedAnalytics(), cache: nil))
+        await model.load()
+        await model.loadPopular()
+        guard case .loaded(_, stale: false) = model.popularState else { return XCTFail("\(model.popularState)") }
+        let rows = model.discoverRows
+        XCTAssertEqual(rows.map(\.name), ["node", "example-desktop", "wget", "example-editor", "abseil"],
+                       "both kinds by installs; a third-party tap's formula is left out")
+        XCTAssertEqual(rows.first?.installs, 280_132)
+        XCTAssertEqual(rows.first { $0.name == "wget" }?.summary, "Internet file retriever", "described by one batched brew info")
+        XCTAssertEqual(rows.first { $0.name == "abseil" }?.state, .installed)
+        XCTAssertEqual(rows.first { $0.name == "wget" }?.state, .notInstalled)
+        if case .updateAvailable = rows.first(where: { $0.name == "node" })?.state {} else { XCTFail("node has an update") }
+        let infoReads = brew.reads.filter { $0.first == "info" && !$0.contains("--installed") }
+        XCTAssertEqual(infoReads.count, 2, "one brew info per kind, for the packages not installed")
+        model.discoverKind = .casks
+        XCTAssertEqual(model.discoverRows.map(\.name), ["example-desktop", "example-editor"])
+        model.discoverKind = .all
+        model.discoverQuery = "node"
+        await model.search("node")
+        XCTAssertEqual(model.discoverRows.map(\.name), ["node", "node@22", "example-editor"], "a query shows the search results")
+        model.showInInstalled(.init(kind: .cask, name: "example-editor"))
+        XCTAssertEqual(model.section, .installed)
+        XCTAssertEqual(model.kind, .cask)
+        XCTAssertEqual(model.installedSearch, "example-editor")
+    }
+
+    func testWithoutAnAnalyticsSourceDiscoverDownloadsNothing() async {
+        let model = makeModel()
+        await model.load()
+        await model.loadPopular()
+        XCTAssertEqual(model.popularState, .idle)
+        XCTAssertTrue(model.discoverRows.isEmpty)
     }
 
     func testWithoutBrewTheTabSaysSo() async {
