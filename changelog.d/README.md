@@ -12,12 +12,12 @@ Turkish under `## tr`, in the [changelog format](../docs/development/releasing.m
 ## en
 
 ### Fixed
-- **Disk Cleaner:** The automatic clean says the files moved to the Trash.
+- Disk Cleaner’s automatic clean says the files moved to the Trash.
 
 ## tr
 
 ### Fixed
-- **Disk Temizleyici:** Otomatik temizlik dosyaların Çöp Kutusu’na taşındığını söyler.
+- Disk Temizleyici’nin otomatik temizliği dosyaların Çöp Kutusu’na taşındığını söyler.
 ```
 
 Use the subheadings and the order of the format, one or more bullets under each, and the
