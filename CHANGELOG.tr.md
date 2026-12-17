@@ -7,6 +7,34 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.4 — December 18, 2026
+
+### Features
+- Homebrew’un Keşfet bölümü, son 30, 90 veya 365 günde en çok kurulan paketleri listeler.
+- Bir güncelleme olduğunda Ayarlar ve güncelleme uyarısı, o sürümün değişikliklerine web sitesinde bağlantı verir.
+
+### Improved
+- Homebrew’un Güncellemeler bölümünde Güncellemeleri Denetle var; paket listelerini yeniler, yeni sürümler Genel Bakış’a gitmeden görünür.
+- Hava Durumu, başarısız bir güncellemeden birkaç dakika sonra, bir saat beklemek yerine yeniden dener.
+
+### Changed
+- Yardım › MacPocket Yardımı, GitHub’daki README yerine MacPocket web sitesini uygulamanın dilinde açar.
+- Yenilikler her değişikliği, başında alanının adı olmadan, Özellikler, İyileştirilen, Değişen ya da Düzeltilen altında kendi satırında yazar.
+
+### Fixed
+- Git menüsü Performans ve Geliştirici sayfalarını da listeler.
+- Homebrew’un Keşfet bölümü, Güncellemeleri Denetle’den, yeni bir tap’ten ya da zamanlanmış otomatik güncellemeden sonra yeni eklenen paketleri bulur.
+- Homebrew’un Doctor raporu, bir onarımdan veya başka bir değişiklikten sonra aynı düzeltmeyi yeniden önermek yerine temizlenir.
+- Homebrew’un Güncellemeler listesi, hiçbir şeyi yükseltmeyen zamanlanmış bir güncellemeden sonra yenilenir.
+
+### Removed
+- Ayarlar › İzleme, Görev Yöneticisi’nin Kullanıcı ve İş Parçacığı sütunlarını artık listelemez; bunlar Görev Yöneticisi’nin Sütunlar menüsünde yer alır.
+- Ayarlar › Görünüm, Liquid Glass notunu ikinci bir Materyaller bölümünde tekrarlamaz.
+
+### Security
+- Homebrew’un popüler listesi, Hava Durumu ve genel IP sorgusu, indirme boyut sınırını aştığı anda indirmeyi keser.
+- Hava Durumu istekleri 30 saniye sonra vazgeçer ve kimlik bilgisi ya da çerez saklamaz.
+
 ## 1.5.3 — December 17, 2026
 
 ### Features

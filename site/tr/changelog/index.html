@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.3<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.4<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-4">1.5.4</a></li>
           <li><a href="#v1-5-3">1.5.3</a></li>
           <li><a href="#v1-5-2">1.5.2</a></li>
           <li><a href="#v1-5-1">1.5.1</a></li>
@@ -153,8 +154,43 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-4">
+          <h2>1.5.4 <span class="badge-latest">En yeni</span> <time datetime="2026-12-18">18 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Homebrew’un Keşfet bölümü, son 30, 90 veya 365 günde en çok kurulan paketleri listeler.</li>
+            <li>Bir güncelleme olduğunda Ayarlar ve güncelleme uyarısı, o sürümün değişikliklerine web sitesinde bağlantı verir.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li>Homebrew’un Güncellemeler bölümünde Güncellemeleri Denetle var; paket listelerini yeniler, yeni sürümler Genel Bakış’a gitmeden görünür.</li>
+            <li>Hava Durumu, başarısız bir güncellemeden birkaç dakika sonra, bir saat beklemek yerine yeniden dener.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li>Yardım › MacPocket Yardımı, GitHub’daki README yerine MacPocket web sitesini uygulamanın dilinde açar.</li>
+            <li>Yenilikler her değişikliği, başında alanının adı olmadan, Özellikler, İyileştirilen, Değişen ya da Düzeltilen altında kendi satırında yazar.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Git menüsü Performans ve Geliştirici sayfalarını da listeler.</li>
+            <li>Homebrew’un Keşfet bölümü, Güncellemeleri Denetle’den, yeni bir tap’ten ya da zamanlanmış otomatik güncellemeden sonra yeni eklenen paketleri bulur.</li>
+            <li>Homebrew’un Doctor raporu, bir onarımdan veya başka bir değişiklikten sonra aynı düzeltmeyi yeniden önermek yerine temizlenir.</li>
+            <li>Homebrew’un Güncellemeler listesi, hiçbir şeyi yükseltmeyen zamanlanmış bir güncellemeden sonra yenilenir.</li>
+          </ul>
+          <h3 class="kind-removed">Kaldırılanlar</h3>
+          <ul>
+            <li>Ayarlar › İzleme, Görev Yöneticisi’nin Kullanıcı ve İş Parçacığı sütunlarını artık listelemez; bunlar Görev Yöneticisi’nin Sütunlar menüsünde yer alır.</li>
+            <li>Ayarlar › Görünüm, Liquid Glass notunu ikinci bir Materyaller bölümünde tekrarlamaz.</li>
+          </ul>
+          <h3 class="kind-security">Güvenlik</h3>
+          <ul>
+            <li>Homebrew’un popüler listesi, Hava Durumu ve genel IP sorgusu, indirme boyut sınırını aştığı anda indirmeyi keser.</li>
+            <li>Hava Durumu istekleri 30 saniye sonra vazgeçer ve kimlik bilgisi ya da çerez saklamaz.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-3">
-          <h2>1.5.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-17">17 Aralık 2026</time></h2>
+          <h2>1.5.3 <time datetime="2026-12-17">17 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>Geliştirici:</strong> Homebrew’un Keşfet bölümü son 30 günde en çok kurulan paketleri listeler, kurulu ve eski olanları işaretler, kurar ya da günceller.</li>
@@ -1442,7 +1478,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.3<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.4<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

@@ -5,6 +5,34 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.4 — December 18, 2026
+
+### Features
+- Homebrew’s Discover lists the most installed packages of the last 30, 90 or 365 days.
+- When an update is available, Settings and the update alert link to that version’s changes on the website.
+
+### Improved
+- Homebrew’s Updates section has Check for Updates, which refreshes the package lists so new versions show up without going to Overview.
+- Weather tries again a few minutes after a failed update instead of waiting an hour.
+
+### Changed
+- Help › MacPocket Help opens the MacPocket website in the app’s language instead of the README on GitHub.
+- What's New lists each change on its own line under Features, Improved, Changed or Fixed, without the name of its area in front.
+
+### Fixed
+- The Go menu lists Benchmark and Developer too.
+- Homebrew’s Discover finds newly added packages after Check for Updates, a new tap or a scheduled automatic update.
+- Homebrew’s Doctor report clears after a repair or another change instead of offering the same fix again.
+- Homebrew’s Updates list refreshes after a scheduled update that upgraded nothing.
+
+### Removed
+- Settings › Monitoring no longer lists Task Manager’s User and Threads columns; Task Manager’s Columns menu shows them.
+- Settings › Appearance no longer repeats the Liquid Glass note in a second Materials section.
+
+### Security
+- Homebrew’s popular list, Weather and the public IP lookup stop a download as soon as it passes its size limit.
+- Weather requests give up after 30 seconds and never keep credentials or cookies.
+
 ## 1.5.3 — December 17, 2026
 
 ### Features
