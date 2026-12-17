@@ -132,7 +132,7 @@ import MacPocketCore
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         return .init(runningApplicationIDs: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
                      externalDisplay: displays.isEmpty ? nil : displays.contains { CGDisplayIsBuiltin($0) == 0 },
-                     externalPower: power, locked: session?["CGSSessionScreenIsLocked"] as? Bool,
+                     externalPower: power, locked: AwakeAutomationInput.screenLocked(session: session),
                      uptime: ProcessInfo.processInfo.systemUptime)
     }
     #if DEBUG
