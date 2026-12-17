@@ -32,7 +32,12 @@ final class WeatherTests: XCTestCase {
         var reading = MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather)
         XCTAssertEqual(reading.magnitude, -3.5)
         XCTAssertTrue(reading.lines[0].hasSuffix("°"))
-        XCTAssertTrue(reading.accessibility.contains(location.name))
+        XCTAssertTrue(reading.accessibility.contains(location.cityName))
+        XCTAssertEqual(reading.reserve, reading.lines, "the item is as wide as its text, with no gap beside it")
+        settings.showCity = true
+        XCTAssertEqual(MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather).lines,
+                       [reading.lines[0] + " Berlin"])
+        settings.showCity = false
         settings.value = .weatherApparent
         reading = MenuBarFormatter.reading(.weather, settings: settings, snapshot: nil, weather: weather)
         XCTAssertEqual(reading.magnitude, -7)
@@ -65,5 +70,13 @@ final class WeatherTests: XCTestCase {
         // A same-named place far from the catalog city keeps its own name.
         XCTAssertEqual(city("Paris, Texas", 33.66, -95.55), "Paris")
         XCTAssertEqual(city("Springfield", 39.8, -89.6), "Springfield")
+    }
+
+    func testShowCityDecodesAsOffForOlderSettings() throws {
+        let data = try JSONEncoder().encode(MenuBarModuleSettings.defaults(for: .weather))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["showCity"] = nil
+        let decoded = try JSONDecoder().decode(MenuBarModuleSettings.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertFalse(decoded.showCity)
     }
 }
