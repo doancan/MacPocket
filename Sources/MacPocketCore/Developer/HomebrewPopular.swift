@@ -128,15 +128,16 @@ public struct HomebrewAnalyticsHTTP: HomebrewAnalyticsFetching {
         request.setValue("MacPocket", forHTTPHeaderField: "User-Agent")
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await Self.session.data(for: request)
+            (data, response) = try await BoundedDownload.data(for: request, session: Self.session, limit: Self.sizeLimit)
         } catch let error as URLError where error.code == .cancelled {
             throw .cancelled
+        } catch is BoundedDownload.TooLarge {
+            throw .malformed
         } catch {
             throw Task.isCancelled ? .cancelled : .unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw .malformed }
         guard (200..<300).contains(http.statusCode) else { throw .http(http.statusCode) }
-        guard data.count <= Self.sizeLimit else { throw .malformed }
         return data
     }
 }

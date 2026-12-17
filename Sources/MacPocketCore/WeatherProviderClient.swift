@@ -50,6 +50,8 @@ public enum WeatherProviderClient {
         }
     }
 
+    static let maximumResponseBytes = 5_000_000
+
     /// Ephemeral, no URL cache and no cookie jar: request URLs carry the user's coordinates and, for keyed providers, the API key,
     /// so neither the requests nor their responses may reach disk.
     public static let privateSession: URLSession = {
@@ -68,7 +70,8 @@ public enum WeatherProviderClient {
         for request in requests {
             try Task.checkCancellation()
             let data: Data, response: URLResponse
-            do { (data, response) = try await session.data(for: request) }
+            do { (data, response) = try await BoundedDownload.data(for: request, session: session, limit: maximumResponseBytes) }
+            catch is BoundedDownload.TooLarge { throw WeatherSourceError.invalidResponse }
             catch is CancellationError { throw CancellationError() }
             catch { if Task.isCancelled { throw CancellationError() }; throw WeatherSourceError.unavailable }
             guard let http = response as? HTTPURLResponse else { throw WeatherSourceError.invalidResponse }
@@ -78,7 +81,6 @@ public enum WeatherProviderClient {
             case 429: throw WeatherSourceError.rateLimited
             default: throw WeatherSourceError.unavailable
             }
-            guard data.count <= 5_000_000 else { throw WeatherSourceError.invalidResponse }
             if let value = http.value(forHTTPHeaderField: "Expires") {
                 let formatter = DateFormatter()
                 formatter.locale = Locale(identifier: "en_US_POSIX")

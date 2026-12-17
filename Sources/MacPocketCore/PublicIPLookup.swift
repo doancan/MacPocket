@@ -32,7 +32,8 @@ public enum PublicIPLookup {
         var request = URLRequest(url: endpoint, timeoutInterval: timeout)
         request.setValue("MacPocket", forHTTPHeaderField: "User-Agent")
         let data: Data, response: URLResponse
-        do { (data, response) = try await session.data(for: request) }
+        do { (data, response) = try await BoundedDownload.data(for: request, session: session, limit: maximumResponseBytes) }
+        catch is BoundedDownload.TooLarge { throw LookupError.invalidResponse }
         catch { if Task.isCancelled { throw CancellationError() }; throw LookupError.unavailable }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw LookupError.unavailable }
         guard let address = address(from: data) else { throw LookupError.invalidResponse }
