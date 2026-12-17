@@ -7,6 +7,22 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.3 — December 17, 2026
+
+### Features
+- **Geliştirici:** Homebrew’un Keşfet bölümü son 30 günde en çok kurulan paketleri listeler, kurulu ve eski olanları işaretler, kurar ya da günceller.
+
+### Improved
+- **Geliştirici:** Homebrew sekmesi sayfanın tüm genişliğini kullanır, aramayı araç çubuğu yerine sayfada tutar ve en son kullandığın bölümle açılır.
+- **Yenilikler:** Değişiklikler alana göre gruplanır; her alanın adı bir kez yazılır, değişiklikleri altında ayrı satırlarda durur.
+
+### Changed
+- **Güncellemeler:** Güncelle en yeni sürümü tek tıkla indirip kurar ve yeniden açar; arka planda önceden bir şey hazırlanmaz.
+
+### Fixed
+- **Güncellemeler:** Güncellemeleri Denetle, daha önce bulunup kurulmamış bir sürüm olsa da her zaman en yeni sürümü bulur.
+- **Yenilikler:** Pencere, yalnız düzeltme içeren bir sürüme yeniden başlatıldığında da açılır.
+
 ## 1.5.2 — December 17, 2026
 
 ### Features
