@@ -140,28 +140,3 @@ public enum ReleaseVersion {
         lhs.compare(rhs, options: .numeric)
     }
 }
-
-extension ReleaseNotes {
-    /// One area's changes in a section, so the area is named once above its lines instead of before each.
-    public struct AreaGroup: Equatable, Sendable, Identifiable {
-        public let area: String
-        public let areaKey: String
-        public let texts: [String]
-
-        public var id: String { areaKey }
-    }
-
-    /// `items` grouped by area, areas in the order they first appear and each area's lines in file order.
-    public static func groupedByArea(_ items: [Item]) -> [AreaGroup] {
-        var order: [String] = []
-        var groups: [String: (area: String, texts: [String])] = [:]
-        for item in items {
-            if groups[item.areaKey] == nil {
-                order.append(item.areaKey)
-                groups[item.areaKey] = (item.area, [])
-            }
-            groups[item.areaKey]?.texts.append(item.text)
-        }
-        return order.compactMap { key in groups[key].map { AreaGroup(area: $0.area, areaKey: key, texts: $0.texts) } }
-    }
-}
