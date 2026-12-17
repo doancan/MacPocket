@@ -5,6 +5,22 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.3 — December 17, 2026
+
+### Features
+- **Developer:** Homebrew’s Discover lists the most installed packages of the last 30 days, marks the installed and outdated ones, and installs or updates them.
+
+### Improved
+- **Developer:** The Homebrew tab uses the full page width, keeps its search in the page instead of the toolbar, and opens on the section you used last.
+- **What's New:** Changes are grouped by area, each area named once with its changes on their own lines below it.
+
+### Changed
+- **Updates:** Update downloads and installs the newest release in one click and relaunches; nothing is staged in the background.
+
+### Fixed
+- **Updates:** Check for Updates always finds the newest release, even after an earlier version was found but not installed.
+- **What's New:** The window opens after restarting into an update even when that release only has fixes.
+
 ## 1.5.2 — December 17, 2026
 
 ### Features

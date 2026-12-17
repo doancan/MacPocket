@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.2<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.3<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-3">1.5.3</a></li>
           <li><a href="#v1-5-2">1.5.2</a></li>
           <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
@@ -152,8 +153,29 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-3">
+          <h2>1.5.3 <span class="badge-latest">Latest</span> <time datetime="2026-12-17">December 17, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li><strong>Developer:</strong> Homebrew’s Discover lists the most installed packages of the last 30 days, marks the installed and outdated ones, and installs or updates them.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li><strong>Developer:</strong> The Homebrew tab uses the full page width, keeps its search in the page instead of the toolbar, and opens on the section you used last.</li>
+            <li><strong>What's New:</strong> Changes are grouped by area, each area named once with its changes on their own lines below it.</li>
+          </ul>
+          <h3 class="kind-changed">Changed</h3>
+          <ul>
+            <li><strong>Updates:</strong> Update downloads and installs the newest release in one click and relaunches; nothing is staged in the background.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li><strong>Updates:</strong> Check for Updates always finds the newest release, even after an earlier version was found but not installed.</li>
+            <li><strong>What's New:</strong> The window opens after restarting into an update even when that release only has fixes.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-2">
-          <h2>1.5.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-17">December 17, 2026</time></h2>
+          <h2>1.5.2 <time datetime="2026-12-17">December 17, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li><strong>Weather:</strong> The menu bar item can show the city after the temperature, such as “18° İzmir”.</li>
@@ -1420,7 +1442,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.2<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.3<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">

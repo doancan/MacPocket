@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.2<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.3<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-3">1.5.3</a></li>
           <li><a href="#v1-5-2">1.5.2</a></li>
           <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
@@ -152,8 +153,29 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-3">
+          <h2>1.5.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-17">17 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Homebrew’un Keşfet bölümü son 30 günde en çok kurulan paketleri listeler, kurulu ve eski olanları işaretler, kurar ya da günceller.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Homebrew sekmesi sayfanın tüm genişliğini kullanır, aramayı araç çubuğu yerine sayfada tutar ve en son kullandığın bölümle açılır.</li>
+            <li><strong>Yenilikler:</strong> Değişiklikler alana göre gruplanır; her alanın adı bir kez yazılır, değişiklikleri altında ayrı satırlarda durur.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li><strong>Güncellemeler:</strong> Güncelle en yeni sürümü tek tıkla indirip kurar ve yeniden açar; arka planda önceden bir şey hazırlanmaz.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>Güncellemeler:</strong> Güncellemeleri Denetle, daha önce bulunup kurulmamış bir sürüm olsa da her zaman en yeni sürümü bulur.</li>
+            <li><strong>Yenilikler:</strong> Pencere, yalnız düzeltme içeren bir sürüme yeniden başlatıldığında da açılır.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-2">
-          <h2>1.5.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-17">17 Aralık 2026</time></h2>
+          <h2>1.5.2 <time datetime="2026-12-17">17 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>Hava Durumu:</strong> Menü çubuğu öğesi sıcaklığın ardından şehri de gösterebilir, örneğin “18° İzmir”.</li>
@@ -1420,7 +1442,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.2<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.3<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
