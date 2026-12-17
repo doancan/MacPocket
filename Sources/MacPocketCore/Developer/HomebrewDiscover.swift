@@ -74,6 +74,19 @@ extension HomebrewParsers {
             .filter { !$0.hasPrefix("==>") && HomebrewNames.isValid($0) }
     }
 
+    /// The names in brew's "No available formula with the name "x"" and "Cask 'x' is unavailable" errors.
+    static func unknownNames(_ text: String) -> Set<String> {
+        let patterns = [#"No available formula with the name "([^"]+)""#, #"Cask '([^']+)' is unavailable"#]
+        var names = Set<String>()
+        for pattern in patterns {
+            guard let expression = try? NSRegularExpression(pattern: pattern) else { continue }
+            for match in expression.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                if let range = Range(match.range(at: 1), in: text) { names.insert(String(text[range])) }
+            }
+        }
+        return names
+    }
+
     static func isEmptySearch(status: Int32, output: String) -> Bool {
         status == 1 && output.contains("No formulae or casks found")
     }
