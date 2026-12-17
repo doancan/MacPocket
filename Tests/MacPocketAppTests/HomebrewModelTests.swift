@@ -411,6 +411,18 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(reopened.lastDoctor, .init(date: Date(timeIntervalSince1970: 1_797_000_000), warningCount: 1))
     }
 
+    func testADoctorReportIsClearedWhenAChangeRuns() async throws {
+        let model = makeModel()
+        await model.load()
+        await model.runDoctor()
+        XCTAssertNotNil(model.doctorReport)
+        model.perform(.cleanup)
+        XCTAssertNil(model.doctorReport, "the same repair is not offered again for a problem that was just changed")
+        try await waitUntilIdle(model)
+        XCTAssertNil(model.doctorReport)
+        XCTAssertEqual(model.lastDoctor?.warningCount, 1, "the summary keeps when the doctor last ran")
+    }
+
     func testTheRetiredGreedyChoiceIsRemoved() async {
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: HomebrewModel.retiredGreedyKey)
