@@ -96,3 +96,20 @@ public enum WeatherSourceError: Error, LocalizedError, Equatable {
         return value
     }
 }
+
+/// When to try a source again after a failed update. A transient failure is retried soon, with growing waits, and never
+/// later than the source's normal refresh interval; a refusal (rate limit, rejected key) waits the whole interval,
+/// since asking sooner cannot help. Keyed providers count each request against a free quota, so they start at five minutes.
+public enum WeatherRetry {
+    static let backoff: [TimeInterval] = [60, 120, 300, 900]
+    static let keyedMinimum: TimeInterval = 300
+
+    /// `failures` counts the consecutive failed updates including the one that just happened (at least 1).
+    public static func delay(after error: any Error, failures: Int, source: WeatherSource) -> TimeInterval {
+        if let error = error as? WeatherSourceError, error == .rateLimited || error == .authentication {
+            return source.refreshInterval
+        }
+        let step = backoff[min(max(failures, 1), backoff.count) - 1]
+        return min(source.requiresAPIKey ? max(step, keyedMinimum) : step, source.refreshInterval)
+    }
+}

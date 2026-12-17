@@ -8,6 +8,8 @@ final class WeatherService {
     static let shared = WeatherService()
     private static let locationKey = "MacPocket.weather.location"
     private static let basketKey = "MacPocket.weather.sources"
+    /// No source is asked again sooner than this, however the refresh was triggered.
+    private static let minimumAttemptSpacing: TimeInterval = 60
     private(set) var location: WeatherLocation?
     private(set) var snapshot: WeatherSnapshot?
     private(set) var loading = false
@@ -25,6 +27,7 @@ final class WeatherService {
     }
     @ObservationIgnored private var cache: [CacheKey: WeatherSnapshot] = [:]
     @ObservationIgnored private var attempts: [CacheKey: Date] = [:]
+    @ObservationIgnored private var failures: [CacheKey: Int] = [:]
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var fetch: Task<Void, Never>?
@@ -76,6 +79,7 @@ final class WeatherService {
             if validated == nil { configuredKeys.remove(source) } else { configuredKeys.insert(source) }
             cache = cache.filter { $0.key.source != source }
             attempts = attempts.filter { $0.key.source != source }
+            failures = failures.filter { $0.key.source != source }
             credentialError = nil
             if activeSource == source { invalidate(); refresh() }
             return true
@@ -110,6 +114,7 @@ final class WeatherService {
         fetch = nil
         cache = [:]
         attempts = [:]
+        failures = [:]
     }
 
     /// No polling while idle: one cancellable wakeup at the next actual refresh deadline.
@@ -142,8 +147,8 @@ final class WeatherService {
             scheduleRefresh(at: deadline)
             return
         }
-        if let attempt = attempts[key], date.timeIntervalSince(attempt) < 60 {
-            let retryAt = attempt.addingTimeInterval(60)
+        if let attempt = attempts[key], date.timeIntervalSince(attempt) < Self.minimumAttemptSpacing {
+            let retryAt = attempt.addingTimeInterval(Self.minimumAttemptSpacing)
             nextRefreshAt = retryAt
             scheduleRefresh(at: retryAt)
             return
@@ -157,7 +162,7 @@ final class WeatherService {
         loading = true
         error = nil
         attempts[key] = date
-        nextRefreshAt = date.addingTimeInterval(60)
+        nextRefreshAt = date.addingTimeInterval(Self.minimumAttemptSpacing)
         let client = client
         fetch = Task { [weak self] in
             do {
@@ -168,6 +173,7 @@ final class WeatherService {
                 let refreshAt = max(result.nextRefreshAt ?? .distantPast, date.addingTimeInterval(source.refreshInterval))
                 result.nextRefreshAt = refreshAt
                 self.cache[key] = result
+                self.failures[key] = nil
                 self.snapshot = result
                 self.loading = false
                 self.nextRefreshAt = refreshAt
@@ -176,10 +182,12 @@ final class WeatherService {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 self.loading = false
                 self.error = error.localizedDescription
-                let delay: TimeInterval = error as? WeatherSourceError == .rateLimited ? source.refreshInterval : 60
-                self.nextRefreshAt = self.now().addingTimeInterval(delay)
-                self.attempts[key] = self.now().addingTimeInterval(delay - 60)
-                self.scheduleRefresh(at: self.now().addingTimeInterval(max(delay, source.refreshInterval)))
+                let failureCount = (self.failures[key] ?? 0) + 1
+                self.failures[key] = failureCount
+                let retryAt = self.now().addingTimeInterval(WeatherRetry.delay(after: error, failures: failureCount, source: source))
+                self.nextRefreshAt = retryAt
+                self.attempts[key] = retryAt.addingTimeInterval(-Self.minimumAttemptSpacing)
+                self.scheduleRefresh(at: retryAt)
             }
         }
     }

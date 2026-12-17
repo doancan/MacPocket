@@ -164,6 +164,36 @@ private actor WeatherFetchFixture {
         XCTAssertTrue(retried)
         service.setEnabled(false)
     }
+    func testRepeatedFailuresBackOffAndASuccessStartsOverAtOneMinute() async throws {
+        var date = Date(timeIntervalSince1970: 1_794_182_400)
+        let fetch = WeatherFetchFixture()
+        await fetch.setFailure(.unavailable)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
+        service.select(location)
+        service.setEnabled(true)
+        var delays: [TimeInterval] = []
+        for attempt in 1...3 {
+            let failed = await wait { await fetch.count() == attempt && service.error != nil && !service.loading }
+            XCTAssertTrue(failed)
+            let deadline = try XCTUnwrap(service.nextRefreshAt)
+            delays.append(deadline.timeIntervalSince(date))
+            date = deadline
+            if attempt < 3 { service.refresh(manual: true) }
+        }
+        XCTAssertEqual(delays, [60, 120, 300])
+        await fetch.setFailure(nil)
+        service.refresh(manual: true)
+        let recovered = await wait { service.snapshot != nil && !service.loading }
+        XCTAssertTrue(recovered)
+        XCTAssertNil(service.error)
+        await fetch.setFailure(.unavailable)
+        date += 3_601
+        service.refresh(manual: true)
+        let failedAgain = await wait { await fetch.count() == 5 && service.error != nil && !service.loading }
+        XCTAssertTrue(failedAgain)
+        XCTAssertEqual(try XCTUnwrap(service.nextRefreshAt).timeIntervalSince(date), 60)
+        service.setEnabled(false)
+    }
     func testLatePreviousSourceResponseCannotOverwriteNewSource() async throws {
         let fetch = WeatherFetchFixture()
         await fetch.setHolding(.visualCrossing)
