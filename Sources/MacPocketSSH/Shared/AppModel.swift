@@ -610,12 +610,18 @@ final class AppModel {
         let exactDuplicates = HostLint.exactDuplicateCounts(document: document, included: included)
         var firstBlocks = HostLint.firstBlocks(document: document)
         applyIncludeOrder(to: &firstBlocks, document: document)
+        let resolver = store.includeResolver
+        let includes: (IncludeDirective) -> [(file: URL, document: ConfigDocument)] = { resolver.includedDocuments(for: $0) }
         var seen: [String: Int] = [:]
         var map: [SidebarItem: [HostIssue]] = [:]
         for entry in document.hosts {
             let occurrence = seen[entry.alias, default: 0]
             seen[entry.alias] = occurrence + 1
             var issues = lint.issues(for: entry, duplicates: duplicates, exactDuplicates: exactDuplicates, firstBlocks: firstBlocks)
+            if !entry.isPattern {
+                let resolved = ConfigResolver.resolve(alias: entry.alias, document: document, targetHeader: entry.headerLine, includes: includes)
+                issues += HostLint.shadowedIssues(for: entry, resolved: resolved)
+            }
             if entry.isPattern {
                 issues.removeAll {
                     switch $0 {

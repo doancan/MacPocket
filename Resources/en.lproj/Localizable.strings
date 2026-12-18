@@ -5043,6 +5043,9 @@
 "SSH.issue.fixPermissions" = "Fix Permissions";
 "SSH.issue.lint.keyPermissions %@" = "Other users can read this key, so ssh refuses to use it: %@";
 "SSH.issue.lint.keySynced %@" = "The private key is in a cloud-synced folder; copies of it go to other devices and the cloud: %@";
+"SSH.issue.lint.shadowedHost %@ %@" = "ssh ignores this block’s %1$@: the earlier “%2$@” block also matches this host, and ssh uses the first value it finds. Move this block above it.";
+"SSH.issue.lint.shadowedGlobal %@" = "ssh ignores this block’s %@: the same option is set at the top of the file, before the first Host line.";
+"SSH.issue.lint.shadowed %@" = "ssh ignores this block’s %@; it uses a value it found earlier.";
 
 "SSH.banner.unparsable.many %@ %lld" = "ssh cannot read %2$lld lines, starting at line %1$@; validation will reject the file when you save.";
 "SSH.banner.unparsable.one %@" = "ssh cannot read line %@; validation will reject the file when you save.";
