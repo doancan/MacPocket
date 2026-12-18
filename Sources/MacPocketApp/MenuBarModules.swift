@@ -217,6 +217,7 @@ private struct TopProcessList: View {
     @State private var forceQuitCandidate: ProcessEntry?
     /// The last termination's outcome from this list.
     @State private var terminationStatus: String?
+    @AppStorage(ProcessCPUScale.key) private var cpuScale = ProcessCPUScale.defaultValue
 
     var body: some View {
         let processes = model.processes
@@ -318,7 +319,7 @@ private struct TopProcessList: View {
 
     private var trailingNote: String? {
         switch metric {
-        case .cpu: ProcessCPUScale.load(from: .standard).menuBarListNote
+        case .cpu: cpuScale.menuBarListNote
         case .memory: nil
         case .disk: String(localized: "okuma + yazma")
         }
@@ -330,7 +331,7 @@ private struct TopProcessList: View {
     private func value(_ process: ProcessEntry) -> String {
         let binary = MenuBarSettingsStore.shared.preferences.binaryUnits
         return switch metric {
-        case .cpu: pocketProcessCPU(process.cpuPercent)
+        case .cpu: pocketProcessCPU(process.cpuPercent, scale: cpuScale)
         case .memory: MenuBarFormatter.bytes(Double(process.memoryBytes), binary: binary)
         case .disk: MenuBarFormatter.rate(diskRate(process), binary: binary)
         }
@@ -360,7 +361,8 @@ private struct ProcessIcon: View {
 struct MenuBarModuleDetail: View {
     let module: MenuBarModule
     var model: PocketModel
-    @ObservedObject var history: MenuBarHistory
+    /// Not observed here: only the detail views that draw charts follow every sample.
+    let history: MenuBarHistory
     let binaryUnits: Bool
     /// The grouped popover's tab already names the page; a separate item's popover has no tab, so it shows
     /// it.

@@ -33,7 +33,9 @@ final class MenuBarInsights {
 
     func record(_ snapshot: SystemSnapshot) {
         history.record(MetricPoint(snapshot))
-        events.append(detector.events(from: snapshot), now: snapshot.capturedAt)
+        // Appending even nothing writes `events`, which redraws every menu bar item and the open Events views.
+        let newEvents = detector.events(from: snapshot)
+        if !newEvents.isEmpty { events.append(newEvents, now: snapshot.capturedAt) }
         // abs: after the clock is set back, saving must not pause until it catches up with the last save.
         if abs(snapshot.capturedAt.timeIntervalSince(lastSave)) >= Self.saveInterval { save(now: snapshot.capturedAt) }
     }

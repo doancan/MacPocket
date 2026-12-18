@@ -13,7 +13,8 @@ enum MenuBarPopoverContent: Equatable {
 /// re-renders while the popover is hidden.
 struct PocketMenuBarView: View {
     var model: PocketModel
-    @ObservedObject var history: MenuBarHistory
+    /// Not observed: the panel's tab bar, rows and footer must not redraw on every sample; the chart views observe it.
+    let history: MenuBarHistory
     @ObservedObject private var store = MenuBarSettingsStore.shared
     let content: MenuBarPopoverContent
     /// Closes the popover (a clipboard paste must reach the app in front).
