@@ -69,6 +69,8 @@ struct PortManagerView: View {
     @State private var exposedOnly = false
     @State private var autoRefresh = true
     @State private var windowVisible = false
+    /// The last stop's outcome; this page's own, so a stop elsewhere never shows here.
+    @State private var stopStatus: String?
     @State private var pending: LocalServer?
     /// What stopping a container engine ends, read before the confirmation opens.
     @State private var pendingConsequence: String?
@@ -97,7 +99,7 @@ struct PortManagerView: View {
             }
             if let error = ports.error { PocketMessage(error, tone: .warning) }
             if ports.kindsUnknown { PocketMessage(String(localized: "Süreçlerin komut satırı okunamadı; sunucu türleri gösterilmiyor."), tone: .neutral) }
-            if let status = model.signalStatus { PocketMessage(status, tone: .neutral) }
+            if let stopStatus { PocketMessage(stopStatus, tone: .neutral) }
             controls
             list
         }
@@ -175,7 +177,9 @@ struct PortManagerView: View {
     private func stop(_ server: LocalServer, force: Bool) {
         pending = nil
         Task {
-            switch await LocalServerStopping.stop(server, force: force, model: model) {
+            let result = await LocalServerStopping.stop(server, force: force, model: model)
+            if let status = result.status { stopStatus = status }
+            switch result.outcome {
             case .unidentified: return
             case .gone, .reused: break
             case .signalled: try? await Task.sleep(for: .milliseconds(800))

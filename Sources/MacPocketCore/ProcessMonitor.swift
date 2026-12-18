@@ -362,6 +362,12 @@ public actor ProcessMonitor {
         throw ProcessMonitorError.enumerationFailed(EOVERFLOW)
     }
 
+    /// Whether the process `identity` names still runs: its PID is live, not a zombie, and started at the same time.
+    public static func isRunning(_ identity: ProcessIdentity) -> Bool {
+        guard let info = readBSD(pid: identity.pid), info.pbi_status != UInt32(SZOMB) else { return false }
+        return info.pbi_start_tvsec == identity.startSeconds && info.pbi_start_tvusec == identity.startMicroseconds
+    }
+
     /// A process's start time, to tell whether its PID changed hands; nil when it is gone.
     public static func startTime(of pid: Int32) -> (seconds: UInt64, microseconds: UInt64)? {
         readBSD(pid: pid).map { ($0.pbi_start_tvsec, $0.pbi_start_tvusec) }
