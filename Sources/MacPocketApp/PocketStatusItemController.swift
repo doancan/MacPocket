@@ -451,21 +451,41 @@ final class PocketStatusItemController: NSObject {
     private func showQuickMenu(for key: String) {
         guard let item = items[key] else { return }
         let menu = NSMenu()
-        menu.addItem(withTitle: String(localized: "MacPocket’ı aç"), action: #selector(openMainWindow), keyEquivalent: "").target = self
-        menu.addItem(withTitle: String(localized: "Ayarlar"), action: #selector(openSettings), keyEquivalent: ",").target = self
-        let available = PocketModuleRuntime.shared.available
-        if available.contains(.commandBar) {
-            menu.addItem(withTitle: String(localized: "Komut Çubuğu’nu Aç"), action: #selector(openCommandBar), keyEquivalent: "").target = self
+        for entry in StatusItemQuickMenu.entries(for: key, available: PocketModuleRuntime.shared.available, paused: model.paused) {
+            guard let title = entry.title else {
+                menu.addItem(.separator())
+                continue
+            }
+            let menuItem = menu.addItem(withTitle: String(localized: title), action: action(for: entry), keyEquivalent: entry.keyEquivalent)
+            menuItem.target = self
+            if case let .customize(module) = entry { menuItem.representedObject = module?.rawValue }
         }
-        if available.contains(.shelf) {
-            menu.addItem(withTitle: String(localized: "Dosya Rafı’nı Aç"), action: #selector(openShelf), keyEquivalent: "").target = self
-        }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: String(localized: "MacPocket’ten çık"), action: #selector(quit), keyEquivalent: "q").target = self
         // A menu assigned only for this click keeps the left click opening the popover.
         item.menu = menu
         item.button?.performClick(nil)
         item.menu = nil
+    }
+
+    private func action(for entry: StatusItemQuickMenu.Entry) -> Selector? {
+        switch entry {
+        case .openMainWindow: #selector(openMainWindow)
+        case .settings: #selector(openSettings)
+        case .commandBar: #selector(openCommandBar)
+        case .shelf: #selector(openShelf)
+        case .pauseMonitoring, .resumeMonitoring: #selector(togglePaused)
+        case .customize: #selector(customizeItem(_:))
+        case .quit: #selector(quit)
+        case .separator: nil
+        }
+    }
+
+    @objc private func togglePaused() { model.paused.toggle() }
+
+    /// Opens the Stats Bar page on the clicked module's options, or the page itself for the grouped item.
+    @objc private func customizeItem(_ sender: NSMenuItem) {
+        NSApp.activate(ignoringOtherApps: true)
+        model.navigation.openMenuBar(module: (sender.representedObject as? String).flatMap(MenuBarModule.init(rawValue:)))
+        model.openMainWindow?()
     }
 
     @objc private func openMainWindow() {
