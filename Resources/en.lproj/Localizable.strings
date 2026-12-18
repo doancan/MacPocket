@@ -1331,7 +1331,7 @@
 "Önceki ekrana taşı" = "Move to previous display";
 "Önceki konuma döndür" = "Restore previous position";
 "Önceki konuma döndürme her pencere için ayrı çalışır ve art arda basıldıkça geriye gider." = "Restoring works separately for each window and steps further back with each press.";
-"Öndeki pencereyi kısayollarla ekranın yarısına, çeyreğine, üçte birine veya başka bir ekrana yerleştir." = "Place the window in front on half, a quarter or a third of the screen, or on another display, with shortcuts.";
+"Öndeki pencereyi kısayollarla ekranın yarısına, çeyreğine, üçte birine veya başka bir ekrana yerleştir; ekranlar değişince pencereleri yerine koy." = "Place the window in front on half, a quarter or a third of the screen, or on another display, with shortcuts; put windows back when the displays change.";
 "Üst yarı" = "Top half";
 "Üçte birler" = "Thirds";
 "%@ ağ arayüzü bu Mac’te yok veya bağlı değil." = "The network interface %@ doesn’t exist on this Mac or isn’t connected.";
@@ -7762,6 +7762,17 @@
 "Boyutu sil" = "Delete size";
 "Pencere %@ olamadı; %lld × %lld oldu." = "The window couldn’t be %1$@; it is %2$lld × %3$lld.";
 "Pencere boyutları" = "Window sizes";
+"Ekran düzenine göre pencereler" = "Windows by display setup";
+"Ekranlar değişince pencereleri yerine koy" = "Put windows back when the displays change";
+"Bir ekran takılınca, çıkarılınca ya da Mac uyanınca pencereler bu ekranlarla en son görüldükleri yere döner. Yerler bu Mac’te kalır." = "When a display is connected or disconnected, or the Mac wakes, windows go back to where they were last seen with these displays. Places stay on this Mac.";
+"Şimdi kaydet" = "Save Now";
+"Yerine koy" = "Put Back";
+"Dokunulmayan uygulamalar" = "Apps left alone";
+"Bu ekranlar için henüz kayıt yok" = "Nothing saved for these displays yet";
+"Bu ekranlar için kayıtlı: %@, %@" = "Saved for these displays: %@, %@";
+"Kaydedildi: %@." = "Saved: %@.";
+"Yerine kondu: %@." = "Put back: %@.";
+"Ekranlar değişti; yerine kondu: %@." = "Displays changed; put back: %@.";
 "Pencereyi ekranda ortala" = "Center the window on the screen";
 "nokta" = "points";
 "Pencere boyutu: %@" = "Window size: %@";

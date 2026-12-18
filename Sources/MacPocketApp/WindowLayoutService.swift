@@ -16,6 +16,7 @@ final class WindowLayoutService: ObservableObject {
             guard settings != oldValue else { return }
             settings.save(to: .standard)
             registerShortcuts()
+            WindowArrangementService.shared.update(running: moduleRunning, settings: settings)
         }
     }
     /// Shortcuts macOS refused (usually taken by another app).
@@ -46,12 +47,14 @@ final class WindowLayoutService: ObservableObject {
         refused = []
         refusedPresets = []
         lastPress = nil
+        WindowArrangementService.shared.update(running: false, settings: settings)
     }
 
     func start() {
         guard !moduleRunning, PocketModule.windowLayout.isAvailable() else { return }
         moduleRunning = true
         registerShortcuts()
+        WindowArrangementService.shared.update(running: true, settings: settings)
     }
 
     private func registerShortcuts() {
@@ -206,6 +209,8 @@ private extension CGRect {
 
 #if DEBUG
 extension WindowLayoutService {
-    var moduleDiagnosticResources: [String: Int] { ["hotKeys": hotKeys.count + presetHotKeys.count] }
+    var moduleDiagnosticResources: [String: Int] {
+        ["hotKeys": hotKeys.count + presetHotKeys.count].merging(WindowArrangementService.shared.moduleDiagnosticResources) { $1 }
+    }
 }
 #endif
