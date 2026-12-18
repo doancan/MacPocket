@@ -78,13 +78,15 @@ public enum PracticalToolGroup: String, CaseIterable, Identifiable, Sendable {
 }
 
 public enum PracticalToolError: Error, LocalizedError, Equatable {
-    case empty, tooLarge, expandedJSON, json, base64, utf8, url, jwt, encryptedJWT, random, alphabet, length, count, date, diffSize, qrSize, qr, ssid, wifiPassword
+    case empty, tooLarge, expandedJSON, json, jsonAt(line: Int, column: Int), base64, utf8, url, jwt, encryptedJWT, random, alphabet, length, count, date, diffSize, qrSize, qr, ssid, wifiPassword
     public var errorDescription: String? {
         switch self {
         case .empty: String(localized: "Önce bir girdi yaz veya Panodan Al ile metin ekle.")
         case .tooLarge: String(localized: "Girdi en fazla 256 KiB olabilir. Daha küçük bir metin kullan.")
         case .expandedJSON: String(localized: "Biçimlendirilmiş JSON çok büyük. Küçült seçeneğini kullan veya daha küçük bir bölüm dene.")
         case .json: String(localized: "JSON okunamadı. Tırnakları, virgülleri ve parantezleri kontrol et.")
+        case let .jsonAt(line, column):
+            String(localized: "JSON okunamadı: satır \(line), sütun \(column). Tırnakları, virgülleri ve parantezleri kontrol et.")
         case .base64: String(localized: "Base64 okunamadı. Seçili alfabeyi, karakterleri ve sondaki = işaretlerini kontrol et.")
         case .utf8: String(localized: "Çözülen veri UTF-8 metin değil. Bu araç metin dönüştürmek içindir.")
         case .url: String(localized: "URL kodlaması okunamadı. Her % işaretinden sonra iki onaltılık rakam olmalı.")
@@ -142,8 +144,10 @@ public enum PracticalTools {
     /// Validate with Foundation, then format the original tokens to preserve large numbers and key order.
     public static func json(_ input: String, compact: Bool = false) throws -> String {
         try nonempty(input)
-        guard (try? JSONSerialization.jsonObject(with: Data(input.utf8), options: [.fragmentsAllowed])) != nil else {
-            throw PracticalToolError.json
+        do {
+            _ = try JSONSerialization.jsonObject(with: Data(input.utf8), options: [.fragmentsAllowed])
+        } catch {
+            throw jsonError(error, in: input)
         }
         let bytes = Array(input.utf8)
         var result: [UInt8] = [], quoted = false, escaped = false, depth = 0
@@ -172,7 +176,8 @@ public enum PracticalTools {
                 if !compact, previous != (byte == 125 ? 123 : 91) { newline() }
                 result.append(byte)
             } else if byte == 44 {
-                if let next = nextNonspace(index), next == 125 || next == 93 { throw PracticalToolError.json }
+                // Foundation accepts a trailing comma; JSON does not.
+                if let next = nextNonspace(index), next == 125 || next == 93 { throw jsonError(at: index, in: input) }
                 result.append(byte)
                 if !compact { newline() }
             } else if byte == 58 {
@@ -290,6 +295,24 @@ public enum PracticalTools {
         while characters.count < length { characters.append(pool[try randomIndex(pool.count)]) }
         for index in stride(from: characters.count - 1, through: 1, by: -1) { characters.swapAt(index, try randomIndex(index + 1)) }
         return String(characters)
+    }
+
+    /// Where Foundation stopped reading: it gives a UTF-8 offset into the data.
+    static func jsonError(_ error: Error, in input: String) -> PracticalToolError {
+        guard let offset = ((error as NSError).userInfo["NSJSONSerializationErrorIndex"] as? NSNumber)?.intValue else { return .json }
+        return jsonError(at: offset, in: input)
+    }
+
+    /// A UTF-8 offset as a line and column the person can find; the column counts characters, so a Turkish letter
+    /// is one.
+    static func jsonError(at offset: Int, in input: String) -> PracticalToolError {
+        guard offset >= 0, offset <= input.utf8.count else { return .json }
+        let utf8 = input.utf8
+        let end = utf8.index(utf8.startIndex, offsetBy: offset)
+        // An offset inside a multi-byte character points at that character.
+        let before = String(decoding: utf8[utf8.startIndex..<end], as: UTF8.self)
+        let lines = before.split(separator: "\n", omittingEmptySubsequences: false)
+        return .jsonAt(line: lines.count, column: (lines.last?.count ?? 0) + 1)
     }
 
     public static func timestamp(_ input: String, milliseconds: Bool) throws -> Date {

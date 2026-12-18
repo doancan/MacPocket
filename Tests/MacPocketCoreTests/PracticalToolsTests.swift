@@ -16,6 +16,16 @@ final class PracticalToolsTests: XCTestCase {
         for invalid in [#"{"missing":}"#, "[1,]", #"{"a":1,}"#] { XCTAssertThrowsError(try PracticalTools.json(invalid)) }
     }
 
+    func testAJSONErrorSaysWhereItIs() {
+        XCTAssertThrowsError(try PracticalTools.json(#"{"a":1,}"#)) {
+            XCTAssertEqual($0 as? PracticalToolError, .jsonAt(line: 1, column: 7), "the trailing comma")
+        }
+        let multiline = "{\n  \"şehir\": \"İstanbul\",\n  \"ülke\": Türkiye\n}"
+        XCTAssertThrowsError(try PracticalTools.json(multiline)) {
+            XCTAssertEqual($0 as? PracticalToolError, .jsonAt(line: 3, column: 11), "Turkish letters count as one column each")
+        }
+    }
+
     func testBase64RoundTripsUnicodeAndBothAlphabets() throws {
         for value in ["İzmir 🌤️", "hello?", "", "a\nb"] {
             for urlSafe in [true, false] {
