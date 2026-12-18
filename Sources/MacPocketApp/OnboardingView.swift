@@ -23,6 +23,18 @@ extension OnboardingPermission {
         }
     }
 
+    /// The title as text, for lists built in code.
+    var localizedTitle: String {
+        switch self {
+        case .accessibility: String(localized: "Erişilebilirlik")
+        case .screenRecording: String(localized: "Ekran ve Sistem Sesi Kaydı")
+        case .fullDiskAccess: String(localized: "Tam Disk Erişimi")
+        case .inputMonitoring: String(localized: "Giriş İzleme")
+        case .location: String(localized: "Konum Servisleri")
+        case .notifications: String(localized: "Bildirimler")
+        }
+    }
+
     var reason: LocalizedStringKey {
         switch self {
         case .accessibility: "Pencereleri yönetmek, kısayolları ve fare tekerleğini dinlemek için."
@@ -99,13 +111,63 @@ final class OnboardingModel: ObservableObject {
     @Published private(set) var states: [OnboardingPermission: OnboardingPermissionState] = [:]
     @Published private(set) var requested: Set<OnboardingPermission> = []
     @Published private(set) var availableModules = Set(PocketModule.allCases.filter { $0.isAvailable() })
+    /// The choices page's selection; applied only by Continue.
+    @Published var choices: OnboardingChoices
+    /// What the choices page started from, so Continue without an edit changes nothing.
+    private var appliedChoices: OnboardingChoices
     private let location = CLLocationManager()
     private var polling: Task<Void, Never>?
     private(set) var finished = false
+    /// False for an off-screen render: the given permission states stay as they are.
+    private let live: Bool
 
     init() {
         step = OnboardingRecord.resumeStep()
+        live = true
+        let start = OnboardingChoices(modules: Set(PocketModule.allCases.filter { $0.isAvailable() }),
+                                      switchedOn: OnboardingFeatureSwitch.switchedOn())
+        choices = start
+        appliedChoices = start
     }
+
+    /// A wizard frozen on `step` with the given permission states, for off-screen renders.
+    init(rendering step: OnboardingStep, states: [OnboardingPermission: OnboardingPermissionState], modules: Set<PocketModule>) {
+        self.step = step
+        self.states = states
+        availableModules = modules
+        live = false
+        let start = OnboardingChoices(modules: modules, switchedOn: [])
+        choices = start
+        appliedChoices = start
+    }
+
+    /// Continue on the choices page: switches the modules and the features' own switches that were changed there.
+    func applyChoices() {
+        guard choices != appliedChoices else { return }
+        defer { appliedChoices = choices }
+        guard live else { return }
+        let runtime = PocketModuleRuntime.shared
+        let change = choices.change(from: appliedChoices, current: runtime.available)
+        if change.modules != runtime.available { runtime.apply(change.modules) }
+        for feature in change.switchOn { OnboardingFeatureSwitch.set(feature, on: true) }
+        for feature in change.switchOff { OnboardingFeatureSwitch.set(feature, on: false) }
+        Task { await refresh() }
+    }
+
+    /// Set by off-screen renders in place of the live registry.
+    var shortcutsForRendering: [PocketShortcutRegistry.Entry]?
+
+    /// The shortcuts that work everywhere right now, as macOS accepted them, ordered by name.
+    var liveShortcuts: [PocketShortcutRegistry.Entry] {
+        (shortcutsForRendering ?? Array(PocketShortcutRegistry.shared.entries.values))
+            .filter(\.registered)
+            .sorted { $0.owner.title.localizedStandardCompare($1.owner.title) == .orderedAscending }
+    }
+
+    /// The permissions the modules in use need, live states aside: the permissions page lists only these.
+    var relevantPermissions: [OnboardingPermission] { permissions.filter { usage($0).isRelevant } }
+    /// Permissions no module in use needs; named under the list so it is clear why they are not asked.
+    var unusedPermissions: [OnboardingPermission] { permissions.filter { !usage($0).isRelevant } }
 
     var permissions: [OnboardingPermission] { OnboardingPermission.allCases }
     var applicable: [OnboardingPermission] { permissions.filter { states[$0] != .unavailable && usage($0).isRelevant } }
@@ -120,7 +182,7 @@ final class OnboardingModel: ObservableObject {
     func state(_ permission: OnboardingPermission) -> OnboardingPermissionState { states[permission] ?? .notGranted }
 
     func startPolling() {
-        guard polling == nil else { return }
+        guard live, polling == nil else { return }
         polling = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -145,7 +207,7 @@ final class OnboardingModel: ObservableObject {
 
     func go(to target: OnboardingStep) {
         guard target != step else { return }
-        forward = target.rawValue > step.rawValue
+        forward = target.position > step.position
         step = target
         OnboardingRecord.saveResumeStep(target)
         if target != .permissions { PermissionDragHelper.shared.hide() }
@@ -304,10 +366,15 @@ private struct PermissionDragCard: View {
 
 struct OnboardingView: View {
     @ObservedObject var loginItem: LoginItemController
-    @StateObject private var model = OnboardingModel()
+    @StateObject private var model: OnboardingModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @PocketReduceMotion private var reduceMotion
+
+    init(loginItem: LoginItemController, model: @autoclosure @escaping () -> OnboardingModel = OnboardingModel()) {
+        self.loginItem = loginItem
+        _model = StateObject(wrappedValue: model())
+    }
 
     var body: some View {
         ZStack {
@@ -352,6 +419,7 @@ struct OnboardingView: View {
     @ViewBuilder private var page: some View {
         switch model.step {
         case .welcome: EmptyView()
+        case .choices: OnboardingChoicesPage(model: model)
         case .permissions: OnboardingPermissions(model: model)
         case .preferences: OnboardingPreferences(loginItem: loginItem)
         case .finish: OnboardingFinish(model: model)
@@ -366,7 +434,8 @@ struct OnboardingView: View {
                     .keyboardShortcut(.leftArrow, modifiers: .command)
             }
             Spacer()
-            if model.step == .permissions && model.grantedCount < model.applicable.count {
+            if model.step == .choices || (model.step == .permissions && model.grantedCount < model.applicable.count) {
+                // On the choices page this leaves every module and switch as it was.
                 Button("Şimdilik geç") { model.advance() }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
             Button(action: primaryAction) {
@@ -385,12 +454,13 @@ struct OnboardingView: View {
     private var primaryTitle: LocalizedStringKey {
         switch model.step {
         case .welcome: "Başlayalım"
-        case .permissions, .preferences: "Devam"
+        case .choices, .permissions, .preferences: "Devam"
         case .finish: "MacPocket’ı Kullanmaya Başla"
         }
     }
 
     private func primaryAction() {
+        if model.step == .choices { model.applyChoices() }
         guard model.step.isLast else { return model.advance() }
         model.finish()
         showPocketWindow(openWindow)
@@ -419,7 +489,7 @@ private struct OnboardingStepper: View {
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
             ForEach(OnboardingStep.allCases) { step in
-                let done = step.rawValue < current.rawValue
+                let done = step.position < current.position
                 let active = step == current
                 HStack(spacing: PocketSpacing.s) {
                     ZStack {
@@ -427,7 +497,7 @@ private struct OnboardingStepper: View {
                         if done {
                             Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
                         } else {
-                            Text(verbatim: "\(step.rawValue + 1)").font(.system(size: 11, weight: .semibold))
+                            Text(verbatim: "\(step.position + 1)").font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(active ? .white : .secondary)
                         }
                     }
@@ -443,7 +513,7 @@ private struct OnboardingStepper: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(localized: "Adım \(current.rawValue + 1) / \(OnboardingStep.allCases.count)")))
+        .accessibilityLabel(Text(String(localized: "Adım \(current.position + 1) / \(OnboardingStep.allCases.count)")))
     }
 }
 
@@ -451,6 +521,7 @@ private extension OnboardingStep {
     var title: LocalizedStringKey {
         switch self {
         case .welcome: "Hoş geldin"
+        case .choices: "Araçlar"
         case .permissions: "İzinler"
         case .preferences: "Tercihler"
         case .finish: "Hazır"
@@ -645,11 +716,22 @@ private struct OnboardingPermissions: View {
             .padding(.horizontal, PocketSpacing.xxl)
             ScrollView {
                 VStack(spacing: PocketSpacing.s) {
-                    ForEach(model.permissions) { permission in
+                    if model.relevantPermissions.isEmpty {
+                        Label("Seçtiğin araçlar izin gerektirmiyor.", systemImage: "checkmark.circle")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .pocketCard(padding: PocketSpacing.m)
+                    }
+                    ForEach(model.relevantPermissions) { permission in
                         OnboardingPermissionRow(permission: permission, state: model.state(permission), usage: model.usage(permission),
                                                 audioOnlyNote: permission == .screenRecording && model.availableModules.contains(.mixer),
                                                 requested: model.requested.contains(permission),
                                                 request: { model.request(permission) })
+                    }
+                    if !model.unusedPermissions.isEmpty {
+                        Text("Seçtiğin araçlar kullanmadığı için sorulmuyor: \(model.unusedPermissions.map(\.localizedTitle).formatted(.list(type: .and).locale(pocketLocale))).")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     OnboardingHelperCard()
                     if model.relaunchSuggested {
@@ -860,8 +942,10 @@ private struct OnboardingFinish: View {
                 Text(String(localized: "\(model.grantedCount) / \(model.applicable.count) izin verildi. Eksik izinleri buradan ya da onu kullanan aracın içinden sonra da verebilirsin."))
                     .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 540)
             }
+            HStack(alignment: .top, spacing: PocketSpacing.m) {
             if !model.missing.isEmpty {
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    Text("Eksik izinler").font(.headline)
                     ForEach(model.missing) { permission in
                         HStack(spacing: PocketSpacing.s) {
                             PocketIconTile(symbol: permission.symbol, tint: permission.tint, size: PocketIconSize.compact)
@@ -871,24 +955,47 @@ private struct OnboardingFinish: View {
                         }
                     }
                 }
-                .frame(width: 400)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .pocketCard(padding: PocketSpacing.m)
             }
-            HStack(spacing: PocketSpacing.l) {
-                tip("menubar.arrow.up.rectangle", "Menü çubuğundaki simgeden hızlı bakış")
-                tip("command", "⌘1–⌘7 ile bölümler arasında geç")
-                tip("gearshape", "⌘, ile Ayarlar")
+            shortcuts
             }
-            .padding(.top, PocketSpacing.s)
+            .frame(maxWidth: 680)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, PocketSpacing.xxl)
         .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { appeared = true } }
     }
 
-    private func tip(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        Label(text, systemImage: symbol).font(.caption).foregroundStyle(.secondary)
+    /// The global shortcuts that are live now, so they are learned on day one.
+    private var shortcuts: some View {
+        let entries = model.liveShortcuts
+        let shown = entries.prefix(Self.shortcutLimit)
+        return VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Text("Her yerde çalışan kısayollar").font(.headline)
+            if entries.isEmpty {
+                Text("Şu an açık bir genel kısayol yok. Bir aracın sayfasında kısayol atayınca Ayarlar › Kısayollar’da listelenir.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(shown) { entry in
+                HStack(spacing: PocketSpacing.s) {
+                    Text(verbatim: entry.owner.title).lineLimit(1)
+                    Spacer(minLength: PocketSpacing.s)
+                    Text(verbatim: KeyComboPresentation.displayName(entry.combo)).foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
+            if entries.count > shown.count {
+                Text("Tümü Ayarlar › Kısayollar’da: \(entries.count) kısayol.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard(padding: PocketSpacing.m)
     }
+
+    private static let shortcutLimit = 6
 }
 
 /// Installs MacPocket's privileged helper (fan control today) from the wizard: one administrator approval in
