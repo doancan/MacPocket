@@ -650,7 +650,10 @@ final class AreaMapModel {
                 }
                 // Changing the selection while the prompt was up withdraws the confirmation; duplicate groups
                 // may have changed too, so the one-copy rule is checked again.
-                guard selectedEntries.map(\.path) == entries.map(\.path) else { return }
+                guard selectedEntries.map(\.path) == entries.map(\.path) else {
+                    failure = String(localized: "Seçim değiştiği için hiçbir şey silinmedi.")
+                    return
+                }
                 if let refusal = removalRefusal {
                     failure = refusal
                     return
@@ -669,8 +672,11 @@ final class AreaMapModel {
             let freed = entries.filter { moved.contains($0.path) }.reduce(Int64(0)) { $0 + $1.allocatedBytes }
             applyRemoval(moved)
             resultMessage = moved.isEmpty ? nil : Self.removalSummary(mode: removalMode, count: moved.count, bytes: freed)
-            let errors = unprotected.messages + results.compactMap(\.error)
-            failure = errors.isEmpty ? nil : errors.prefix(3).joined(separator: "\n")
+            // Kept copies and items that failed stay selected, so the person can see them and try again.
+            var problems = unprotected.messages
+            if let summary = FileTrashResult.failureSummary(FileTrashResult.failures(in: results)) { problems.append(summary) }
+            if !problems.isEmpty, !moved.isEmpty { problems.append(String(localized: "Kaldırılamayanlar seçili kaldı.")) }
+            failure = problems.isEmpty ? nil : problems.joined(separator: "\n")
             working = false
             PocketOperationState.shared.end(.diskCleanup)
             if hashing { findDuplicates() }

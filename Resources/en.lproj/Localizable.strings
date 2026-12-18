@@ -7420,3 +7420,7 @@
 "Taşıma durduruldu; bu araca dokunulmadı." = "The move was stopped; this tool was left alone.";
 "klasörde önceden veri vardı" = "the folder already held data";
 "Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (%@). Kendin silebilirsin: %@" = "The move was stopped and the setting was not changed, but the copy on the drive could not be removed (%1$@). You can delete it yourself: %2$@";
+"%lld öğe kaldırılamadı:" = "%lld items couldn’t be removed:";
+"… ve %lld öğe daha" = "… and %lld more";
+"Seçim değiştiği için hiçbir şey silinmedi." = "Nothing was removed because the selection changed.";
+"Kaldırılamayanlar seçili kaldı." = "The items that couldn’t be removed are still selected.";
