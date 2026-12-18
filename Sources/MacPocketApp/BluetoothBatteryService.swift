@@ -45,6 +45,8 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     }
 
     private var profiled: [BluetoothBatteryDevice] = []
+    /// Names of paired devices the profiler lists as not connected; they name accessories on their cable.
+    private var pairedNames: [String: (name: String, kind: BluetoothBatteryDevice.Kind)] = [:]
     private var profiledAt: Date?
     private var knownAddresses: Set<String> = []
     private var alerts = LowBatteryAlerts()
@@ -157,7 +159,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         }
         unmatchedLogitechNames = BluetoothBatteryParser.unmatchedLogitechNames(in: profiled, logitech: logitech)
         guard moduleRunning, generation == refreshGeneration else { return }
-        devices = BluetoothBatteryParser.merge(BluetoothBatteryParser.merge(profiled, registry: registry), logitech: logitech)
+        devices = BluetoothBatteryParser.merge(BluetoothBatteryParser.merge(profiled, registry: registry, pairedNames: pairedNames), logitech: logitech)
         updatedAt = Date()
         if settings.lowBatteryAlerts { notify(alerts.evaluate(devices, settings: settings)) }
     }
@@ -176,6 +178,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
         turnedOff = BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: data)
         paired = BluetoothBatteryParser.pairedDevices(fromSystemProfiler: data)
+        pairedNames = BluetoothBatteryParser.pairedNames(fromSystemProfiler: data)
         profiledAt = Date()
         knownAddresses = addresses
         return true

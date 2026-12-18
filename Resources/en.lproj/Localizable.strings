@@ -7834,3 +7834,5 @@
 "FanCurve.cool" = "Cool";
 "MacPocket kapanırsa ya da Mac çok ısınırsa sistem denetimine döner." = "Fans return to system control if MacPocket quits or the Mac gets too hot.";
 "%lld °C’ye kadar en düşük hızda döner, %lld °C’de tam hıza çıkar." = "Fans stay at their lowest speed up to %lld °C and reach full speed at %lld °C.";
+"Kabloyla bağlı, pil dolu" = "On its cable, battery full";
+"kabloyla bağlı" = "on its cable";

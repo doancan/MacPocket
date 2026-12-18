@@ -71,6 +71,25 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(merged.count, 2)
     }
 
+    /// On its cable a Magic Keyboard is a USB device: the profiler lists it only as not connected, under the name
+    /// the user gave it, and a full battery is no longer charging.
+    func testCabledAccessoryKeepsItsOwnNameAndShowsNoChargingWhenFull() {
+        let profiler = """
+        {"SPBluetoothDataType":[{"device_not_connected":[
+          {"Alex’s Magic Keyboard":{"device_address":"F0:B3:EC:12:34:56","device_minorType":"Keyboard"}}]}]}
+        """.data(using: .utf8)!
+        let paired = BluetoothBatteryParser.pairedNames(fromSystemProfiler: profiler)
+        let full = BluetoothBatteryParser.merge([], registry: ["F0:B3:EC:12:34:56": RegistryBattery(level: 100, productID: 0x029F, wired: true)],
+                                                pairedNames: paired)
+        XCTAssertEqual(full.first?.name, "Alex’s Magic Keyboard")
+        XCTAssertEqual(full.first?.kind, .keyboard)
+        XCTAssertEqual(full.first?.wired, true)
+        XCTAssertEqual(full.first?.charging, false, "a full battery on its cable is not charging")
+        let charging = BluetoothBatteryParser.merge([], registry: ["F0:B3:EC:12:34:56": RegistryBattery(level: 60, productID: 0x029F, wired: true)],
+                                                    pairedNames: paired)
+        XCTAssertEqual(charging.first?.charging, true)
+    }
+
     func testLogitechLevelsAreMatchedByName() {
         let devices = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: profiler)
         let merged = BluetoothBatteryParser.merge(devices, logitech: [
