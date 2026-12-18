@@ -7918,3 +7918,6 @@
 "Okunabilen yerlerde listelenecek disk görüntüsü veya paket bulunamadı." = "No disk images or packages to list were found in the places that could be read.";
 "Bağlı disk görüntüleri okunamadı; silinmedi." = "Couldn’t tell which disk images are mounted; not deleted.";
 "Disk görüntüsü şu an bağlı; önce çıkar, sonra sil." = "The disk image is mounted now; eject it first, then delete it.";
+"Tarama tamamlanamadı; hiçbir şey silinmedi. Biraz sonra yeniden dene." = "The scan couldn’t finish; nothing was deleted. Try again in a moment.";
+"Kaldırılacak güvenli öğe yok." = "There are no safe items to remove.";
+"Hiçbir güvenli öğe kaldırılmadı." = "No safe items were removed.";
