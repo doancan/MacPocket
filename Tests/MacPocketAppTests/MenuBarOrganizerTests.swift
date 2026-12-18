@@ -351,7 +351,8 @@ final class FakeMenuBarScan: @unchecked Sendable {
         await organizer.refresh()
         visibility.failure = "MenuBarAgent refused"
         organizer.open(item(hiddenApp))
-        await settle { organizer.itemError != nil }
+        await organizer.openTask?.value
+        await settle { !organizer.scanning }
         XCTAssertEqual(organizer.itemError, String(localized: "Simge gösterilemedi; macOS menü çubuğunu güncellemedi. Biraz sonra yeniden aç."))
         XCTAssertTrue(pressed.isEmpty, "nothing was revealed, so nothing is pressed")
         XCTAssertTrue(organizer.isHiddenNow(item(hiddenApp)), "the app is not left in the temporary reveal")

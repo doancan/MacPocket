@@ -43,7 +43,9 @@ struct MenuBarRunningApplication: Sendable {
     @Published private(set) var items: [ManagedMenuBarItem] = []
     @Published private(set) var error: String?
     /// An item could not be opened; separate from `error`, which is about visibility.
-    @Published private(set) var itemError: String?
+    @Published private(set) var itemError: String? { didSet { itemErrorChanges += 1 } }
+    /// Counts changes to `itemError`, so a scan clears only a message that was there before it started.
+    private var itemErrorChanges = 0
     @Published private(set) var scanning = false
     /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
     @Published private(set) var scanned = false
@@ -65,7 +67,8 @@ struct MenuBarRunningApplication: Sendable {
     private var scanInFlight: Task<Void, Never>?
     /// Counts scans started, so a caller can tell whether a scan began after its own request.
     private var scansStarted = 0
-    private var openTask: Task<Void, Never>?
+    /// Internal so tests can wait for an open to finish instead of guessing how long it takes.
+    private(set) var openTask: Task<Void, Never>?
     private var moveTask: Task<Void, Never>?
     private var refreshTask: Task<Void, Never>?
     private var rehideWork: (any MenuBarScheduledWork)?
@@ -536,6 +539,7 @@ struct MenuBarRunningApplication: Sendable {
         let apps = environment.runningApplications()
         let groupsByID = Dictionary(uniqueKeysWithValues: Set(apps.map(\.bundleID)).map { ($0, settings.group(of: $0)) })
         let blocked = currentlyBlocked
+        let errorChangesAtStart = itemErrorChanges
         let scan = environment.scanItems
         scanInFlight = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) { scan(apps) }.value
@@ -546,7 +550,8 @@ struct MenuBarRunningApplication: Sendable {
             items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
                                blocked: blocked, stillRunning: environment.stillRunning)
             scanned = true
-            itemError = nil
+            // A message set while this scan ran (a refused reveal) is about the bar now; the scan can't answer it.
+            if itemErrorChanges == errorChangesAtStart { itemError = nil }
             updateControl()
         }
     }
