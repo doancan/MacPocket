@@ -79,9 +79,11 @@ final class WindowLayoutService: ObservableObject {
             presetHotKeys[id] = nil
         }
         var refused: Set<WindowSizePreset.ID> = []
-        for preset in presets {
+        for (index, preset) in presets.enumerated() {
             let id = preset.id
-            let hotKey = presetHotKeys[id] ?? PocketGlobalHotKey { [weak self] in self?.resize(to: id) }
+            let hotKey = presetHotKeys[id] ?? PocketGlobalHotKey(owner: .windowSizePreset(preset, index: index)) { [weak self] in
+                self?.resize(to: id)
+            }
             presetHotKeys[id] = hotKey
             guard active, !conflicts.contains(id), let combo = preset.shortcut else {
                 hotKey.unregister()

@@ -70,6 +70,12 @@ extension PocketShortcutOwner {
              order: WindowLayoutAction.allCases.firstIndex(of: action) ?? 0)
     }
 
+    /// Listed after the layout actions, in the order the presets are listed.
+    static func windowSizePreset(_ preset: WindowSizePreset, index: Int) -> Self {
+        Self(id: "window-layout.size." + preset.id.uuidString, title: String(localized: "Pencere boyutu: \(preset.title)"),
+             destination: .tool(.windowLayout), order: WindowLayoutAction.allCases.count + index)
+    }
+
     static func screenGrab(_ action: ScreenGrabService.Action) -> Self {
         let title = switch action {
         case .text: String(localized: "Ekrandaki metni oku")
