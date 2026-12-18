@@ -7389,3 +7389,4 @@
 "Popüler cask’ler okunamadı: %@" = "Couldn’t read the popular casks: %@";
 "Popüler formüller okunamadı: %@" = "Couldn’t read the popular formulae: %@";
 "Türü Tümü yap ya da bir ad ara." = "Set the kind to All or search for a name.";
+"Açıkken MacPocket, Wi-Fi bağlıyken internetin gidip gitmediğini 30 saniyede bir 1.1.1.1 ve 8.8.8.8 adreslerine kısa bir bağlantı açarak da denetler." = "While on, MacPocket also checks every 30 seconds whether the internet is reachable with Wi-Fi joined, by briefly connecting to 1.1.1.1 and 8.8.8.8.";

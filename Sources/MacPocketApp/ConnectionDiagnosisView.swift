@@ -7,9 +7,11 @@ import UserNotifications
 
 // MARK: - Outage watch
 
-/// Records internet outages from `NWPathMonitor` for the whole app session and, when the user asks for it,
-/// posts a notification as the connection drops and when it comes back. The monitor is a kernel callback, not
-/// a poll, so watching costs nothing while the path is stable.
+/// Records internet outages for the whole app session and, when the user asks for it, posts a notification as
+/// the connection drops and when it comes back. `NWPathMonitor` reports the link (a kernel callback, not a poll).
+/// A satisfied path only means a route exists, so while notifications are on a cheap reachability check also runs:
+/// that is what notices "Wi-Fi joined, internet down". System sleep is not watched: the first reading after a wake
+/// is a new baseline.
 @MainActor
 @Observable
 final class ConnectionWatchService {
@@ -18,31 +20,63 @@ final class ConnectionWatchService {
     static let logKey = "MacPocket.network.outageLog"
     /// A drop must last this long before it is announced, so Wi-Fi roaming never raises a notification.
     static let defaultAnnounceDelay: Duration = .seconds(5)
+    /// How often the internet is checked while the link is up and notifications are on; more often while it is
+    /// down, so the return is noticed soon.
+    static let probeInterval: Duration = .seconds(30)
+    static let offlineProbeInterval: Duration = .seconds(10)
+    /// Consecutive failed checks before the internet counts as down: one lost check is not an outage.
+    static let failuresForOutage = 2
+    /// After a wake, Wi-Fi takes a while to join again; drops before the first good reading are not outages.
+    static let wakeGrace: Duration = .seconds(20)
+    /// Hosts the reachability check connects to (TCP 443, no data sent). Either answering is enough, so a network
+    /// that blocks one of them does not look like an outage.
+    nonisolated static let probeHosts = [ConnectionDiagnostics.internetHost, "8.8.8.8"]
     typealias Poster = @MainActor (_ title: String, _ body: String, _ id: String) async -> Void
     typealias Sleeper = @Sendable (Duration) async throws -> Void
+    typealias Probe = @Sendable () async -> Bool
 
     private(set) var log: ConnectionOutageLog
+    /// Whether the internet is reachable; nil before the first reading (and after a stop or a sleep).
     private(set) var online: Bool?
+    /// Whether the system has a usable link and route, as `NWPathMonitor` last said.
+    private(set) var pathSatisfied: Bool?
 
     /// A cancelled `NWPathMonitor` cannot start again, so each start makes a new one.
     @ObservationIgnored private var monitor: NWPathMonitor?
     #if DEBUG
     @ObservationIgnored private let moduleProbe = ModuleServiceProbe("ConnectionWatchService")
-    var moduleDiagnosticResources: [String: Int] { ["pathMonitor": monitor == nil ? 0 : 1, "announcement": announceTask == nil ? 0 : 1] }
+    var moduleDiagnosticResources: [String: Int] {
+        ["pathMonitor": monitor == nil ? 0 : 1, "announcement": announceTask == nil ? 0 : 1, "reachability": pollTask == nil ? 0 : 1]
+    }
     #endif
     /// The pending "connection lost" announcement; tests await it instead of waiting out the delay.
     @ObservationIgnored private(set) var announceTask: Task<Void, Never>?
+    /// The check started by a path change; tests await it.
+    @ObservationIgnored private(set) var probeTask: Task<Void, Never>?
+    /// Ends the grace period after a wake; tests await it.
+    @ObservationIgnored private(set) var wakeTask: Task<Void, Never>?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var powerObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var failedChecks = 0
+    @ObservationIgnored private var firstFailure: Date?
+    @ObservationIgnored private var asleep = false
+    @ObservationIgnored private var awaitingWakeBaseline = false
+    /// The drop was announced, so its end is announced too.
+    @ObservationIgnored private var dropAnnounced = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let announceDelay: Duration
     @ObservationIgnored private let sleep: Sleeper
+    @ObservationIgnored private let probe: Probe
     @ObservationIgnored private let post: Poster
 
     init(defaults: UserDefaults = .standard, announceDelay: Duration = defaultAnnounceDelay,
          sleep: @escaping Sleeper = { try await Task.sleep(for: $0) },
+         probe: @escaping Probe = { await ConnectionWatchService.reachesInternet() },
          post: @escaping Poster = { title, body, id in await ConnectionWatchService.postNotification(title: title, body: body, id: id) }) {
         self.defaults = defaults
         self.announceDelay = announceDelay
         self.sleep = sleep
+        self.probe = probe
         self.post = post
         log = defaults.data(forKey: Self.logKey).flatMap { try? JSONDecoder().decode(ConnectionOutageLog.self, from: $0) }
             ?? ConnectionOutageLog()
@@ -55,10 +89,20 @@ final class ConnectionWatchService {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
-            Task { @MainActor in self?.record(online: satisfied, at: Date()) }
+            Task { @MainActor in self?.pathUpdated(satisfied: satisfied, at: Date()) }
         }
         monitor.start(queue: DispatchQueue(label: "MacPocket.outageWatch", qos: .utility))
         self.monitor = monitor
+        let center = NSWorkspace.shared.notificationCenter
+        powerObservers = [
+            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.systemWillSleep() }
+            },
+            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.systemDidWake() }
+            },
+        ]
+        startPolling()
     }
 
     /// Stops watching with the network tools module. The outage log is kept; the first reading after the next
@@ -66,9 +110,54 @@ final class ConnectionWatchService {
     func stop() {
         monitor?.cancel()
         monitor = nil
+        powerObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        powerObservers = []
+        pollTask?.cancel()
+        pollTask = nil
+        wakeTask?.cancel()
+        wakeTask = nil
+        asleep = false
+        awaitingWakeBaseline = false
+        pathSatisfied = nil
+        forgetState()
+    }
+
+    /// The Mac is going to sleep: nothing is watched until it wakes, like a stop.
+    func systemWillSleep() {
+        asleep = true
+        awaitingWakeBaseline = false
+        wakeTask?.cancel()
+        wakeTask = nil
+        pollTask?.cancel()
+        pollTask = nil
+        forgetState()
+    }
+
+    /// The first good reading after a wake is the baseline; drops before it are Wi-Fi joining again. If none comes
+    /// within the grace period, the state then is the baseline.
+    func systemDidWake() {
+        asleep = false
+        awaitingWakeBaseline = true
+        let grace = Self.wakeGrace, sleep = sleep
+        wakeTask?.cancel()
+        wakeTask = Task { [weak self] in
+            try? await sleep(grace)
+            guard let self, !Task.isCancelled, self.awaitingWakeBaseline else { return }
+            self.awaitingWakeBaseline = false
+            if let satisfied = self.pathSatisfied { self.pathUpdated(satisfied: satisfied, at: Date()) }
+        }
+        if monitor != nil { startPolling() }
+    }
+
+    private func forgetState() {
         announceTask?.cancel()
         announceTask = nil
+        probeTask?.cancel()
+        probeTask = nil
         online = nil
+        failedChecks = 0
+        firstFailure = nil
+        dropAnnounced = false
         log.stopWatching()
     }
 
@@ -77,8 +166,62 @@ final class ConnectionWatchService {
         save()
     }
 
-    /// One path reading; `NWPathMonitor` calls it, tests feed it directly.
+    /// A link reading from `NWPathMonitor`. Without a link the internet is down; with one, it is checked first
+    /// while notifications are on.
+    func pathUpdated(satisfied: Bool, at date: Date) {
+        pathSatisfied = satisfied
+        guard satisfied else {
+            failedChecks = 0
+            firstFailure = nil
+            record(online: false, at: date)
+            return
+        }
+        guard alertsEnabled else { record(online: true, at: date); return }
+        // Already online: the next scheduled check covers it.
+        guard online != true else { return }
+        probeTask?.cancel()
+        probeTask = Task { [weak self] in await self?.checkInternet(at: date) }
+    }
+
+    /// One reachability check, while the link is up and notifications are on. Only `failuresForOutage` failures
+    /// in a row count; the outage then starts at the first of them.
+    func checkInternet(at date: Date) async {
+        guard alertsEnabled, pathSatisfied == true, !asleep else { return }
+        let reachable = await probe()
+        guard !Task.isCancelled, pathSatisfied == true, !asleep else { return }
+        if reachable {
+            failedChecks = 0
+            firstFailure = nil
+            record(online: true, at: date)
+            return
+        }
+        failedChecks += 1
+        let start = firstFailure ?? date
+        firstFailure = start
+        if failedChecks >= Self.failuresForOutage { record(online: false, at: start) }
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
+        let sleep = sleep
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let interval = self?.online == false ? Self.offlineProbeInterval : Self.probeInterval
+                do { try await sleep(interval) } catch { return }
+                guard let self else { return }
+                await self.checkInternet(at: Date())
+            }
+        }
+    }
+
+    /// One internet reading: the path monitor and the reachability check call it, tests feed it directly.
     func record(online isOnline: Bool, at date: Date) {
+        guard !asleep else { return }
+        if awaitingWakeBaseline {
+            // Wi-Fi joining again after a wake; only a good reading ends the wait.
+            guard isOnline else { return }
+            awaitingWakeBaseline = false
+        }
         // The first reading after launch is the baseline: a Mac that starts without a network is not news.
         let isFirstReading = online == nil
         online = isOnline
@@ -88,21 +231,57 @@ final class ConnectionWatchService {
         switch change {
         case .wentOffline:
             announceTask?.cancel()
+            dropAnnounced = false
             let delay = announceDelay, sleep = sleep
             announceTask = Task { [weak self] in
                 try? await sleep(delay)
                 guard let self, !Task.isCancelled, self.online == false else { return }
+                self.dropAnnounced = true
                 await self.post(String(localized: "İnternet bağlantısı koptu"),
                                 String(localized: "MacPocket bağlantı geri geldiğinde haber verecek."), "down")
             }
         case .cameBack(let duration):
             announceTask?.cancel()
             // Only outages that were announced get a "back" notification.
-            guard duration >= announceDelay.timeInterval else { return }
+            guard dropAnnounced else { return }
+            dropAnnounced = false
             let text = Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))
             Task { await post(String(localized: "İnternet bağlantısı geri geldi"),
                               String(localized: "Kesinti \(text) sürdü."), "up") }
         }
+    }
+
+    /// True when a TCP connection to any of `probeHosts` opens within `timeout`. No data is sent.
+    nonisolated static func reachesInternet(timeout: TimeInterval = 3) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            for host in probeHosts { group.addTask { await connects(to: host, timeout: timeout) } }
+            for await reached in group where reached {
+                group.cancelAll()
+                return true
+            }
+            return false
+        }
+    }
+
+    private nonisolated static func connects(to host: String, timeout: TimeInterval) async -> Bool {
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: 443, using: .tcp)
+        let queue = DispatchQueue(label: "MacPocket.outageWatch.probe", qos: .utility)
+        let result = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let once = ProbeResult(continuation)
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready: once.resume(true)
+                // `waiting` means no route or a refused connection: an answer, not a reason to keep trying.
+                case .waiting, .failed, .cancelled: once.resume(false)
+                default: break
+                }
+            }
+            connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeout) { once.resume(false) }
+        }
+        connection.stateUpdateHandler = nil
+        connection.cancel()
+        return result
     }
 
     private func save() {
@@ -122,8 +301,21 @@ final class ConnectionWatchService {
     }
 }
 
-private extension Duration {
-    var timeInterval: TimeInterval { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
+/// Resumes the probe's continuation once, from whichever of the connection state and the deadline comes first.
+private final class ProbeResult: @unchecked Sendable {
+    // Safe: `continuation` is read and cleared only under `lock`.
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Bool, Never>?
+
+    init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
+
+    func resume(_ value: Bool) {
+        let pending = lock.withLock { () -> CheckedContinuation<Bool, Never>? in
+            defer { continuation = nil }
+            return continuation
+        }
+        pending?.resume(returning: value)
+    }
 }
 
 // MARK: - Diagnosis
@@ -182,7 +374,8 @@ final class ConnectionDiagnosisModel {
     }
 
     static func measureLive() async -> ConnectionMeasurement {
-        let online = ConnectionWatchService.shared.online
+        // The link, not internet reachability: the diagnosis itself finds out where the internet breaks.
+        let online = ConnectionWatchService.shared.pathSatisfied
         // A placeholder sample (0 or −128 dBm) must not read as a weak signal or show as "Wi-Fi −128 dBm".
         let rssi = await Task.detached(priority: .utility) { WiFiReader.link()?.rssi }.value.flatMap { WiFiSignal.isPlausible($0) ? $0 : nil }
         return await ConnectionDiagnostics.measure(hasLink: online != false, wifiRSSI: rssi)
@@ -370,6 +563,7 @@ struct ConnectionOutageCard: View {
                 }
             }
             Toggle("Bağlantı koptuğunda ve geri geldiğinde bildirim gönder", isOn: $alertsEnabled)
+                .help("Açıkken MacPocket, Wi-Fi bağlıyken internetin gidip gitmediğini 30 saniyede bir 1.1.1.1 ve 8.8.8.8 adreslerine kısa bir bağlantı açarak da denetler.")
                 .onChange(of: alertsEnabled) { _, enabled in
                     guard enabled else { return }
                     Task {
