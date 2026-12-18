@@ -89,6 +89,8 @@ struct TerminalLaunchingTests {
         #expect(request.sshArguments == ["--", alias])
         #expect(LaunchScript.content(sshArguments: request.sshArguments).hasSuffix(
             "exec /usr/bin/ssh '--' " + LaunchScript.singleQuoted(alias) + "\n"))
+        // Spelled out, so a fault in singleQuoted itself can't pass unnoticed.
+        #expect(LaunchScript.singleQuoted(alias) == #"'$(touch${IFS}/tmp/pwned);`id`!'\'''"#)
     }
 
     @Test func connectorFallsBackToTerminal() async {
