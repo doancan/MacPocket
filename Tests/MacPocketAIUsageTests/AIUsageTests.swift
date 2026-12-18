@@ -123,21 +123,25 @@ private final class UsageFixtureProvider: UsageProvider, @unchecked Sendable {
     let id: ProviderID = .claude
     let percent: Double
     var status: FetchStatus
+    /// False for a failure that never reached the network (the Mac is offline).
+    var sent = true
     let delay: Duration
+    let resetsIn: TimeInterval
     private let lock = NSLock()
     private var calls = 0
     var count: Int { lock.withLock { calls } }
-    init(_ percent: Double, status: FetchStatus = .ok, delay: Duration = .zero) {
+    init(_ percent: Double, status: FetchStatus = .ok, delay: Duration = .zero, resetsIn: TimeInterval = 3600) {
         self.percent = percent
         self.status = status
         self.delay = delay
+        self.resetsIn = resetsIn
     }
     func fetch() async throws -> FetchOutcome {
         lock.withLock { calls += 1 }
         if delay != .zero { try await Task.sleep(for: delay) }
         let limits = status == .ok ? [UsageLimit(id: "session", label: "Session", percentUsed: percent,
-            resetsAt: Date().addingTimeInterval(3600), severity: .normal)] : []
-        return FetchOutcome(snapshot: .init(provider: .claude, fetchedAt: .now, limits: limits, status: status), requestSent: true)
+            resetsAt: Date().addingTimeInterval(resetsIn), severity: .normal)] : []
+        return FetchOutcome(snapshot: .init(provider: .claude, fetchedAt: .now, limits: limits, status: status), requestSent: sent)
     }
 }
 
@@ -335,6 +339,128 @@ final class AIUsageServiceTests: XCTestCase {
         await service.refresh()
         XCTAssertNotNil(service.snapshot(for: p)?.headlineLimit)
         XCTAssertTrue(service.nextRefresh(for: w, manual: true) > service.nextRefresh(for: p, manual: true))
+        service.stop()
+    }
+    func testAccountWhoseReadingWasCancelledIsReadAgainAtOnce() async {
+        let first = account("Work"), second = account("Personal")
+        let provider = UsageFixtureProvider(30, delay: .milliseconds(150))
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(first)
+        service.setEnabled(true)
+        for _ in 0..<1000 where provider.count == 0 { await Task.yield() }
+        _ = service.add(second)
+        for _ in 0..<50 where service.snapshot(for: first) == nil {
+            await service.refresh()
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(service.snapshot(for: first)?.headlineLimit?.percentUsed, 30,
+                       "A reading thrown away by a restart must not count as this interval's attempt")
+        service.stop()
+    }
+    func testThresholdChangeKeepsTheReadingInFlight() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(42, delay: .milliseconds(60))
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        service.setEnabled(true)
+        let request = Task { await service.refresh() }
+        for _ in 0..<1000 where provider.count == 0 { await Task.yield() }
+        var settings = service.settings
+        settings.warning += 1
+        service.setSettings(settings)
+        await request.value
+        await service.refresh()
+        XCTAssertEqual(service.snapshot(for: entry)?.headlineLimit?.percentUsed, 42)
+        XCTAssertEqual(provider.count, 1)
+        service.stop()
+    }
+    func testOfflineFailureIsRetriedSoonInsteadOfAfterTheInterval() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(20, status: .stale(reason: "Network unavailable — retrying"))
+        provider.sent = false
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        var settings = service.settings
+        settings.refreshMinutes = 30
+        service.setSettings(settings)
+        service.setEnabled(true)
+        await service.refresh()
+        XCTAssertEqual(provider.count, 1)
+        provider.status = .ok
+        provider.sent = true
+        await service.refresh(now: .now.addingTimeInterval(60))
+        XCTAssertEqual(provider.count, 2)
+        XCTAssertEqual(service.snapshot(for: entry)?.headlineLimit?.percentUsed, 20)
+        service.stop()
+    }
+    func testRefreshIsDueShortlyAfterALimitResets() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(98, resetsIn: 120)
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        var settings = service.settings
+        settings.refreshMinutes = 30
+        service.setSettings(settings)
+        let start = Date.now
+        service.setEnabled(true)
+        await service.refresh()
+        let next = service.nextRefresh(for: entry, now: start.addingTimeInterval(1))
+        XCTAssertLessThan(next, start.addingTimeInterval(10 * 60), "Due at the reset, not 30 minutes later")
+        XCTAssertGreaterThanOrEqual(next, start.addingTimeInterval(120), "Not before the reset itself")
+        service.stop()
+    }
+    func testFastAccountIsShownBeforeASlowOneFinishes() async {
+        let slow = account("Work"), fast = account("Personal")
+        let slowProvider = UsageFixtureProvider(10, delay: .seconds(2)), fastProvider = UsageFixtureProvider(50)
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { a, _ in a.id == slow.id ? slowProvider : fastProvider }
+        _ = service.add(slow)
+        _ = service.add(fast)
+        service.setEnabled(true)
+        let deadline = Date.now.addingTimeInterval(1.5)
+        while service.snapshot(for: fast) == nil, Date.now < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(service.snapshot(for: fast), "The fast account must not wait for the slow one")
+        XCTAssertEqual(service.refreshing, [slow.id])
+        await service.refresh()
+        XCTAssertNotNil(service.snapshot(for: slow))
+        XCTAssertTrue(service.refreshing.isEmpty)
+        service.stop()
+    }
+    func testTimedOutRequestIsRetriedAtTheProviderMinimumNotTheInterval() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(20, status: .stale(reason: "Network unavailable — retrying"))
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        var settings = service.settings
+        settings.refreshMinutes = 30
+        service.setSettings(settings)
+        let start = Date.now
+        service.setEnabled(true)
+        await service.refresh()
+        let next = service.nextRefresh(for: entry, now: start)
+        XCTAssertLessThanOrEqual(next, start.addingTimeInterval(provider.minimumInterval + 5))
+        service.stop()
+    }
+    func testSignInProblemsWaitForTheRegularInterval() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(20, status: .needsSignIn)
+        provider.sent = false
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        var settings = service.settings
+        settings.refreshMinutes = 30
+        service.setSettings(settings)
+        service.setEnabled(true)
+        await service.refresh()
+        await service.refresh(now: .now.addingTimeInterval(120))
+        XCTAssertEqual(provider.count, 1, "Credentials are not read again on every tick")
+        service.stop()
+    }
+    func testAResetThatAlreadyPassedDoesNotShortenTheInterval() async {
+        let entry = account("Work"), provider = UsageFixtureProvider(98, resetsIn: -600)
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        _ = service.add(entry)
+        var settings = service.settings
+        settings.refreshMinutes = 30
+        service.setSettings(settings)
+        let start = Date.now
+        service.setEnabled(true)
+        await service.refresh()
+        XCTAssertGreaterThanOrEqual(service.nextRefresh(for: entry, now: start), start.addingTimeInterval(29 * 60))
         service.stop()
     }
 }

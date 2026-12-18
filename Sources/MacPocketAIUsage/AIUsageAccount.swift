@@ -287,9 +287,11 @@ public enum AIUsageText {
         formatter.zeroFormattingBehavior = .dropAll
         return formatter.string(from: start, to: end) ?? end.formatted(date: .omitted, time: .shortened)
     }
+    /// The reading failed because the network was down or did not answer, which passes by itself.
+    static func isNetworkProblem(_ reason: String) -> Bool { reason.lowercased().contains("network") }
     /// What to do about a reading that could not be renewed. The reasons are the providers' own fixed texts.
     static func staleStatus(_ reason: String, provider: ProviderID) -> String {
-        if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
+        if isNetworkProblem(reason) { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
         if reason.hasPrefix("Couldn't renew") {
             return String(localized: "Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor.")
         }
