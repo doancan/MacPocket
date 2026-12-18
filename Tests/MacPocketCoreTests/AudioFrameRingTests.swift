@@ -4,7 +4,7 @@ import XCTest
 @testable import MacPocketCore
 
 final class AudioFrameRingTests: XCTestCase {
-    private func read(_ ring: AudioFrameRing, frames: Int, gain: Float = 1) -> (left: [Float], right: [Float]) {
+    @discardableResult private func read(_ ring: AudioFrameRing, frames: Int, gain: Float = 1) -> (left: [Float], right: [Float]) {
         var left = [Float](repeating: 9, count: frames), right = left
         left.withUnsafeMutableBufferPointer { l in right.withUnsafeMutableBufferPointer { r in ring.read(left: l, right: r, gain: gain) } }
         return (left, right)
@@ -68,6 +68,26 @@ final class AudioFrameRingTests: XCTestCase {
         XCTAssertEqual(gain.value, 0)
         gain.value = 4
         XCTAssertEqual(gain.value, 1.5)
+    }
+
+    /// A capture burst that piles up audio must not leave the app's sound late: the servo alone drains only
+    /// 2 ms a second.
+    func testABacklogFarPastThePrimeIsSkippedAtOnce() {
+        let ring = AudioFrameRing(sampleRate: 48_000)
+        write(ring, constant(frames: 14_400)) // 300 ms
+        let output = read(ring, frames: 480)
+        XCTAssertLessThanOrEqual(ring.bufferedFrames, ring.primeFrames * 2)
+        XCTAssertEqual(ring.counters.resyncs, 1)
+        XCTAssertGreaterThan(output.left[479], 0.1, "sound fades back in after the skip")
+        XCTAssertEqual(ring.counters.underruns, 0)
+    }
+
+    func testANormalBacklogIsNotSkipped() {
+        let ring = AudioFrameRing(sampleRate: 48_000)
+        write(ring, constant(frames: 3_600)) // 75 ms
+        read(ring, frames: 480)
+        XCTAssertEqual(ring.counters.resyncs, 0)
+        XCTAssertGreaterThan(ring.bufferedFrames, 3_000)
     }
 
     func testSustainedIndependentClockDriftStaysBounded() {

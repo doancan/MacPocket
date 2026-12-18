@@ -48,7 +48,6 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
     private var engine: AVAudioEngine?
     private var source: AVAudioSourceNode?
     private var observer: NSObjectProtocol?
-    private let captureQueue = DispatchQueue(label: "MacPocket.mixer.capture", qos: .userInteractive)
     var needsRebuild: Bool { health.changed.load(ordering: .relaxed) }
     var progress: (capture: UInt64, output: UInt64)? { ring.map { ($0.counters.capture, $0.counters.output) } }
 
@@ -120,7 +119,10 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
             try cancellation.check()
             do { try engine.start() } catch { throw Failure(stage: .outputStart, status: OSStatus((error as NSError).code)) }
             let captureFormat = format
-            status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, captureQueue) { _, input, _, _, _ in
+            // No dispatch queue: the block runs on the HAL's real-time IO thread. A queue hop adds scheduling
+            // jitter, which shows up as capture bursts and output underruns; `writePCM` takes no locks and
+            // allocates nothing, so it is safe there.
+            status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, nil) { _, input, _, _, _ in
                 ring.writePCM(input, format: captureFormat)
             }
             guard status == noErr else { throw Failure(stage: .captureStart, status: status) }
