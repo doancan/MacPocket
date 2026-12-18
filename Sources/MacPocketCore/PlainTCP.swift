@@ -40,36 +40,20 @@ enum PlainTCP {
         let connection = NWConnection(host: NWEndpoint.Host(host), port: endpointPort, using: .tcp)
         let queue = DispatchQueue(label: "MacPocket.PlainTCP", qos: .utility)
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
-            let once = FinishOnce(continuation)
+            let once = ResumeOnce(continuation)
             connection.stateUpdateHandler = { state in
                 switch state {
-                case .ready: ready(connection) { once.finish($0) }
+                case .ready: ready(connection) { once.resume($0) }
                 // `waiting` means no route or a refused connection: an answer, not a reason to keep trying.
-                case .waiting, .failed, .cancelled: once.finish(nil)
+                case .waiting, .failed, .cancelled: once.resume(nil)
                 default: break
                 }
             }
             connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + timeout) { once.finish(nil) }
+            queue.asyncAfter(deadline: .now() + timeout) { once.resume(nil) }
         }
         connection.stateUpdateHandler = nil
         connection.cancel()
         return result
-    }
-}
-
-// @unchecked Sendable: `continuation` is only touched under `lock`.
-private final class FinishOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Data?, Never>?
-
-    init(_ continuation: CheckedContinuation<Data?, Never>) { self.continuation = continuation }
-
-    func finish(_ value: Data?) {
-        let pending = lock.withLock { () -> CheckedContinuation<Data?, Never>? in
-            defer { continuation = nil }
-            return continuation
-        }
-        pending?.resume(returning: value)
     }
 }
