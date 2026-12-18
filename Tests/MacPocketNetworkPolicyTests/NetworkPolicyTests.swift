@@ -50,3 +50,18 @@ final class NetworkPolicyTests: XCTestCase {
     }
 
 }
+
+/// The running filter takes new rules when the configuration changes, without being turned off and on.
+final class NetworkPolicyHolderTests: XCTestCase {
+    func testANewPolicyReplacesTheOldAndAnUnreadableOneKeepsIt() throws {
+        let app = AppNetworkIdentity(identifier: "com.apple.Safari", teamIdentifier: "APPLE12345")
+        let holder = AppNetworkPolicyHolder()
+        XCTAssertEqual(holder.policy.action(for: app), .allow)
+        let deny = try JSONEncoder().encode(AppNetworkPolicy(rules: [.init(identity: app, name: "Safari")]))
+        XCTAssertTrue(holder.update(from: ["policy": deny]))
+        XCTAssertEqual(holder.policy.action(for: app), .deny)
+        XCTAssertFalse(holder.update(from: ["policy": Data("not json".utf8)]))
+        XCTAssertFalse(holder.update(from: nil))
+        XCTAssertEqual(holder.policy.action(for: app), .deny, "an unreadable update keeps the rules in force")
+    }
+}
