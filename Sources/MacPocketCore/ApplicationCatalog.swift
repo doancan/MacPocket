@@ -325,15 +325,32 @@ public enum InstallerFileScanner {
     }
     static let entryLimit = 5_000
 
+    /// What a scan found, the folders it could not read, and whether disk images were left out because the
+    /// mounted ones could not be told.
+    public struct Result: Sendable {
+        public let files: [InstallerFile]
+        public let unreadable: [URL]
+        public let diskImagesUnchecked: Bool
+
+        public init(files: [InstallerFile], unreadable: [URL], diskImagesUnchecked: Bool) {
+            self.files = files
+            self.unreadable = unreadable
+            self.diskImagesUnchecked = diskImagesUnchecked
+        }
+    }
+
     /// Installer files directly in each folder or one folder below it. Symlinks are skipped, an unreadable
     /// folder is skipped (and reported through `unreadable`), and the walk is bounded and cancellable.
-    public static func scan(folders: [URL] = defaultFolders()) async throws -> (files: [InstallerFile], unreadable: [URL]) {
-        try await withThrowingTaskGroup(of: ([InstallerFile], URL?).self) { group in
+    /// A disk image is never listed when it is encrypted (a personal vault, not an installer) or mounted right
+    /// now; with `mountedImages` nil (unknown) no disk image is listed at all.
+    public static func scan(folders: [URL] = defaultFolders(), mountedImages: Set<String>?) async throws -> Result {
+        let mounted = mountedImages.map { Set($0.map { existingCanonicalPath(URL(fileURLWithPath: $0)) ?? $0 }) }
+        return try await withThrowingTaskGroup(of: ([InstallerFile], URL?).self) { group in
             for folder in folders {
                 group.addTask {
                     guard let root = try? canonicalFileURL(folder) else { return ([], nil) }
                     guard let files = try scanFolder(root) else { return ([], folder) }
-                    return (files, nil)
+                    return (files.filter { keeps($0, mounted: mounted) }, nil)
                 }
             }
             var files: [InstallerFile] = [], unreadable: [URL] = []
@@ -341,8 +358,49 @@ public enum InstallerFileScanner {
                 files += found
                 if let failed { unreadable.append(failed) }
             }
-            return (files.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.name < $1.name }, unreadable)
+            return Result(files: files.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.name < $1.name },
+                          unreadable: unreadable, diskImagesUnchecked: mountedImages == nil)
         }
+    }
+
+    /// Why a disk image must not be deleted right now: it is mounted, or which images are mounted cannot be
+    /// told. Nil for anything else.
+    public static func reasonToKeep(_ file: InstallerFile, mounted: Set<String>?) -> String? {
+        guard file.request.url.pathExtension.lowercased() == "dmg" else { return nil }
+        guard let mounted else { return String(localized: "Bağlı disk görüntüleri okunamadı; silinmedi.") }
+        let canonical = Set(mounted.map { existingCanonicalPath(URL(fileURLWithPath: $0)) ?? $0 })
+        let path = existingCanonicalPath(file.request.url) ?? file.request.url.path
+        return canonical.contains(path) ? String(localized: "Disk görüntüsü şu an bağlı; önce çıkar, sonra sil.") : nil
+    }
+
+    static func keeps(_ file: InstallerFile, mounted: Set<String>?) -> Bool {
+        guard file.request.url.pathExtension.lowercased() == "dmg" else { return true }
+        guard let mounted, !mounted.contains(file.request.url.path) else { return false }
+        return !isEncryptedDiskImage(file.request.url)
+    }
+
+    /// Encrypted disk images start with `encrcdsa` (version 2) or end with `cdsaencr` (version 1). An image that
+    /// cannot be read counts as encrypted, so it stays.
+    static func isEncryptedDiskImage(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return true }
+        defer { try? handle.close() }
+        let marker = 8
+        guard let head = try? handle.read(upToCount: marker), let end = try? handle.seekToEnd(), end >= UInt64(marker) else { return true }
+        if head == Data("encrcdsa".utf8) { return true }
+        guard (try? handle.seek(toOffset: end - UInt64(marker))) != nil, let tail = try? handle.read(upToCount: marker) else { return true }
+        return tail == Data("cdsaencr".utf8)
+    }
+
+    /// The disk images mounted right now, from `hdiutil info`; nil when it does not answer.
+    public static func mountedDiskImages() async -> Set<String>? {
+        guard let result = try? await BoundedProcess.run("/usr/bin/hdiutil", ["info", "-plist"], timeout: 15), result.status == 0 else { return nil }
+        return mountedImagePaths(plist: Data(result.output.utf8))
+    }
+
+    static func mountedImagePaths(plist: Data) -> Set<String>? {
+        guard let object = try? PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any] else { return nil }
+        let images = object["images"] as? [[String: Any]] ?? []
+        return Set(images.compactMap { $0["image-path"] as? String })
     }
 
     private static func scanFolder(_ root: URL) throws -> [InstallerFile]? {

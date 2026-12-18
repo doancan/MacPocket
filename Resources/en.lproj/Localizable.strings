@@ -7895,3 +7895,10 @@
 "%lld öğe durdurulduğu için taşınmadı." = "%lld items weren’t moved because the removal was stopped.";
 "Liste onaydan sonra değişti; hiçbir şey silinmedi. Yeniden seçip onayla." = "The list changed after you confirmed; nothing was deleted. Select and confirm again.";
 "Başka bir temizlik bu öğeyi şu an kaldırıyor; bitince sonucu Geçmiş’te görünür." = "Another clean is removing this item right now; its result shows in History when it is done.";
+"%@ okunamadı; oradaki dosyalar listede yok." = "%@ couldn’t be read; files there aren’t listed.";
+"Bağlı disk görüntüleri okunamadığı için .dmg dosyaları listelenmedi." = "Disk images (.dmg) aren’t listed because the mounted ones couldn’t be read.";
+"ve %lld dosya daha" = "and %lld more files";
+"Listelenecek dosya yok" = "Nothing to list";
+"Okunabilen yerlerde listelenecek disk görüntüsü veya paket bulunamadı." = "No disk images or packages to list were found in the places that could be read.";
+"Bağlı disk görüntüleri okunamadı; silinmedi." = "Couldn’t tell which disk images are mounted; not deleted.";
+"Disk görüntüsü şu an bağlı; önce çıkar, sonra sil." = "The disk image is mounted now; eject it first, then delete it.";
