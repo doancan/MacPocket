@@ -349,24 +349,45 @@ final class ScreenshotService: ObservableObject {
 
     // MARK: ScreenCaptureKit
 
+    /// Every display at the same moment: one content query, then all displays captured side by side.
     private func freezeScreens() async throws -> [FrozenScreen] {
-        var frozen: [FrozenScreen] = []
-        for screen in NSScreen.screens {
-            guard let display = screen.displayID else { continue }
-            try Task.checkCancellation()
-            let image = try await Self.captureDisplay(display)
-            frozen.append(FrozenScreen(display: display, frame: screen.frame, scale: Self.scale(for: display, image: image), image: image))
+        let screens = NSScreen.screens.compactMap { screen in screen.displayID.map { (display: $0, frame: screen.frame) } }
+        try Task.checkCancellation()
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let excluded = Self.chromeWindows(in: content)
+        var filters: [CGDirectDisplayID: SCContentFilter] = [:]
+        for screen in screens {
+            guard let display = content.displays.first(where: { $0.displayID == screen.display }) else { throw CaptureError.noDisplay }
+            filters[screen.display] = SCContentFilter(display: display, excludingWindows: excluded)
         }
-        return frozen
+        let images = try await withThrowingTaskGroup(of: (CGDirectDisplayID, CGImage).self) { group in
+            for (display, filter) in filters {
+                group.addTask { (display, try await Self.capture(filter)) }
+            }
+            var images: [CGDirectDisplayID: CGImage] = [:]
+            for try await (display, image) in group { images[display] = image }
+            return images
+        }
+        try Task.checkCancellation()
+        // Keep NSScreen's order: the overlay and the selection look screens up in it.
+        return screens.compactMap { screen in
+            images[screen.display].map { FrozenScreen(display: screen.display, frame: screen.frame, scale: Self.scale(for: screen.display, image: $0), image: $0) }
+        }
     }
 
     /// The display at native resolution, without the pointer and without MacPocket's screenshot chrome.
     static func captureDisplay(_ id: CGDirectDisplayID) async throws -> CGImage {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == id }) else { throw CaptureError.noDisplay }
+        return try await capture(SCContentFilter(display: display, excludingWindows: chromeWindows(in: content)))
+    }
+
+    private static func chromeWindows(in content: SCShareableContent) -> [SCWindow] {
         let chrome = Set(NSApp.windows.filter { $0 is ScreenshotChrome && $0.isVisible }.map { CGWindowID($0.windowNumber) })
-        let excluded = content.windows.filter { chrome.contains($0.windowID) }
-        let filter = SCContentFilter(display: display, excludingWindows: excluded)
+        return content.windows.filter { chrome.contains($0.windowID) }
+    }
+
+    private static func capture(_ filter: SCContentFilter) async throws -> CGImage {
         let configuration = SCStreamConfiguration()
         let scale = CGFloat(filter.pointPixelScale)
         configuration.width = Int(filter.contentRect.width * scale)
