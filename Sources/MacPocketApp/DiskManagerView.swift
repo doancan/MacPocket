@@ -99,6 +99,37 @@ struct DriveDetails: Equatable, Sendable {
                          (try? VolumeCapacity.read(URL(fileURLWithPath: path))).map { MountedCapacity(path: path, capacity: $0) }
                      })
     }
+
+    /// An external drive's details; call off the main thread.
+    static func read(_ drive: EjectDrive) -> DriveDetails {
+        DriveDetails(connection: DiskConnection.read(bsdName: drive.id), storageDeviceID: DiskConnection.storageDeviceID(bsdName: drive.id),
+                     volumes: capacityRows(of: drive) { try? VolumeCapacity.read(URL(fileURLWithPath: $0)) })
+    }
+
+    /// One row per mounted volume, except that the APFS volumes of one container share a row: each of them reports
+    /// the container's size and free space, so separate rows would make the drive look several times its size.
+    /// A partition of the physical disk (`disk4s1` on `disk4`) has a size of its own and keeps its row.
+    static func capacityRows(of drive: EjectDrive, capacity: (String) -> VolumeCapacity?) -> [MountedCapacity] {
+        var rows: [(key: String, path: String, names: [String], capacity: VolumeCapacity)] = []
+        var seenPaths = Set<String>()
+        for volume in drive.volumes {
+            guard let path = volume.mountPath, seenPaths.insert(path).inserted, let measured = capacity(path) else { continue }
+            let container = volume.id.range(of: #"^disk[0-9]+"#, options: .regularExpression).map { String(volume.id[$0]) }
+            let key = container.flatMap { $0 == drive.id ? nil : $0 } ?? path
+            if let index = rows.firstIndex(where: { $0.key == key }) {
+                rows[index].names.append(volume.name)
+            } else {
+                rows.append((key, path, [volume.name], measured))
+            }
+        }
+        return rows.map { row in
+            guard row.names.count > 1 else { return MountedCapacity(path: row.path, capacity: row.capacity) }
+            let shared = VolumeCapacity(name: row.names.joined(separator: ", "), totalBytes: row.capacity.totalBytes,
+                                        availableBytes: row.capacity.availableBytes,
+                                        importantAvailableBytes: row.capacity.importantAvailableBytes)
+            return MountedCapacity(path: row.path, capacity: shared)
+        }
+    }
 }
 
 /// Every drive on one model so the overview's cards survive tab and page switches.
@@ -119,12 +150,12 @@ final class DiskDrivesModel: ObservableObject {
 
     /// Re-reads connections and free space; cheap, so it follows every drive or health update.
     func reloadDetails() async {
-        let drives = eject.drives.map { ($0.id, $0.mountPaths) }
+        let drives = eject.drives
         // The home folder's volume is the one Finder and Storage settings describe (the data volume).
         let home = NSHomeDirectory()
         let (startup, external) = await Task.detached(priority: .utility) {
             let startup = DriveDetails.read(bsdName: DiskConnection.bsdName(volumePath: "/"), mountPaths: [home])
-            let external = Dictionary(drives.map { ($0.0, DriveDetails.read(bsdName: $0.0, mountPaths: $0.1)) },
+            let external = Dictionary(drives.map { ($0.id, DriveDetails.read($0)) },
                                       uniquingKeysWith: { first, _ in first })
             return (startup, external)
         }.value
