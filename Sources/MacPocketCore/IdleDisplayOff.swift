@@ -19,6 +19,14 @@ public struct IdleDisplayOffSettings: DefaultedSettings, Equatable, Sendable {
     public var thresholdSeconds: TimeInterval {
         Double(Self.allowedMinutes.contains(minutes) ? minutes : Self.defaultMinutes) * 60
     }
+
+    /// True when the option is on but can't act because the display is held: by the running session, or,
+    /// without one, by the display choice the next session will use.
+    public func isBlockedByDisplayHold(session: AwakeSession?, keepDisplayPreference: Bool) -> Bool {
+        guard enabled else { return false }
+        if let session, session.active { return session.keepDisplayAwake }
+        return keepDisplayPreference
+    }
 }
 
 /// Pure decision: fires once per idle period and re-arms as soon as the user touches the keyboard or mouse

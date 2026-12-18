@@ -289,6 +289,7 @@ struct PowerKeepAwakeCard: View {
     @State private var changing = false
     @State private var idleOff = IdleDisplayOffSettings.load(from: .standard)
     @AppStorage(AwakeResume.enabledKey) private var resumeAfterRestart = false
+    @AppStorage(PocketModel.awakeDisplayKey) private var keepDisplayPreference = PocketModel.awakeDisplayDefault
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -338,8 +339,11 @@ struct PowerKeepAwakeCard: View {
                     Text("30 dakika").tag(30)
                 }
                 .pocketMenuPicker()
-                Text("Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır. “Ekranı da açık tut” seçiliyken bu ayar çalışmaz.")
+                Text("Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if idleOff.isBlockedByDisplayHold(session: model.awakeSession, keepDisplayPreference: keepDisplayPreference) {
+                    displayHoldWarning
+                }
             }
             if let error = model.awakeError { PocketMessage(error, error: true) }
             Divider()
@@ -348,6 +352,15 @@ struct PowerKeepAwakeCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
         .onChange(of: idleOff) { _, value in value.save(to: .standard) }
+    }
+
+    /// The display hold wins over idle display-off; say so where the option is, with the one-click way out.
+    private var displayHoldWarning: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            PocketMessage("“Ekranı da açık tut” seçili olduğu için ekran boşta kapanmıyor.", tone: .warning)
+            Button("Ekranı Açık Tutmayı Kapat") { run { await model.setAwakeDisplay(false) } }
+                .disabled(changing)
+        }
     }
 
     private func remaining(until end: Date, now: Date) -> String {
