@@ -110,7 +110,6 @@ extension ApplicationWorkspaceModel {
         guard !targets.isEmpty else { return false }
         batchProgress = ""
         defer { batchProgress = nil }
-        let siblings = Set(applications.map(\.bundleID))
         var failures: [String] = []
         var removed = 0
         for (index, application) in targets.enumerated() {
@@ -126,7 +125,7 @@ extension ApplicationWorkspaceModel {
                 continue
             }
             do {
-                let plan = try UninstallPlanner.plan(application, siblingIDs: siblings)
+                let plan = try UninstallPlanner.plan(application, others: applications)
                 if await uninstall(plan, selected: [], everything: true) {
                     removed += 1
                     checked.remove(application.id)
