@@ -19,7 +19,9 @@ public enum ProcessCommandLine {
     }
 
     private static func quoted(_ argument: String) -> String {
-        guard argument.isEmpty || argument.unicodeScalars.contains(where: { !plain.contains($0) }) else { return argument }
+        // A leading "=" makes zsh expand the word to a command's path, so it is quoted like any other special word.
+        let needsQuotes = argument.isEmpty || argument.hasPrefix("=") || argument.unicodeScalars.contains(where: { !plain.contains($0) })
+        guard needsQuotes else { return argument }
         return "'" + argument.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
     }
 

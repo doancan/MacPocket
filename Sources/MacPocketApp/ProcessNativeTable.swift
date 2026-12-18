@@ -28,7 +28,8 @@ struct ProcessNativeTable: NSViewRepresentable {
     var isWatchedForFinish: (ProcessEntry) -> Bool = { _ in false }
     var toggleFinishWatch: (ProcessEntry) -> Void = { _ in }
     /// Shows a sentence under the table when a menu action could not be done.
-    var report: (String) -> Void = { _ in }
+    /// Shows a menu action's failure under the table; nil clears it once a later action works.
+    var report: (String?) -> Void = { _ in }
     let sort: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -270,6 +271,7 @@ struct ProcessNativeTable: NSViewRepresentable {
             guard let entry = entry(of: item), let folder = ProcessFolder.workingDirectory(of: entry),
                   let opener = (item.representedObject as? String).flatMap(ProjectOpener.init(rawValue:)) else { return }
             let report = parent.report
+            report(nil)
             opener.open(folder) { report($0) }
         }
         @objc private func copyCommandLine(_ item: NSMenuItem) {
@@ -278,6 +280,7 @@ struct ProcessNativeTable: NSViewRepresentable {
                 parent.report(String(localized: "\(entry.name) sürecinin komut satırı okunamadı; süreç kapanmış olabilir."))
                 return
             }
+            parent.report(nil)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(line, forType: .string)
         }

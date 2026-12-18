@@ -10,6 +10,7 @@ final class ProcessCommandLineTests: XCTestCase {
         XCTAssertEqual(ProcessCommandLine.text(["bun", "run", "dev server", "it's"]), #"bun run 'dev server' 'it'\''s'"#)
         XCTAssertEqual(ProcessCommandLine.text(["echo", "", "$HOME", "a*b"]), "echo '' '$HOME' 'a*b'")
         XCTAssertEqual(ProcessCommandLine.text([]), "")
+        XCTAssertEqual(ProcessCommandLine.text(["x", "=a", "a=b"]), "x '=a' a=b", "zsh expands a word that starts with = to a command path")
     }
 
     func testTheCommandLineOfOnesOwnProcessIsReadAndAnotherUsersIsNot() async throws {
