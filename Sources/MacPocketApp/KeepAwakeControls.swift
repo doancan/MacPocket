@@ -25,6 +25,31 @@ struct AwakeDurationChoice: Identifiable, Equatable, Sendable {
         + [AwakeDurationChoice(seconds: nil)]
 }
 
+/// "+15 dk" and "+1 sa" for a running timed session: the end moves later without a stop and start. Nothing for a
+/// session until stopped. The Power page, Overview and the menu bar panel offer the same two.
+struct AwakeExtendButtons: View {
+    var model: PocketModel
+    /// Stretches each button to an equal share of the row (Overview's tile).
+    var fill = false
+
+    static let extensions: [(title: LocalizedStringKey, label: LocalizedStringKey, seconds: Double)] = [
+        ("+15 dk", "15 dakika uzat", 900),
+        ("+1 sa", "1 saat uzat", 3_600),
+    ]
+
+    var body: some View {
+        if model.awakeSession?.active == true, model.awakeSession?.endsAt != nil {
+            ForEach(Self.extensions, id: \.seconds) { item in
+                Button { Task { await model.extendAwake(by: item.seconds) } } label: {
+                    Text(item.title).monospacedDigit().frame(maxWidth: fill ? .infinity : nil)
+                }
+                .accessibilityLabel(Text(item.label))
+                .help(Text(item.label))
+            }
+        }
+    }
+}
+
 /// One pop-up of durations (and "until a time") with a Start button: the same choice on the Power page and in
 /// the menu bar. The pop-up remembers the last choice.
 struct AwakeDurationButtons: View {

@@ -29,6 +29,11 @@ actor RecordingSleepController: SleepControlling {
         session = AwakeSession(id: old.id, startedAt: old.startedAt, endsAt: old.endsAt, keepDisplayAwake: keepDisplayAwake)
         return session
     }
+    func extend(by seconds: Double) -> AwakeSession? {
+        guard let old = session, let end = old.endsAt else { return nil }
+        session = AwakeSession(id: old.id, startedAt: old.startedAt, endsAt: end.addingTimeInterval(seconds), keepDisplayAwake: old.keepDisplayAwake)
+        return session
+    }
 }
 
 @MainActor final class KeepAwakeConsistencyTests: XCTestCase {
@@ -39,6 +44,32 @@ actor RecordingSleepController: SleepControlling {
 
     override func setUp() async throws { store = try TemporaryDefaults() }
     override func tearDown() async throws { try store.remove() }
+
+    /// "+15 dk" moves the end of the running session: same session (no stop and start), and a relaunch resumes it
+    /// until the new end.
+    func testExtendingMovesTheEndOfTheSameSession() async throws {
+        preferences.set(true, forKey: AwakeResume.enabledKey)
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
+        let created = await model.startAwake(duration: 1_800, display: false)
+        let started = try XCTUnwrap(created)
+        await model.extendAwake(by: 900)
+        XCTAssertEqual(model.awakeSession?.id, started.id)
+        let end = try XCTUnwrap(started.endsAt)
+        XCTAssertEqual(try XCTUnwrap(model.awakeSession?.endsAt).timeIntervalSince(end), 900, accuracy: 0.001)
+        let starts = await controller.starts
+        XCTAssertEqual(starts, 1, "extending never starts a second session")
+        guard case let .resume(duration, _) = AwakeResume.decision(from: preferences) else { return XCTFail("the record was dropped") }
+        XCTAssertGreaterThan(try XCTUnwrap(duration), 1_800, "the record follows the new end")
+    }
+
+    func testAnUntimedSessionHasNothingToExtend() async throws {
+        let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
+        let created = await model.startAwake(duration: nil, display: false)
+        let started = try XCTUnwrap(created)
+        await model.extendAwake(by: 900)
+        XCTAssertEqual(model.awakeSession, started)
+    }
 
     func testRelaunchResumesTheRunningManualSessionOnceWhenEnabled() async throws {
         preferences.set(true, forKey: AwakeResume.enabledKey)

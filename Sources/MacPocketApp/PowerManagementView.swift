@@ -311,10 +311,13 @@ struct PowerKeepAwakeCard: View {
                         }
                     }
                 }
-                Button(role: .destructive) { run { await model.stopAwake() } } label: {
-                    Label("Uyanık Tutmayı Durdur", systemImage: "stop.circle")
+                HStack(spacing: PocketSpacing.s) {
+                    Button(role: .destructive) { run { await model.stopAwake() } } label: {
+                        Label("Uyanık Tutmayı Durdur", systemImage: "stop.circle")
+                    }
+                    .disabled(changing)
+                    AwakeExtendButtons(model: model)
                 }
-                .disabled(changing)
             } else {
                 StudioRow(title: "Süre") { AwakeDurationButtons(model: model, spread: false) }
             }

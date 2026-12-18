@@ -27,6 +27,8 @@ public protocol SleepControlling: IdleSleepControlling {
     func stop() async throws
     /// Applies the display choice to the running session in place (same id and end time). Nil when idle.
     @discardableResult func setKeepDisplayAwake(_ keepDisplayAwake: Bool) async throws -> AwakeSession?
+    /// Moves a timed session's end later in place (same id and assertions). Nil when idle or untimed.
+    @discardableResult func extend(by seconds: Double) async throws -> AwakeSession?
 }
 
 public enum SleepControllerError: Error, LocalizedError, Sendable {
@@ -147,6 +149,28 @@ public actor SleepController: SleepControlling {
         let updated = AwakeSession(id: current.id, startedAt: current.startedAt, endsAt: current.endsAt,
                                    keepDisplayAwake: keepDisplayAwake, active: true)
         session = updated
+        return updated
+    }
+
+    /// Moves the end of a timed session `seconds` later, at most `maximumDurationSeconds` from now. The assertions
+    /// and the id stay, so the Mac can't sleep in between and automation still recognises its session; only the
+    /// timer is replaced. A session until stopped has nothing to extend.
+    @discardableResult public func extend(by seconds: Double) throws -> AwakeSession? {
+        guard seconds.isFinite, seconds > 0 else { throw SleepControllerError.invalidDuration }
+        guard let current = status(), let end = current.endsAt else { return nil }
+        let now = Date()
+        let newEnd = min(end.addingTimeInterval(seconds), now.addingTimeInterval(Self.maximumDurationSeconds))
+        let updated = AwakeSession(id: current.id, startedAt: current.startedAt, endsAt: newEnd,
+                                   keepDisplayAwake: current.keepDisplayAwake, active: true)
+        session = updated
+        expiryTask?.cancel()
+        let id = current.id
+        expiryTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(newEnd.timeIntervalSince(now))) }
+            catch { return }
+            guard !Task.isCancelled else { return }
+            await self?.expire(sessionID: id)
+        }
         return updated
     }
 

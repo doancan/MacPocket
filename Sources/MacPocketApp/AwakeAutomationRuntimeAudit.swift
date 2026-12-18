@@ -32,6 +32,7 @@ private actor ManualAwakeAuditController: SleepControlling {
         session = nil
         return true
     }
+    func extend(by seconds: Double) -> AwakeSession? { nil }
 }
 
 private actor AwakeAuditController: IdleSleepControlling {
