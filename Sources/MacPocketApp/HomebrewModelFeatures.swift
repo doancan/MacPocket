@@ -88,19 +88,25 @@ extension HomebrewModel {
 
     /// Searches as the person types; a new query stops the one before it. The installed flags come from the lists.
     func search(_ text: String) async {
-        searchTask?.cancel()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
+            searchTask?.cancel()
             searchState = .idle
             return
         }
         guard let query = HomebrewSearchQuery.validated(trimmed) else {
+            searchTask?.cancel()
             searchState = .invalid
             return
         }
         guard let client = currentClient else { return }
-        // Coming back to Discover redraws the same results instead of asking brew again.
-        if case .results(let shown) = searchState, shown.query == query { return }
+        // Coming back to Discover, or Return on the same query, redraws the same results instead of asking brew
+        // again; the descriptions that read was still fetching are not stopped, and any it missed are read now.
+        if case .results(let shown) = searchState, shown.query == query {
+            await loadDiscoverDetails((shown.formulae + shown.casks).map(\.id))
+            return
+        }
+        searchTask?.cancel()
         searchState = .searching(query)
         let installed = Set(inventory?.packages.map(\.id) ?? [])
         let task = Task { [weak self] in
@@ -132,7 +138,12 @@ extension HomebrewModel {
             case .loading: return
             case .loaded(let fetchedAt, let stale):
                 let age = now().timeIntervalSince(fetchedAt)
-                if !stale, popularFailures.isEmpty, age >= 0, age < HomebrewPopularCache.maximumAge { return }
+                if !stale, popularFailures.isEmpty, age >= 0, age < HomebrewPopularCache.maximumAge {
+                    // The list is fresh, but leaving Discover may have stopped reading its descriptions.
+                    await loadDiscoverDetails(HomebrewDiscover.popular(formulae: popular[.formula] ?? [], casks: popular[.cask] ?? [],
+                                                                       filter: .all).map(\.id))
+                    return
+                }
             case .idle, .failed: break
             }
         }
