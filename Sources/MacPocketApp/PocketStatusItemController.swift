@@ -463,9 +463,16 @@ final class PocketStatusItemController: NSObject {
     private func showQuickMenu(for key: String) {
         guard let item = items[key] else { return }
         let menu = NSMenu()
-        for entry in StatusItemQuickMenu.entries(for: key, available: PocketModuleRuntime.shared.available, paused: model.paused) {
+        let layout = WindowLayoutService.shared
+        let presets = layout.moduleRunning && layout.settings.enabled ? layout.settings.sizePresets : []
+        for entry in StatusItemQuickMenu.entries(for: key, available: PocketModuleRuntime.shared.available, paused: model.paused,
+                                                 sizePresets: presets) {
             guard let title = entry.title else {
                 menu.addItem(.separator())
+                continue
+            }
+            if case let .windowSizes(presets) = entry {
+                menu.addItem(windowSizeMenu(String(localized: title), presets: presets))
                 continue
             }
             let menuItem = menu.addItem(withTitle: String(localized: title), action: action(for: entry), keyEquivalent: entry.keyEquivalent)
@@ -486,12 +493,35 @@ final class PocketStatusItemController: NSObject {
         case .shelf: #selector(openShelf)
         case .pauseMonitoring, .resumeMonitoring: #selector(togglePaused)
         case .customize: #selector(customizeItem(_:))
+        case .windowSizes: nil
         case .quit: #selector(quit)
         case .separator: nil
         }
     }
 
     @objc private func togglePaused() { model.paused.toggle() }
+
+    private func windowSizeMenu(_ title: String, presets: [WindowSizePreset]) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: title)
+        for preset in presets {
+            let presetItem = submenu.addItem(withTitle: preset.title, action: #selector(resizeFrontWindow(_:)), keyEquivalent: "")
+            presetItem.target = self
+            presetItem.representedObject = preset.id.uuidString
+        }
+        item.submenu = submenu
+        return item
+    }
+
+    @objc private func resizeFrontWindow(_ sender: NSMenuItem) {
+        guard let id = (sender.representedObject as? String).flatMap(UUID.init(uuidString:)) else { return }
+        // The page that shows Window Layout's messages is closed here, so a missing permission is said on screen.
+        guard AXIsProcessTrusted() else {
+            PocketToast.show(String(localized: "Pencereleri taşımak için MacPocket’e Erişilebilirlik izni ver."), symbol: "exclamationmark.triangle")
+            return
+        }
+        WindowLayoutService.shared.resize(to: id)
+    }
 
     /// Opens the Stats Bar page on the clicked module's options, or the page itself for the grouped item.
     @objc private func customizeItem(_ sender: NSMenuItem) {

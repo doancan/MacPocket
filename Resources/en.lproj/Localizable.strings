@@ -7760,3 +7760,4 @@
 "Pano geçmişini duraklat" = "Pause clipboard history";
 "Pano geçmişi duraklatıldı: sonraki kopya kaydedilmez." = "Clipboard history is paused: the next copy won’t be recorded.";
 "Pano geçmişi duraklatıldı; bitiş saati %@." = "Clipboard history is paused until %@.";
+"Öndeki Pencereyi Boyutlandır" = "Resize the Front Window";
