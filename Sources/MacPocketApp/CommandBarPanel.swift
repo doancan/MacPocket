@@ -58,16 +58,39 @@ final class CommandBarPanelController {
         let responder = window?.firstResponder
         guard responder is NSTextView || responder is NSTextField || responder === window else { return false }
 
-        switch event.keyCode {
-        case 53: service.close()
+        switch Self.command(keyCode: event.keyCode, modifiers: event.modifierFlags) {
+        case .close?: service.close()
+        case .move(let offset)?: service.move(by: offset)
+        case .run(let way)?: service.executeSelected(way)
+        case .runResult(let index)?: service.execute(resultAt: index)
+        case nil: return false
+        }
         return true
-        case 125: service.move(by: 1)
-        return true
-        case 126: service.move(by: -1)
-        return true
-        case 36, 76: service.executeSelected()
-        return true
-        default: return false
+    }
+
+    enum KeyCommand: Equatable {
+        case close, move(Int), run(CommandBarService.Way), runResult(Int)
+    }
+
+    /// Number-row key codes for 1–9: the same physical keys on every layout.
+    private static let digitKeyCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+
+    /// What a key does in the panel; nil leaves it to the search field (⌘A, ⌘C and typing).
+    static func command(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> KeyCommand? {
+        let held = modifiers.intersection([.command, .option, .control, .shift])
+        switch keyCode {
+        case 53: return .close
+        case 125: return .move(1)
+        case 126: return .move(-1)
+        case 36, 76:
+            switch held {
+            case .option: return .run(.plainText)
+            case .command: return .run(.reveal)
+            default: return .run(.standard)
+            }
+        default:
+            guard held == .command, let index = digitKeyCodes.firstIndex(of: keyCode) else { return nil }
+            return .runResult(index)
         }
     }
 
@@ -242,6 +265,8 @@ struct CommandBarSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Text("Parlaklık 40 veya uyanık tut 30 dk yazarak doğrudan komut çalıştırabilirsin. Parlaklık, imlecin bulunduğu harici ekrana uygulanır.")
+                        .foregroundStyle(.secondary)
+                    Text("⌘1–⌘9 listedeki sonucu çalıştırır. Pano öğesinde ⌥↩ düz metin yapıştırır, uygulamada ⌘↩ onu Finder’da gösterir.")
                         .foregroundStyle(.secondary)
                 } header: { Text("Kısayol ve kullanım") }
                 Section {
