@@ -136,6 +136,10 @@ final class CommandBarService: ObservableObject {
         let inventory = inventory, windowCatalog = windowCatalog
         // Dynamic discovery only runs while the palette is open. No polling or window capture is needed.
         refreshTask = Task { [weak self] in
+            if let self, refreshGeneration == generation {
+                entries += clipboardEntries()
+                updateResults(reset: false)
+            }
             // The app folders and the windows are read side by side.
             async let scanned: Result<[InstalledApplication], any Error>? = rescan ? await Self.scan(inventory) : nil
             async let windows: WindowCatalogReport? = includesWindows ? windowCatalog.snapshot() : nil
@@ -190,6 +194,21 @@ final class CommandBarService: ObservableObject {
         selectedID = nil
     }
 
+    /// The clipboard history's entries, built after the panel is up: the first opening normalizes up to a thousand
+    /// items, later ones only the items that are new or changed.
+    private func clipboardEntries() -> [Entry] {
+        guard Self.includes("clipboard"), PocketModule.clipboard.isAvailable() else { return [] }
+        let history = String(localized: "Pano Geçmişi")
+        let items = ClipboardService.shared.history.items.prefix(1000)
+        let searches = clipboardSearches.entries(for: items, key: \.id,
+                                                  source: { ClipboardEntrySource(content: $0.content, secret: $0.secret, sourceName: $0.sourceName) }) { item in
+            CommandSearchEntry(id: "clipboard:\(item.id)", title: item.title,
+                               subtitle: history + (item.sourceName.map { " · " + $0 } ?? ""),
+                               keywords: String((item.content.plainText ?? "").prefix(CommandSearch.maximumClipboardTextCharacters)), kind: .clipboard)
+        }
+        return zip(items, searches).map { item, search in Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id)) }
+    }
+
     func builtInEntries() -> [Entry] {
         let first = ["screenshot", "window-switcher", "clipboard", "screen-grab", "brightness", "quick-actions"]
         let catalog = HubTool.catalog.enumerated().sorted { a, b in
@@ -214,17 +233,6 @@ final class CommandBarService: ObservableObject {
             Entry(search: .init(id: "action:\(action.id)", title: action.title,
                                 subtitle: QuickActionService.asksFirst(action) ? String(localized: "Onaylamak için Hızlı İşlemler’i aç") : action.detail,
                                 kind: .action), symbol: action.symbol, target: .quick(action))
-        }
-        if Self.includes("clipboard"), PocketModule.clipboard.isAvailable() {
-            let history = String(localized: "Pano Geçmişi")
-            let items = ClipboardService.shared.history.items.prefix(1000)
-            let searches = clipboardSearches.entries(for: items, key: \.id,
-                                                      source: { ClipboardEntrySource(content: $0.content, secret: $0.secret, sourceName: $0.sourceName) }) { item in
-                CommandSearchEntry(id: "clipboard:\(item.id)", title: item.title,
-                                   subtitle: history + (item.sourceName.map { " · " + $0 } ?? ""),
-                                   keywords: String((item.content.plainText ?? "").prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard)
-            }
-            rows += zip(items, searches).map { item, search in Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id)) }
         }
         rows += SSHSection.allCases.map { section in
             Entry(search: .init(id: "ssh:" + section.rawValue,

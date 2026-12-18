@@ -86,10 +86,9 @@ final class CommandSearchCacheTests: XCTestCase {
         XCTAssertEqual(CommandSearch.results(cache.entries(for: [item], key: \.id, source: source, make: entry), query: "clean").count, 1)
     }
 
-    func testLongTextIsFoundByItsBeginningOnly() {
-        let text = String(repeating: "a", count: CommandSearch.maximumFieldCharacters - 7) + " needle " + String(repeating: "b", count: 10_000) + " haystack"
-        let entries = [CommandSearchEntry(id: "x", title: "Copied", keywords: text, kind: .clipboard)]
-        XCTAssertEqual(CommandSearch.results(entries, query: "needle").map(\.id), ["x"])
-        XCTAssertTrue(CommandSearch.results(entries, query: "haystack").isEmpty)
+    func testAToolIsFoundByThePageNameAfterLongKeywords() {
+        let keywords = Array(repeating: "ayar", count: 200).joined(separator: " ") + " Ağ Yönetimi"
+        let entries = [CommandSearchEntry(id: "tool", title: "DNS", keywords: keywords, kind: .tool)]
+        XCTAssertEqual(CommandSearch.results(entries, query: "ag yonetimi").map(\.id), ["tool"])
     }
 }
