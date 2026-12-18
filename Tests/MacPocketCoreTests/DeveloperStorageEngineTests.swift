@@ -805,6 +805,55 @@ import Testing
         #expect(try fixture.store.load() == nil)
     }
 
+    /// Stopping kills ditto: the partial copy goes, no setting changes, and the tools not reached yet are skipped.
+    @Test func aStoppedMoveLeavesBothSidesAsTheyWere() async throws {
+        let started = Flag(false)
+        let fixture = try fixture(ditto: { _, _ in
+            started.value = true
+            // ditto runs until the move is stopped; BoundedProcess reports the stop as a failure.
+            try? await Task.sleep(for: .seconds(60))
+            return (1, "İşlem durduruldu.")
+        })
+        defer { fixture.cleanUp() }
+        let archives = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/.ollama/models"))
+        let before = DeveloperStorageMover.fingerprint(of: archives.path)
+        let plan = await plan(fixture, [.xcodeArchives, .ollamaModels])
+        let move = Task { await fixture.engine.move(plan, to: fixture.volume) }
+        while !started.value { try await Task.sleep(for: .milliseconds(10)) }
+        move.cancel()
+        let events = await move.value
+
+        let stopped = DeveloperStorageEngineError.stopped.localizedDescription
+        #expect(events.map(\.outcome) == [.skipped(stopped), .skipped(stopped)])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty, "no partial copy is left on the drive")
+        #expect(DeveloperStorageMover.fingerprint(of: archives.path) == before)
+        #expect(try await fixture.settings.read(.xcodeArchives) == nil)
+        #expect(try await fixture.settings.read(.ollamaModels) == nil)
+        #expect(try fixture.store.load() == nil)
+    }
+
+    /// A stop that arrives once the copy is verified, before the switch, removes that copy: a copy without a record
+    /// would only block the next move.
+    @Test func aMoveStoppedAfterTheCopyRemovesTheCopy() async throws {
+        let box = TaskBox()
+        let fixture = try fixture(ditto: { executable, arguments in
+            let result = await DeveloperStorageMover.liveRunner(executable, arguments)
+            await box.cancel()
+            return result
+        })
+        defer { fixture.cleanUp() }
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        let plan = await plan(fixture, [.xcodeArchives])
+        let move = Task { await fixture.engine.move(plan, to: fixture.volume) }
+        box.set(move)
+        let events = await move.value
+        #expect(events.map(\.outcome) == [.skipped(DeveloperStorageEngineError.stopped.localizedDescription)])
+        #expect(!FileManager.default.fileExists(atPath: DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)))
+        #expect(try await fixture.settings.read(.xcodeArchives) == nil)
+        #expect(try fixture.store.load() == nil)
+    }
+
     @Test func aSettingThatDoesNotReadBackIsRolledBack() async throws {
         let fixture = try fixture()
         defer { fixture.cleanUp() }
@@ -1053,6 +1102,19 @@ private final class FakeGo: @unchecked Sendable {
         #expect(status.line?.contains("okunamadı") == true)
         #expect(!DeveloperStorageStatus.connected(volumeName: "Work", pending: 0).needsAttention)
         #expect(DeveloperStorageStatus.away(volumeName: "Work", pending: 0).needsAttention)
+    }
+}
+
+/// The move task, cancelled from inside a fake command.
+private final class TaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: Task<[DeveloperStorageEvent], Never>?
+
+    func set(_ task: Task<[DeveloperStorageEvent], Never>) { lock.withLock { self.task = task } }
+    /// Waits until the test has handed over the task, then cancels it.
+    func cancel() async {
+        while lock.withLock({ task }) == nil { await Task.yield() }
+        lock.withLock { task }?.cancel()
     }
 }
 

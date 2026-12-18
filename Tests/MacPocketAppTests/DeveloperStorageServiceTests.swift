@@ -34,8 +34,45 @@ import Testing
     }
 }
 
+extension DeveloperStorageServiceTests {
+    /// Stop discards the copy under way and leaves every setting and the record as they were.
+    @Test func stoppingAMoveShowsProgressThenLeavesNothingBehind() async throws {
+        let gate = CopyGate()
+        let reads = ReadCounter()
+        let fixture = try StorageServiceFixture(ditto: { _, _ in
+            gate.enter()
+            try? await Task.sleep(for: .seconds(60))
+            return (1, "İşlem durduruldu.")
+        }, progressFreeSpace: { _ in reads.next() == 0 ? 1_000_000 : 1_000_000 - 400 })
+        defer { fixture.cleanUp() }
+        #expect(fixture.service.startMove(fixture.plan([.xcodeArchives, .ollamaModels], bytes: 1_000), to: fixture.volume))
+        await gate.waitUntilEntered()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while fixture.service.copyProgress?.copiedBytes != 400, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(fixture.service.copyProgress == .init(tool: .xcodeArchives, copiedBytes: 400, totalBytes: 1_000))
+
+        fixture.service.stopMove()
+        #expect(fixture.service.isStopping)
+        await fixture.service.waitForOperation()
+        let stopped = DeveloperStorageEngineError.stopped.localizedDescription
+        #expect(fixture.service.lastResult?.events.map(\.outcome) == [.skipped(stopped), .skipped(stopped)])
+        #expect(fixture.service.operation == nil)
+        #expect(!fixture.service.isStopping)
+        #expect(fixture.service.copyProgress == nil)
+        #expect(try fixture.store.load() == nil)
+        #expect(try await fixture.settings.read(.xcodeArchives) == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty)
+    }
+}
+
+private final class ReadCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func next() -> Int { lock.withLock { defer { value += 1 }; return value } }
+}
+
 /// A `ditto` that waits until the test lets it finish.
-final class CopyGate: @unchecked Sendable {
+private final class CopyGate: @unchecked Sendable {
     // Guarded by `lock`.
     private let lock = NSLock()
     private var opened = false
@@ -55,6 +92,16 @@ final class CopyGate: @unchecked Sendable {
             }
             resume.forEach { $0.resume() }
         }
+    }
+
+    /// Marks the command as started without waiting for `open()`.
+    func enter() {
+        let resume = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            entered = true
+            defer { enteredWaiters = [] }
+            return enteredWaiters
+        }
+        resume.forEach { $0.resume() }
     }
 
     func waitUntilEntered() async {
@@ -80,7 +127,7 @@ final class CopyGate: @unchecked Sendable {
 
 /// A service over a temporary record and volume. Xcode's archive setting lives in a throwaway preferences domain.
 @MainActor
-struct StorageServiceFixture {
+private struct StorageServiceFixture {
     let root: URL
     let domain: String
     let volume: SystemDataExternalVolumes.Volume
@@ -90,7 +137,8 @@ struct StorageServiceFixture {
     let service: DeveloperStorageService
 
     init(ditto: @escaping DeveloperStorageMover.CommandRunner,
-         freeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = { _ in 1_000_000_000_000 }) throws {
+         freeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = { _ in 1_000_000_000_000 },
+         progressFreeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = { _ in 1_000_000_000_000 }) throws {
         let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
         root = base.appending(path: "dev-storage-service-\(UUID().uuidString)", directoryHint: .isDirectory)
         let volumeRoot = root.appending(path: "Volumes/Work Drive")
@@ -120,13 +168,14 @@ struct StorageServiceFixture {
                                                   isRootFileSystem: false, isTimeMachineDestination: false, uuid: "VOL-UUID",
                                                   name: "Work Drive", availableBytes: 1_000_000_000_000)
         let mounted = volume
-        service = DeveloperStorageService(engine: engine, mountedVolumes: { [mounted] }, measureWriteSpeed: { _ in nil })
+        service = DeveloperStorageService(engine: engine, mountedVolumes: { [mounted] }, measureWriteSpeed: { _ in nil },
+                                          freeSpace: progressFreeSpace)
     }
 
-    func plan(_ tools: [DeveloperStorageTool] = [.xcodeArchives]) -> DeveloperStorageMovePlan {
+    func plan(_ tools: [DeveloperStorageTool] = [.xcodeArchives], bytes: Int64 = 0) -> DeveloperStorageMovePlan {
         let items = tools.map { tool in
             DeveloperStorageMoveItem(tool: tool, mode: .copy, source: source,
-                                     destination: DeveloperStorageVolumes.destination(for: tool, mountPath: volume.url.path), bytes: 0,
+                                     destination: DeveloperStorageVolumes.destination(for: tool, mountPath: volume.url.path), bytes: bytes,
                                      originalValue: nil)
         }
         return DeveloperStorageMovePlan(items: items, skipped: [:], bytesToCopy: 0, slowDriveWarnings: [])

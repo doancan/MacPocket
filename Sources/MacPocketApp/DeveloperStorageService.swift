@@ -26,6 +26,20 @@ final class DeveloperStorageService {
     private(set) var operation: Operation?
     /// What the last operation did, until the person dismisses it or starts another.
     private(set) var lastResult: OperationResult?
+    /// How much of the copy under way has reached the drive, while a move copies data.
+    private(set) var copyProgress: CopyProgress?
+    /// The person stopped the move; it ends once the copy under way is discarded.
+    private(set) var isStopping = false
+
+    struct CopyProgress: Equatable {
+        let tool: DeveloperStorageTool
+        var copiedBytes: Int64
+        let totalBytes: Int64
+        var fraction: Double { totalBytes > 0 ? min(1, Double(copiedBytes) / Double(totalBytes)) : 0 }
+    }
+
+    /// How often the copy's progress is read: the drive's free space, which costs one call however large the copy.
+    static let progressInterval: Duration = .seconds(2)
 
     enum Operation: Equatable {
         case moving(DeveloperStorageTool?)
@@ -46,6 +60,8 @@ final class DeveloperStorageService {
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var operationTask: Task<Void, Never>?
+    @ObservationIgnored private var progressTask: Task<Void, Never>?
+    @ObservationIgnored private let freeSpace: DeveloperStorageEngine.FreeSpaceReader
     @ObservationIgnored private let mountedVolumes: @Sendable () -> [SystemDataExternalVolumes.Volume]
     @ObservationIgnored private let measureWriteSpeed: @Sendable (String) -> Double?
     /// Write speed measurements by volume UUID, finished or in flight. The 256 MB test runs once per drive while
@@ -55,8 +71,10 @@ final class DeveloperStorageService {
 
     init(engine: DeveloperStorageEngine = DeveloperStorageEngine(),
          mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted(detailed: true) },
-         measureWriteSpeed: @escaping @Sendable (String) -> Double? = { DeveloperStorageMeasurements.writeSpeed(of: $0) }) {
+         measureWriteSpeed: @escaping @Sendable (String) -> Double? = { DeveloperStorageMeasurements.writeSpeed(of: $0) },
+         freeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = DeveloperStorageEngine.liveFreeSpace) {
         self.engine = engine
+        self.freeSpace = freeSpace
         self.mountedVolumes = mountedVolumes
         self.measureWriteSpeed = measureWriteSpeed
     }
@@ -149,9 +167,39 @@ final class DeveloperStorageService {
             await engine.move(plan, to: volume) { tool in
                 // Progress may arrive after the move ended; it must not bring the busy state back.
                 Task { @MainActor in
-                    guard case .moving? = service?.operation else { return }
-                    service?.operation = .moving(tool)
+                    guard let service, case .moving? = service.operation else { return }
+                    service.operation = .moving(tool)
+                    service.followCopy(of: plan.items.first { $0.tool == tool }, on: volume)
                 }
+            }
+        }
+    }
+
+    /// Stops the running move: ditto is stopped and its partial copy removed, no setting changes, and the tools
+    /// not reached yet are skipped. A switch already under way finishes, so record and setting agree.
+    func stopMove() {
+        guard case .moving? = operation, !isStopping else { return }
+        isStopping = true
+        progressTask?.cancel()
+        copyProgress = nil
+        operationTask?.cancel()
+    }
+
+    /// Reads the drive's free space every few seconds while `item` is copied; what it lost since the copy began is
+    /// the part written. An estimate: anything else writing to the drive counts too, so it is capped at the size.
+    private func followCopy(of item: DeveloperStorageMoveItem?, on volume: SystemDataExternalVolumes.Volume) {
+        progressTask?.cancel()
+        copyProgress = nil
+        guard !isStopping, let item, item.mode == .copy, item.bytes > 0 else { return }
+        let path = volume.url.path, freeSpace = freeSpace
+        let read: @Sendable () async -> Int64? = { await Task.detached(priority: .utility) { try? freeSpace(path) }.value }
+        progressTask = Task { [weak self] in
+            guard let start = await read() else { return }
+            self?.copyProgress = CopyProgress(tool: item.tool, copiedBytes: 0, totalBytes: item.bytes)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.progressInterval)
+                guard !Task.isCancelled, let now = await read(), !Task.isCancelled else { return }
+                self?.copyProgress?.copiedBytes = min(item.bytes, max(0, start - now))
             }
         }
     }
@@ -196,10 +244,13 @@ final class DeveloperStorageService {
             let events = await body(engine, self)
             let historyError = await engine.historyError
             guard let self else { return }
+            progressTask?.cancel()
+            copyProgress = nil
             lastResult = OperationResult(events: events, success: success, historyError: historyError)
             refresh()
             await waitForRefresh()
             self.operation = nil
+            isStopping = false
         }
         return true
     }

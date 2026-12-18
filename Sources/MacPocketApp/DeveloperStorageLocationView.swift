@@ -9,6 +9,7 @@ struct DeveloperStorageLocationView: View {
     @State private var confirmingUndoAll = false
     @State private var deleting: DeveloperStorageLocationModel.ToolRow?
     @State private var undoing: DeveloperStorageLocationModel.ToolRow?
+    @State private var confirmingStop = false
 
     var body: some View {
         ScrollView {
@@ -63,6 +64,12 @@ struct DeveloperStorageLocationView: View {
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(moveMessage)
+        }
+        .alert("Taşıma durdurulsun mu?", isPresented: $confirmingStop) {
+            Button("Durdur", role: .destructive) { model.service.stopMove() }
+            Button("Devam Et", role: .cancel) {}
+        } message: {
+            Text("Kopyalanan kısım diskten silinir ve ayar değişmez. Henüz sırası gelmemiş araçlara dokunulmaz; taşımayı sonra yeniden başlatabilirsin.")
         }
         .alert("Tüm araçlar eski konumlarına dönsün mü?", isPresented: $confirmingUndoAll) {
             Button("Hepsini Geri Al") { model.undo(model.record?.entries.map(\.tool) ?? []) }
@@ -215,8 +222,8 @@ struct DeveloperStorageLocationView: View {
 
     @ViewBuilder private var activityRow: some View {
         switch model.activity {
-        case .moving(let tool?): PocketProgressRow(message: String(localized: "Taşınıyor: \(tool.title)…"))
-        case .moving(nil): PocketProgressRow(message: "Taşıma hazırlanıyor…")
+        case .moving(let tool):
+            DeveloperStorageMoveProgressRow(service: model.service, tool: tool) { confirmingStop = true }
         case .undoing: PocketProgressRow(message: "Eski konumlar geri yükleniyor…")
         case .checkingUndo: PocketProgressRow(message: "Diskte yalnız orada olan veriler kontrol ediliyor…")
         case .deleting(let tool): PocketProgressRow(message: String(localized: "Eski kopya siliniyor: \(tool.title)…"))
@@ -277,6 +284,51 @@ struct DeveloperStorageLocationView: View {
         }
         // What is lost from then on: the drive holds the only copy.
         return text + " " + row.tool.oldCopyLossWarning(size: model.oldCopySizes[row.tool].flatMap(developerStorageSizeText) ?? String(localized: "bu veri"))
+    }
+}
+
+// MARK: - Move progress
+
+/// The running move: which tool, how much of its data reached the drive, and a way to stop it.
+private struct DeveloperStorageMoveProgressRow: View {
+    let service: DeveloperStorageService
+    let tool: DeveloperStorageTool?
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.m) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                HStack(spacing: PocketSpacing.s) {
+                    if progress == nil { ProgressView().controlSize(.small) }
+                    Text(verbatim: message).font(.callout).foregroundStyle(.secondary)
+                }
+                if let progress {
+                    ProgressView(value: progress.fraction)
+                        .accessibilityLabel(Text(verbatim: message))
+                    Text(verbatim: String(localized: "yaklaşık \(pocketDiskBytes(progress.copiedBytes)) / \(pocketDiskBytes(progress.totalBytes))"))
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button(service.isStopping ? "Durduruluyor…" : "Durdur", action: stop)
+                .buttonStyle(.pocketSecondary)
+                .controlSize(.small)
+                .disabled(service.isStopping)
+                .help("Kopyalanan kısmı silip taşımayı durdurur")
+        }
+        .pocketCard(padding: PocketSpacing.m)
+    }
+
+    private var progress: DeveloperStorageService.CopyProgress? {
+        guard let progress = service.copyProgress, progress.tool == tool else { return nil }
+        return progress
+    }
+
+    private var message: String {
+        if service.isStopping { return String(localized: "Taşıma durduruluyor; yarım kopya siliniyor…") }
+        guard let tool else { return String(localized: "Taşıma hazırlanıyor…") }
+        return String(localized: "Taşınıyor: \(tool.title)…")
     }
 }
 

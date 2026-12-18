@@ -17,6 +17,8 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case notEnoughSpace(needed: Int64, available: Int64)
     case freeSpaceUnreadable(String)
     case driveCopyMissing(String)
+    case stopped
+    case stoppedCopyLeft(path: String, reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +41,9 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .notEnoughSpace(let needed, let available):
             String(localized: "Diskte yeterli boş alan yok: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) gerekiyor, \(ByteCountFormatter.string(fromByteCount: available, countStyle: .file)) boş. Hiçbir şey kopyalanmadı.")
         case .freeSpaceUnreadable(let reason): String(localized: "Diskteki boş alan okunamadı (\(reason)); hiçbir şey kopyalanmadı.")
+        case .stopped: String(localized: "Taşıma durduruldu; bu araca dokunulmadı.")
+        case .stoppedCopyLeft(let path, let reason):
+            String(localized: "Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (\(reason)). Kendin silebilirsin: \(path)")
         case .driveCopyMissing(let path):
             String(localized: "Diskteki kopya bulunamadı, geri kopyalanacak veri yok; ayar diskte bırakıldı: \(path)")
         }
@@ -142,7 +147,8 @@ public actor DeveloperStorageEngine {
     // MARK: Moving
 
     /// Moves each planned tool in turn and reports every tool of the plan: moved, skipped or failed. A tool that
-    /// fails keeps its old setting; the others go on.
+    /// fails keeps its old setting; the others go on. Cancelling the task stops the move: the copy under way is
+    /// discarded, its setting stays, and the tools not reached yet are skipped. A switch that has begun is finished.
     public func move(_ plan: DeveloperStorageMovePlan, to volume: SystemDataExternalVolumes.Volume,
                      progress: @Sendable (DeveloperStorageTool) -> Void = { _ in }) async -> [DeveloperStorageEvent] {
         await beginOperation()
@@ -150,11 +156,18 @@ public actor DeveloperStorageEngine {
         var events = DeveloperStorageTool.allCases.compactMap { tool in
             plan.skipped[tool].map { event(tool, .move, .skipped($0.explanation)) }
         }
+        let stopped = DeveloperStorageEngineError.stopped.localizedDescription
         for item in plan.items {
+            guard !Task.isCancelled else {
+                events.append(event(item.tool, .move, .skipped(stopped)))
+                continue
+            }
             progress(item.tool)
             do {
                 try await move(item, to: volume)
                 events.append(event(item.tool, .move, .done))
+            } catch DeveloperStorageEngineError.stopped {
+                events.append(event(item.tool, .move, .skipped(stopped)))
             } catch { events.append(event(item.tool, .move, .failed(error.localizedDescription))) }
         }
         return log(events)
@@ -170,16 +183,43 @@ public actor DeveloperStorageEngine {
         // The switch writes the shell file's block; a damaged one would refuse only after a copy that may take hours.
         if case .environment(let name) = item.tool.setting { _ = try settings.environment.readPersisted(name) }
         var fingerprint: DeveloperStorageFingerprint?
+        // Only a folder this move creates is removed when the move is stopped; one found in place is left alone.
+        let destinationExisted = FileManager.default.fileExists(atPath: item.destination)
         switch item.mode {
         case .copy:
             // The plan's size was measured earlier and other copies may have filled the drive since: the source's
             // exact fingerprint is checked against the free space right before ditto writes anything.
             let volumePath = volume.url.path
-            fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volumePath) { [freeSpace] source in
-                try Self.ensureRoom(toCopy: source, available: Self.readFreeSpace(freeSpace, at: volumePath))
+            do {
+                fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volumePath) { [freeSpace] source in
+                    try Self.ensureRoom(toCopy: source, available: Self.readFreeSpace(freeSpace, at: volumePath))
+                }
+            } catch DeveloperStorageCopyError.copyFailed where Task.isCancelled {
+                // A stopped ditto reports a failed copy, and the partial copy is already gone. A partial copy that
+                // could not be removed keeps its own message, which says where it is.
+                throw DeveloperStorageEngineError.stopped
             }
         case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
+        if Task.isCancelled {
+            if !destinationExisted { try Self.removeStoppedCopy(item.destination) }
+            throw DeveloperStorageEngineError.stopped
+        }
+        // From here the move finishes even when stopped: a switch cut short between the record and the setting, or
+        // between a failed write and its rollback, would leave the two disagreeing. A task of its own does not
+        // inherit the cancellation.
+        let switching = Task { try await self.switchSetting(item, to: volume, uuid: uuid, fingerprint: fingerprint) }
+        try await switching.value
+    }
+
+    private static func removeStoppedCopy(_ path: String) throws {
+        do { try FileManager.default.removeItem(atPath: path) } catch {
+            throw DeveloperStorageEngineError.stoppedCopyLeft(path: path, reason: error.localizedDescription)
+        }
+    }
+
+    private func switchSetting(_ item: DeveloperStorageMoveItem, to volume: SystemDataExternalVolumes.Volume, uuid: String,
+                               fingerprint: DeveloperStorageFingerprint?) async throws {
         // A copy can take hours: the volume, the tools and the setting are checked again right before the switch.
         guard volumeUUID(item.destination) == uuid else { throw DeveloperStorageCopyError.notOnVolume(item.destination) }
         let ownersNow = runningProcesses(item.tool.ownerProcessNames)
