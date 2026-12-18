@@ -51,6 +51,26 @@ final class ProcessGroupingTests: XCTestCase {
         XCTAssertEqual(ProcessGrouping.group(entries).rows.first?.pid, 90, "else the bundle's own executable leads")
     }
 
+    // Command-line tools shipped inside an app bundle are not that app: with no app process to lead them, a group row
+    // would stand for one random tool, and quitting it would stop only that tool.
+    func testToolsInsideABundleWithoutItsAppStaySeparate() throws {
+        let tools = "/Applications/Xcode.app/Contents/Developer/usr/bin/"
+        let entries = [try entry(249, "git", path: tools + "git"),
+                       try entry(250, "git", path: tools + "git"),
+                       try entry(251, "swift-build", path: tools + "swift-build")]
+        let groups = ProcessGrouping.group(entries)
+        XCTAssertEqual(groups.rows.map(\.pid).sorted(), [249, 250, 251])
+        XCTAssertTrue(groups.members.isEmpty)
+    }
+
+    func testToolsJoinTheirAppWhenTheAppRuns() throws {
+        let entries = [try entry(249, "git", path: "/Applications/Xcode.app/Contents/Developer/usr/bin/git"),
+                       try entry(300, "Xcode", path: "/Applications/Xcode.app/Contents/MacOS/Xcode")]
+        let groups = ProcessGrouping.group(entries, preferredLeads: [300])
+        XCTAssertEqual(groups.rows.map(\.pid), [300])
+        XCTAssertEqual(groups.members[300]?.count, 2)
+    }
+
     func testTotalsSaturateInsteadOfWrapping() throws {
         let entries = [try entry(1, "A", path: "/A.app/Contents/MacOS/A", rss: .max),
                        try entry(2, "A", path: "/A.app/Contents/MacOS/H", rss: 10)]

@@ -22,8 +22,10 @@ enum ProcessGrouping {
         // In a fixed order: rows that tie on the sort would otherwise swap places from one sample to the next.
         for bundle in byBundle.keys.sorted() {
             let members = byBundle[bundle] ?? []
-            guard members.count > 1 else { groups.rows.append(contentsOf: members); continue }
-            let lead = lead(of: members, bundle: bundle, preferredLeads: preferredLeads)
+            guard members.count > 1, let lead = lead(of: members, bundle: bundle, preferredLeads: preferredLeads) else {
+                groups.rows.append(contentsOf: members)
+                continue
+            }
             let row = lead.standingForGroup(
                 name: "\(bundleName(bundle)) ×\(members.count)",
                 cpuPercent: members.reduce(0) { $0 + $1.cpuPercent },
@@ -50,13 +52,13 @@ enum ProcessGrouping {
         return String(last.dropLast(".app".count))
     }
 
-    /// The application's own process: a running regular application, else the executable in
-    /// `Contents/MacOS` of the bundle itself, else the oldest PID.
-    private static func lead(of members: [ProcessEntry], bundle: String, preferredLeads: Set<Int32>) -> ProcessEntry {
+    /// The application's own process: a running regular application, else the executable in `Contents/MacOS` of the
+    /// bundle itself. Nil when neither runs (only tools shipped inside the bundle, such as Xcode's `git`): the group
+    /// row would stand for one of those tools, and quitting it would not quit the others.
+    private static func lead(of members: [ProcessEntry], bundle: String, preferredLeads: Set<Int32>) -> ProcessEntry? {
         if let app = members.filter({ preferredLeads.contains($0.pid) }).min(by: { $0.pid < $1.pid }) { return app }
         let main = bundle + "/Contents/MacOS/"
-        if let entry = members.filter({ $0.command.hasPrefix(main) }).min(by: { $0.pid < $1.pid }) { return entry }
-        return members.min(by: { $0.pid < $1.pid }) ?? members[0]
+        return members.filter({ $0.command.hasPrefix(main) }).min(by: { $0.pid < $1.pid })
     }
 }
 
