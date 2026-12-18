@@ -3,6 +3,22 @@ import Foundation
 struct ClaudeUsageResponse: Codable, Sendable {
     let limits: [Entry]
 
+    init(limits: [Entry]) { self.limits = limits }
+
+    /// Entries are read one by one: one the app cannot read (a new shape, a missing percent) is left out instead of
+    /// failing the whole response.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        limits = try container.decode([Lenient].self, forKey: .limits).compactMap(\.entry)
+    }
+
+    enum CodingKeys: String, CodingKey { case limits }
+
+    private struct Lenient: Decodable {
+        let entry: Entry?
+        init(from decoder: Decoder) throws { entry = try? Entry(from: decoder) }
+    }
+
     struct Entry: Codable, Sendable {
         let kind: String
         let group: String?
