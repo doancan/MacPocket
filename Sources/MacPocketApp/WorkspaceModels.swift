@@ -305,7 +305,8 @@ final class ApplicationWorkspaceModel {
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
                 await stopAgents([candidate])
                 let removed = await removal([candidate], mode: mode)
-                if removed.first?.permissionDenied == true { needsAdministrator.append(candidate) }
+                // A refused delete may have removed part of a folder; the retry checks against what is left.
+                if removed.first?.permissionDenied == true { needsAdministrator.append(candidate.refreshed()) }
                 else { record(removed) }
             }
             // 2. Everything that needs root in one go: denied user files and /Library items. A root-owned app joins
