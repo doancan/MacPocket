@@ -16,6 +16,7 @@ struct MacPocketApplication: App {
         // First: started by sudo as the password helper, the executable answers and exits.
         HomebrewAskpassEntry.runIfRequested()
         SwitcherNativeKeyEntry.runIfRequested()
+        AppFreezerGuardianLink.runIfRequested()
         #if DEBUG
         // StateObject's wrapped-value thunk has not run: inspect existing TCC grants without
         // loading application state, changing preferences, opening windows, or starting modules.

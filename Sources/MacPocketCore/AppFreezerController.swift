@@ -121,6 +121,10 @@ public final class AppFreezerController {
     /// Why each due app is still running, for the page.
     public var holds: [pid_t: FreezeHold] { holdStates.mapValues(\.hold) }
 
+    /// Told every stopped process, in the order to resume them, each time the record changes and before any new
+    /// stop: the guardian process (`AppFreezerGuardian`) resumes them if MacPocket ends without thawing.
+    public var recordChanged: (([ProcessStamp]) -> Void)?
+
     private let apps: any RunningAppsReading
     private let signals: any ProcessSignaling
     private let store: UserDefaults
@@ -298,6 +302,8 @@ public final class AppFreezerController {
     private func persist() {
         let entries = frozen.values.sorted { $0.app.pid < $1.app.pid }
             .map { RecordEntry(bundleID: $0.bundleID, app: $0.app, helpers: $0.helpers) }
+        // Helpers before their app, the order `resume` uses.
+        recordChanged?(entries.flatMap { $0.helpers + [$0.app] })
         guard !entries.isEmpty else {
             store.removeObject(forKey: Self.recordKey)
             return

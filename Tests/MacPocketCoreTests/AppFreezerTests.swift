@@ -509,6 +509,20 @@ final class AppFreezerControllerTests: XCTestCase {
         XCTAssertEqual(recording.recordAt.count, 3)
     }
 
+    func testTheGuardianHearsOfEveryProcessBeforeItIsStopped() {
+        let recording = RecordingSignals(store: store)
+        let freezer = controller(settings(), signals: recording)
+        var told: [[pid_t]] = []
+        freezer.recordChanged = { told.append($0.map(\.pid)) }
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
+        XCTAssertEqual(told, [[safari], [201, 202, safari]], "helpers before their app, the order they are resumed in")
+        for stop in recording.recordAt where stop.signal == SIGSTOP {
+            XCTAssertTrue(told.contains { $0.contains(stop.pid) })
+        }
+        freezer.thaw(safari, now: start + 60)
+        XCTAssertEqual(told.last, [], "nothing left for the guardian to resume")
+    }
+
     func testTheRecordIsClearedOnlyAfterEverythingIsResumed() {
         let recording = RecordingSignals(store: store)
         let freezer = controller(settings(), signals: recording)
@@ -707,4 +721,93 @@ private extension AppFreezerController {
     }
 
     func hasFreezeDue(now: Date) -> Bool { hasFreezeDue(now: now, onBattery: false) }
+}
+
+/// The guardian process's loop, fed through a real pipe; the fake signaler records instead of signalling.
+final class AppFreezerGuardianTests: XCTestCase {
+    private final class Signals: ProcessSignaling {
+        private(set) var resumed: [pid_t] = []
+        func send(_ signal: Int32, to process: ProcessStamp) {
+            XCTAssertEqual(signal, SIGCONT, "the guardian only ever resumes")
+            resumed.append(process.pid)
+        }
+    }
+
+    private func stamp(_ pid: pid_t) -> ProcessStamp { ProcessStamp(pid: pid, startSeconds: 1_800_000_000, startMicroseconds: UInt64(pid)) }
+
+    /// Writes `text`, closes the pipe as a dying owner would, and runs the guardian to its end.
+    private func run(after text: String) throws -> (code: Int32, resumed: [pid_t]) {
+        let pipe = Pipe()
+        try pipe.fileHandleForWriting.write(contentsOf: Data(text.utf8))
+        try pipe.fileHandleForWriting.close()
+        let signals = Signals()
+        let code = AppFreezerGuardian.run(input: pipe.fileHandleForReading.fileDescriptor, signals: signals)
+        return (code, signals.resumed)
+    }
+
+    func testAnOwnerThatDiesLeavesTheLastRecordResumedInOrder() throws {
+        let first = AppFreezerGuardian.line(for: [stamp(201), stamp(200)])
+        let second = AppFreezerGuardian.line(for: [stamp(201), stamp(202), stamp(200), stamp(100)])
+        let result = try run(after: first + second)
+        XCTAssertEqual(result.code, 0)
+        XCTAssertEqual(result.resumed, [201, 202, 200, 100])
+    }
+
+    func testAnOwnerThatThawedEverythingLeavesNothingToResume() throws {
+        let result = try run(after: AppFreezerGuardian.line(for: [stamp(200)]) + AppFreezerGuardian.line(for: []))
+        XCTAssertEqual(result.code, 0)
+        XCTAssertEqual(result.resumed, [])
+    }
+
+    func testAnUnfinishedLineIsIgnored() throws {
+        let result = try run(after: AppFreezerGuardian.line(for: [stamp(200)]) + "300.1")
+        XCTAssertEqual(result.resumed, [200])
+    }
+
+    func testInputTheOwnerCouldNotHaveWrittenResumesWhatIsKnown() throws {
+        for garbage in ["1.1.1\n", "200.x.1\n", "200.1\n", "-5.1.1\n"] {
+            let result = try run(after: AppFreezerGuardian.line(for: [stamp(200)]) + garbage)
+            XCTAssertEqual(result.code, 65, garbage)
+            XCTAssertEqual(result.resumed, [200], garbage)
+        }
+    }
+
+    func testTheLineRoundTrips() {
+        let stamps = [stamp(201), ProcessStamp(pid: 99_999, startSeconds: 0, startMicroseconds: 999_999)]
+        let line = AppFreezerGuardian.line(for: stamps)
+        XCTAssertEqual(AppFreezerGuardian.stamps(in: String(line.dropLast())), stamps)
+        XCTAssertEqual(AppFreezerGuardian.stamps(in: ""), [])
+    }
+}
+
+/// The guardian with the real signaler, on a process this test starts and stops itself.
+final class AppFreezerGuardianProcessTests: XCTestCase {
+    private func isStopped(_ pid: pid_t) -> Bool {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return false }
+        return Int32(info.kp_proc.p_stat) == SSTOP
+    }
+
+    func testAStoppedProcessRunsAgainWhenTheOwnerGoesAway() throws {
+        let victim = Process()
+        victim.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        victim.arguments = ["30"]
+        try victim.run()
+        defer { victim.terminate() }
+        let stamp = try XCTUnwrap(DarwinProcessLineageReader.stamp(of: victim.processIdentifier))
+        kill(victim.processIdentifier, SIGSTOP)
+        let deadline = Date().addingTimeInterval(2)
+        while !isStopped(victim.processIdentifier), Date() < deadline { usleep(10_000) }
+        XCTAssertTrue(isStopped(victim.processIdentifier))
+
+        let pipe = Pipe()
+        try pipe.fileHandleForWriting.write(contentsOf: Data(AppFreezerGuardian.line(for: [stamp]).utf8))
+        try pipe.fileHandleForWriting.close()
+        XCTAssertEqual(AppFreezerGuardian.run(input: pipe.fileHandleForReading.fileDescriptor), 0)
+        let resumeDeadline = Date().addingTimeInterval(2)
+        while isStopped(victim.processIdentifier), Date() < resumeDeadline { usleep(10_000) }
+        XCTAssertFalse(isStopped(victim.processIdentifier))
+    }
 }
