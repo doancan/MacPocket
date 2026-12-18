@@ -101,10 +101,20 @@ final class WindowLayoutService: ObservableObject {
             lastPress = (action, step, Date(), window)
         }
         guard let target else { NSSound.beep(); return }
-        remember(window, frame)
-        if !window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) {
+        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else {
             message = String(localized: "Bu pencere taşınmaya veya yeniden boyutlandırılmaya izin vermiyor.")
+            return
         }
+        remember(window, frame)
+        keepOnScreen(window, target: target, area: screen.visibleFrame, primaryHeight: primaryHeight)
+    }
+
+    /// An app with a minimum size keeps a larger window than the target; it is moved against the edge the target
+    /// hugs, so no part of it ends up off the screen.
+    private func keepOnScreen(_ window: FocusedWindow, target: CGRect, area: CGRect, primaryHeight: CGFloat) {
+        guard let placed = window.frame.map({ WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight) }),
+              placed.width > target.width + 1 || placed.height > target.height + 1 else { return }
+        window.setFrame(WindowLayoutGeometry.flip(WindowLayoutGeometry.fit(placed.size, toward: target, in: area), primaryHeight: primaryHeight))
     }
 
     private func remember(_ window: FocusedWindow, _ frame: CGRect) {

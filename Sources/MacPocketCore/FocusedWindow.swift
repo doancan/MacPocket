@@ -60,12 +60,26 @@ public struct FocusedWindow {
     /// size only after the window has moved. Returns false when the app refuses the change.
     @discardableResult
     public func setFrame(_ frame: CGRect) -> Bool {
+        // With enhanced user interface on (VoiceOver, some assistive apps), an app animates each change and the
+        // second size lands on an in-between frame. It is switched off for the move and back on after.
+        let application = AXUIElementCreateApplication(processID)
+        let enhanced = Self.enhancedUserInterface(application)
+        if enhanced { AXUIElementSetAttributeValue(application, Self.enhancedUserInterfaceAttribute as CFString, kCFBooleanFalse) }
+        defer { if enhanced { AXUIElementSetAttributeValue(application, Self.enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue) } }
         var size = frame.size, origin = frame.origin
         guard let sizeValue = AXValueCreate(.cgSize, &size), let originValue = AXValueCreate(.cgPoint, &origin) else { return false }
         AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
         let moved = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, originValue)
         let resized = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
         return moved == .success && resized == .success
+    }
+
+    private static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
+
+    private static func enhancedUserInterface(_ application: AXUIElement) -> Bool {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(application, enhancedUserInterfaceAttribute as CFString, &value) == .success else { return false }
+        return (value as? Bool) == true
     }
 
     /// Same window (AX elements are compared by identity, not by pointer).

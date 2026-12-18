@@ -46,6 +46,31 @@ final class WindowLayoutGeometryTests: XCTestCase {
         XCTAssertNil(frame(.center))
     }
 
+    func testAWindowWithAMinimumSizeStaysAgainstTheEdgeItWasSentTo() throws {
+        let area = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let right = try XCTUnwrap(WindowLayoutGeometry.frame(for: .rightThird, in: area, gap: 0))
+        let fitted = WindowLayoutGeometry.fit(CGSize(width: 800, height: 900), toward: right, in: area)
+        XCTAssertEqual(fitted.maxX, area.maxX)
+        XCTAssertEqual(fitted.width, 800)
+        let left = try XCTUnwrap(WindowLayoutGeometry.frame(for: .leftThird, in: area, gap: 0))
+        XCTAssertEqual(WindowLayoutGeometry.fit(CGSize(width: 800, height: 900), toward: left, in: area).minX, 0)
+        let center = try XCTUnwrap(WindowLayoutGeometry.frame(for: .centerThird, in: area, gap: 0))
+        XCTAssertEqual(WindowLayoutGeometry.fit(CGSize(width: 800, height: 900), toward: center, in: area).midX, area.midX)
+        let bottom = try XCTUnwrap(WindowLayoutGeometry.frame(for: .bottomHalf, in: area, gap: 0))
+        let tall = WindowLayoutGeometry.fit(CGSize(width: 1440, height: 600), toward: bottom, in: area)
+        XCTAssertEqual(tall.minY, 0, "AppKit coordinates: the bottom half grows upwards")
+        let top = try XCTUnwrap(WindowLayoutGeometry.frame(for: .topHalf, in: area, gap: 0))
+        XCTAssertEqual(WindowLayoutGeometry.fit(CGSize(width: 1440, height: 600), toward: top, in: area).maxY, area.maxY)
+    }
+
+    func testAWindowLargerThanTheScreenStartsAtItsEdgeAndAFittingSideKeepsItsPlace() throws {
+        let area = CGRect(x: 100, y: 50, width: 1000, height: 700)
+        let right = try XCTUnwrap(WindowLayoutGeometry.frame(for: .rightHalf, in: area, gap: 10))
+        let fitted = WindowLayoutGeometry.fit(CGSize(width: 1200, height: right.height), toward: right, in: area)
+        XCTAssertEqual(fitted.minX, area.minX)
+        XCTAssertEqual(fitted.minY, right.minY)
+    }
+
     func testNonRegionActionsHaveNoFrame() {
         XCTAssertNil(frame(.nextDisplay))
         XCTAssertNil(frame(.restore))
