@@ -208,3 +208,47 @@ final class DockPreviewTests: XCTestCase {
         }
     }
 }
+
+final class DockEdgeReaderTests: XCTestCase {
+    private final class Source {
+        var orientation: String? = "left"
+        var reads = 0
+        var clock: TimeInterval = 100
+    }
+
+    private func reader(_ source: Source) -> DockEdgeReader {
+        DockEdgeReader(read: { source.reads += 1; return source.orientation }, now: { source.clock })
+    }
+
+    func testAThousandPointerMovesReadTheDockPreferencesOnce() {
+        let source = Source()
+        var reader = reader(source)
+        for step in 0..<1000 {
+            source.clock = 100 + Double(step) * 0.0009
+            XCTAssertEqual(reader.edge(), .left)
+        }
+        XCTAssertEqual(source.reads, 1)
+    }
+
+    func testAMovedDockShowsUpAfterTheInterval() {
+        let source = Source()
+        var reader = reader(source)
+        XCTAssertEqual(reader.edge(), .left)
+        source.orientation = "right"
+        source.clock += 0.5
+        XCTAssertEqual(reader.edge(), .left)
+        source.clock += DockEdgeReader.interval
+        XCTAssertEqual(reader.edge(), .right)
+        XCTAssertEqual(source.reads, 2)
+    }
+
+    func testAMissingOrUnknownValueIsTheBottom() {
+        let source = Source()
+        source.orientation = nil
+        var reader = reader(source)
+        XCTAssertEqual(reader.edge(), .bottom)
+        source.orientation = "top"
+        source.clock += 5
+        XCTAssertEqual(reader.edge(), .bottom)
+    }
+}

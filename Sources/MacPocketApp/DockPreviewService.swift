@@ -76,9 +76,10 @@ final class DockPreviewService: ObservableObject {
         self.applicationCommander = applicationCommander
     }
 
-    var edge: DockEdge {
-        DockEdge(rawValue: UserDefaults.standard.persistentDomain(forName: "com.apple.dock")?["orientation"] as? String ?? "bottom") ?? .bottom
-    }
+    private var edgeReader = DockEdgeReader(
+        read: { CFPreferencesCopyAppValue("orientation" as CFString, "com.apple.dock" as CFString) as? String },
+        now: { ProcessInfo.processInfo.systemUptime })
+    var edge: DockEdge { edgeReader.edge() }
     var selected: SwitchableWindow? { windows.first { $0.id == selectedID } }
     var menuIsOpen: Bool { menuDepth > 0 }
 

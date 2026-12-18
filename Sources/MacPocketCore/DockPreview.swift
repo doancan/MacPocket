@@ -186,3 +186,28 @@ public enum DockPreviewGeometry {
         }
     }
 }
+
+/// The Dock's edge, read at most once per `interval`. The pointer handler asks on every mouse move, and the Dock's
+/// preferences live in another process: reading them each time would go through cfprefsd dozens of times a
+/// second. Moving the Dock to another edge shows up within the interval.
+public struct DockEdgeReader {
+    public static let interval: TimeInterval = 1
+
+    private let read: () -> String?
+    private let now: () -> TimeInterval
+    private var cached: (edge: DockEdge, at: TimeInterval)?
+
+    /// `read` returns the Dock's `orientation` preference; `now` is a monotonic clock in seconds.
+    public init(read: @escaping () -> String?, now: @escaping () -> TimeInterval) {
+        self.read = read
+        self.now = now
+    }
+
+    public mutating func edge() -> DockEdge {
+        let time = now()
+        if let cached, time - cached.at < Self.interval, time >= cached.at { return cached.edge }
+        let edge = read().flatMap(DockEdge.init(rawValue:)) ?? .bottom
+        cached = (edge, time)
+        return edge
+    }
+}
