@@ -35,5 +35,18 @@ final class OnboardingRenderTests: XCTestCase {
                 }
             }
         }
+        // Edge states: no live shortcut, no permission needed, a hand-picked set that matches no preset.
+        let edges: [(String, OnboardingStep, Set<PocketModule>, [PocketShortcutRegistry.Entry])] = [
+            ("onboarding-edge-finish", .finish, Set(PocketModule.allCases), []),
+            ("onboarding-edge-permissions", .permissions, [.weather], shortcuts),
+            ("onboarding-edge-choices", .choices, PocketModulePreset.essentials.modules.union([.ssh]), shortcuts)]
+        for (name, step, modules, entries) in edges {
+            for dark in [false, true] {
+                let model = OnboardingModel(rendering: step, states: states, modules: modules)
+                model.shortcutsForRendering = entries
+                let variant = PageRenderHarness.Variant(name: dark ? "dark" : "light", width: 780, height: 640, dark: dark, scale: 1)
+                try PageRenderHarness.render(OnboardingView(loginItem: loginItem, model: model), name: name, into: directory, variants: [variant])
+            }
+        }
     }
 }

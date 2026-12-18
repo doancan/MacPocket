@@ -115,6 +115,20 @@ public struct OnboardingChoices: Equatable, Sendable {
         return base.subtracting(dropped).union(features.map(\.module))
     }
 
+    /// What Continue does, measured from the page's starting choices `start`: the modules to run and the features'
+    /// own switches to flip. A switch is written only when it was changed on the page and its module stays on, so a
+    /// lighter preset keeps the settings of the modules it turns off, as Settings › Modules does.
+    public func change(from start: OnboardingChoices, current: Set<PocketModule>) -> OnboardingChange {
+        let modules = modules(current: current)
+        var on = Set<OnboardingFeature>(), off = Set<OnboardingFeature>()
+        for feature in OnboardingFeature.allCases where feature.hasOwnSwitch && modules.contains(feature.module) {
+            let wanted = features.contains(feature)
+            guard wanted != start.features.contains(feature) else { continue }
+            if wanted { on.insert(feature) } else { off.insert(feature) }
+        }
+        return OnboardingChange(modules: modules, switchOn: on, switchOff: off)
+    }
+
     /// The permissions the chosen modules use, in the wizard's order.
     public func permissions(current: Set<PocketModule>) -> [OnboardingPermission] {
         let modules = modules(current: current)
@@ -198,4 +212,11 @@ public enum PermissionHelperPlacement {
     public static func appKitRect(fromWindowList bounds: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
         CGRect(x: bounds.minX, y: primaryScreenHeight - bounds.maxY, width: bounds.width, height: bounds.height)
     }
+}
+
+/// The result of the wizard's choices page: the module set to run and the feature switches to turn on and off.
+public struct OnboardingChange: Equatable, Sendable {
+    public let modules: Set<PocketModule>
+    public let switchOn: Set<OnboardingFeature>
+    public let switchOff: Set<OnboardingFeature>
 }

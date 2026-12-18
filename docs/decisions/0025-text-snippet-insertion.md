@@ -66,8 +66,8 @@ shortcut. ⌘V uses the key that types `v` on the selected layout. Every event c
 which MacPocket's other taps already let through and the snippet tap does not read as typing.
 
 **Permission.** Accessibility only, the permission posting events needs anyway; the tap is created only when it is
-trusted. The page asks for it when expansion is switched on; onboarding does not, because the module is available
-by default while expansion is off.
+trusted. The page asks for it when expansion is switched on. Onboarding lists it only when a module that uses it is
+on, which includes Text Snippets turned on from the wizard's tools page.
 
 ## Consequences
 

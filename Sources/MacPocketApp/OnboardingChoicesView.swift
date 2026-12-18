@@ -154,7 +154,7 @@ struct OnboardingChoicesPage: View {
                 Text(feature.title).font(.headline)
                 Text(feature.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if !needs.isEmpty {
-                    Text("Gerekir: \(needs.map(\.localizedTitle).formatted(.list(type: .and)))")
+                    Text("Gerekir: \(needs.map(\.localizedTitle).formatted(.list(type: .and).locale(pocketLocale)))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

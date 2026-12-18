@@ -60,6 +60,39 @@ final class OnboardingTests: XCTestCase {
         XCTAssertFalse(choices.modules(current: []).contains(.screenshot), "Screenshot off turns its module off")
     }
 
+    /// Continue without an edit changes nothing.
+    func testContinueWithoutAnEditChangesNothing() {
+        let all = Set(PocketModule.allCases)
+        let start = OnboardingChoices(modules: all, switchedOn: [.mouseScrolling])
+        XCTAssertEqual(start.change(from: start, current: all), OnboardingChange(modules: all, switchOn: [], switchOff: []))
+    }
+
+    /// A lighter preset turns modules off but leaves their tools' own settings as they were, like Settings › Modules.
+    func testALighterPresetKeepsTheSettingsOfTheModulesItTurnsOff() {
+        let all = Set(PocketModule.allCases)
+        let start = OnboardingChoices(modules: all, switchedOn: [.mouseScrolling])
+        var choices = start
+        choices.select(.essentials)
+        XCTAssertFalse(PocketModulePreset.essentials.modules.contains(.mouseScroll))
+        let change = choices.change(from: start, current: all)
+        XCTAssertEqual(change.modules, PocketModulePreset.essentials.modules)
+        XCTAssertEqual(change.switchOff, [], "mouse scrolling's own setting was turned off")
+        XCTAssertEqual(change.switchOn, [])
+    }
+
+    /// A toggle flips exactly its own switch.
+    func testATogglesFlipsOnlyItsOwnSwitch() {
+        let all = Set(PocketModule.allCases)
+        let start = OnboardingChoices(modules: all, switchedOn: [.windowSnapping])
+        var choices = start
+        choices.features.insert(.clipboardHistory)
+        choices.features.remove(.windowSnapping)
+        let change = choices.change(from: start, current: all)
+        XCTAssertEqual(change.switchOn, [.clipboardHistory])
+        XCTAssertEqual(change.switchOff, [.windowSnapping])
+        XCTAssertEqual(change.modules, all)
+    }
+
     /// The permissions page asks only for what the chosen modules use.
     func testPermissionsFollowTheChosenModules() {
         var choices = OnboardingChoices(modules: Set(PocketModule.allCases), switchedOn: [])

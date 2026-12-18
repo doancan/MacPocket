@@ -147,12 +147,10 @@ final class OnboardingModel: ObservableObject {
         defer { appliedChoices = choices }
         guard live else { return }
         let runtime = PocketModuleRuntime.shared
-        let target = choices.modules(current: runtime.available)
-        if target != runtime.available { runtime.apply(target) }
-        for feature in OnboardingFeature.allCases where feature.hasOwnSwitch {
-            let wanted = choices.features.contains(feature)
-            if wanted != appliedChoices.features.contains(feature) { OnboardingFeatureSwitch.set(feature, on: wanted) }
-        }
+        let change = choices.change(from: appliedChoices, current: runtime.available)
+        if change.modules != runtime.available { runtime.apply(change.modules) }
+        for feature in change.switchOn { OnboardingFeatureSwitch.set(feature, on: true) }
+        for feature in change.switchOff { OnboardingFeatureSwitch.set(feature, on: false) }
         Task { await refresh() }
     }
 
@@ -731,7 +729,7 @@ private struct OnboardingPermissions: View {
                                                 request: { model.request(permission) })
                     }
                     if !model.unusedPermissions.isEmpty {
-                        Text("Seçtiğin araçlar kullanmadığı için sorulmuyor: \(model.unusedPermissions.map(\.localizedTitle).formatted(.list(type: .and))).")
+                        Text("Seçtiğin araçlar kullanmadığı için sorulmuyor: \(model.unusedPermissions.map(\.localizedTitle).formatted(.list(type: .and).locale(pocketLocale))).")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
