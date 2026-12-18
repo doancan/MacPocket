@@ -6,4 +6,4 @@
 ## tr
 
 ### Fixed
-- SSH izin denetimi ssh’in kendi kurallarına uyar: bağlantılı config’in hedefini ve Include dosyalarını denetler, okunabilir ya da root’a ait config’i işaretlemez.
+- SSH izin denetimi ssh’in kendi kurallarına uyar: bağlantılı config’in hedefini ve Include’ları denetler, okunabilir ya da root’a ait config’i işaretlemez.
