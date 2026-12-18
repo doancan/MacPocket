@@ -635,6 +635,10 @@
 "Nasıl çalışır" = "How It Works";
 "Normal" = "Normal";
 "Normal sonlandırma isteği (SIGTERM) gönderir" = "Sends a normal quit request (SIGTERM)";
+"Uygulamaya çıkış isteği gönderilemedi (PID %d)." = "Couldn’t ask the app to quit (PID %d).";
+"%@ hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir." = "%@ is still open; it may be waiting for you to save documents.";
+"Uygulamaya çıkış isteği gönderilir; kaydedilmemiş belgeler için soru sorabilir." = "The app is asked to quit; it may ask about unsaved documents.";
+"Uygulamadan çıkmasını ister; kaydedilmemiş belgeler için soru sorabilir" = "Asks the app to quit; it may ask about unsaved documents";
 "Normal sonlandırma isteği gönderilecek." = "A normal quit request will be sent.";
 "Okuma" = "Read";
 "Okuma + yazma hızı" = "Read + write speed";

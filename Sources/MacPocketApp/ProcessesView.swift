@@ -154,7 +154,13 @@ struct ProcessesView: View {
             }
         } message: {
             if let entry = pendingEntry {
-                let note: LocalizedStringKey = pendingForce ? "Kaydedilmemiş değişiklikler kaybolabilir." : "Normal sonlandırma isteği gönderilecek."
+                let note: LocalizedStringKey = if pendingForce {
+                    "Kaydedilmemiş değişiklikler kaybolabilir."
+                } else if model.appPIDs.contains(entry.pid) {
+                    "Uygulamaya çıkış isteği gönderilir; kaydedilmemiş belgeler için soru sorabilir."
+                } else {
+                    "Normal sonlandırma isteği gönderilecek."
+                }
                 Text("\(entry.name) · PID \(String(entry.pid))\n\(Text(note))")
             }
         }
@@ -465,7 +471,9 @@ struct ProcessesView: View {
             }
             .controlSize(.large)
             .disabled(!canSignal(entry))
-            .help("Normal sonlandırma isteği (SIGTERM) gönderir")
+            .help(model.appPIDs.contains(entry.pid)
+                  ? LocalizedStringKey("Uygulamadan çıkmasını ister; kaydedilmemiş belgeler için soru sorabilir")
+                  : LocalizedStringKey("Normal sonlandırma isteği (SIGTERM) gönderir"))
             Button(role: .destructive) { requestTermination(entry, force: true) } label: {
                 Label("Zorla Sonlandır", systemImage: "xmark.octagon").frame(maxWidth: .infinity)
             }

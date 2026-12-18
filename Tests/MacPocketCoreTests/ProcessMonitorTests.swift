@@ -124,6 +124,65 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(status & 0x7f, SIGKILL)
     }
 
+    func testAnApplicationIsAskedToQuitAndOtherProcessesGetSignals() {
+        XCTAssertEqual(ProcessTerminationRoute.choose(force: false, isApplication: true), .quitRequest)
+        XCTAssertEqual(ProcessTerminationRoute.choose(force: false, isApplication: false), .signal(SIGTERM))
+        XCTAssertEqual(ProcessTerminationRoute.choose(force: true, isApplication: true), .signal(SIGKILL), "force never waits for the app")
+        XCTAssertEqual(ProcessTerminationRoute.choose(force: true, isApplication: false), .signal(SIGKILL))
+    }
+
+    // An application asked to quit can show its own "Save?" sheet; a signal would end it with the document unsaved.
+    func testQuitRequestGoesToTheApplicationAndSendsNoSignal() async throws {
+        let child = try startSleep()
+        defer { cleanUp(child) }
+        let monitor = ProcessMonitor()
+        let snapshot = try await monitor.snapshot()
+        let entry = try XCTUnwrap(snapshot.processes.first { $0.pid == child.processIdentifier })
+        let asked = QuitRecorder()
+        try await monitor.requestQuit(entry: entry) { pid in await asked.record(pid) }
+        let pids = await asked.pids
+        XCTAssertEqual(pids, [child.processIdentifier])
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(try child.isRunning, "no signal was sent")
+    }
+
+    func testQuitRequestChecksTheIdentityFirst() async throws {
+        let child = try startSleep()
+        defer { cleanUp(child) }
+        let monitor = ProcessMonitor()
+        let asked = QuitRecorder()
+        do {
+            let unobserved = ProcessMonitor()
+            let snapshot = try await monitor.snapshot()
+            let entry = try XCTUnwrap(snapshot.processes.first { $0.pid == child.processIdentifier })
+            try await unobserved.requestQuit(entry: entry) { pid in await asked.record(pid) }
+            XCTFail("An unobserved process was asked to quit")
+        } catch let error as ProcessMonitorError {
+            XCTAssertEqual(error, .processNotObserved(child.processIdentifier))
+        }
+        let pids = await asked.pids
+        XCTAssertEqual(pids, [])
+    }
+
+    func testARefusedQuitRequestIsReported() async throws {
+        let child = try startSleep()
+        defer { cleanUp(child) }
+        let monitor = ProcessMonitor()
+        let snapshot = try await monitor.snapshot()
+        let entry = try XCTUnwrap(snapshot.processes.first { $0.pid == child.processIdentifier })
+        do {
+            try await monitor.requestQuit(entry: entry) { _ in false }
+            XCTFail("A refused request was reported as sent")
+        } catch let error as ProcessMonitorError {
+            XCTAssertEqual(error, .quitRequestFailed(child.processIdentifier))
+        }
+    }
+
+    private actor QuitRecorder {
+        private(set) var pids: [Int32] = []
+        func record(_ pid: Int32) -> Bool { pids.append(pid); return true }
+    }
+
     func testStaleSelectionIdentityIsRejected() async throws {
         let child = try startSleep()
         defer { cleanUp(child) }
