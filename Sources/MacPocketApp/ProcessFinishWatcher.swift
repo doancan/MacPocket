@@ -38,13 +38,15 @@ final class ProcessFinishWatcher {
         sources.removeValue(forKey: entry.identity)?.cancel()
     }
 
-    func watch(_ entry: ProcessEntry) async -> Refusal? {
+    /// - Parameter name: what the notice calls the process; the automatic mode says "swift build", not "swift".
+    func watch(_ entry: ProcessEntry, name: String? = nil) async -> Refusal? {
         guard await allowed() else { return .notificationsOff }
+        let name = name ?? entry.name
         let identity = entry.identity
         guard sources[identity] == nil else { return nil }
         let source = DispatchSource.makeProcessSource(identifier: identity.pid, eventMask: .exit, queue: .main)
         source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.finished(identity, name: entry.name) }
+            MainActor.assumeIsolated { self?.finished(identity, name: name) }
         }
         sources[identity] = source
         source.resume()
