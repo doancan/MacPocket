@@ -3916,6 +3916,7 @@
 "Bu kullanıcıya görünür TCP/UDP bağlantıları gösterilir; sistem süreçlerinin bir kısmı görünmeyebilir." = "Shows TCP/UDP connections visible to this user; some system processes may be unavailable.";
 "Bu kurallar henüz filtreye uygulanmadı." = "These rules have not been applied to the filter yet.";
 "Bu simge açılamadı. Listeyi yenileyip yeniden dene." = "Could not open this item. Refresh the list and try again.";
+"Simge gösterilemedi; macOS menü çubuğunu güncellemedi. Biraz sonra yeniden aç." = "The icon couldn’t be shown; macOS didn’t update the menu bar. Try opening it again in a moment.";
 "Diğer uygulamaların menü çubuğu simgelerini sırala, gizle ve yeniden aç." = "Arrange, hide, and reopen other apps’ menu bar items.";
 "Filtre için macOS ağ uzantısı izni gerekir. Yeni kurallar açık bağlantıları geriye dönük kesmez. İmzalı uygulama güncellendiğinde kurallar aynı geliştirici kimliğini izler; ad-hoc imzalı uygulama değiştiğinde yeniden eklenmelidir." = "The filter requires macOS network extension approval. New rules do not terminate existing connections. Signed app updates retain their developer identity; changed ad-hoc signed apps must be added again.";
 "Filtre uzantısı bu pakette yok. Network Extension imzalama profiliyle filtreli paket hazırlanmalı." = "This build does not include the filter extension. A filter-enabled build requires Network Extension provisioning profiles.";

@@ -265,6 +265,16 @@ struct MenuBarRunningApplication: Sendable {
         applyVisibility()
     }
 
+    /// Takes back a one-app reveal that did not happen.
+    private func endApplicationReveal(_ bundleID: String) {
+        temporaryApplications.remove(bundleID)
+        if temporaryApplications.isEmpty {
+            openRehideWork?.cancel()
+            openRehideWork = nil
+        }
+        applyVisibility()
+    }
+
     /// Reveals at least `wanted` for the re-hide delay; a second call restarts the delay instead of stacking.
     private func reveal(_ wanted: MenuBarVisibilityMode) {
         guard enabled else { return }
@@ -575,6 +585,14 @@ struct MenuBarRunningApplication: Sendable {
             guard let self else { return }
             if hiddenNow || item.isPlaceholder {
                 await waitForVisibility()
+                guard generation == token, !Task.isCancelled else { return }
+                // A refused or unfinished reveal leaves the icon off the bar; a scan or a press can't help.
+                if error != nil || changingVisibility {
+                    openTask = nil
+                    endApplicationReveal(item.bundleID)
+                    itemError = String(localized: "Simge gösterilemedi; macOS menü çubuğunu güncellemedi. Biraz sonra yeniden aç.")
+                    return
+                }
                 try? await environment.sleep(.milliseconds(250))
                 await refresh()
             } else {

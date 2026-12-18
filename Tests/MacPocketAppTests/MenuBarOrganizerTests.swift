@@ -341,6 +341,23 @@ final class FakeMenuBarScan: @unchecked Sendable {
         organizer.stopForModule()
     }
 
+    func testOpeningAHiddenItemWhoseRevealIsRefusedSaysSoAndKeepsItHidden() async {
+        trusted = true
+        scanned = [item(hiddenApp)]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        // The first scan clears item errors when it lands; let it land before opening.
+        await organizer.refresh()
+        visibility.failure = "MenuBarAgent refused"
+        organizer.open(item(hiddenApp))
+        await settle { organizer.itemError != nil }
+        XCTAssertEqual(organizer.itemError, String(localized: "Simge gösterilemedi; macOS menü çubuğunu güncellemedi. Biraz sonra yeniden aç."))
+        XCTAssertTrue(pressed.isEmpty, "nothing was revealed, so nothing is pressed")
+        XCTAssertTrue(organizer.isHiddenNow(item(hiddenApp)), "the app is not left in the temporary reveal")
+        organizer.stopForModule()
+    }
+
     func testOpeningAnAlwaysHiddenItemShowsOnlyThatApp() {
         running.insert("org.example.AlsoNever")
         let organizer = service(enabledDefaults { $0.setGroup(.alwaysHidden, for: "org.example.AlsoNever", ownBundleID: "app.macpocket.Tests") })
