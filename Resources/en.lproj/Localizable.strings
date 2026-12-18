@@ -5465,6 +5465,7 @@
 "macOS’un arka plan hizmetlerinin hesabın için tuttuğu veriler (Daemon Containers). macOS yönetir; silinirse bu hizmetler bozulabileceği için MacPocket silme düğmesi sunmaz." = "Data macOS background services keep for your account (Daemon Containers). macOS manages it; MacPocket offers no delete button because removing it can break those services.";
 "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez." = "A second Xcode copy that isn't the selected one (xcode-select points at another copy). Frees space if you don't need another version; MacPocket does not delete apps.";
 "macOS’un koruduğu öğeler atlanır." = "Entries macOS protects are skipped.";
+"Çalışan uygulamaların soketlerini tutan klasörler ve Metro önbellekleri kalır." = "Folders holding a running app’s sockets, and Metro caches, are kept.";
 "Disk Temizleyici" = "Disk Cleaner";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
