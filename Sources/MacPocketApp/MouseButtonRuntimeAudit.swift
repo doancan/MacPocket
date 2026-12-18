@@ -195,7 +195,8 @@ import SwiftUI
     private static func wheelEvent(horizontal: Int32) -> CGEvent {
         CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: horizontal, wheel3: 0)!
     }
-    @MainActor private final class AuditClock { var now: TimeInterval = 0 }
+    /// Safe to share: the audit sets and the service reads it on the main actor only.
+    private final class AuditClock: @unchecked Sendable { var now: TimeInterval = 0 }
     private static func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
     /// The tab content inside the frame the Fare page gives it.
     private static func auditPage(_ content: MouseButtonsView) -> some View {
