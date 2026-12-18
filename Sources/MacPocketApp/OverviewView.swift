@@ -34,7 +34,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 PocketPageHeading(title: "Genel Bakış", subtitle: "\(computerName) · \(Self.osVersion)", icon: PocketPage.overview.icon) {
-                    healthBadge
+                    OverviewHealthBadge(model: model, navigation: navigation, report: healthReport)
                 }
                 // Re-evaluated every few seconds so readings that stop arriving show up without waiting for a redraw.
                 TimelineView(.periodic(from: .now, by: 5)) { timeline in
@@ -85,16 +85,19 @@ struct OverviewView: View {
         .task { if !applications.loaded { await applications.load() } }
     }
 
-    // MARK: Health
+}
 
-    /// One glanceable verdict instead of a wall of numbers, from the shared health report.
-    private var verdict: OverviewVerdict {
-        OverviewVerdict.make(report: healthReport ?? model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
-    }
+/// One glanceable verdict instead of a wall of numbers, from the shared health report. A view of its own: it is the
+/// only part of the page header that reads each sample, so a sample redraws the badge and not the whole page.
+private struct OverviewHealthBadge: View {
+    var model: PocketModel
+    let navigation: PocketNavigation
+    /// Replaces the live health report; for images and previews only.
+    var report: HealthReport?
 
-    private var healthBadge: some View {
-        let verdict = verdict
-        return Button { navigation.open(PerformanceTab.overview) } label: {
+    var body: some View {
+        let verdict = OverviewVerdict.make(report: report ?? model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
+        Button { navigation.open(PerformanceTab.overview) } label: {
             PocketStatusBadge(text: verdict.title, systemImage: verdict.symbol, tone: verdict.tone)
                 .font(.callout)
                 .contentTransition(.opacity)
