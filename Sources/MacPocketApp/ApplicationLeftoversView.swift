@@ -16,6 +16,8 @@ final class ApplicationLeftoversModel: ObservableObject {
     @Published private(set) var sizes: [String: Int64] = [:]
     @Published private(set) var sizing = false
     private var operation: Task<Void, Never>?
+    /// True while `operation` moves items; leaving the tab does not stop that.
+    private var removing = false
     private var sizingTask: Task<Void, Never>?
 
     /// A leftover is a guess from "no installed app claims it": Application Support or Preferences can hold the only
@@ -103,6 +105,11 @@ final class ApplicationLeftoversModel: ObservableObject {
 
     func cancel() { operation?.cancel() }
 
+    /// Leaving the tab stops a scan. A removal goes on to the end, so the selection is never left half tried.
+    func leave() {
+        if !removing { operation?.cancel() }
+    }
+
     func trash() {
         guard !busy else { return }
         let selected = selectedRows
@@ -111,8 +118,9 @@ final class ApplicationLeftoversModel: ObservableObject {
         failure = nil
         message = nil
         progress = String(localized: "Envanter yeniden doğrulanıyor…")
+        removing = true
         operation = Task {
-            defer { busy = false; operation = nil }
+            defer { busy = false; removing = false; operation = nil }
             let installedIDs: Set<String>
             do {
                 let inventory = try await self.installedIDs()
@@ -135,11 +143,15 @@ final class ApplicationLeftoversModel: ObservableObject {
             let results = await remove(stillUnregistered.map(\.request), mode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
             rows.removeAll { moved.contains($0.id) }
-            selection = []
+            // Stopped part way: what was never tried stays selected, so it can be moved with one more click.
+            let tried = Set(results.map(\.id))
+            let untried = stillUnregistered.filter { !tried.contains($0.request.url.path) }
+            selection = Set(untried.map(\.id))
             let skipped = selected.count - stillUnregistered.count
-            message = skipped > 0
-                ? mode.completed(moved.count) + " " + String(localized: "\(skipped) öğe artık kurulu bir uygulamayla eşleştiği için atlandı.")
-                : mode.completed(moved.count)
+            var parts = [mode.completed(moved.count)]
+            if skipped > 0 { parts.append(String(localized: "\(skipped) öğe artık kurulu bir uygulamayla eşleştiği için atlandı.")) }
+            if !untried.isEmpty { parts.append(String(localized: "\(untried.count) öğe durdurulduğu için taşınmadı.")) }
+            message = parts.joined(separator: " ")
             failure = FileTrashResult.failureSummary(FileTrashResult.failures(in: results))
         }
     }
@@ -184,7 +196,7 @@ struct ApplicationLeftoversSection: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
-        .onDisappear { model.cancel() }
+        .onDisappear { model.leave() }
         .pocketConfirmation(Text("Seçili adaylar Çöp’e taşınsın mı?"), isPresented: $confirm, skip: .deleteLeftovers) {
             Button("Vazgeç", role: .cancel) {}
             Button("Çöp’e Taşı", role: .destructive) { model.trash() }
