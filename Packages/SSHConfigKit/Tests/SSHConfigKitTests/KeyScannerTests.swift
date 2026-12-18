@@ -158,12 +158,13 @@ struct KeyScannerTests {
         (".ssh/id_ed25519", "/h/.ssh/id_ed25519"),
         ("/opt/keys/k", "/opt/keys/k"),
         ("~/.ssh/../.ssh/k", "/h/.ssh/k"),
+        ("${HOME}/.ssh/id_x", "/h/.ssh/id_x"),
     ])
     func resolvesIdentityFileValues(_ value: String, _ expected: String) {
         #expect(KeyUsage.resolve(value, home: URL(filePath: "/h"))?.path == expected)
     }
 
-    @Test(arguments: ["~/.ssh/id_%h", "%u/key", "~other/.ssh/k"])
+    @Test(arguments: ["~/.ssh/id_%h", "%u/key", "~other/.ssh/k", "${UNSET_VARIABLE}/k", "${HOME"])
     func unresolvableValuesAreNil(_ value: String) {
         #expect(KeyUsage.resolve(value, home: URL(filePath: "/h")) == nil)
     }

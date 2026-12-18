@@ -92,4 +92,39 @@ struct LineTokenizerTests {
         #expect(LineTokenizer.replacingValue(in: parts, with: "x #bc") == "  LocalCommand x #bc\r")
         #expect(LineTokenizer.replacingValue(in: parts, with: "y") == "  LocalCommand y #b\r")
     }
+
+    /// OpenSSH's argv_split: single or double quotes group, and outside quotes `\` escapes a space, a quote or
+    /// a backslash. Expected values were checked with `ssh -G`.
+    @Test(arguments: [
+        (#"'a b' c"#, ["a b", "c"]),
+        (#"a\ b"#, ["a b"]),
+        (#""a\"b""#, [#"a"b"#]),
+        (#"'x #y'"#, ["x #y"]),
+        (#"~/Library/Mobile\ Documents/id_key"#, ["~/Library/Mobile Documents/id_key"]),
+        (#""it's""#, ["it's"]),
+        (#"a\b"#, [#"a\b"#]),
+    ])
+    func argumentsFollowOpenSSHQuoting(_ value: String, _ expected: [String]) {
+        #expect(LineTokenizer.arguments(of: value) == expected)
+    }
+
+    @Test func aHashInsideSingleQuotesIsNotAComment() throws {
+        let p = try #require(LineTokenizer.classify("IdentityFile '~/.ssh/k #1' # note").parts)
+        #expect(p.value == "'~/.ssh/k #1'")
+        #expect(p.trailing == " # note")
+        #expect(!LineTokenizer.startsComment("'x #y'"))
+        #expect(LineTokenizer.startsComment("x #y"))
+        let escaped = try #require(LineTokenizer.classify(#"IdentityFile a\ #b"#).parts)
+        #expect(escaped.value == #"a\ #b"#, "an escaped space does not end the word")
+    }
+
+    @Test(arguments: ["bob's", #"a"b"#, #"back\slash"#, "two words", "#start", "plain"])
+    func quotedArgumentsReadBackAsOne(_ argument: String) {
+        #expect(LineTokenizer.arguments(of: LineTokenizer.quotedIfNeeded(argument)) == [argument])
+    }
+
+    @Test func hostPatternsInSingleQuotes() {
+        let doc = ConfigDocument(parsing: "Host 'my server'\n  User u\n")
+        #expect(doc.hosts.first?.alias == "my server")
+    }
 }
