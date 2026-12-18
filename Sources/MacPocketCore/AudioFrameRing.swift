@@ -99,7 +99,16 @@ public final class AudioFrameRing: @unchecked Sendable {
             && format.mBytesPerFrame == bytes * channels
             && ((format.mFormatFlags & kAudioFormatFlagIsFloat != 0 && ((bytes == 4 && format.mBitsPerChannel == 32) || (bytes == 8 && format.mBitsPerChannel == 64)))
                 || (format.mFormatFlags & kAudioFormatFlagIsSignedInteger != 0 && (2...4).contains(bytes)
-                    && [16, 24, 32].contains(format.mBitsPerChannel) && format.mBitsPerChannel <= bytes * 8))
+                    && Self.isIntegerSampleWidth(format.mBitsPerChannel) && format.mBitsPerChannel <= bytes * 8))
+    }
+
+    /// A switch, not an array literal: `writePCM` checks the format on the real-time audio thread, which must not
+    /// allocate.
+    private static func isIntegerSampleWidth(_ bits: UInt32) -> Bool {
+        switch bits {
+        case 16, 24, 32: true
+        default: false
+        }
     }
 
     private static func pcmSample(_ buffers: UnsafeMutableAudioBufferListPointer, channel: Int, frame: Int, bytes: Int,
