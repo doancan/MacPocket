@@ -151,3 +151,20 @@ final class PerformancePageTests: XCTestCase {
 
 
 }
+
+/// The legend says the split-scene growth is over the window the chart shows, but it was taken from the first sample
+/// of the whole history (about five minutes at the default interval, against a 60-second chart).
+final class SplitSceneGrowthTests: XCTestCase {
+    func testGrowthCountsOnlyTheWindowTheChartShows() {
+        let newest = Date(timeIntervalSince1970: 10_000)
+        func sample(secondsAgo: TimeInterval, scenes: UInt64?) -> PocketSample {
+            PocketSample(date: newest.addingTimeInterval(-secondsAgo), cpuUser: 0, cpuSystem: 0, memoryUsedFraction: nil, gpuSplitScenes: scenes)
+        }
+        let samples = [sample(secondsAgo: 280, scenes: 100), sample(secondsAgo: 60, scenes: 900), sample(secondsAgo: 30, scenes: nil),
+                       sample(secondsAgo: 0, scenes: 950)]
+        let text = PerformanceCPUTab.splitSceneText(total: 950, samples: samples, window: 60)
+        XCTAssertEqual(text, "\(UInt64(950).formatted()) · +\(UInt64(50).formatted())")
+        XCTAssertEqual(PerformanceCPUTab.splitSceneText(total: 950, samples: [sample(secondsAgo: 0, scenes: 950)], window: 60),
+                       UInt64(950).formatted(), "one sample has no growth")
+    }
+}

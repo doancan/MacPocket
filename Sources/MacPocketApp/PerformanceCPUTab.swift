@@ -118,9 +118,16 @@ struct PerformanceCPUTab: View {
         .pocketCard()
     }
 
-    /// The total since boot, and how much it grew over the window the chart shows.
     private func splitSceneText(total: UInt64) -> String {
-        guard let first = model.samples.compactMap(\.gpuSplitScenes).first, total >= first, model.samples.count >= 2 else { return total.formatted() }
+        Self.splitSceneText(total: total, samples: model.samples, window: ProcessorHistoryChart.windowSeconds)
+    }
+
+    /// The total since boot, and how much it grew over the window the chart shows (the seconds before the newest
+    /// sample), not over the whole sample history, which is several times longer.
+    static func splitSceneText(total: UInt64, samples: [PocketSample], window: TimeInterval) -> String {
+        guard let newest = samples.last?.date, samples.count >= 2,
+              let first = samples.first(where: { newest.timeIntervalSince($0.date) <= window && $0.gpuSplitScenes != nil })?.gpuSplitScenes,
+              total >= first else { return total.formatted() }
         let grown = total - first
         return grown == 0 ? total.formatted() : "\(total.formatted()) · +\(grown.formatted())"
     }
