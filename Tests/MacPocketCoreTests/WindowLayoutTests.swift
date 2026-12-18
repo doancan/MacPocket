@@ -139,4 +139,47 @@ final class WindowLayoutSettingsTests: XCTestCase {
         XCTAssertEqual(settings.gap, 24)
         XCTAssertTrue(settings.shortcuts.isEmpty, "⇧A alone is invalid; unknown actions are ignored")
     }
+
+    // MARK: Size presets
+
+    func testASizeKeepsTheTopLeftCornerOrCentresTheWindow() {
+        let area = CGRect(x: 0, y: 0, width: 2_560, height: 1_415)
+        let current = CGRect(x: 100, y: 500, width: 800, height: 600) // top edge at 1100
+        XCTAssertEqual(WindowLayoutGeometry.sized(CGSize(width: 1_280, height: 800), from: current, in: area, centered: false),
+                       CGRect(x: 100, y: 300, width: 1_280, height: 800))
+        XCTAssertEqual(WindowLayoutGeometry.sized(CGSize(width: 1_280, height: 800), from: current, in: area, centered: true),
+                       CGRect(x: 640, y: 308, width: 1_280, height: 800))
+    }
+
+    func testASizeThatWouldLeaveTheScreenMovesInsideAndATooLargeOneShrinks() {
+        let area = CGRect(x: 0, y: 25, width: 1_440, height: 875)
+        let nearRight = CGRect(x: 1_000, y: 100, width: 300, height: 200)
+        XCTAssertEqual(WindowLayoutGeometry.sized(CGSize(width: 1_280, height: 800), from: nearRight, in: area, centered: false),
+                       CGRect(x: 160, y: 25, width: 1_280, height: 800))
+        XCTAssertEqual(WindowLayoutGeometry.sized(CGSize(width: 1_920, height: 1_080), from: nearRight, in: area, centered: false),
+                       area)
+    }
+
+    func testPresetsHaveDefaultsClampTheirSizeAndRoundTrip() throws {
+        let settings = WindowLayoutSettings()
+        XCTAssertEqual(settings.sizePresets.map(\.title), ["1280 × 800", "1440 × 900", "1920 × 1080"])
+        XCTAssertFalse(settings.centersSizedWindows)
+        XCTAssertEqual(WindowSizePreset(width: 10, height: 99_999).title, "200 × 8192")
+        var changed = settings
+        changed.sizePresets = [WindowSizePreset(width: 1_024, height: 768, shortcut: KeyCombo(keyCode: 18, modifiers: [.control, .option, .command]))]
+        changed.centersSizedWindows = true
+        XCTAssertEqual(try JSONDecoder().decode(WindowLayoutSettings.self, from: JSONEncoder().encode(changed)), changed)
+        let old = try JSONDecoder().decode(WindowLayoutSettings.self, from: Data(#"{"enabled":true}"#.utf8))
+        XCTAssertEqual(old.sizePresets.map(\.title), settings.sizePresets.map(\.title), "settings saved before presets get the defaults")
+    }
+
+    func testAPresetShortcutTakenByAnActionOrAnEarlierPresetConflicts() {
+        var settings = WindowLayoutSettings()
+        let free = KeyCombo(keyCode: 18, modifiers: [.control, .option, .command])
+        let first = WindowSizePreset(width: 1_280, height: 800, shortcut: free)
+        let duplicate = WindowSizePreset(width: 1_440, height: 900, shortcut: free)
+        let action = WindowSizePreset(width: 1_920, height: 1_080, shortcut: WindowLayoutAction.leftHalf.defaultShortcut)
+        settings.sizePresets = [first, duplicate, action]
+        XCTAssertEqual(settings.presetConflicts, [duplicate.id, action.id])
+    }
 }

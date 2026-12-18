@@ -77,6 +77,37 @@ public enum WindowLayoutAction: String, CaseIterable, Codable, Identifiable, Sen
     }
 }
 
+/// An exact window size in points, with an optional shortcut (Retina screens draw twice as many pixels).
+public struct WindowSizePreset: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var width: Int
+    public var height: Int
+    public var shortcut: KeyCombo?
+
+    public static let sizeRange = 200...8_192
+
+    /// Sizes outside `sizeRange` are brought into it.
+    public init(id: UUID = UUID(), width: Int, height: Int, shortcut: KeyCombo? = nil) {
+        self.id = id
+        self.width = min(max(width, Self.sizeRange.lowerBound), Self.sizeRange.upperBound)
+        self.height = min(max(height, Self.sizeRange.lowerBound), Self.sizeRange.upperBound)
+        self.shortcut = shortcut
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let shortcut = try? container.decodeIfPresent(KeyCombo.self, forKey: .shortcut)
+        self.init(id: try container.decode(UUID.self, forKey: .id), width: try container.decode(Int.self, forKey: .width),
+                  height: try container.decode(Int.self, forKey: .height), shortcut: shortcut.flatMap { $0.isValidGlobalShortcut ? $0 : nil })
+    }
+
+    public var title: String { "\(width) × \(height)" }
+
+    /// Common screenshot and app-review sizes.
+    public static let defaults = [WindowSizePreset(width: 1_280, height: 800), WindowSizePreset(width: 1_440, height: 900),
+                                  WindowSizePreset(width: 1_920, height: 1_080)]
+}
+
 public struct WindowLayoutSettings: Codable, Equatable, Sendable {
     public var enabled = false
     /// Space left between windows and around the screen edge, in points.
@@ -85,6 +116,10 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
     public var cycleOnRepeat = true
     /// Actions without an entry use their default; a nil entry means the user switched that shortcut off.
     public var shortcuts: [WindowLayoutAction: KeyCombo?] = [:]
+    /// Exact sizes, in the order they are listed.
+    public var sizePresets: [WindowSizePreset] = WindowSizePreset.defaults
+    /// A size preset centres the window on its screen instead of keeping its top-left corner.
+    public var centersSizedWindows = false
 
     public static let gapRange: ClosedRange<Double> = 0...24
     public static let storageKey = "MacPocket.windowLayout.settings"
@@ -105,7 +140,16 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case enabled, gap, cycleOnRepeat, shortcuts, disabled }
+    /// Size presets whose shortcut an action or an earlier preset already uses; they are not registered.
+    public var presetConflicts: Set<WindowSizePreset.ID> {
+        var seen = Set(WindowLayoutAction.allCases.compactMap { shortcut(for: $0) })
+        return Set(sizePresets.filter { preset in
+            guard let combo = preset.shortcut else { return false }
+            return !seen.insert(combo).inserted
+        }.map(\.id))
+    }
+
+    private enum CodingKeys: String, CodingKey { case enabled, gap, cycleOnRepeat, shortcuts, disabled, sizePresets, centersSizedWindows }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -118,6 +162,8 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         }
         let disabled = (try? container.decodeIfPresent([String].self, forKey: .disabled)) ?? []
         for name in disabled { if let action = WindowLayoutAction(rawValue: name) { shortcuts[action] = .some(nil) } }
+        sizePresets = (try? container.decodeIfPresent([WindowSizePreset].self, forKey: .sizePresets)) ?? WindowSizePreset.defaults
+        centersSizedWindows = (try? container.decodeIfPresent(Bool.self, forKey: .centersSizedWindows)) ?? false
     }
 
     /// Custom shortcuts and switched-off actions are stored separately: JSON has no Optional-of-Optional.
@@ -133,6 +179,8 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         }
         try container.encode(custom, forKey: .shortcuts)
         try container.encode(disabled.sorted(), forKey: .disabled)
+        try container.encode(sizePresets, forKey: .sizePresets)
+        try container.encode(centersSizedWindows, forKey: .centersSizedWindows)
     }
 
     public static func load(from defaults: UserDefaults) -> WindowLayoutSettings {
@@ -220,6 +268,16 @@ public enum WindowLayoutGeometry {
         return CGRect(x: start(size.width, target.minX, target.maxX, area.minX, area.maxX),
                       y: start(size.height, target.minY, target.maxY, area.minY, area.maxY),
                       width: size.width, height: size.height)
+    }
+
+    /// The frame for an exact `size`: the window keeps its top-left corner (or is centred on `area`), shrinks to
+    /// `area` when the size does not fit, and is moved fully inside it. AppKit coordinates (y up).
+    public static func sized(_ size: CGSize, from current: CGRect, in area: CGRect, centered: Bool) -> CGRect {
+        let width = min(size.width, area.width), height = min(size.height, area.height)
+        let x = centered ? area.midX - width / 2 : current.minX
+        let top = centered ? area.midY + height / 2 : current.maxY
+        return CGRect(x: min(max(x, area.minX), area.maxX - width).rounded(),
+                      y: min(max(top - height, area.minY), area.maxY - height).rounded(), width: width, height: height)
     }
 
     /// Accessibility uses top-left-origin global coordinates; AppKit uses bottom-left of the primary screen.

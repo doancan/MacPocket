@@ -20,11 +20,14 @@ final class WindowLayoutService: ObservableObject {
     }
     /// Shortcuts macOS refused (usually taken by another app).
     @Published private(set) var refused: [WindowLayoutAction] = []
+    /// Size presets whose shortcut macOS refused.
+    @Published private(set) var refusedPresets: Set<WindowSizePreset.ID> = []
     @Published private(set) var message: String?
     /// Suspends every shortcut while one is being recorded in Settings.
     var recording = false { didSet { registerShortcuts() } }
 
     private var hotKeys: [WindowLayoutAction: PocketGlobalHotKey] = [:]
+    private var presetHotKeys: [WindowSizePreset.ID: PocketGlobalHotKey] = [:]
     private var lastPress: (action: WindowLayoutAction, step: Int, at: Date, window: FocusedWindow)?
     /// Frames before each change, newest last, so Restore can step back. Bounded.
     private var undo: [(window: FocusedWindow, frame: CGRect)] = []
@@ -38,7 +41,10 @@ final class WindowLayoutService: ObservableObject {
         moduleRunning = false
         hotKeys.values.forEach { $0.unregister() }
         hotKeys = [:]
+        presetHotKeys.values.forEach { $0.unregister() }
+        presetHotKeys = [:]
         refused = []
+        refusedPresets = []
         lastPress = nil
     }
 
@@ -62,6 +68,28 @@ final class WindowLayoutService: ObservableObject {
             if !hotKey.register(combo) { refused.append(action) }
         }
         self.refused = refused
+        registerPresetShortcuts(active: active)
+    }
+
+    private func registerPresetShortcuts(active: Bool) {
+        let conflicts = settings.presetConflicts
+        let presets = settings.sizePresets
+        for (id, hotKey) in presetHotKeys where !presets.contains(where: { $0.id == id }) {
+            hotKey.unregister()
+            presetHotKeys[id] = nil
+        }
+        var refused: Set<WindowSizePreset.ID> = []
+        for preset in presets {
+            let id = preset.id
+            let hotKey = presetHotKeys[id] ?? PocketGlobalHotKey { [weak self] in self?.resize(to: id) }
+            presetHotKeys[id] = hotKey
+            guard active, !conflicts.contains(id), let combo = preset.shortcut else {
+                hotKey.unregister()
+                continue
+            }
+            if !hotKey.register(combo) { refused.insert(id) }
+        }
+        refusedPresets = refused
     }
 
     // MARK: Performing
@@ -109,6 +137,37 @@ final class WindowLayoutService: ObservableObject {
         keepOnScreen(window, target: target, area: screen.visibleFrame, primaryHeight: primaryHeight)
     }
 
+    /// Gives the focused window the preset's exact size (in points), keeping its top-left corner or centring it.
+    func resize(to presetID: WindowSizePreset.ID) {
+        guard moduleRunning, let preset = settings.sizePresets.first(where: { $0.id == presetID }) else { return }
+        guard AXIsProcessTrusted() else {
+            message = String(localized: "Pencereleri taşımak için MacPocket’e Erişilebilirlik izni ver.")
+            return
+        }
+        guard let window = FocusedWindow.current(), let axFrame = window.frame,
+              let primaryHeight = NSScreen.screens.first?.frame.maxY else {
+            NSSound.beep()
+            return
+        }
+        let frame = WindowLayoutGeometry.flip(axFrame, primaryHeight: primaryHeight)
+        guard let screen = Self.screen(for: frame) else { return }
+        let area = screen.visibleFrame
+        let target = WindowLayoutGeometry.sized(CGSize(width: preset.width, height: preset.height), from: frame, in: area,
+                                                centered: settings.centersSizedWindows)
+        lastPress = nil
+        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else {
+            message = String(localized: "Bu pencere taşınmaya veya yeniden boyutlandırılmaya izin vermiyor.")
+            return
+        }
+        remember(window, frame)
+        keepOnScreen(window, target: target, area: area, primaryHeight: primaryHeight)
+        let placed = window.frame.map { WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight).size }
+        if let placed, abs(placed.width - CGFloat(preset.width)) > 1 || abs(placed.height - CGFloat(preset.height)) > 1 {
+            // The screen is smaller than the preset, or the app has its own minimum or maximum size.
+            message = String(localized: "Pencere \(preset.title) olamadı; \(Int(placed.width.rounded())) × \(Int(placed.height.rounded())) oldu.")
+        }
+    }
+
     /// An app with a minimum size keeps a larger window than the target; it is moved against the edge the target
     /// hugs, so no part of it ends up off the screen.
     private func keepOnScreen(_ window: FocusedWindow, target: CGRect, area: CGRect, primaryHeight: CGFloat) {
@@ -145,6 +204,6 @@ private extension CGRect {
 
 #if DEBUG
 extension WindowLayoutService {
-    var moduleDiagnosticResources: [String: Int] { ["hotKeys": hotKeys.count] }
+    var moduleDiagnosticResources: [String: Int] { ["hotKeys": hotKeys.count + presetHotKeys.count] }
 }
 #endif
