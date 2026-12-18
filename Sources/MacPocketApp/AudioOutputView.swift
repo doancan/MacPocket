@@ -15,16 +15,24 @@ final class AudioOutputService: ObservableObject {
             guard settings != oldValue else { return }
             settings.save(to: .standard)
             registerShortcut()
+            if settings.followsPreferredDevices && !oldValue.followsPreferredDevices { followPreferredDevices() }
         }
     }
     @Published private(set) var devices: [AudioOutputDevice] = []
     @Published private(set) var current: AudioObjectID?
+    /// Microphones (devices with input streams) and the default one.
+    @Published private(set) var inputs: [AudioOutputDevice] = []
+    @Published private(set) var currentInput: AudioObjectID?
     @Published private(set) var failure: String?
     var recordingShortcut = false { didSet { registerShortcut() } }
     private lazy var hotKey = PocketGlobalHotKey(owner: .audioOutput) { [weak self] in self?.switchToNext() }
     private var previous: AudioOutputDevice?
     private(set) var moduleRunning = false
     private let audioObservers = AudioPropertyObservers()
+    /// When a device last connected or disconnected (system uptime). macOS picks its own default a moment after the
+    /// device list changes; a default change this soon after is answered with the preferred device again.
+    private var devicesChangedAt: TimeInterval?
+    private static let followWindow: TimeInterval = 3
 
     private init() {}
 
@@ -34,10 +42,26 @@ final class AudioOutputService: ObservableObject {
         reload()
         previous = devices.first { $0.objectID == current }
         audioObservers.add(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] _, _ in
-            MainActor.assumeIsolated { if self?.moduleRunning == true { self?.outputChanged() } }
+            MainActor.assumeIsolated {
+                guard let self, self.moduleRunning else { return }
+                self.outputChanged()
+                self.followPreferredDevicesIfRecent()
+            }
+        }
+        audioObservers.add(kAudioHardwarePropertyDefaultInputDevice) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                guard let self, self.moduleRunning else { return }
+                self.reload()
+                self.followPreferredDevicesIfRecent()
+            }
         }
         audioObservers.add(kAudioHardwarePropertyDevices) { [weak self] _, _ in
-            MainActor.assumeIsolated { if self?.moduleRunning == true { self?.reload() } }
+            MainActor.assumeIsolated {
+                guard let self, self.moduleRunning else { return }
+                self.reload()
+                self.devicesChangedAt = ProcessInfo.processInfo.systemUptime
+                self.followPreferredDevices()
+            }
         }
         registerShortcut()
     }
@@ -47,6 +71,7 @@ final class AudioOutputService: ObservableObject {
         hotKey.unregister()
         audioObservers.removeAll()
         previous = nil
+        devicesChangedAt = nil
     }
 
     private func registerShortcut() {
@@ -56,6 +81,35 @@ final class AudioOutputService: ObservableObject {
     func reload() {
         devices = AudioOutputSystem.outputDevices()
         current = AudioOutputSystem.defaultOutput
+        inputs = AudioOutputSystem.inputDevices()
+        currentInput = AudioOutputSystem.defaultInput
+    }
+
+    private func followPreferredDevicesIfRecent() {
+        guard let changed = devicesChangedAt, ProcessInfo.processInfo.systemUptime - changed < Self.followWindow else { return }
+        followPreferredDevices()
+    }
+
+    /// Switches the output and the microphone to the highest connected device of their priority lists.
+    private func followPreferredDevices() {
+        guard moduleRunning, settings.followsPreferredDevices else { return }
+        reload()
+        let output = AudioDevicePriority.choice(preferred: settings.preferredOutputs.map(\.uid), connected: devices.map(\.uid),
+                                                current: devices.first { $0.objectID == current }?.uid)
+        if let output, let device = devices.first(where: { $0.uid == output }) { select(device) }
+        let input = AudioDevicePriority.choice(preferred: settings.preferredInputs.map(\.uid), excluded: Set(settings.excludedInputs.map(\.uid)),
+                                               connected: inputs.map(\.uid), current: inputs.first { $0.objectID == currentInput }?.uid)
+        if let input, let device = inputs.first(where: { $0.uid == input }) { selectInput(device) }
+    }
+
+    func selectInput(_ device: AudioOutputDevice) {
+        if AudioOutputSystem.setDefaultInput(device.objectID) {
+            failure = nil
+            currentInput = device.objectID
+            PocketToast.show(String(localized: "Mikrofon: \(device.name)"), symbol: "mic")
+        } else {
+            failure = String(localized: "Mikrofon değiştirilemedi. Aygıtın bağlantısını kontrol edip yeniden dene.")
+        }
     }
 
     /// Any change of the default output, whoever made it: applies the "speakers after headphones" volume.
@@ -151,6 +205,7 @@ struct AudioOutputView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pocketCard()
+                PreferredDevicesCard(service: service)
                 MicrophoneMuteCard()
                 Spacer(minLength: 0)
             }
@@ -164,6 +219,104 @@ struct AudioOutputView: View {
         var cycle = service.settings.cycle.isEmpty ? service.devices.map(\.uid) : service.settings.cycle
         if include { if !cycle.contains(device.uid) { cycle.append(device.uid) } } else { cycle.removeAll { $0 == device.uid } }
         service.settings.cycle = Set(cycle) == Set(service.devices.map(\.uid)) ? [] : cycle
+    }
+}
+
+/// Ses Çıkışı › Tercih edilen aygıtlar: priority lists for the output and the microphone, and microphones never to use.
+private struct PreferredDevicesCard: View {
+    @ObservedObject var service: AudioOutputService
+
+    var body: some View {
+        let excluded = Set(service.settings.excludedInputs.map(\.uid))
+        let preferredInputs = Set(service.settings.preferredInputs.map(\.uid))
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            PocketSectionHeader("Tercih edilen aygıtlar", icon: "list.number")
+            Toggle("Aygıt bağlanınca veya ayrılınca listedeki en üst aygıta geç", isOn: $service.settings.followsPreferredDevices)
+            AudioDevicePriorityList(title: "Çıkış sırası", addTitle: "Çıkış ekle", ordered: true, symbol: "speaker.wave.2", showsDeviceKind: true,
+                                    items: $service.settings.preferredOutputs, connected: service.devices)
+            AudioDevicePriorityList(title: "Mikrofon sırası", addTitle: "Mikrofon ekle", ordered: true, symbol: "mic", showsDeviceKind: false,
+                                    items: $service.settings.preferredInputs, connected: service.inputs.filter { !excluded.contains($0.uid) })
+            AudioDevicePriorityList(title: "Mikrofon olarak kullanma", addTitle: "Mikrofon ekle", ordered: false, symbol: "mic.slash", showsDeviceKind: false,
+                                    items: $service.settings.excludedInputs, connected: service.inputs.filter { !preferredInputs.contains($0.uid) })
+            Text("macOS en son bağlanan aygıta geçer. Bu açıkken MacPocket, bağlı olan en üst aygıtı seçer; listedeki hiçbir aygıt bağlı değilse seçime dokunmaz. Kullanılmayacak mikrofon bağlanıp varsayılan olursa başka bir mikrofona geçilir.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard()
+    }
+}
+
+/// One editable device list: rows with their place (when ordered), up and down, remove, and a menu to add a
+/// connected device.
+private struct AudioDevicePriorityList: View {
+    let title: LocalizedStringKey
+    let addTitle: LocalizedStringKey
+    let ordered: Bool
+    let symbol: String
+    /// Connected outputs show their kind (headphones, display, ...) instead of `symbol`.
+    let showsDeviceKind: Bool
+    @Binding var items: [PreferredAudioDevice]
+    let connected: [AudioOutputDevice]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                let candidates = connected.filter { device in !items.contains { $0.uid == device.uid } }
+                Menu {
+                    ForEach(candidates) { device in
+                        Button(device.name) { items.append(PreferredAudioDevice(uid: device.uid, name: device.name)) }
+                    }
+                } label: {
+                    Label(addTitle, systemImage: "plus")
+                }
+                .fixedSize()
+                .disabled(candidates.isEmpty)
+            }
+            if items.isEmpty {
+                Text("Liste boş.").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                row(item, at: index)
+            }
+        }
+    }
+
+    private func row(_ item: PreferredAudioDevice, at index: Int) -> some View {
+        let device = connected.first { $0.uid == item.uid }
+        return HStack(spacing: PocketSpacing.m) {
+            // The place column is kept in every list so the three lists line up.
+            Text(verbatim: ordered ? "\(index + 1)." : "").monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 20, alignment: .trailing)
+                .accessibilityHidden(!ordered)
+            Image(systemName: showsDeviceKind ? device?.kind.symbol ?? symbol : symbol).frame(width: 24).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(item.name)
+            if device == nil {
+                Text("Bağlı değil").font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if ordered {
+                Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                    .disabled(index == 0)
+                    .accessibilityLabel(Text("\(item.name) yukarı taşı"))
+                Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                    .disabled(index == items.count - 1)
+                    .accessibilityLabel(Text("\(item.name) aşağı taşı"))
+            }
+            Button { items.remove(at: index) } label: { Image(systemName: "minus.circle") }
+                .accessibilityLabel(Text("\(item.name) listeden çıkar"))
+        }
+        .buttonStyle(.borderless)
+        .padding(.vertical, 2)
+    }
+
+    private func move(_ index: Int, by offset: Int) {
+        let target = index + offset
+        guard items.indices.contains(index), items.indices.contains(target) else { return }
+        items.swapAt(index, target)
     }
 }
 
