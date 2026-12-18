@@ -419,6 +419,26 @@ private struct HistoryTile: View {
     @State private var outputBusy = false
 
     var body: some View {
+        // The hover buttons are a mouse shortcut; the context menu and the VoiceOver actions reach every action.
+        tile
+            .contextMenu {
+                Button("Düzenle") { edit() }
+                Button("Kopyala") { copy() }
+                fileActions
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(entry.date.formatted(date: .abbreviated, time: .shortened)))
+            .accessibilityValue(Text(verbatim: "\(entry.pixelWidth) × \(entry.pixelHeight) · \(entry.mode.localizedTitle)"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { edit() }
+            .accessibilityAction(named: Text("Kopyala")) { copy() }
+            .accessibilityAction(named: Text("Aç")) { open() }
+            .accessibilityAction(named: Text("Finder’da Göster")) { reveal() }
+            .accessibilityAction(named: Text("Ekranda sabitle")) { pin() }
+            .accessibilityAction(named: Text("Geçmişten Kaldır")) { ScreenshotService.shared.removeFromHistory(entry.id) }
+    }
+
+    private var tile: some View {
         Color.clear
             .aspectRatio(16 / 11, contentMode: .fit)
             .background(.quaternary)
@@ -447,13 +467,7 @@ private struct HistoryTile: View {
                     HStack(spacing: 5) {
                         tileButton("pencil", help: "Düzenle") { edit() }
                         tileButton("doc.on.doc", help: "Kopyala") { copy() }
-                        Menu {
-                            Button("Aç") { NSWorkspace.shared.open(URL(fileURLWithPath: entry.path)) }
-                            Button("Finder’da Göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)]) }
-                            Divider()
-                            Button("Ekranda sabitle") { pin() }.disabled(ScreenshotService.shared.busy)
-                            Button("Geçmişten Kaldır") { ScreenshotService.shared.removeFromHistory(entry.id) }
-                        } label: {
+                        Menu { fileActions } label: {
                             Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                                 .frame(width: 24, height: 24).background(.black.opacity(0.55), in: Circle())
                         }
@@ -477,6 +491,17 @@ private struct HistoryTile: View {
         .overlay { if outputBusy { ProgressView().padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)) } }
         .help(entry.path)
     }
+
+    @ViewBuilder private var fileActions: some View {
+        Button("Aç") { open() }
+        Button("Finder’da Göster") { reveal() }
+        Divider()
+        Button("Ekranda sabitle") { pin() }.disabled(ScreenshotService.shared.busy || outputBusy)
+        Button("Geçmişten Kaldır") { ScreenshotService.shared.removeFromHistory(entry.id) }
+    }
+
+    private func open() { NSWorkspace.shared.open(URL(fileURLWithPath: entry.path)) }
+    private func reveal() { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.path)]) }
 
     private func tileButton(_ symbol: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
