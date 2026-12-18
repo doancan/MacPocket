@@ -182,10 +182,18 @@ public enum ApplicationVendor {
                                      "adobe": "Adobe", "mozilla": "Mozilla", "docker": "Docker", "github": "GitHub",
                                      "openai": "OpenAI", "anthropic": "Anthropic", "autodesk": "Autodesk", "tinyspeck": "Slack"]
 
+    /// Top-level domains that start the reverse-DNS bundle identifiers developers actually use.
+    /// A name that starts with anything else (`group.`, a Team ID, `main.kts…`) is not an app's own identifier.
+    public static let reverseDNSRoots: Set<String> = [
+        "com", "org", "net", "io", "app", "co", "dev", "pro", "info", "edu", "me", "sh", "ai", "tv", "cc", "fm", "im", "is",
+        "ly", "to", "gg", "so", "xyz", "de", "us", "ru", "uk", "fr", "jp", "ch", "nl", "se", "eu", "at", "be", "it", "es",
+        "pl", "cz", "dk", "fi", "no", "ca", "au", "nz", "kr", "cn", "tw", "hk", "in", "br", "tr", "ua", "il", "sg",
+    ]
+
     /// The organisation part of a reverse-DNS bundle identifier (`com.google.Chrome` → `google`), or nil.
     public static func key(for bundleID: String) -> String? {
         let parts = bundleID.lowercased().split(separator: ".")
-        guard parts.count >= 3, ["com", "org", "net", "io", "app", "co", "dev", "de", "us", "ru"].contains(parts[0]) else { return nil }
+        guard parts.count >= 3, reverseDNSRoots.contains(String(parts[0])) else { return nil }
         let key = String(parts[1])
         return key.count >= 2 ? key : nil
     }

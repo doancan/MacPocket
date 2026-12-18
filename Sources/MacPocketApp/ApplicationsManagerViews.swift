@@ -94,7 +94,7 @@ struct ApplicationsOverview: View {
             : (leftovers.scanned ? bytes : String(localized: "Taranmadı"))
         let detail: String = if let failure = leftovers.failure { failure }
             else if leftovers.busy { leftovers.progress }
-            else if leftovers.scanned { String(localized: "Kaldırılmış uygulamalardan kalan \(leftovers.rows.count) öğe.") }
+            else if leftovers.scanned { String(localized: "Yüklü bir uygulamayla eşleşmeyen \(leftovers.rows.count) öğe.") }
             else { String(localized: "Kaldırılmış uygulamaların Library’de bıraktığı öğeleri bul.") }
         return ApplicationSummaryCard(
             title: "Uygulama artıkları", symbol: "square.dashed", value: value, detail: detail,

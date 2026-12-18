@@ -1629,10 +1629,10 @@
 			<string>%lld disk images or installer packages</string>
 		</dict>
 	</dict>
-	<key>Kaldırılmış uygulamalardan kalan %lld öğe.</key>
+	<key>Yüklü bir uygulamayla eşleşmeyen %lld öğe.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ left behind by removed apps.</string>
+		<string>%#@count@ with no matching installed app.</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
