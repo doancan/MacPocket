@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 @Suite struct HomebrewAutoUpdateTests {
@@ -86,7 +87,9 @@ import Testing
     }
 
     @Test func settingsAndHistoryAreKeptAndBounded() throws {
-        let defaults = try #require(UserDefaults(suiteName: "HomebrewAutoUpdateTests.\(UUID().uuidString)"))
+        let store = try TemporaryDefaults()
+        defer { #expect(throws: Never.self) { try store.remove() } }
+        let defaults = store.defaults
         var settings = HomebrewAutoUpdateSettings.load(from: defaults)
         #expect(!settings.isActive)
         #expect(!settings.notifies, "notifications are opt-in like the feature")

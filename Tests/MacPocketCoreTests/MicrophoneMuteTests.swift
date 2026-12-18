@@ -1,4 +1,5 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 /// A Core Audio stand-in: devices by UID, each with an optional mute control and per-element volumes.
@@ -35,7 +36,7 @@ final class MicrophoneMuteControllerTests: XCTestCase {
     private var inputs: FakeInputs!
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "MicrophoneMuteControllerTests-\(UUID().uuidString)")
+        defaults = temporaryDefaults()
         inputs = FakeInputs()
         inputs.devices = ["builtin": .init(mute: false), "usb": .init(mute: nil, volumes: [1: 0.62, 2: 0.48])]
         inputs.defaultUID = "builtin"

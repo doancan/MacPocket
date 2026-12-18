@@ -1,4 +1,5 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 final class TrackpadSystemMotionEventTests: XCTestCase {
@@ -260,7 +261,7 @@ final class TrackpadSystemMotionSettingsTests: XCTestCase {
     }
 
     func testSettingsSavedBeforeTheOptionsLoadWithThemOff() throws {
-        let defaults = UserDefaults(suiteName: "TrackpadSystemMotionSettingsTests-\(UUID().uuidString)")!
+        let defaults = temporaryDefaults()
         var settings = TrackpadGestureSettings()
         settings.enabled = true
         settings.save(to: defaults)

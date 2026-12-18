@@ -1,4 +1,5 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 final class AwakeOptionsTests: XCTestCase {
@@ -12,7 +13,7 @@ final class AwakeOptionsTests: XCTestCase {
     }
 
     func testBatteryFloorIgnoresUnknownStoredValues() {
-        let defaults = UserDefaults(suiteName: "AwakeOptionsTests." + UUID().uuidString)!
+        let defaults = temporaryDefaults()
         defaults.set(37, forKey: AwakeBatteryGuard.key)
         XCTAssertEqual(AwakeBatteryGuard.floor(from: defaults), 0)
         defaults.set(20, forKey: AwakeBatteryGuard.key)

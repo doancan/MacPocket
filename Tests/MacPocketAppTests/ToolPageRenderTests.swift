@@ -1,4 +1,5 @@
 import SwiftUI
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
@@ -28,7 +29,7 @@ final class ToolPageRenderTests: XCTestCase {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let fixture = PeripheralsRenderFixture()
-        let model = fixture.model()
+        let model = fixture.model(defaults: temporaryDefaults())
         await model.reload()
         let sizes = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 900, dark: false),
                      PageRenderHarness.Variant(name: "dark", width: 1_000, height: 900, dark: true),
@@ -46,7 +47,7 @@ final class ToolPageRenderTests: XCTestCase {
 /// A Mac Studio with a Thunderbolt SSD holding open files, an LG display and an iPad, as the inspector sees it.
 @MainActor
 private struct PeripheralsRenderFixture {
-    func model() -> PeripheralsModel {
+    func model(defaults: UserDefaults) -> PeripheralsModel {
         let nodes: [CableRegistryNode] = [
             .init(id: 10, name: "PRO-G40", kind: .thunderbolt, thunderboltUID: 0x036AC47D4D40D800),
             .init(id: 11, parents: [10], name: "IOThunderboltPort@8"),
@@ -81,7 +82,7 @@ private struct PeripheralsRenderFixture {
         let usb = [USBDevice(id: 20, parentID: nil, name: "iPad", vendor: "Apple Inc.", vendorID: 0x05AC, productID: 0x12AB,
                              linkSpeed: 480_000_000, powerMilliamps: 1_600, deviceClass: 0, interfaceClasses: [6])]
         return PeripheralsModel(readUSB: { usb }, readThunderbolt: { ports }, hardwareChanges: { AsyncStream { $0.finish() } },
-                                impact: impact, defaults: UserDefaults(suiteName: "PeripheralsRenderFixture") ?? .standard)
+                                impact: impact, defaults: defaults)
     }
 }
 

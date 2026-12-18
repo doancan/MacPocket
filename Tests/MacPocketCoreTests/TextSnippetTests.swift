@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 private func snippet(_ trigger: String, _ expansion: String = "x", enabled: Bool = true, excluded: [String] = []) -> TextSnippet {
@@ -349,9 +350,9 @@ private func type(_ text: String, into buffer: inout TypingBuffer, matcher: Text
 
     @Test func settingsStartOffAndSurviveAMissingKey() throws {
         #expect(!TextSnippetSettings().enabled)
-        let suite = "MacPocket.textSnippets.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try TemporaryDefaults()
+        defer { #expect(throws: Never.self) { try store.remove() } }
+        let defaults = store.defaults
         #expect(TextSnippetSettings.load(from: defaults) == TextSnippetSettings())
         defaults.set(Data(#"{"enabled": true}"#.utf8), forKey: TextSnippetSettings.storageKey)
         let loaded = TextSnippetSettings.load(from: defaults)

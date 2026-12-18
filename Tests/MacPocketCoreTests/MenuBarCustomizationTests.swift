@@ -1,11 +1,12 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 /// Icons-only mode, the grouped item's own symbol and the Keep Awake symbol.
 final class MenuBarCustomizationTests: XCTestCase {
     /// An installed copy's defaults: past the one-time move from the old "MacPocket.bar.*" keys.
     private func defaults() -> UserDefaults {
-        let defaults = UserDefaults(suiteName: "MenuBarCustomizationTests." + UUID().uuidString)!
+        let defaults = temporaryDefaults()
         defaults.set(MenuBarPreferences.schemaVersion, forKey: MenuBarPreferences.schemaKey)
         return defaults
     }

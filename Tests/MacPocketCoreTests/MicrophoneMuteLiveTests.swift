@@ -1,4 +1,5 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 /// Mutes this Mac's default input through Core Audio for a moment, reads it back and restores it. Opt-in: it
@@ -12,7 +13,7 @@ final class MicrophoneMuteLiveTests: XCTestCase {
         guard let uid = system.defaultInputUID() else { throw XCTSkip("This Mac has no audio input.") }
         let muteBefore = system.mute(of: uid)
         let volumesBefore = system.volumes(of: uid)
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "MicrophoneMuteLiveTests-\(UUID().uuidString)"))
+        let defaults = temporaryDefaults()
         let controller = MicrophoneMuteController(access: system, defaults: defaults, markerKey: "marker")
         XCTAssertEqual(controller.engage(), .muted(uid: uid))
         if muteBefore != nil {
