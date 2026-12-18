@@ -5,7 +5,7 @@ import XCTest
 
 /// Writes images of the Stats Bar's Bluetooth inspector and the Bluetooth panel with made-up accessories:
 /// AirPods with sides and case, a low trackpad, a charging mouse, an unreadable Logitech device, a hidden
-/// keyboard and a hidden one that is away. Opt-in (`MACPOCKET_RENDER_DIR`).
+/// keyboard, a hidden one that is away and two paired accessories to connect. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor
 final class BluetoothRenderTests: XCTestCase {
     func testBluetoothInspectorAndPanelRender() throws {
@@ -26,7 +26,9 @@ final class BluetoothRenderTests: XCTestCase {
             BluetoothBatteryDevice(address: "logitech:MX Keys", name: "MX Keys", kind: .keyboard, levels: .init()),
             BluetoothBatteryDevice(address: "K1", name: "Magic Keyboard", kind: .keyboard, levels: .init(main: 9)),
         ]
-        service.showForRendering(devices, logitechNeedsPermission: true, updatedAt: Date(timeIntervalSince1970: 1_765_000_000))
+        let paired = [BluetoothPairedDevice(address: "P1", name: "Mutfak Hoparlörü", kind: .headphones),
+                      BluetoothPairedDevice(address: "P2", name: "Oyun Kumandası", kind: .other)]
+        service.showForRendering(devices, paired: paired, logitechNeedsPermission: true, updatedAt: Date(timeIntervalSince1970: 1_765_000_000))
         var settings = BluetoothBatterySettings()
         settings.setHidden(true, BluetoothDeviceReference(devices[4]))
         settings.setHidden(true, BluetoothDeviceReference(id: "OLD", name: "Eski Fare", kind: .mouse))
@@ -45,7 +47,7 @@ final class BluetoothRenderTests: XCTestCase {
                 MenuBarModuleInspector(model: model, module: .bluetooth, provider: provider, surface: MenuBarSurface(dark: dark),
                                        store: store).padding()
             }, name: "bluetooth-inspector", into: directory, variants: [inspector])
-            let panel = PageRenderHarness.Variant(name: dark ? "panel-dark" : "panel", width: 368, height: 520, dark: dark)
+            let panel = PageRenderHarness.Variant(name: dark ? "panel-dark" : "panel", width: 368, height: 640, dark: dark)
             try PageRenderHarness.render(PocketMenuBarView(model: model, history: MenuBarHistory.shared, content: .module(.bluetooth)),
                                          name: "bluetooth", into: directory, variants: [panel])
         }

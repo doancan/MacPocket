@@ -46,6 +46,21 @@ public typealias LogitechReading = (name: String, kind: BluetoothBatteryDevice.K
 /// A Logitech device found in one pass; `reading` is nil when it did not answer in time.
 public typealias LogitechProbe = (name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading?)
 
+/// A paired accessory that is not connected now; it can be connected from MacPocket.
+public struct BluetoothPairedDevice: Identifiable, Equatable, Sendable {
+    /// Normalized (upper case, colons) like `BluetoothBatteryDevice.address`.
+    public var address: String
+    public var name: String
+    public var kind: BluetoothBatteryDevice.Kind
+    public var id: String { address }
+
+    public init(address: String, name: String, kind: BluetoothBatteryDevice.Kind) {
+        self.address = address
+        self.name = name
+        self.kind = kind
+    }
+}
+
 public enum BluetoothBatteryParser {
     /// "64-a5-c3-f1-7b-96" and "64:A5:C3:F1:7B:96" → "64:A5:C3:F1:7B:96".
     public static func normalize(_ address: String) -> String {
@@ -75,23 +90,36 @@ public enum BluetoothBatteryParser {
     /// Connected devices from `system_profiler -json SPBluetoothDataType`, with any battery levels it
     /// reports.
     public static func connectedDevices(fromSystemProfiler data: Data) -> [BluetoothBatteryDevice] {
+        entries(in: data, list: "device_connected").map { name, address, info in
+            let levels = BluetoothBatteryDevice.Levels(main: percent(info["device_batteryLevelMain"]),
+                                                       left: percent(info["device_batteryLevelLeft"]),
+                                                       right: percent(info["device_batteryLevelRight"]),
+                                                       batteryCase: percent(info["device_batteryLevelCase"]))
+            return BluetoothBatteryDevice(address: address, name: name, kind: kind(minorType: info["device_minorType"] as? String), levels: levels)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Paired devices that are not connected now, from the same `system_profiler` output.
+    public static func pairedDevices(fromSystemProfiler data: Data) -> [BluetoothPairedDevice] {
+        entries(in: data, list: "device_not_connected").map { name, address, info in
+            BluetoothPairedDevice(address: address, name: name, kind: kind(minorType: info["device_minorType"] as? String))
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The name, normalized address and details of each device in one of the profiler's device lists.
+    private static func entries(in data: Data, list: String) -> [(name: String, address: String, info: [String: Any])] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let controllers = root["SPBluetoothDataType"] as? [[String: Any]] else { return [] }
-        var devices: [BluetoothBatteryDevice] = []
-        for controller in controllers {
-            for entry in controller["device_connected"] as? [[String: Any]] ?? [] {
-                for (name, value) in entry {
-                    guard let info = value as? [String: Any], let address = info["device_address"] as? String else { continue }
-                    let levels = BluetoothBatteryDevice.Levels(main: percent(info["device_batteryLevelMain"]),
-                                                               left: percent(info["device_batteryLevelLeft"]),
-                                                               right: percent(info["device_batteryLevelRight"]),
-                                                               batteryCase: percent(info["device_batteryLevelCase"]))
-                    devices.append(BluetoothBatteryDevice(address: normalize(address), name: name,
-                                                          kind: kind(minorType: info["device_minorType"] as? String), levels: levels))
+        return controllers.flatMap { controller in
+            (controller[list] as? [[String: Any]] ?? []).flatMap { entry in
+                entry.compactMap { name, value -> (name: String, address: String, info: [String: Any])? in
+                    guard let info = value as? [String: Any], let address = info["device_address"] as? String else { return nil }
+                    return (name, normalize(address), info)
                 }
             }
         }
-        return devices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// Whether `system_profiler` says Bluetooth is turned off (`controller_state` "attrib_off"); false when it does

@@ -108,7 +108,9 @@ struct BluetoothDevicesCard: View {
             } else {
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
                     ForEach(rows, id: \.reference.id) { row in
-                        BluetoothDeviceSettingsRow(reference: row.reference, device: row.device, settings: service.settings) { hidden in
+                        BluetoothDeviceSettingsRow(reference: row.reference, device: row.device, settings: service.settings,
+                                                   disconnect: disconnectAction(row.device),
+                                                   switching: row.device.map { service.switching.contains($0.address) } ?? false) { hidden in
                             service.setHidden(hidden, row.reference)
                         }
                         if row.reference.id != rows.last?.reference.id { Divider() }
@@ -133,12 +135,20 @@ struct BluetoothDevicesCard: View {
         }
         .task { await service.refresh(onDemand: true) }
     }
+
+    private func disconnectAction(_ device: BluetoothBatteryDevice?) -> (() -> Void)? {
+        guard let device, service.canDisconnect(device) else { return nil }
+        return { Task { await service.setConnected(false, address: device.address, name: device.name) } }
+    }
 }
 
 private struct BluetoothDeviceSettingsRow: View {
     let reference: BluetoothDeviceReference
     let device: BluetoothBatteryDevice?
     let settings: BluetoothBatterySettings
+    /// Nil when the accessory is away or is not a Bluetooth connection MacPocket can close.
+    let disconnect: (() -> Void)?
+    let switching: Bool
     let setHidden: (Bool) -> Void
 
     private var hidden: Bool { settings.isHidden(reference.id) }
@@ -158,6 +168,13 @@ private struct BluetoothDeviceSettingsRow: View {
             .accessibilityLabel(Text(verbatim: reference.name))
             .accessibilityValue(Text(verbatim: spokenValue))
             Spacer(minLength: PocketSpacing.s)
+            if switching {
+                ProgressView().controlSize(.small).accessibilityLabel(Text("\(reference.name) bağlantısı kesiliyor"))
+            } else if let disconnect {
+                Button("Bağlantıyı Kes", action: disconnect)
+                    .controlSize(.small)
+                    .accessibilityLabel(Text("\(reference.name) bağlantısını kes"))
+            }
             Toggle(isOn: Binding(get: { !hidden }, set: { setHidden(!$0) })) {
                 Label(String(localized: "\(reference.name): menü çubuğunda göster"), systemImage: hidden ? "eye.slash" : "eye")
             }

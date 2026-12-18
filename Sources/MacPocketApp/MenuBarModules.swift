@@ -1120,6 +1120,8 @@ private struct BluetoothMenuDetail: View {
                     }
                 }
                 devices
+                if let failure = service.connectionFailure { PocketMessage(failure, tone: .warning) }
+                if !service.paired.isEmpty { pairedDevices }
                 HStack(spacing: PocketSpacing.s) {
                     if let updated = service.updatedAt {
                         Text("Son okuma \(updated.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
@@ -1150,7 +1152,15 @@ private struct BluetoothMenuDetail: View {
                     }
                 }
             }
-            ForEach(listed) { device in BluetoothMenuRow(device: device, settings: service.settings) }
+            ForEach(listed) { device in
+                BluetoothMenuRow(device: device, settings: service.settings, switching: service.switching.contains(device.address))
+                    .contextMenu {
+                        if service.canDisconnect(device) {
+                            Button("Bağlantıyı Kes") { Task { await service.setConnected(false, address: device.address, name: device.name) } }
+                                .disabled(service.switching.contains(device.address))
+                        }
+                    }
+            }
             if hiddenCount > 0 {
                 HStack(spacing: PocketSpacing.s) {
                     Text("Gizli aygıt: \(hiddenCount)").font(.caption).foregroundStyle(.secondary)
@@ -1158,6 +1168,29 @@ private struct BluetoothMenuDetail: View {
                     Button(showsHidden ? "Gizle" : "Göster") { showsHidden.toggle() }
                         .buttonStyle(.borderless).controlSize(.small)
                 }
+            }
+        }
+        .menuBarSection()
+    }
+
+    /// Paired accessories that are away, each one click from connecting.
+    private var pairedDevices: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xs + 2) {
+            Text("Eşleşmiş, bağlı değil").font(.caption).foregroundStyle(.secondary)
+            ForEach(service.paired) { device in
+                HStack(spacing: PocketSpacing.xs + 2) {
+                    Image(systemName: device.kind.symbol).frame(width: 18).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(verbatim: device.name).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: PocketSpacing.s)
+                    if service.switching.contains(device.address) {
+                        ProgressView().controlSize(.small).accessibilityLabel(Text("\(device.name) aygıtına bağlanılıyor"))
+                    } else {
+                        Button("Bağlan") { Task { await service.setConnected(true, address: device.address, name: device.name) } }
+                            .controlSize(.small)
+                            .accessibilityLabel(Text("\(device.name) aygıtına bağlan"))
+                    }
+                }
+                .font(.callout)
             }
         }
         .menuBarSection()
@@ -1173,6 +1206,8 @@ private struct BluetoothMenuDetail: View {
 private struct BluetoothMenuRow: View {
     let device: BluetoothBatteryDevice
     let settings: BluetoothBatterySettings
+    /// Being disconnected.
+    var switching = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
@@ -1181,6 +1216,7 @@ private struct BluetoothMenuRow: View {
                 Text(verbatim: device.name).lineLimit(1).truncationMode(.middle)
                 if settings.isHidden(device.id) { PocketStatusBadge(text: "Gizli", systemImage: "eye.slash").fixedSize() }
                 Spacer(minLength: PocketSpacing.s)
+                if switching { ProgressView().controlSize(.mini).accessibilityHidden(true) }
                 // The levels keep their width; a long name gives way.
                 BluetoothLevelsText(device: device, settings: settings).fixedSize()
             }

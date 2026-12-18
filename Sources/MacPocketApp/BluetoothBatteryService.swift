@@ -5,7 +5,8 @@ import UserNotifications
 
 /// Battery levels of connected Bluetooth accessories. The I/O Registry gives Magic keyboards, trackpads and
 /// mice live (cheap, read every minute); `system_profiler` gives names, kinds and AirPods' left/right/case
-/// (slower, read when the set of accessories changes and every ten minutes). Needs no Bluetooth permission.
+/// (slower, read when the set of accessories changes and every ten minutes). Reading needs no Bluetooth permission;
+/// connecting or disconnecting an accessory does (asked on the first click).
 @MainActor
 final class BluetoothBatteryService: NSObject, ObservableObject {
     static let shared = BluetoothBatteryService()
@@ -23,6 +24,12 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     @Published private(set) var turnedOff = false
     /// A Logitech device is connected but its battery needs Input Monitoring.
     @Published private(set) var logitechNeedsPermission = false
+    /// Paired accessories that are not connected now (from the same profiler read).
+    @Published private(set) var paired: [BluetoothPairedDevice] = []
+    /// Addresses being connected or disconnected.
+    @Published private(set) var switching: Set<String> = []
+    /// Why the last connect or disconnect failed; cleared by the next one.
+    @Published private(set) var connectionFailure: String?
     /// The only stored copy of the alert, its threshold and the hidden accessories; the Stats Bar edits it.
     @Published var settings: Settings {
         didSet {
@@ -65,6 +72,9 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         refreshGeneration = UUID()
         loading = false
         devices = []
+        paired = []
+        switching = []
+        connectionFailure = nil
         updatedAt = nil
         profiled = []
         profiledAt = nil
@@ -165,6 +175,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         guard moduleRunning, generation == refreshGeneration else { return false }
         profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
         turnedOff = BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: data)
+        paired = BluetoothBatteryParser.pairedDevices(fromSystemProfiler: data)
         profiledAt = Date()
         knownAddresses = addresses
         return true
@@ -173,6 +184,39 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     func openBluetoothSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    /// Whether `device` is a Bluetooth connection MacPocket can close: the profiler listed it (a cabled keyboard or
+    /// a Logitech receiver is not).
+    func canDisconnect(_ device: BluetoothBatteryDevice) -> Bool {
+        profiled.contains { $0.address == device.address }
+    }
+
+    /// Connects or disconnects a paired accessory, then re-reads the list.
+    func setConnected(_ connected: Bool, address: String, name: String) async {
+        guard moduleRunning, !switching.contains(address) else { return }
+        switching.insert(address)
+        connectionFailure = nil
+        let result = await Task.detached { BluetoothConnector.setConnected(connected, address: address) }.value
+        switching.remove(address)
+        guard moduleRunning else { return }
+        if case .failure(let failure) = result {
+            connectionFailure = Self.message(for: failure, connecting: connected, name: name)
+        }
+        await refresh(forceProfile: true)
+    }
+
+    private static func message(for failure: BluetoothConnector.Failure, connecting: Bool, name: String) -> String {
+        switch failure {
+        case .notPaired:
+            String(localized: "\(name) artık eşleşmiş değil. Sistem Ayarları › Bluetooth’tan yeniden eşleştir.")
+        case .notPermitted:
+            String(localized: "MacPocket’in Bluetooth izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Bluetooth’tan izin ver.")
+        case .failed:
+            connecting
+                ? String(localized: "\(name) bağlanamadı. Açık ve yakında olduğundan, başka bir aygıta bağlı olmadığından emin ol.")
+                : String(localized: "\(name) bağlantısı kesilemedi. Yenileyip tekrar dene.")
+        }
     }
 
     /// Shows macOS's prompt. While the permission is missing every refresh asks again
@@ -247,10 +291,13 @@ extension BluetoothBatteryService {
     var moduleDiagnosticResources: [String: Int] { ["timer": timer?.isValid == true ? 1 : 0] }
 
     /// Render tests: shows made-up accessories without reading this Mac.
-    func showForRendering(_ devices: [BluetoothBatteryDevice], logitechNeedsPermission: Bool, updatedAt: Date?,
-                          turnedOff: Bool = false) {
+    func showForRendering(_ devices: [BluetoothBatteryDevice], paired: [BluetoothPairedDevice] = [], logitechNeedsPermission: Bool,
+                          updatedAt: Date?, turnedOff: Bool = false) {
         self.devices = devices
+        self.paired = paired
         self.turnedOff = turnedOff
+        // As if the profiler listed them; Logitech readings it never lists.
+        profiled = devices.filter { !$0.address.hasPrefix("logitech:") }
         self.logitechNeedsPermission = logitechNeedsPermission
         self.updatedAt = updatedAt
     }
