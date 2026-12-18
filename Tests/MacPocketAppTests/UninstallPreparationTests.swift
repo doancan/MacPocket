@@ -288,9 +288,12 @@ private actor UninstallTrashFixture {
         workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
         let removed = await workspace.uninstall(fresh, selected: [], everything: true)
         XCTAssertTrue(removed, workspace.failure ?? "")
-        for candidate in fresh.candidates {
+        for candidate in fresh.completeCandidates {
             XCTAssertFalse(FileManager.default.fileExists(atPath: candidate.request.url.path), "\(candidate.request.url.path) survived")
         }
+        // A folder that only shares the app's name may be another app's or a tool's: it is never taken unasked.
+        let byName = library.appendingPathComponent("Application Support/Example/by-name")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: byName.path), "a name match was deleted in a complete removal")
         XCTAssertFalse(FileManager.default.fileExists(atPath: late.path), "File written while quitting must go too")
         XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path), "Another vendor's data must stay")
         XCTAssertNil(workspace.failure)

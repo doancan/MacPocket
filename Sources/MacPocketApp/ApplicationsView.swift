@@ -192,7 +192,7 @@ struct ApplicationsView: View {
     }
 
     private func openPlan(_ application: InstalledApplication) {
-        do { uninstallPlan = try UninstallPlanner.plan(application, siblingIDs: Set(model.applications.map(\.bundleID))) }
+        do { uninstallPlan = try UninstallPlanner.plan(application, others: model.applications) }
         catch { model.failure = error.localizedDescription }
     }
 

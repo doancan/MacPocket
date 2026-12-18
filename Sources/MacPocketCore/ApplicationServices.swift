@@ -212,6 +212,11 @@ public struct UninstallCandidate: Identifiable, Sendable {
     public var matchedByName = false
     /// launchd job that must be stopped before its property list is removed.
     public var launchdLabel: String?
+    /// Another installed copy with the same bundle identifier, which reads and writes this item too.
+    public var usedByOtherCopy: URL?
+    /// Ownership is proven by the bundle identifier and no other copy uses it: safe to take in a complete removal.
+    /// A name match can be another app's or a command-line tool's folder, so it is only ever ticked by hand.
+    public var isInCompleteRemoval: Bool { !matchedByName && usedByOtherCopy == nil }
 }
 
 public struct UninstallPlan: Identifiable, Sendable {
@@ -224,9 +229,12 @@ public struct UninstallPlan: Identifiable, Sendable {
     public var systemLibrary: URL?
     /// Bundle identifiers of the other installed applications the search steered clear of.
     public var siblingIDs: Set<String> = []
+    /// The rest of the inventory, so a fresh plan keeps telling this app's data from theirs.
+    public var others: [InstalledApplication] = []
 
-    /// "Remove everything": the app and every leftover found, user data included.
-    public var completeSelection: Set<String> { Set(candidates.map(\.id)) }
+    /// "Remove everything": the app and every leftover provably its own, user data included.
+    public var completeSelection: Set<String> { Set(completeCandidates.map(\.id)) }
+    public var completeCandidates: [UninstallCandidate] { candidates.filter(\.isInCompleteRemoval) }
     public var requiresAdministrator: Bool { candidates.contains(where: \.isSystemLevel) }
 }
 
@@ -297,6 +305,10 @@ public enum UninstallPlanner {
 
     /// Names too generic to prove ownership.
     private static let minimumNameLength = 4
+    /// Folders named after a tool or a vendor rather than one app (Homebrew.app and the `brew` command share
+    /// ~/Library/Caches/Homebrew), lowercased.
+    private static let sharedFolderNames: Set<String> = ["homebrew", "google", "microsoft", "jetbrains", "apple", "yarn", "pip",
+                                                         "node-gyp", "python", "java", "mozilla", "adobe"]
     /// Identifiers with fewer dot-separated parts than this are matched exactly, never by prefix.
     private static let minimumIdentifierComponents = 3
 
@@ -306,9 +318,12 @@ public enum UninstallPlanner {
     /// other installed applications' identifiers: an app named `com.x.Editor` must not take the data of an
     /// installed `com.x.Editor.beta` with it just because the names share a prefix.
     public static func plan(_ application: InstalledApplication, home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                            systemLibrary: URL? = defaultSystemLibrary, siblingIDs: Set<String> = []) throws -> UninstallPlan {
+                            systemLibrary: URL? = defaultSystemLibrary, siblingIDs: Set<String> = [],
+                            others: [InstalledApplication] = []) throws -> UninstallPlan {
         try validateApplication(application)
         let id = application.bundleID
+        let others = others.filter { $0.url.standardizedFileURL != application.url.standardizedFileURL }
+        let otherCopy = others.first { $0.bundleID.lowercased() == id.lowercased() }?.url
         guard id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]+$"#, options: .regularExpression) != nil,
               !id.contains("..") else { throw FileServiceError.outsideScope }
         var candidates = [UninstallCandidate(title: String(localized: "Uygulama"), containsUserData: false,
@@ -319,24 +334,25 @@ public enum UninstallPlanner {
             candidates.append(.init(title: title, containsUserData: userData,
                                     request: .init(url: url, identity: identity, root: root),
                                     isSystemLevel: system, matchedByName: byName,
-                                    launchdLabel: launchdLabel(url, folder: root, system: system)))
+                                    launchdLabel: launchdLabel(url, folder: root, system: system), usedByOtherCopy: otherCopy))
         }
         let library = try canonicalFileURL(home).appendingPathComponent("Library", isDirectory: true)
         // Only identifiers nested under this one can collide with its prefix matches; unrelated or ancestor
         // identifiers must never hide this application's own data.
-        let siblings = Set(siblingIDs.map { $0.lowercased() }.filter { $0.hasPrefix(id.lowercased() + ".") })
+        let siblings = Set((siblingIDs.union(others.map(\.bundleID))).map { $0.lowercased() }.filter { $0.hasPrefix(id.lowercased() + ".") })
         scan(library, rules: rules(id: id, system: false), siblings: siblings) { add($0, root: library, title: $1, userData: $2, system: false) }
         if let systemLibrary, let canonical = try? canonicalFileURL(systemLibrary) {
             scan(canonical, rules: rules(id: id, system: true), siblings: siblings) { add($0, root: canonical, title: $1, userData: $2, system: true) }
         }
-        for name in nameCandidates(application) {
+        let otherNames = Set(others.flatMap(nameCandidates).map { $0.lowercased() })
+        for name in nameCandidates(application) where !otherNames.contains(name.lowercased()) && !sharedFolderNames.contains(name.lowercased()) {
             for (folder, title, userData) in nameKeyedFolders {
                 let url = library.appendingPathComponent(folder).appendingPathComponent(name)
                 add(url, root: library, title: title, userData: userData, system: false, byName: true)
             }
         }
         return .init(application: application, candidates: candidates, createdAt: Date(), home: home,
-                     systemLibrary: systemLibrary, siblingIDs: siblingIDs)
+                     systemLibrary: systemLibrary, siblingIDs: siblingIDs, others: others)
     }
 
     private static func nameCandidates(_ application: InstalledApplication) -> [String] {

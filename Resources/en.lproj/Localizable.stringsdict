@@ -1629,6 +1629,22 @@
 			<string>%lld disk images or installer packages</string>
 		</dict>
 	</dict>
+	<key>Ada göre eşleşen ya da başka bir kopyanın kullandığı %lld öğe silinmez.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ matched by name or used by another copy will be kept.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
 	<key>Yüklü bir uygulamayla eşleşmeyen %lld öğe.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

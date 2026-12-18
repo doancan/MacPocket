@@ -221,8 +221,9 @@ final class ApplicationWorkspaceModel {
     }
     /// - Parameters:
     ///   - selected: the plan items the user ticked; ignored when `everything` is set.
-    ///   - everything: "remove completely": the plan is rebuilt after the app quits and every item found,
-    ///     user data included, is removed, so files the app wrote while quitting do not survive.
+    ///   - everything: "remove completely": the plan is rebuilt after the app quits and every item it proves is the
+    ///     app's own, user data included, is removed, so files the app wrote while quitting do not survive. Name
+    ///     matches and data another copy uses stay.
     /// Removal is permanent, so the space comes back at once. Items that need an administrator (/Library,
     /// root-owned bundles) are deleted together after one password prompt.
     @discardableResult
@@ -266,8 +267,8 @@ final class ApplicationWorkspaceModel {
             // Graceful quit can save preferences. Refresh identities and keep only what was selected
             // (or, for a complete removal, everything the fresh scan finds).
             let fresh = try UninstallPlanner.plan(plan.application, home: plan.home, systemLibrary: plan.systemLibrary,
-                                                  siblingIDs: plan.siblingIDs)
-            let chosen = everything ? fresh.candidates : fresh.candidates.filter { selected.contains($0.id) }
+                                                  siblingIDs: plan.siblingIDs, others: plan.others)
+            let chosen = everything ? fresh.completeCandidates : fresh.candidates.filter { selected.contains($0.id) }
             // realpath containment: nothing outside the application folders and the two Libraries is touched,
             // whatever the plan says. One bad item stops the whole removal before anything moves.
             let scope = uninstallScope(home: plan.home, systemLibrary: plan.systemLibrary)

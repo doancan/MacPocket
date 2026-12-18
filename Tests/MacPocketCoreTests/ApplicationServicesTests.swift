@@ -84,7 +84,8 @@ final class ApplicationServicesTests: XCTestCase {
         for path in unrelated { XCTAssertFalse(paths.contains(canonicalLib.appendingPathComponent(path).path), "unrelated item matched \(path)") }
         XCTAssertFalse(paths.contains(canonicalSystem.appendingPathComponent("LaunchAgents/other.plist").path))
         XCTAssertEqual(plan.candidates.count, expected.count + systemItems.count + 1, "every item once, plus the application")
-        XCTAssertEqual(plan.completeSelection.count, plan.candidates.count)
+        // The three name matches are offered but never part of a complete removal.
+        XCTAssertEqual(plan.completeSelection.count, plan.candidates.count - 3)
         XCTAssertTrue(plan.requiresAdministrator)
         XCTAssertEqual(Set(plan.candidates.filter(\.isSystemLevel).map(\.request.url.lastPathComponent)),
                        ["test.macpocket.example.helper.plist", "test.macpocket.example.helper", "test.macpocket.example", "test.macpocket.example.plist"])
@@ -212,5 +213,67 @@ final class ApplicationServicesTests: XCTestCase {
             catch HomebrewError.invalidToken { }
             catch { XCTFail("Wrong error: \(error)") }
         }
+    }
+
+    /// A folder named like the app may belong to a command-line tool or another app of the same name: it is offered,
+    /// never part of a complete removal, and tool-owned names are not offered at all.
+    func testNameMatchedFoldersStayOutOfCompleteRemoval() async throws {
+        let root = try fixture(), home = try fixture()
+        let url = root.appendingPathComponent("Homebrew.app")
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        let plist = ["CFBundleIdentifier": "sh.brew.app", "CFBundleName": "Homebrew"]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: url.appendingPathComponent("Contents/Info.plist"))
+        let lib = home.appendingPathComponent("Library")
+        for path in ["Caches/Homebrew", "Logs/Homebrew", "Caches/sh.brew.app"] { try touch(lib.appendingPathComponent(path), directory: true) }
+        let scanned = try await ApplicationInventory().scan(roots: [root])
+        let application = try XCTUnwrap(scanned.first)
+        let plan = try UninstallPlanner.plan(application, home: home, systemLibrary: nil)
+        let names = plan.candidates.map(\.request.url.lastPathComponent)
+        XCTAssertFalse(names.contains("Homebrew"), "the brew command's cache and logs belong to the tool")
+        XCTAssertTrue(names.contains("sh.brew.app"))
+    }
+
+    func testFolderSharedByTwoAppsOfTheSameNameIsNotTakenByEither() async throws {
+        let first = try fixture(), second = try fixture(), home = try fixture()
+        _ = try app(first, id: "org.example.Example")
+        _ = try app(second, id: "org.example.Example.dev")
+        let shared = home.appendingPathComponent("Library/Application Support/Example")
+        let own = home.appendingPathComponent("Library/Application Support/Other Name")
+        try touch(shared, directory: true)
+        try touch(own, directory: true)
+        let installed = try await ApplicationInventory().scan(roots: [first, second])
+        let application = try XCTUnwrap(installed.first { $0.bundleID == "org.example.Example" })
+        let plan = try UninstallPlanner.plan(application, home: home, systemLibrary: nil, others: installed)
+        XCTAssertFalse(plan.candidates.contains { $0.request.url.lastPathComponent == "Example" && $0.matchedByName })
+    }
+
+    func testByNameMatchIsOfferedButNotPartOfCompleteRemoval() async throws {
+        let root = try fixture(), home = try fixture()
+        _ = try app(root)
+        try touch(home.appendingPathComponent("Library/Application Support/Example"), directory: true)
+        let scanned = try await ApplicationInventory().scan(roots: [root])
+        let application = try XCTUnwrap(scanned.first)
+        let plan = try UninstallPlanner.plan(application, home: home, systemLibrary: nil)
+        let byName = try XCTUnwrap(plan.candidates.first(where: \.matchedByName))
+        XCTAssertFalse(plan.completeSelection.contains(byName.id))
+        XCTAssertTrue(plan.completeSelection.contains(application.id))
+    }
+
+    /// Two copies with one bundle identifier share their Library data: removing one copy offers only its bundle
+    /// in a complete removal and names the other copy on the data it would take.
+    func testSecondCopyWithTheSameIdentifierKeepsItsData() async throws {
+        let first = try fixture(), second = try fixture(), home = try fixture()
+        _ = try app(first)
+        let twin = try app(second, id: "TEST.macpocket.example")
+        let prefs = home.appendingPathComponent("Library/Preferences/test.macpocket.example.plist")
+        try touch(prefs, directory: false)
+        try touch(home.appendingPathComponent("Library/Caches/test.macpocket.example"), directory: true)
+        let installed = try await ApplicationInventory().scan(roots: [first, second])
+        let application = try XCTUnwrap(installed.first { $0.url.deletingLastPathComponent().path == first.path })
+        let plan = try UninstallPlanner.plan(application, home: home, systemLibrary: nil, others: installed)
+        XCTAssertEqual(plan.completeSelection, [application.id])
+        let data = plan.candidates.filter { !$0.request.applicationBundle }
+        XCTAssertEqual(data.count, 2)
+        for candidate in data { XCTAssertEqual(candidate.usedByOtherCopy?.path, twin.path) }
     }
 }

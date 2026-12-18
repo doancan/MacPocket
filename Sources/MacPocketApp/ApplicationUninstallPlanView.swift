@@ -172,8 +172,10 @@ struct UninstallPlanView: View {
                 Text(title).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if bulkSelection {
-                    Button(items.allSatisfy { selected.contains($0.id) } ? String(localized: "Seçimi Kaldır") : String(localized: "Tümünü Seç")) {
-                        let ids = Set(items.map(\.id))
+                    // Name matches and data another copy uses are ticked one by one, never in a group.
+                    let bulk = items.filter(\.isInCompleteRemoval)
+                    Button(!bulk.isEmpty && bulk.allSatisfy { selected.contains($0.id) } ? String(localized: "Seçimi Kaldır") : String(localized: "Tümünü Seç")) {
+                        let ids = Set(bulk.map(\.id))
                         if ids.isSubset(of: selected) { selected.subtract(ids) } else { selected.formUnion(ids) }
                     }.font(.caption).buttonStyle(.borderless).disabled(working)
                 }
@@ -190,6 +192,10 @@ struct UninstallPlanView: View {
                                 Text(candidate.request.applicationBundle ? plan.application.name : candidate.title).font(.callout.weight(.medium))
                                 Text(shortPath(candidate.request.url)).font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.middle).help(candidate.request.url.path)
+                                if let ownership = ownershipNote(candidate) {
+                                    Text(ownership).font(.caption).foregroundStyle(.orange)
+                                        .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }.toggleStyle(.checkbox).disabled(working)
                         Spacer(minLength: 0)
@@ -227,6 +233,13 @@ struct UninstallPlanView: View {
         }
         return userDataSelected ? String(localized: "Seçili kullanıcı verileri de kaldırılacak.") : String(localized: "Kullanıcı verisi seçilmedi.")
     }
+    /// Why an item is left out of a complete removal; nil for items the bundle identifier proves are this app's.
+    private func ownershipNote(_ candidate: UninstallCandidate) -> String? {
+        if let copy = candidate.usedByOtherCopy {
+            return String(localized: "Başka bir kopya da kullanıyor: \(shortPath(copy))")
+        }
+        return candidate.matchedByName ? String(localized: "Ada göre eşleşti; başka bir uygulamanın olabilir, sahibini doğrula.") : nil
+    }
     private func shortPath(_ url: URL) -> String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return url.path.hasPrefix(home + "/") ? "~" + url.path.dropFirst(home.count) : url.path
@@ -248,9 +261,13 @@ struct UninstallPlanView: View {
         return String(localized: "Kalıcı Olarak Sil")
     }
     private var confirmationMessage: String {
-        let files: String
+        var files: String
         if removingEverything {
             files = String(localized: "\(plan.application.name) ve bulunan \(confirmedSelection.count - 1) ilişkili öğe, kullanıcı verileri dahil, kalıcı olarak silinecek. Bu işlem geri alınamaz.")
+            let kept = plan.candidates.count - plan.completeCandidates.count
+            if kept > 0 {
+                files += "\n\n" + String(localized: "Ada göre eşleşen ya da başka bir kopyanın kullandığı \(kept) öğe silinmez.")
+            }
         } else if removesHomebrewApplication {
             files = String(localized: "\(plan.application.name) ve paket kaydı Homebrew tarafından kaldırılır. Uygulamanın kendisi Çöp’e gitmeyebilir; geri almak için yeniden kurman gerekir. Seçili ilişkili dosyalar \(String(localized: "kalıcı olarak silinir")).")
         } else {
