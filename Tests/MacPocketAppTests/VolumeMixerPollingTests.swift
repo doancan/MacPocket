@@ -1,6 +1,7 @@
 import CoreAudio
 import MacPocketCore
 import Observation
+import Synchronization
 import XCTest
 @testable import MacPocketApp
 
@@ -64,6 +65,39 @@ final class VolumeMixerPollingTests: XCTestCase {
         XCTAssertEqual(service.moduleDiagnosticResources["timer"], 1)
         service.setViewVisible(false)
         XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
+    }
+
+    /// Core Audio restarting makes a read fail and drops every tap, so a lowered app plays at full volume again.
+    /// The mixer keeps reading until it can put the tap back, even with the page closed.
+    func testAFailedReadKeepsRetryingUntilChangedAppsAreTappedAgain() async throws {
+        let failing = Mutex(false)
+        let defaults = temporaryDefaults()
+        var settings = VolumeMixerSettings()
+        settings.entries = [player.id: .init(volume: 0.5)]
+        settings.save(to: defaults)
+        let inventory = MixerInventory(apps: [player], devices: [speakers], defaultUID: speakers.device.uid)
+        let service = VolumeMixerService(defaults: defaults, observesHardware: false, readInventory: { _ in
+            if failing.withLock({ $0 }) { throw MixerInventory.InventoryError.unavailable }
+            return inventory
+        }, buildPath: { _, gain, _ in PollingStubPath(gain) })
+        addTeardownBlock { @MainActor in service.stopForModule() }
+        service.start()
+        let active = try await eventually { service.states[self.player.id] == .active }
+        XCTAssertTrue(active)
+
+        failing.withLock { $0 = true }
+        let failed = try await eventually { service.failure != nil }
+        XCTAssertTrue(failed)
+        XCTAssertEqual(service.moduleDiagnosticResources["taps"], 0)
+        XCTAssertEqual(service.moduleDiagnosticResources["timer"], 1, "a failed read stopped retrying")
+        let changed = ChangeFlag()
+        withObservationTracking { _ = service.refreshing } onChange: { changed.set() }
+
+        failing.withLock { $0 = false }
+        for _ in 0..<300 where service.states[player.id] != .active { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(service.states[player.id], .active, "the lowered app was not tapped again")
+        XCTAssertNil(service.failure)
+        XCTAssertFalse(changed.value, "retries after a failed read changed the Refresh button")
     }
 
     /// The every-second read must not flip the Refresh button between enabled and disabled.

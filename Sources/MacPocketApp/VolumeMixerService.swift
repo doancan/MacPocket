@@ -78,6 +78,8 @@ final class VolumeMixerService {
     @ObservationIgnored private var viewVisible = false
     @ObservationIgnored private var scanInFlight = false
     @ObservationIgnored private var scanAgain = false
+    /// A read finished since the module started, successfully or not.
+    @ObservationIgnored private var hasRead = false
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private let runningApps = MixerRunningAppsCache()
     @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
@@ -130,6 +132,7 @@ final class VolumeMixerService {
         runningApps.invalidate()
         observedDevices = []
         scanAgain = false
+        hasRead = false
         refreshing = false
         for id in Array(builds.keys) { cancelBuild(id) }
         stopAll()
@@ -184,10 +187,12 @@ final class VolumeMixerService {
         .resolve(entry: settings.entry(for: id), devices: devices, defaultUID: defaultUID)
     }
 
-    /// Polls only while the page is open or a tap needs its health checked. A changed app that starts later is
-    /// noticed by the process-list, device and launch listeners, so a stored volume alone keeps no timer.
+    /// Polls while the page is open, a tap needs its health checked, or a failed read (Core Audio restarting) left
+    /// changed apps at their own volume until a read works again. A changed app that starts later is noticed by
+    /// the process-list, device and launch listeners, so a stored volume alone keeps no timer.
     private func updatePolling() {
-        let needed = moduleRunning && (viewVisible || !taps.isEmpty || !builds.isEmpty)
+        let recovering = failure != nil && settings.entries.values.contains { !$0.isNeutral }
+        let needed = moduleRunning && (viewVisible || !taps.isEmpty || !builds.isEmpty || recovering)
         if !needed { timer?.invalidate(); timer = nil; return }
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -205,10 +210,11 @@ final class VolumeMixerService {
         reread()
     }
 
-    /// A read caused by a timer or a listener. Only the first one, with nothing to show yet, is shown as reading.
+    /// A read caused by a timer or a listener. Only the first one, with nothing to show yet, is shown as reading;
+    /// later ones (also retries after a failed read) leave the Refresh button alone.
     private func reread() {
         guard moduleRunning else { return }
-        if inventory == nil, !refreshing { refreshing = true }
+        if !hasRead, !refreshing { refreshing = true }
         if scanInFlight { scanAgain = true; return }
         scanInFlight = true
         let running = runningApps.current(), currentGeneration = generation, read = readInventory
@@ -221,6 +227,7 @@ final class VolumeMixerService {
     private func finishInventory(_ result: Result<MixerInventory, Error>, generation scannedGeneration: UInt64) {
         scanInFlight = false
         guard moduleRunning else { return }
+        hasRead = true
         if refreshing, !scanAgain { refreshing = false }
         if scannedGeneration == generation {
             switch result {
@@ -243,6 +250,7 @@ final class VolumeMixerService {
                 stopAll()
                 inventory = nil
                 states = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, .failed(error.localizedDescription)) })
+                updatePolling()
             }
         }
         if scanAgain || scannedGeneration != generation { scanAgain = false; reread() }
