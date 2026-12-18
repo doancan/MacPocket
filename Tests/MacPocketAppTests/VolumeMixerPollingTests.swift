@@ -13,6 +13,15 @@ private final class PollingStubPath: MixerAudioPath, Sendable {
     func invalidate() {}
 }
 
+private final class GlitchingStubPath: MixerAudioPath, Sendable {
+    let gain: AudioRenderGain
+    var needsRebuild: Bool { false }
+    var progress: (capture: UInt64, output: UInt64)? { (1, 1) }
+    var glitches: (underruns: UInt64, resyncs: UInt64)? { (3, 1) }
+    init(_ gain: AudioRenderGain) { self.gain = gain }
+    func invalidate() {}
+}
+
 /// The mixer reads Core Audio every second only while its page is open or a tap needs watching.
 @MainActor
 final class VolumeMixerPollingTests: XCTestCase {
@@ -56,6 +65,30 @@ final class VolumeMixerPollingTests: XCTestCase {
         let released = try await eventually { service.moduleDiagnosticResources["releasing"] == 0 && service.states[self.player.id] == .native }
         XCTAssertTrue(released)
         XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
+    }
+
+    func testDiagnosticsReportTheRunningTapsUnderrunsAndResyncs() async throws {
+        let second = AudioApp(bundleID: "com.example.second", name: "Second", processes: [.init(object: 101, pid: 9_002)],
+                              launchTime: 1, playing: true, sourceDevices: [10])
+        let defaults = temporaryDefaults()
+        var settings = VolumeMixerSettings()
+        settings.entries = [player.id: .init(volume: 0.5), second.id: .init(volume: 0.7)]
+        settings.save(to: defaults)
+        let inventory = MixerInventory(apps: [player, second], devices: [speakers], defaultUID: speakers.device.uid)
+        let service = VolumeMixerService(defaults: defaults, observesHardware: false, readInventory: { _ in inventory },
+                                         buildPath: { _, gain, _ in GlitchingStubPath(gain) })
+        addTeardownBlock { @MainActor in service.stopForModule() }
+        XCTAssertEqual(service.moduleDiagnosticResources["underruns"], 0)
+        service.start()
+        let active = try await eventually { service.moduleDiagnosticResources["taps"] == 2 }
+        XCTAssertTrue(active)
+        XCTAssertEqual(service.moduleDiagnosticResources["underruns"], 6)
+        XCTAssertEqual(service.moduleDiagnosticResources["resyncs"], 2)
+        service.reset(player.id)
+        service.reset(second.id)
+        let released = try await eventually { service.moduleDiagnosticResources["taps"] == 0 }
+        XCTAssertTrue(released)
+        XCTAssertEqual(service.moduleDiagnosticResources["underruns"], 0)
     }
 
     func testThePageKeepsTheTimerUntilItCloses() async throws {

@@ -9,7 +9,14 @@ protocol MixerAudioPath: AnyObject, Sendable {
     var gain: AudioRenderGain { get }
     var needsRebuild: Bool { get }
     var progress: (capture: UInt64, output: UInt64)? { get }
+    /// Times the output ran dry (an audible gap) and times it skipped a backlog to stay in sync; nil before the
+    /// path runs.
+    var glitches: (underruns: UInt64, resyncs: UInt64)? { get }
     func invalidate()
+}
+
+extension MixerAudioPath {
+    var glitches: (underruns: UInt64, resyncs: UInt64)? { nil }
 }
 
 final class MixerBuildCancellation: Sendable {
@@ -50,6 +57,7 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
     private var observer: NSObjectProtocol?
     var needsRebuild: Bool { health.changed.load(ordering: .relaxed) }
     var progress: (capture: UInt64, output: UInt64)? { ring.map { ($0.counters.capture, $0.counters.output) } }
+    var glitches: (underruns: UInt64, resyncs: UInt64)? { ring.map { ($0.counters.underruns, $0.counters.resyncs) } }
 
     init(processes: [MixerProcess], outputUID: String, gain: AudioRenderGain,
          cancellation: MixerBuildCancellation, compensation: Float = 1) throws {
