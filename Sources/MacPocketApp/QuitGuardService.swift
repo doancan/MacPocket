@@ -7,7 +7,8 @@ import SwiftUI
 import MacPocketShared
 
 /// Intercepts ⌘Q / ⌘W system-wide (an active CGEvent tap, which needs Accessibility access) and lets them
-/// through only when held long enough or pressed twice, as `QuitGuard` decides.
+/// through only when held long enough or pressed twice, as `QuitGuard` decides. The tap runs on a thread of its own
+/// (`QuitGuardTapHandler`), so typing anywhere on the Mac never waits for MacPocket's main thread.
 @MainActor
 final class QuitGuardService: ObservableObject {
     static let shared = QuitGuardService()
@@ -20,6 +21,7 @@ final class QuitGuardService: ObservableObject {
         didSet {
             guard settings != oldValue else { return }
             settings.save(to: .standard)
+            publishSnapshot()
             configure()
         }
     }
@@ -30,28 +32,39 @@ final class QuitGuardService: ObservableObject {
         QuitGuardStatus(moduleRunning: moduleRunning, isActive: settings.isActive, trusted: trusted, tapInstalled: tapActive)
     }
 
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
-    private var machine = QuitGuard()
-    /// Key codes of ⌘Q and ⌘W on the current layout; read on the main thread by the tap.
-    private var keys = GuardedShortcutKeys.ansi
+    private var eventTap: TrackpadEventTap?
+    private var handler: QuitGuardTapHandler?
+    /// Key codes of ⌘Q and ⌘W on the current layout, published to the tap.
+    private var keys = GuardedShortcutKeys.ansi {
+        didSet { if keys != oldValue { publishSnapshot() } }
+    }
     private var layoutObserver: NSObjectProtocol?
     private var activationObserver: NSObjectProtocol?
+    private var frontmostObserver: NSObjectProtocol?
     private var permissionWatch: AnyCancellable?
     /// Set when macOS refuses to create the tap; cleared when permission changes or the person retries.
     private var creationFailed = false
     private var ticker: Timer?
     private let hud = QuitGuardHUD()
     /// Marks the shortcut MacPocket sends after the guard is satisfied, so the tap lets it pass.
-    private static let marker: Int64 = 0x4D50_5147
+    nonisolated private static let marker: Int64 = 0x4D50_5147
 
     private init() {
         settings = QuitGuardSettings.load(from: .standard)
+        handler = QuitGuardTapHandler { [weak self] effects in
+            // The event's fate is decided on the tap thread; what the person sees follows on the main actor.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(effects) } }
+        }
+    }
+
+    private func publishSnapshot() {
+        handler?.publish(.init(settings: settings, keys: keys, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
     }
 
     func stopForModule() {
         moduleRunning = false
         stopObservingLayout()
+        stopObservingFrontmost()
         stopObservingPermission()
         remove()
         tapActive = false
@@ -62,6 +75,8 @@ final class QuitGuardService: ObservableObject {
         moduleRunning = true
         keys = SystemKeyboardLayout.guardedShortcutKeys()
         observeLayout()
+        observeFrontmost()
+        publishSnapshot()
         observePermission()
         // A restart is a fresh attempt: a tap that failed before the module was switched off is tried again.
         configure(retryFailedTap: true)
@@ -101,6 +116,21 @@ final class QuitGuardService: ObservableObject {
         }
     }
 
+    /// The tap reads the frontmost app from the snapshot, never from NSWorkspace on its own thread.
+    private func observeFrontmost() {
+        guard frontmostObserver == nil else { return }
+        frontmostObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.publishSnapshot() }
+        }
+    }
+
+    private func stopObservingFrontmost() {
+        if let frontmostObserver { NSWorkspace.shared.notificationCenter.removeObserver(frontmostObserver) }
+        frontmostObserver = nil
+    }
+
     private func stopObservingLayout() {
         if let layoutObserver { DistributedNotificationCenter.default().removeObserver(layoutObserver) }
         layoutObserver = nil
@@ -115,124 +145,63 @@ final class QuitGuardService: ObservableObject {
         if trusted != nowTrusted { trusted = nowTrusted }
         if retryFailedTap || trusted != wasTrusted { creationFailed = false }
         let wanted = moduleRunning && settings.isActive && trusted
-        if wanted && tap == nil && !creationFailed { install() }
-        if !wanted && tap != nil { remove() }
-        if tapActive != (tap != nil) { tapActive = tap != nil }
+        if wanted && eventTap == nil && !creationFailed { install() }
+        if !wanted && eventTap != nil { remove() }
+        if tapActive != (eventTap != nil) { tapActive = eventTap != nil }
         updatePermissionWatch(watching: moduleRunning && settings.isActive)
     }
 
     private func install() {
-        let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
-        let callback: CGEventTapCallBack = { _, type, event, context in
-            guard let context else { return Unmanaged.passUnretained(event) }
-            let service = Unmanaged<QuitGuardService>.fromOpaque(context).takeUnretainedValue()
-            // The tap's source is on the main run loop, so this runs on the main thread.
-            let keep: Bool = MainActor.assumeIsolated { service.handle(type, event) }
-            return keep ? Unmanaged.passUnretained(event) : nil
-        }
-        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                          eventsOfInterest: CGEventMask(mask), callback: callback,
-                                          userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
-            creationFailed = true
-            return
-        }
-        let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
-        self.tap = tap
-        self.source = source
+        guard let handler else { return }
+        eventTap = TrackpadEventTap.start(handler: handler, events: QuitGuardTapHandler.events, name: "MacPocket.quitGuard")
+        if eventTap == nil { creationFailed = true }
     }
 
     private func remove() {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        tap = nil
-        source = nil
+        eventTap?.stop()
+        eventTap = nil
+        handler?.attach(nil)
         stopTicker()
         hud.hide()
-        machine = QuitGuard()
     }
 
-    /// Returns false to drop the event.
     /// Its own re-sent shortcut, and keystrokes MacPocket posts on purpose (Command Bar, mouse button and trackpad
-    /// actions such as Sekmeyi kapat ⌘W), pass untouched.
-    static func passesUntouched(source: Int64) -> Bool {
-        [marker, PocketSyntheticKey.marker, SystemInputActions.marker].contains(source)
+    /// actions such as Sekmeyi kapat ⌘W), pass untouched. Compared one by one: this runs for every ⌘ key press.
+    nonisolated static func passesUntouched(source: Int64) -> Bool {
+        source == marker || source == PocketSyntheticKey.marker || source == SystemInputActions.marker
     }
 
-    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        switch type {
-        case .tapDisabledByTimeout, .tapDisabledByUserInput:
-            // Key events went by unseen while the tap was off, a release among them: drop the hold in progress.
-            stopTicker()
-            hud.hide()
-            machine = QuitGuard()
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return true
-        case .keyDown:
-            let source = event.getIntegerValueField(.eventSourceUserData)
-            guard !Self.passesUntouched(source: source),
-                  let shortcut = shortcut(of: event),
-                  settings.protects(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else { return true }
-            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-            return apply(machine.handle(.keyDown(shortcut, isRepeat: isRepeat, at: ProcessInfo.processInfo.systemUptime),
-                                        mode: settings.mode(for:), holdDuration: settings.holdDuration,
-                                        doublePressInterval: settings.doublePressInterval))
-        case .keyUp:
-            if machine.isHolding, shortcut(ofKeyCode: event) != nil { release() }
-            return true
-        case .flagsChanged:
-            if machine.isHolding, !event.flags.contains(.maskCommand) { release() }
-            return true
-        default:
-            return true
-        }
-    }
-
-    private func release() {
-        _ = apply(machine.handle(.released(at: ProcessInfo.processInfo.systemUptime), mode: settings.mode(for:),
-                                 holdDuration: settings.holdDuration, doublePressInterval: settings.doublePressInterval))
-    }
-
-    /// Carries out effects; returns whether the original event goes through.
-    @discardableResult
-    private func apply(_ effects: [QuitGuard.Effect]) -> Bool {
-        var keep = true
+    /// Carries out what the person sees; whether the original event went through was decided on the tap thread.
+    private func apply(_ effects: [QuitGuard.Effect]) {
         for effect in effects {
             switch effect {
-            case .pass: keep = true
-            case .swallow: keep = false
-            startTicker()
+            case .pass: break
+            case .swallow: startTicker()
             case let .hint(shortcut, mode, progress): hud.show(shortcut, mode: mode, progress: progress)
             case .hideHint: hud.hide()
             case let .fire(shortcut): send(shortcut)
             }
         }
-        return keep
     }
 
     private func startTicker() {
         guard ticker == nil else { return }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                let tick = QuitGuard.Event.tick(at: ProcessInfo.processInfo.systemUptime, stillHeld: self.holdIsStillPressed())
-                self.apply(self.machine.handle(tick, mode: self.settings.mode(for:),
-                                               holdDuration: self.settings.holdDuration,
-                                               doublePressInterval: self.settings.doublePressInterval))
-                if !self.machine.isHolding && !self.hud.isVisible { self.stopTicker() }
+                guard let self, let handler = self.handler else { return }
+                self.apply(handler.tick(stillHeld: Self.isPressed(handler.heldKey)))
+                if !handler.isHolding && !self.hud.isVisible { self.stopTicker() }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
     }
 
-    /// Whether the held key and ⌘ are down right now, read from the key state rather than from the events the tap
-    /// saw. Either table counts: the hardware one, and the session one that also holds keys other apps post
-    /// (remote desktop).
-    private func holdIsStillPressed() -> Bool {
-        guard let shortcut = machine.heldShortcut else { return false }
-        let key = CGKeyCode(keys.keyCode(for: shortcut))
+    /// Whether `key` and ⌘ are down right now, read from the key state rather than from the events the tap saw.
+    /// Either table counts: the hardware one, and the session one that also holds keys other apps post (remote
+    /// desktop).
+    private static func isPressed(_ key: CGKeyCode?) -> Bool {
+        guard let key else { return false }
         return [CGEventSourceStateID.hidSystemState, .combinedSessionState].contains { state in
             CGEventSource.flagsState(state).contains(.maskCommand) && CGEventSource.keyState(state, key: key)
         }
@@ -241,18 +210,6 @@ final class QuitGuardService: ObservableObject {
     private func stopTicker() {
         ticker?.invalidate()
         ticker = nil
-    }
-
-    /// ⌘ alone plus Q or W.
-    private func shortcut(of event: CGEvent) -> GuardedShortcut? {
-        let modifiers = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
-        guard modifiers == .maskCommand else { return nil }
-        return shortcut(ofKeyCode: event)
-    }
-
-    private func shortcut(ofKeyCode event: CGEvent) -> GuardedShortcut? {
-        let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-        return keys.shortcut(forKeyCode: code)
     }
 
     private func send(_ shortcut: GuardedShortcut) {
@@ -356,7 +313,7 @@ private struct QuitGuardHUDSurface: ViewModifier {
 #if DEBUG
 extension QuitGuardService {
     var moduleDiagnosticResources: [String: Int] {
-        ["tap": tap == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0, "layoutObserver": layoutObserver == nil ? 0 : 1]
+        ["tap": eventTap == nil ? 0 : 1, "frontmostObserver": frontmostObserver == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0, "layoutObserver": layoutObserver == nil ? 0 : 1]
     }
 }
 #endif
