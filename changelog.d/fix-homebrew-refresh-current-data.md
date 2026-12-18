@@ -6,4 +6,4 @@
 ## tr
 
 ### Fixed
-- Homebrew'un Yenile düğmesi Yapılandırma'yı ve indirme önbelleği boyutunu yeniden okur, çakışan okumalarda en yeni listeleri tutar ve hepsi bitene kadar meşgul kalır.
+- Homebrew’un Yenile düğmesi Yapılandırma’yı ve indirme önbelleği boyutunu yeniden okur, çakışan okumalarda en yeni listeleri tutar.
