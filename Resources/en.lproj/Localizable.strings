@@ -7688,3 +7688,9 @@
 "Bluetooth kapalı" = "Bluetooth is off";
 "Bluetooth kapalı. Açınca bağlı aygıtlar burada görünür." = "Bluetooth is off. Connected devices appear here once it is on.";
 "Bluetooth Ayarları…" = "Bluetooth Settings…";
+"Bitince Bildir" = "Notify When Finished";
+"%@ bitince bildirim gönderilecek." = "You’ll be notified when %@ finishes.";
+"Bildirimler kapalı; bildirimi görmek için Sistem Ayarları’nda MacPocket’a izin ver." = "Notifications are off; allow MacPocket in System Settings to get this notification.";
+"Süreç artık çalışmıyor." = "The process is no longer running.";
+"%@ bitti" = "%@ finished";
+"%@ çalıştı." = "Ran for %@.";
