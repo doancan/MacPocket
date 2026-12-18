@@ -1916,6 +1916,10 @@
 "Sistem Ayarları’nı aç" = "Open System Settings";
 "Sıcaklık okunamadığı için fanlar sistemde bırakıldı." = "Fans were left to the system because temperature couldn’t be read.";
 "Sıcaklığa göre" = "By temperature";
+"Sabit %@" = "Fixed %@";
+"Fanlar elle ayarlı · %@" = "Fans set manually · %@";
+"Sisteme Bırak" = "Return to System";
+"Fanların denetimini macOS’e geri verir" = "Gives control of the fans back to macOS";
 "Yardımcı kaydedildi; Sistem Ayarları › Genel › Oturum Açma Öğeleri’nde MacPocket’e izin ver." = "Helper registered; allow MacPocket in System Settings › General › Login Items.";
 "Yardımcının durumu bilinmiyor." = "The helper’s status is unknown.";
 "Yardımcıyı etkinleştir" = "Enable helper";

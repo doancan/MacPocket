@@ -336,6 +336,15 @@ final class FanControlService: ObservableObject {
 
     static func isOverheatRefusal(_ reply: String) -> Bool { reply.hasPrefix("writeRefused(\"thermal\")") }
 
+    /// "Sabit %60" or "Sıcaklığa göre"; nil while macOS controls the fans.
+    static func manualSummary(_ profile: FanProfile) -> String? {
+        switch profile {
+        case .system: nil
+        case let .fixed(percent): String(localized: "Sabit \(pocketPercent(percent))")
+        case .curve: String(localized: "Sıcaklığa göre")
+        }
+    }
+
     /// The helper replies with the Swift description of its error; show it in words.
     static func failureReason(_ reply: String) -> String {
         logger.notice("Fan helper refused a target: \(reply, privacy: .public)")
