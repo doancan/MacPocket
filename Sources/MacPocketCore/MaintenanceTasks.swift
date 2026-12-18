@@ -88,6 +88,8 @@ public struct MaintenanceResult: Identifiable, Sendable {
 }
 
 public enum MaintenanceCatalog {
+    /// Where the user's files live. `/` is the sealed, signed system snapshot, which almost never fails a check.
+    static let dataVolume = "/System/Volumes/Data"
     static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
     /// `isExecutable` is injectable so a missing tool can be tested.
@@ -118,7 +120,7 @@ public enum MaintenanceCatalog {
                  administrator: true, recommended: true),
             make(.verifyDisk, .system, String(localized: "Başlangıç Diskini Doğrula"),
                  String(localized: "Disk İzlencesi’nin İlk Yardım denetimini salt okunur yapar; dosya sisteminde hata olup olmadığını söyler."),
-                 "checkmark.shield", [.init("/usr/sbin/diskutil", ["verifyVolume", "/"])], recommended: true, timeout: 600),
+                 "checkmark.shield", [.init("/usr/sbin/diskutil", ["verifyVolume", dataVolume])], recommended: true, timeout: 600),
             make(.purgeMemory, .system, String(localized: "Belleği Boşalt"),
                  String(localized: "Disk önbelleği için tutulan belleği serbest bırakır."),
                  "memorychip", [.init("/usr/sbin/purge", [])], administrator: true, recommended: false,
@@ -237,7 +239,8 @@ public enum MaintenanceRunner {
 
     static func note(for id: MaintenanceTaskID, output: String) -> String? {
         switch id {
-        case .verifyDisk: String(localized: "Dosya sisteminde hata bulunmadı.")
+        // Said only when diskutil reported the volume OK; an exit status of 0 alone does not prove it.
+        case .verifyDisk where output.contains("appears to be OK"): String(localized: "Dosya sisteminde hata bulunmadı.")
         default: nil
         }
     }

@@ -46,7 +46,7 @@ final class MaintenanceTasksTests: XCTestCase {
         let recorder = Recorder()
         let results = await MaintenanceRunner.run(catalog(), execute: { path, arguments, _ in
             recorder.add(Call(path: path, arguments: arguments))
-            return BoundedProcess.Result(status: 0, output: "", errorOutput: "")
+            return BoundedProcess.Result(status: 0, output: path == "/usr/sbin/diskutil" ? Self.verifiedOutput : "", errorOutput: "")
         }, administrator: { script in
             recorder.add(script: script)
             return "MACPOCKET-STATUS:flushDNS:0\rMACPOCKET-STATUS:purgeMemory:0\rMACPOCKET-STATUS:spotlight:1\r"
@@ -151,5 +151,25 @@ final class MaintenanceTasksTests: XCTestCase {
         XCTAssertThrowsError(try MaintenanceRunner.administratorCommand(for: [unsafe]))
         XCTAssertEqual(MaintenanceRunner.parseAdministratorStatuses("noise\nMACPOCKET-STATUS:flushDNS:0\nMACPOCKET-STATUS:bogus:0\nMACPOCKET-STATUS:spotlight:x"),
                        [.flushDNS: 0])
+    }
+
+    static let verifiedOutput = """
+    Started file system verification on disk3s3 (Macintosh HD - Data)
+    Using live mode
+    The volume /dev/rdisk3s3 with UUID A2D2EF81-1678-4DE6-A2F7-01E5846599ED appears to be OK
+    File system check exit code is 0
+    Finished file system verification on disk3s3 (Macintosh HD - Data)
+    """
+
+    /// `/` is the sealed system snapshot; the user's files live on the Data volume.
+    func testVerifyingTheStartupDiskChecksTheDataVolume() throws {
+        let task = try XCTUnwrap(catalog(only: [.verifyDisk]).first)
+        XCTAssertEqual(task.steps.map(\.arguments), [["verifyVolume", "/System/Volumes/Data"]])
+    }
+
+    /// "No errors" only when diskutil said the volume is OK, not from the exit code alone.
+    func testTheNoErrorsNoteNeedsDiskutilToSayTheVolumeIsOK() {
+        XCTAssertNotNil(MaintenanceRunner.note(for: .verifyDisk, output: Self.verifiedOutput))
+        XCTAssertNil(MaintenanceRunner.note(for: .verifyDisk, output: "Started file system verification on disk3s3\n"))
     }
 }
