@@ -120,39 +120,55 @@ final class CommandBarService: ObservableObject {
         panel.show()
         refreshTask?.cancel()
         loading = true
+        let includesApplications = Self.includes("applications"), includesWindows = Self.includes("windows")
+        // The apps read last time are offered at once, so a quick ⌥Space, a few letters and ↩ finds them; a stale
+        // list is read again in the background and swapped in.
+        if includesApplications { entries += Self.applicationEntries(applications) }
+        updateResults(reset: false)
+        let rescan = includesApplications && Date().timeIntervalSince(applicationsReadAt) > 60
+        let inventory = inventory, windowCatalog = windowCatalog
         // Dynamic discovery only runs while the palette is open. No polling or window capture is needed.
         refreshTask = Task { [weak self] in
-            guard let self else { return }
-            if Self.includes("applications"), Date().timeIntervalSince(applicationsReadAt) > 60 {
-                do {
-                    let found = try await inventory.scan()
-                    guard !Task.isCancelled, refreshGeneration == generation else { return }
-                    applications = found
-                    applicationsReadAt = Date()
-                } catch {
-                    guard !Task.isCancelled, refreshGeneration == generation else { return }
-                    message = error.localizedDescription
-                }
-            }
-            guard !Task.isCancelled, refreshGeneration == generation else { return }
-            if Self.includes("applications") {
-                entries += applications.map { app in
-                    Entry(search: .init(id: "app:\(app.url.path)", title: app.name, subtitle: app.url.deletingLastPathComponent().path,
-                                        keywords: app.bundleID, kind: .application), symbol: "app", target: .application(app.url))
-                }
+            // The app folders and the windows are read side by side.
+            async let scanned: Result<[InstalledApplication], any Error>? = rescan ? await Self.scan(inventory) : nil
+            async let windows: WindowCatalogReport? = includesWindows ? windowCatalog.snapshot() : nil
+            let found = await scanned
+            guard let self, !Task.isCancelled, refreshGeneration == generation else { return }
+            switch found {
+            case .success(let list)?:
+                let cached = Set(Self.applicationEntries(applications).map(\.id))
+                applications = list
+                applicationsReadAt = Date()
+                entries.removeAll { cached.contains($0.id) }
+                entries += Self.applicationEntries(list)
+            case .failure(let error)?:
+                message = error.localizedDescription
+            case nil:
+                break
             }
             updateResults(reset: false)
-            if Self.includes("windows") {
-                let report = await windowCatalog.snapshot()
-                guard !Task.isCancelled, refreshGeneration == generation else { return }
-                if !report.accessibilityGranted { message = String(localized: "Pencere başlıkları ve pencere seçimi için Erişilebilirlik izni gerekir.") }
-                entries += report.windows.filter { $0.processID != getpid() && $0.isRealWindow }.map { window in
-                    Entry(search: .init(id: "window:\(window.id)", title: window.title.isEmpty ? window.application : window.title,
-                                        subtitle: window.application, kind: .window), symbol: "macwindow", target: .window(window.id))
-                }
+            guard let report = await windows, !Task.isCancelled, refreshGeneration == generation else {
+                if !Task.isCancelled, refreshGeneration == generation { loading = false }
+                return
+            }
+            if !report.accessibilityGranted { message = String(localized: "Pencere başlıkları ve pencere seçimi için Erişilebilirlik izni gerekir.") }
+            entries += report.windows.filter { $0.processID != getpid() && $0.isRealWindow }.map { window in
+                Entry(search: .init(id: "window:\(window.id)", title: window.title.isEmpty ? window.application : window.title,
+                                    subtitle: window.application, kind: .window), symbol: "macwindow", target: .window(window.id))
             }
             loading = false
             updateResults(reset: false)
+        }
+    }
+
+    private static func scan(_ inventory: ApplicationInventory) async -> Result<[InstalledApplication], any Error> {
+        do { return .success(try await inventory.scan()) } catch { return .failure(error) }
+    }
+
+    static func applicationEntries(_ applications: [InstalledApplication]) -> [Entry] {
+        applications.map { app in
+            Entry(search: .init(id: "app:\(app.url.path)", title: app.name, subtitle: app.url.deletingLastPathComponent().path,
+                                keywords: app.bundleID, kind: .application), symbol: "app", target: .application(app.url))
         }
     }
 
