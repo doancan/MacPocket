@@ -12,7 +12,7 @@ final class CommandBarService: ObservableObject {
 
     struct Entry: Identifiable {
         enum Target {
-            case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String)
+            case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String, owner: pid_t)
             case clipboard(UUID), parameter(ParameterCommand), ssh(SSHSection), sshQuickConnect
 
             /// The modules the result belongs to; results of modules that are off are not offered.
@@ -154,7 +154,7 @@ final class CommandBarService: ObservableObject {
             if !report.accessibilityGranted { message = String(localized: "Pencere başlıkları ve pencere seçimi için Erişilebilirlik izni gerekir.") }
             entries += report.windows.filter { $0.processID != getpid() && $0.isRealWindow }.map { window in
                 Entry(search: .init(id: "window:\(window.id)", title: window.title.isEmpty ? window.application : window.title,
-                                    subtitle: window.application, kind: .window), symbol: "macwindow", target: .window(window.id))
+                                    subtitle: window.application, kind: .window), symbol: "macwindow", target: .window(window.id, owner: window.processID))
             }
             loading = false
             updateResults(reset: false)
@@ -315,7 +315,9 @@ final class CommandBarService: ObservableObject {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
                 if let error { Task { @MainActor in PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") } }
             }
-        case .window(let id):
+        case .window(let id, let owner):
+            // A frozen app cannot answer the Accessibility calls that bring its window forward.
+            AppFreezerService.shared.thaw(owner)
             Task { do { try await windowCatalog.focus(id) } catch { PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") } }
         case .clipboard(let id):
             guard PocketModule.clipboard.isAvailable(), let item = ClipboardService.shared.history.items.first(where: { $0.id == id }) else { return }

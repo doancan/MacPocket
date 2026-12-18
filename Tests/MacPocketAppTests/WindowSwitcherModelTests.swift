@@ -74,6 +74,8 @@ private actor DelayedCloseCatalogFixture: WindowCatalogServing {
     func noteApplicationActivation(_ pid: Int32) async {}
 }
 
+@MainActor private final class ResumedProcesses { var pids: [pid_t] = [] }
+
 private actor DelayedFocusCatalogFixture: WindowCatalogServing {
     private let fails: Bool
     private var pending: CheckedContinuation<Void, Never>?
@@ -197,6 +199,23 @@ final class WindowSwitcherModelTests: XCTestCase {
         XCTAssertTrue(slots[0].image === model.thumbnails["w0"])
         XCTAssertEqual(notified.withLock { $0 }.intersection(["grid", "w2"]), [], "capture must not invalidate the grid or other cards")
         XCTAssertEqual(notified.withLock { $0 }.intersection(["w0", "w1"]), ["w0", "w1"])
+    }
+
+    func testAFrozenAppIsResumedBeforeItsWindowIsTouched() async {
+        let catalog = DelayedFocusCatalogFixture(fails: false)
+        let resumed = ResumedProcesses()
+        let model = WindowSwitcherModel(windows: [window(0)], catalog: catalog, permitsCapture: { false },
+                                        resumeFrozen: { resumed.pids.append($0) })
+        let task = Task { await model.focus(id: "w0", cursorPolicy: .never) }
+        let waiting = await eventually { await catalog.isWaiting() }
+        XCTAssertTrue(waiting)
+        XCTAssertEqual(resumed.pids, [1], "resumed before the catalog's Accessibility work starts")
+        await catalog.release()
+        _ = await task.value
+        await model.action(.minimize, id: "w0")
+        XCTAssertEqual(resumed.pids, [1, 1], "window actions resume it too")
+        await model.action(.minimize, id: "unknown")
+        XCTAssertEqual(resumed.pids, [1, 1], "an id without a known owner resumes nothing")
     }
 
     func testCancelledFocusCannotClearOrReplaceNewSessionFailure() async {
