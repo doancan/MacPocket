@@ -27,6 +27,8 @@ public struct BluetoothBatteryDevice: Identifiable, Equatable, Sendable {
     public var kind: Kind
     public var levels: Levels
     public var charging = false
+    /// Connected by its cable (USB); `charging` is true only while the battery is not yet full.
+    public var wired = false
     /// The level couldn't be read (e.g. a Logitech device before Input Monitoring is allowed).
     public var levelUnavailable: Bool { levels.isEmpty }
 
@@ -132,6 +134,23 @@ public enum BluetoothBatteryParser {
         }
     }
 
+    /// Paired devices the profiler lists as not connected, by normalized address: an accessory on its cable is
+    /// a USB device, listed only here, under the name the user gave it.
+    public static func pairedNames(fromSystemProfiler data: Data) -> [String: (name: String, kind: BluetoothBatteryDevice.Kind)] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let controllers = root["SPBluetoothDataType"] as? [[String: Any]] else { return [:] }
+        var names: [String: (name: String, kind: BluetoothBatteryDevice.Kind)] = [:]
+        for controller in controllers {
+            for entry in controller["device_not_connected"] as? [[String: Any]] ?? [] {
+                for (name, value) in entry {
+                    guard let info = value as? [String: Any], let address = info["device_address"] as? String else { continue }
+                    names[normalize(address)] = (name, kind(minorType: info["device_minorType"] as? String))
+                }
+            }
+        }
+        return names
+    }
+
     /// Fills in levels read over HID++ by product name ("MX Master"): Logitech's Bluetooth HID interface
     /// doesn't carry the Bluetooth address. Devices the profiler didn't list are added.
     public static func merge(_ devices: [BluetoothBatteryDevice], logitech: [LogitechReading]) -> [BluetoothBatteryDevice] {
@@ -185,22 +204,28 @@ public enum BluetoothBatteryParser {
 
     /// The profiler's devices with the registry's levels filled in (the registry wins for the main level: it
     /// updates live, the profiler's snapshot may be minutes old). Registry devices the profiler doesn't list
-    /// as connected (a Magic accessory charging over its cable shows up as a USB device) are added under
-    /// their product's name.
-    public static func merge(_ devices: [BluetoothBatteryDevice], registry: [String: RegistryBattery]) -> [BluetoothBatteryDevice] {
+    /// as connected (a Magic accessory on its cable shows up as a USB device) are added under the name the
+    /// profiler lists for them among the paired devices, else their product's name. On the cable an accessory
+    /// charges until it is full.
+    public static func merge(_ devices: [BluetoothBatteryDevice], registry: [String: RegistryBattery],
+                             pairedNames: [String: (name: String, kind: BluetoothBatteryDevice.Kind)] = [:]) -> [BluetoothBatteryDevice] {
         var result = devices.map { device in
             var device = device
             if let entry = registry[device.address] {
                 device.levels.main = entry.level
-                if entry.wired { device.charging = true }
+                if entry.wired { device.wired = true; device.charging = entry.isCharging }
             }
             return device
         }
         let listed = Set(devices.map(\.address))
         for (address, entry) in registry.sorted(by: { $0.key < $1.key }) where !listed.contains(address) {
             let product = AppleAccessory.named(productID: entry.productID)
-            result.append(BluetoothBatteryDevice(address: address, name: product.name, kind: product.kind,
-                                                 levels: .init(main: entry.level), charging: entry.wired))
+            let paired = pairedNames[address]
+            var device = BluetoothBatteryDevice(address: address, name: paired?.name ?? product.name,
+                                                kind: product.kind == .other ? paired?.kind ?? .other : product.kind,
+                                                levels: .init(main: entry.level), charging: entry.isCharging)
+            device.wired = entry.wired
+            result.append(device)
         }
         return result
     }
@@ -210,9 +235,11 @@ public enum BluetoothBatteryParser {
 public struct RegistryBattery: Equatable, Sendable {
     public var level: Int
     public var productID: Int
-    /// Connected by cable (USB): it is charging.
+    /// Connected by cable (USB).
     public var wired: Bool
     public init(level: Int, productID: Int, wired: Bool) { self.level = level; self.productID = productID; self.wired = wired }
+    /// On its cable it charges until full; at 100 % it only runs from the cable.
+    public var isCharging: Bool { wired && level < 100 }
 }
 
 /// Names for Apple's Magic accessories by USB/Bluetooth product ID, for when nothing else names them.

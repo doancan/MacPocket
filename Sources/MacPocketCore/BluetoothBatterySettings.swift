@@ -217,7 +217,7 @@ extension BluetoothBatteryDevice {
     public func spokenValue(settings: BluetoothBatterySettings) -> String {
         let levels = levels.parts.map { part, level in part.spoken(MenuBarFormatter.percent(Double(level), decimals: false)) }
         var words = levels.isEmpty ? [String(localized: "Pil bilgisi alınamıyor")] : levels
-        if charging { words.append(String(localized: "şarj oluyor")) }
+        if charging { words.append(String(localized: "şarj oluyor")) } else if wired { words.append(String(localized: "kabloyla bağlı")) }
         if let lowest = self.levels.lowest, settings.level(for: lowest) == .critical { words.append(String(localized: "düşük")) }
         if settings.isHidden(id) { words.append(String(localized: "gizli")) }
         return words.joined(separator: ", ")

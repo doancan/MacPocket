@@ -217,6 +217,8 @@ struct BluetoothLevelsText: View {
             }
             if device.charging {
                 Image(systemName: "bolt.fill").font(.caption).foregroundStyle(PocketTone.success.readableTextColor).help("Şarj oluyor")
+            } else if device.wired {
+                Image(systemName: "powerplug.fill").font(.caption).foregroundStyle(.secondary).help("Kabloyla bağlı, pil dolu")
             }
         }
         .font(.callout)
