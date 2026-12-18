@@ -91,8 +91,8 @@ private struct SoundMicrophoneSection: View {
     }
 }
 
-private struct SoundAppsSection: View {
-    private let service = VolumeMixerService.shared
+struct SoundAppsSection: View {
+    var service: VolumeMixerService = .shared
 
     var body: some View {
         let apps = SoundMenuDetailApps.shown(service.apps)
@@ -105,8 +105,12 @@ private struct SoundAppsSection: View {
             ForEach(apps) { app in SoundAppRow(app: app, service: service) }
         }
         .menuBarSection()
-        .onAppear { service.setViewVisible(true) }
-        .onDisappear { service.setViewVisible(false) }
+        // A task rather than onDisappear: closing the popover drops its hosting controller, which cancels the task.
+        .task {
+            service.setViewVisible(true, viewer: .menuBarTab)
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3_600)) }
+            service.setViewVisible(false, viewer: .menuBarTab)
+        }
     }
 }
 

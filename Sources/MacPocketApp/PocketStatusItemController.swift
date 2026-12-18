@@ -155,9 +155,11 @@ final class PocketStatusItemController: NSObject {
             // The Sound item names the output and shows the microphone mute.
             let output = AudioOutputService.shared, microphone = MicrophoneMuteService.shared
             moduleSubscriptions[module] = [
-                output.$current.combineLatest(output.$devices).dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
-                    MainActor.assumeIsolated { self?.refresh() }
-                },
+                // Only the name in use is drawn; device list reads that leave it unchanged redraw nothing.
+                output.$current.combineLatest(output.$devices).map { current, devices in devices.first { $0.objectID == current }?.name }
+                    .removeDuplicates().dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+                        MainActor.assumeIsolated { self?.refresh() }
+                    },
                 microphone.$muted.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
                     MainActor.assumeIsolated { self?.refresh() }
                 }]

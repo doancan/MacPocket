@@ -17,6 +17,8 @@ final class VolumeMixerService {
     #if DEBUG
     private let moduleProbe = ModuleServiceProbe("VolumeMixerService")
     #endif
+    /// Views that list the apps. The mixer page and the menu bar's Sound tab can be open at the same time.
+    enum Viewer: Hashable { case page, menuBarTab }
     enum RowState: Equatable {
         case native, starting, restoring, active, noOutput, failed(String)
     }
@@ -75,8 +77,7 @@ final class VolumeMixerService {
     @ObservationIgnored private var failures: [String: Failed] = [:]
     @ObservationIgnored private var recoveries: [String: Int] = [:]
     @ObservationIgnored private var timer: Timer?
-    /// Open views that list the apps: the mixer page and the menu bar's Sound tab can be open together.
-    @ObservationIgnored private var viewers = 0
+    @ObservationIgnored private var viewers: Set<Viewer> = []
     @ObservationIgnored private var scanInFlight = false
     @ObservationIgnored private var scanAgain = false
     /// A read finished since the module started, successfully or not.
@@ -151,8 +152,8 @@ final class VolumeMixerService {
         for id in Array(taps.keys) { removeTap(id) }
     }
 
-    func setViewVisible(_ visible: Bool) {
-        viewers = max(0, viewers + (visible ? 1 : -1))
+    func setViewVisible(_ visible: Bool, viewer: Viewer = .page) {
+        if visible { viewers.insert(viewer) } else { viewers.remove(viewer) }
         if visible { reread() }
         updatePolling()
     }
@@ -193,7 +194,7 @@ final class VolumeMixerService {
     /// the process-list, device and launch listeners, so a stored volume alone keeps no timer.
     private func updatePolling() {
         let recovering = failure != nil && settings.entries.values.contains { !$0.isNeutral }
-        let needed = moduleRunning && (viewers > 0 || !taps.isEmpty || !builds.isEmpty || recovering)
+        let needed = moduleRunning && (!viewers.isEmpty || !taps.isEmpty || !builds.isEmpty || recovering)
         if !needed { timer?.invalidate(); timer = nil; return }
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
