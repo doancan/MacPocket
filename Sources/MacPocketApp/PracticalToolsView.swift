@@ -72,9 +72,13 @@ enum PracticalExecution {
             }
             return .init(text: String(localized: "JWT başlığı") + "\n" + value.header + "\n\n" + String(localized: "JWT içeriği") + "\n" + value.payload, notes: notes)
         case .timestamp:
-            let date = try draft.reverse ? PracticalTools.isoDate(draft.input) : PracticalTools.timestamp(draft.input, milliseconds: draft.milliseconds)
+            let read = try draft.reverse ? (date: PracticalTools.isoDate(draft.input), readAsMilliseconds: false)
+                : PracticalTools.readTimestamp(draft.input, milliseconds: draft.milliseconds)
+            let date = read.date
             let text = try draft.reverse ? PracticalTools.unix(date, milliseconds: draft.milliseconds) : iso(date, utc: draft.utc)
-            return .init(text: text, notes: ["UTC: " + iso(date), String(localized: "Yerel saat") + ": " + iso(date, utc: false)])
+            var notes = ["UTC: " + iso(date), String(localized: "Yerel saat") + ": " + iso(date, utc: false)]
+            if read.readAsMilliseconds { notes.insert(String(localized: "Sayı saniye için çok büyük; milisaniye olarak okundu."), at: 0) }
+            return .init(text: text, notes: notes)
         case .diff:
             let lines = try PracticalTools.diff(draft.input, draft.second)
             let added = lines.filter { $0.kind == .added }.count, removed = lines.filter { $0.kind == .removed }.count
