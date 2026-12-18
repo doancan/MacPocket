@@ -238,7 +238,9 @@ private struct ClipboardMenuRow: View {
                 Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
             }
             Divider()
-            Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
+            if item.secret == nil {
+                Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
+            }
             Button("Sil", role: .destructive) { service.remove(item) }
         }
         .accessibilityElement(children: .combine)
@@ -257,7 +259,7 @@ private struct ClipboardMenuRow: View {
     }
 
     private var kindIcon: some View {
-        Image(systemName: item.content.kind.symbol)
+        Image(systemName: item.listSymbol)
             .font(.body)
             .foregroundStyle(item.content.kind.tint)
             .frame(width: 30, height: 30)
@@ -267,6 +269,6 @@ private struct ClipboardMenuRow: View {
 
     private var subtitle: String {
         let date = item.copiedAt.formatted(.relative(presentation: .named).locale(pocketLocale))
-        return [item.sourceName, date].compactMap { $0 }.joined(separator: " · ")
+        return [item.secret.map { _ in item.listKind }, item.sourceName, date].compactMap { $0 }.joined(separator: " · ")
     }
 }

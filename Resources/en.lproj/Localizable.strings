@@ -7660,3 +7660,14 @@
 "macOS’un “%@” kısayoluyla aynı" = "Same as the macOS “%@” shortcut";
 "İzlemeyi Duraklat veya Sürdür" = "Pause or Resume Monitoring";
 "Şu an açık bir genel kısayol yok. Bir aracın sayfasında kısayol atayınca burada listelenir." = "No shortcut that works everywhere is on right now. Assign one on a tool’s page and it is listed here.";
+"GitHub belirteci" = "GitHub token";
+"OpenAI anahtarı" = "OpenAI key";
+"Anthropic anahtarı" = "Anthropic key";
+"AWS erişim anahtarı" = "AWS access key";
+"Slack belirteci" = "Slack token";
+"JSON Web Token" = "JSON Web Token";
+"Özel anahtar" = "Private key";
+"Ortam değişkeni sırrı" = "Environment secret";
+"2 dk içinde silinir" = "Removed within 2 min";
+"Anahtar ve belirteçleri yalnız 2 dakika tut" = "Keep keys and tokens for 2 minutes only";
+"GitHub, OpenAI, Anthropic, AWS ve Slack anahtarları, JSON Web Token’lar, özel anahtarlar ve .env sırları gizlenerek gösterilir, diske yazılmaz ve 2 dakika sonra geçmişten silinir." = "GitHub, OpenAI, Anthropic, AWS and Slack keys, JSON Web Tokens, private keys and .env secrets are shown masked, never written to disk, and removed from the history after 2 minutes.";

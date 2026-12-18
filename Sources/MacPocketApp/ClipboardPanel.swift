@@ -331,7 +331,7 @@ struct ClipboardItemRow: View {
     }
 
     private var kindIcon: some View {
-        Image(systemName: item.content.kind.symbol)
+        Image(systemName: item.listSymbol)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(item.content.kind.tint)
             .frame(width: 34, height: 34)
@@ -341,8 +341,15 @@ struct ClipboardItemRow: View {
 
     private var subtitle: String {
         let date = item.copiedAt.formatted(.relative(presentation: .named).locale(pocketLocale))
-        return [item.content.kind.title, item.sourceName, date].compactMap { $0 }.joined(separator: " · ")
+        return [item.listKind, item.sourceName, date].compactMap { $0 }.joined(separator: " · ")
     }
+}
+
+extension ClipboardItem {
+    /// The row symbol: a key for a credential, otherwise the content kind's.
+    var listSymbol: String { secret == nil ? content.kind.symbol : "key" }
+    /// The kind shown under a row; a credential says when it leaves instead (its kind is already the title).
+    var listKind: String { secret == nil ? content.kind.title : String(localized: "2 dk içinde silinir") }
 }
 
 extension ClipboardContent.Kind {

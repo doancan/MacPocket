@@ -57,6 +57,8 @@ final class ClipboardService: ObservableObject {
     private var searchPreparation: Task<Void, Never>?
     private var pollTimer: Timer?
     private var clearTimer: Timer?
+    /// Fires when the next copied credential is due to leave the history.
+    private var secretTimer: Timer?
     /// The pasteboard change the clear timer may empty: the last copy the history kept or MacPocket wrote back.
     /// A later copy the history ignored (too large, images off, an excluded app) is in no history and stays.
     private var clearableChangeCount: Int?
@@ -176,6 +178,10 @@ final class ClipboardService: ObservableObject {
         pollTimer = nil
         clearTimer?.invalidate()
         clearTimer = nil
+        // Nothing would remove credentials on time while the history is off, so they go now.
+        _ = history.removeExpiredSecrets(now: .distantFuture)
+        secretTimer?.invalidate()
+        secretTimer = nil
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0); DistributedNotificationCenter.default().removeObserver($0) }
         observers = []
         hotKey.unregister()
@@ -351,6 +357,24 @@ final class ClipboardService: ObservableObject {
         if case .ignored = outcome.result { return }
         scheduleSave()
         scheduleClear(for: copy.changeCount)
+        scheduleSecretExpiry()
+    }
+
+    private func scheduleSecretExpiry() {
+        secretTimer?.invalidate()
+        secretTimer = nil
+        guard let due = history.nextSecretExpiry else { return }
+        let timer = Timer(fire: due, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.removeExpiredSecrets() }
+        }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        secretTimer = timer
+    }
+
+    func removeExpiredSecrets(now: Date = Date()) {
+        if history.removeExpiredSecrets(now: now) { scheduleSave() }
+        scheduleSecretExpiry()
     }
 
     /// Returns once every copy read so far is in the history.
@@ -739,6 +763,6 @@ extension ClipboardService {
     /// sleep observers that `start()` installs.
     func runWithoutSystemHooksForTesting() { moduleRunning = true }
 
-    var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0] }
 }
 #endif
