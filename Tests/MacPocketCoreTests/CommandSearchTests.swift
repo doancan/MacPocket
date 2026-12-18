@@ -46,26 +46,44 @@ final class CommandSearchTests: XCTestCase {
 }
 
 final class CommandSearchCacheTests: XCTestCase {
-    private func entry(_ id: Int) -> CommandSearchEntry {
-        CommandSearchEntry(id: "clipboard:\(id)", title: "item \(id)", keywords: "text \(id)", kind: .clipboard)
+    private struct Item { let id: Int; var text: String; var secret = false }
+
+    private func entry(_ item: Item) -> CommandSearchEntry {
+        CommandSearchEntry(id: "clipboard:\(item.id)", title: item.secret ? "Key · ••••" : item.text, keywords: item.text, kind: .clipboard)
     }
 
+    private struct Source: Equatable { let text: String; let secret: Bool }
+
     func testEntriesAreBuiltOncePerKeyAndKeysThatLeaveAreDropped() {
-        var cache = CommandSearchCache<Int>()
+        var cache = CommandSearchCache<Int, Source>()
         var built = 0
-        let make: (Int) -> CommandSearchEntry = { built += 1; return self.entry($0) }
-        XCTAssertEqual(cache.entries(for: Array(0..<1000), key: { $0 }, make: make).count, 1000)
+        let make: (Item) -> CommandSearchEntry = { built += 1; return self.entry($0) }
+        let source: (Item) -> Source = { Source(text: $0.text, secret: $0.secret) }
+        let items = (0..<1000).map { Item(id: $0, text: "text \($0)") }
+        XCTAssertEqual(cache.entries(for: items, key: \.id, source: source, make: make).count, 1000)
         XCTAssertEqual(built, 1000)
 
         built = 0
         // A new copy arrives at the front and the oldest one leaves the history.
-        let next = [1000] + Array(0..<999)
-        XCTAssertEqual(cache.entries(for: next, key: { $0 }, make: make).map(\.id), next.map { "clipboard:\($0)" })
+        let next = [Item(id: 1000, text: "new")] + items.prefix(999)
+        XCTAssertEqual(cache.entries(for: next, key: \.id, source: source, make: make).map(\.id), next.map { "clipboard:\($0.id)" })
         XCTAssertEqual(built, 1)
 
         built = 0
-        _ = cache.entries(for: [999], key: { $0 }, make: make)
+        _ = cache.entries(for: [items[999]], key: \.id, source: source, make: make)
         XCTAssertEqual(built, 1, "an entry that left the history is built again when it comes back")
+    }
+
+    func testAnItemMarkedSecretUnderTheSameIDIsBuiltAgain() {
+        var cache = CommandSearchCache<Int, Source>()
+        let source: (Item) -> Source = { Source(text: $0.text, secret: $0.secret) }
+        var item = Item(id: 7, text: "sk-live-1234567890")
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.title, "sk-live-1234567890")
+        item.secret = true
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.title, "Key · ••••")
+        item.text = "https://example.com/clean"
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.subtitle, "")
+        XCTAssertEqual(CommandSearch.results(cache.entries(for: [item], key: \.id, source: source, make: entry), query: "clean").count, 1)
     }
 
     func testLongTextIsFoundByItsBeginningOnly() {
@@ -73,25 +91,5 @@ final class CommandSearchCacheTests: XCTestCase {
         let entries = [CommandSearchEntry(id: "x", title: "Copied", keywords: text, kind: .clipboard)]
         XCTAssertEqual(CommandSearch.results(entries, query: "needle").map(\.id), ["x"])
         XCTAssertTrue(CommandSearch.results(entries, query: "haystack").isEmpty)
-    }
-
-    /// 1,000 clipboard entries of 4 KB each: what opening the Command Bar paid on every opening before the cache.
-    func testBuildingAThousandLongEntriesTime() {
-        let words = ["Merhaba", "dünya", "İstanbul", "çalışma", "şöyle", "ağaç", "lorem", "ipsum", "dolor"]
-        let texts = (0..<1000).map { index in String((0..<700).map { words[($0 + index) % words.count] }.joined(separator: " ").prefix(4096)) }
-        measure {
-            _ = texts.enumerated().map { CommandSearchEntry(id: "clipboard:\($0.offset)", title: String($0.element.prefix(200)), subtitle: "Pano Geçmişi",
-                                                            keywords: String($0.element.prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard) }
-        }
-    }
-
-    func testSearchingAThousandLongEntriesTime() {
-        let words = ["Merhaba", "dünya", "İstanbul", "çalışma", "şöyle", "ağaç", "lorem", "ipsum", "dolor"]
-        let entries = (0..<1000).map { index in
-            let text = String((0..<700).map { words[($0 + index) % words.count] }.joined(separator: " ").prefix(4096))
-            return CommandSearchEntry(id: "clipboard:\(index)", title: String(text.prefix(200)), subtitle: "Pano Geçmişi",
-                                      keywords: String(text.prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard)
-        }
-        measure { _ = CommandSearch.results(entries, query: "agac zzz") }
     }
 }

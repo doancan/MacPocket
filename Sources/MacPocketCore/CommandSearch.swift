@@ -67,21 +67,23 @@ public enum CommandSearch {
 }
 
 /// Search entries kept per key between Command Bar openings: normalizing a long clipboard history costs enough to
-/// delay the panel, and an item's text does not change while its ID stays.
-public struct CommandSearchCache<Key: Hashable & Sendable>: Sendable {
-    private var entries: [Key: CommandSearchEntry] = [:]
+/// delay the panel. Each entry remembers what it was built from, so an item that changes under the same key (marked
+/// as a secret, a cleaned link, a new source app) is built again.
+public struct CommandSearchCache<Key: Hashable & Sendable, Source: Equatable & Sendable>: Sendable {
+    private var entries: [Key: (source: Source, entry: CommandSearchEntry)] = [:]
 
     public init() {}
 
-    /// The entries for `elements` in order; only elements whose key was not seen before are built. Keys no longer
-    /// present are dropped.
-    public mutating func entries<Element>(for elements: some Sequence<Element>, key: (Element) -> Key,
+    /// The entries for `elements` in order; only elements that are new or whose source changed are built. Keys no
+    /// longer present are dropped.
+    public mutating func entries<Element>(for elements: some Sequence<Element>, key: (Element) -> Key, source: (Element) -> Source,
                                           make: (Element) -> CommandSearchEntry) -> [CommandSearchEntry] {
-        var next: [Key: CommandSearchEntry] = [:]
+        var next: [Key: (source: Source, entry: CommandSearchEntry)] = [:]
         let result = elements.map { element in
-            let id = key(element)
-            let entry = next[id] ?? entries[id] ?? make(element)
-            next[id] = entry
+            let id = key(element), current = source(element)
+            if let kept = next[id] ?? entries[id], kept.source == current { next[id] = kept; return kept.entry }
+            let entry = make(element)
+            next[id] = (current, entry)
             return entry
         }
         entries = next
