@@ -16,8 +16,20 @@ final class DesktopTidyService: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var lastRun: LastRun?
     @Published private(set) var message: String?
-    /// Captures that are old enough to move now; nil until counted.
-    @Published private(set) var dueCount: Int?
+    /// What the page says about captures that are old enough to move now.
+    enum Due: Equatable {
+        case counting
+        case counted(Int)
+        /// The Desktop could not be read (permission, a missing folder); the reason is shown.
+        case unreadable(String)
+    }
+
+    @Published private(set) var due = Due.counting
+
+    /// The number to move now; nil while counting or when the Desktop can't be read.
+    var dueCount: Int? {
+        if case .counted(let count) = due { count } else { nil }
+    }
 
     private var timer: Timer?
     private var moduleRunning = false
@@ -53,10 +65,21 @@ final class DesktopTidyService: ObservableObject {
     func start() {
         guard !moduleRunning else { return }
         moduleRunning = true
+        scheduleChecks()
+        runIfDue()
+    }
+
+    /// The periodic check runs only while the rule is on; turning it off leaves nothing waking up.
+    private func scheduleChecks() {
+        guard moduleRunning, settings.tidyDesktop else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.runIfDue() }
         }
-        runIfDue()
     }
 
     func stopForModule() {
@@ -70,7 +93,8 @@ final class DesktopTidyService: ObservableObject {
     func settingsChanged() {
         guard moduleRunning else { return }
         lastCheck = Date()
-        dueCount = nil
+        scheduleChecks()
+        due = .counting
         Task { await countDue() }
     }
 
@@ -85,11 +109,15 @@ final class DesktopTidyService: ObservableObject {
         guard moduleRunning else { return }
         let ageDays = settings.tidyAgeDays, prefixes = Self.prefixes, desktop = Self.desktop, keptBack = Set(keptBack)
         let count = await Task.detached(priority: .utility) {
-            (try? DesktopTidyRunner.files(in: desktop)).map {
-                DesktopTidy.candidates($0, prefixes: prefixes, ageDays: ageDays, now: Date(), keptBack: keptBack).count
+            Result {
+                DesktopTidy.candidates(try DesktopTidyRunner.files(in: desktop), prefixes: prefixes, ageDays: ageDays, now: Date(),
+                                       keptBack: keptBack).count
             }
         }.value
-        dueCount = count
+        switch count {
+        case .success(let count): due = .counted(count)
+        case .failure(let error): due = .unreadable(error.localizedDescription)
+        }
     }
 
     func runNow() { Task { await run(announce: true) } }
@@ -110,10 +138,11 @@ final class DesktopTidyService: ObservableObject {
         switch result {
         case .failure(let error):
             message = String(localized: "Masaüstü okunamadı: \(error.localizedDescription)")
+            due = .unreadable(error.localizedDescription)
         case .success(let report):
             if !report.moved.isEmpty { remember(LastRun(date: Date(), moves: report.moved)) }
             message = Self.failureMessage(report)
-            dueCount = report.failed.count
+            due = .counted(report.failed.count)
             guard announce, !report.moved.isEmpty else { return }
             let text = action == .moveToTrash
                 ? String(localized: "\(report.moved.count) eski çekim Masaüstü’nden Çöp Sepeti’ne taşındı.")
@@ -146,8 +175,8 @@ final class DesktopTidyService: ObservableObject {
 
     #if DEBUG
     /// Page images (render tests) show these states without reading the Desktop.
-    func showForRendering(dueCount: Int?, lastRun: LastRun?, message: String?) {
-        self.dueCount = dueCount
+    func showForRendering(due: Due, lastRun: LastRun?, message: String?) {
+        self.due = due
         self.lastRun = lastRun
         self.message = message
     }

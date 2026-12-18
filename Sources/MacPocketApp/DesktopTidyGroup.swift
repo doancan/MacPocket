@@ -104,11 +104,15 @@ struct DesktopTidyGroup: View {
             }
             HStack(spacing: PocketSpacing.s) {
                 Group {
-                    if let count = tidy.dueCount {
+                    switch tidy.due {
+                    case .counting:
+                        Text("Masaüstü okunuyor…")
+                    case .counted(let count):
                         Text(count == 0 ? String(localized: "Masaüstünde taşınacak eski çekim yok.")
                                         : String(localized: "Masaüstünde \(count) eski çekim taşınmayı bekliyor."))
-                    } else {
-                        Text("Masaüstü okunuyor…")
+                    case .unreadable(let reason):
+                        Label(String(localized: "Masaüstü okunamadı: \(reason)"), systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
                     }
                 }
                 .font(.callout).foregroundStyle(.secondary)
