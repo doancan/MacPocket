@@ -54,7 +54,7 @@ All network tools live on one page with tabs.
 | Local network | Device discovery with manufacturer lookup from offline databases | Local Network; Helper for MAC discovery |
 | Speed test | Download and upload measurement | – |
 | Port manager | Listening ports and owning processes, with each process's project folder and the server it runs (Vite, Next.js, Rails, Ollama and others). Page servers get an Open button; a server reachable from the network shows its address on the network and a QR code. Stopping checks that the PID still belongs to the same process and says what stops with it (a container engine's containers, a loaded model) | – |
-| Hosts file | Edit `/etc/hosts` | Administrator approval on save |
+| Hosts file | Edit `/etc/hosts`; unsaved edits survive switching tabs, and saving never overwrites lines another app added after the page read the file (it asks to load them or save over them) | Administrator approval on save |
 | Internet control | Per-app rules for new connections by signed app identity | Network Extension approval |
 | SSH manager | Lossless `ssh_config` editing, connection and ProxyJump tests, keys, known hosts, backups, quick-connect shortcut, full SSH backup and restore to a new Mac (config, Include files, keys, known_hosts) with a verification report, permission check and fix | Automation (for the chosen terminal) |
 

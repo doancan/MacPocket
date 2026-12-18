@@ -2128,6 +2128,12 @@
 "Gruptaki tüm satırları kapat" = "Turn off every line in the group";
 "Gürültü" = "Noise";
 "Henüz MacPocket yedeği yok." = "There’s no MacPocket backup yet.";
+"Hosts dosyası açıldıktan sonra başka bir uygulama tarafından değiştirildi; kaydedilmedi." = "Another app changed the hosts file after it was opened; nothing was saved.";
+"Hosts dosyası sen düzenlerken başka bir uygulama tarafından değiştirildi. Kaydetmeden önce dosyadaki hali yükleyebilir ya da değişikliklerinle üzerine yazabilirsin." = "Another app changed the hosts file while you were editing it. Before saving, you can load what the file holds now or save your changes over it.";
+"Hosts dosyası değişti" = "The Hosts File Changed";
+"Dosyadaki hali yükle" = "Load the File";
+"Yine de kaydet" = "Save Anyway";
+"Sen düzenlerken başka bir uygulama ya da komut hosts dosyasını değiştirdi. Değişikliklerini kaydedersen onun eklediği satırlar silinir; dosyadaki hali yüklersen kaydedilmemiş değişikliklerin silinir." = "Another app or command changed the hosts file while you were editing it. Saving your changes removes the lines it added; loading the file discards your unsaved changes.";
 "Hosts Dosyası" = "Hosts File";
 "Hosts dosyası okunamadı: %@" = "Couldn’t read the hosts file: %@";
 "Hosts dosyası yazılamadı (%lld): %@" = "Couldn’t write the hosts file (%lld): %@";
