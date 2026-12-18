@@ -19,6 +19,10 @@ struct DeveloperStorageLocationView: View {
                 } else {
                     DeveloperStorageVolumeCard(model: model, confirmingUndoAll: $confirmingUndoAll)
                 }
+                if let problem = model.service.recordError {
+                    PocketMessage(String(localized: "Taşıma kaydı okunamadı (\(problem)). Taşınan araçlar disk takılınca ya da çıkarılınca güncellenmiyor ve kayıt okunana kadar yeni araç taşınamaz."),
+                                  tone: .warning)
+                }
                 if let notice = model.notice {
                     PocketMessage(notice.text, tone: notice.tone == .success ? .success : .warning)
                         .dismissible { model.dismissNotice() }
@@ -455,8 +459,10 @@ private struct DeveloperStorageToolRow: View {
         }
     }
 
+    private var followFailure: String? { model.service.failures[row.tool] }
+
     private var noteIsWarning: Bool {
-        if waitingOwners != nil { return true }
+        if waitingOwners != nil || followFailure != nil { return true }
         if case .ownerRunning? = model.skipReason(for: row.tool), row.entry == nil { return true }
         if row.entry == nil, row.tool.isLatencySensitive, let volume = model.volume, model.speed(of: volume) == .slow { return true }
         return false
@@ -466,6 +472,7 @@ private struct DeveloperStorageToolRow: View {
         if let owners = waitingOwners {
             return String(localized: "\(owners.joined(separator: ", ")) kapanınca ayar güncellenecek.")
         }
+        if let followFailure { return String(localized: "Ayar diskin durumuna göre güncellenemedi: \(followFailure)") }
         if let entry = row.entry {
             switch entry.phase {
             case .fallback: return String(localized: "Disk takılınca yeniden harici diske geçer.")

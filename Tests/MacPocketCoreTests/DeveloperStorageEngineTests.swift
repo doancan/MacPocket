@@ -1049,6 +1049,16 @@ private final class FakeGo: @unchecked Sendable {
         #expect(DeveloperStorageStatus(record: record([.active]), mountedUUIDs: ["U"], waiting: 1).line != DeveloperStorageStatus.connected(volumeName: "Work", pending: 0).line)
         #expect(DeveloperStorageStatus.notInUse.line == nil)
     }
+
+    /// A record that cannot be read is not "nothing moved": the tools may still point at the drive.
+    @Test func anUnreadableRecordIsSaidAndNotTakenForNothingMoved() {
+        let status = DeveloperStorageStatus(record: nil, mountedUUIDs: [], waiting: 0, recordUnreadable: true)
+        #expect(status == .recordUnreadable)
+        #expect(status.needsAttention)
+        #expect(status.line?.contains("okunamadı") == true)
+        #expect(!DeveloperStorageStatus.connected(volumeName: "Work", pending: 0).needsAttention)
+        #expect(DeveloperStorageStatus.away(volumeName: "Work", pending: 0).needsAttention)
+    }
 }
 
 /// A value tests flip from inside a fake command.

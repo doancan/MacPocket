@@ -494,7 +494,7 @@ private struct DiskTile: View {
         // The health verdict's own level, so the ring and the header never disagree.
         let level = volume.map { SystemHealth.diskLevel(availableBytes: $0.availableBytes, totalBytes: $0.totalBytes) }
         let developer = DeveloperStorageService.shared.status
-        let away = if case .away = developer { true } else { false }
+        let away = developer.needsAttention
         DashboardTile(title: "Disk", icon: "internaldrive", tint: OverviewDestination.disk.tint, open: open, destinationName: destinationName,
                       valueOpens: true) {
             if let line = developer.line {

@@ -105,7 +105,8 @@ final class DeveloperStorageService {
         }
         waiting = outcome.waiting
         failures = outcome.failed
-        status = DeveloperStorageStatus(record: record, mountedUUIDs: Set(volumes.compactMap(\.uuid)), waiting: waiting.count)
+        status = DeveloperStorageStatus(record: record, mountedUUIDs: Set(volumes.compactMap(\.uuid)), waiting: waiting.count,
+                                        recordUnreadable: recordError != nil)
         if !outcome.fellBack.isEmpty, case .away(let name, _) = status { await notifyUnplugged(volumeName: name) }
         if !outcome.reapplied.isEmpty, case .connected = status { withdrawUnplugged() }
         updateObservation()
@@ -225,19 +226,19 @@ final class DeveloperStorageService {
     }
 }
 
-/// The menu bar panel's warning while the developer disk is away.
+/// The menu bar panel's warning while the developer disk is away or the record of what was moved is unreadable.
 struct DeveloperStoragePanelRow: View {
     var service: DeveloperStorageService
     let open: () -> Void
 
     var body: some View {
-        if case .away(let name, _) = service.status {
+        if let message {
             HStack(spacing: PocketSpacing.s) {
                 Image(systemName: "externaldrive.badge.xmark").font(.title3).foregroundStyle(PocketTone.warning.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text("Geliştirici diski takılı değil").font(.callout.weight(.semibold))
-                    Text(verbatim: String(localized: "“\(name)” takılana kadar build'ler dahili diske gidiyor."))
+                    Text(verbatim: message.title).font(.callout.weight(.semibold))
+                    Text(verbatim: message.detail)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 .accessibilityElement(children: .combine)
@@ -251,6 +252,16 @@ struct DeveloperStoragePanelRow: View {
                 shape.fill(PocketTone.warning.color.opacity(0.10))
                     .overlay { shape.strokeBorder(PocketTone.warning.color.opacity(0.25), lineWidth: 0.5) }
             }
+        }
+    }
+
+    private var message: (title: String, detail: String)? {
+        switch service.status {
+        case .away(let name, _):
+            (String(localized: "Geliştirici diski takılı değil"), String(localized: "“\(name)” takılana kadar build'ler dahili diske gidiyor."))
+        case .recordUnreadable:
+            (String(localized: "Taşıma kaydı okunamadı"), String(localized: "Araçlar diske göre takip edilmiyor; Depolama Yeri’nde ayrıntıya bak."))
+        case .notInUse, .connected: nil
         }
     }
 }

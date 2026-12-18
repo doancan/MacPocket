@@ -6457,6 +6457,11 @@
 "Docker’ı Aç" = "Open Docker";
 "Geliştirici diski takılı değil" = "Developer disk not connected";
 "“%@” takılana kadar build'ler dahili diske gidiyor." = "Builds go to the internal disk until “%@” is connected.";
+"Taşıma kaydı okunamadı" = "Storage record unreadable";
+"Araçlar diske göre takip edilmiyor; Depolama Yeri’nde ayrıntıya bak." = "Tools are not following the drive; see Storage Location for details.";
+"Geliştirici diski: taşıma kaydı okunamadı; araçların ayarları diske göre değiştirilmiyor" = "Developer disk: storage record unreadable; tool settings are not following the drive";
+"Taşıma kaydı okunamadı (%@). Taşınan araçlar disk takılınca ya da çıkarılınca güncellenmiyor ve kayıt okunana kadar yeni araç taşınamaz." = "The storage record could not be read (%@). Moved tools are not updated when the drive is connected or removed, and no tool can be moved until the record can be read.";
+"Ayar diskin durumuna göre güncellenemedi: %@" = "The setting could not be updated for the drive's state: %@";
 "Taşıma bitince yeniden başlatabilirsin" = "You can restart when the move finishes";
 "Geliştirici verileri taşınıyor" = "Moving developer data";
 "Taşıma bitene kadar beklemelisin. Sonucu Geliştirici › Depolama Yeri’nde görebilirsin." = "Wait until the move finishes. You can see the result in Developer › Storage Location.";
