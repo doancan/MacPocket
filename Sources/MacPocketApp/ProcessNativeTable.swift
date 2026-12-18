@@ -27,6 +27,9 @@ struct ProcessNativeTable: NSViewRepresentable {
     /// Whether "Notify When Finished" is on for a row, and turning it on or off.
     var isWatchedForFinish: (ProcessEntry) -> Bool = { _ in false }
     var toggleFinishWatch: (ProcessEntry) -> Void = { _ in }
+    /// Shows a sentence under the table when a menu action could not be done.
+    /// Shows a menu action's failure under the table; nil clears it once a later action works.
+    var report: (String?) -> Void = { _ in }
     let sort: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -216,12 +219,31 @@ struct ProcessNativeTable: NSViewRepresentable {
             }
             if ProcessFolder.workingDirectory(of: entry) != nil {
                 menu.addItem(item(String(localized: "Klasörü Finder’da Göster"), #selector(revealFolder(_:)), entry, enabled: true))
+                addOpenerMenu(String(localized: "Terminalde Aç"), ProjectOpener.installedTerminals, entry, to: menu)
+                addOpenerMenu(String(localized: "Düzenleyicide Aç"), ProjectOpener.installedEditors, entry, to: menu)
             }
             menu.addItem(item(String(localized: "PID’yi Kopyala"), #selector(copyPID(_:)), entry, enabled: true))
             if !entry.command.isEmpty {
                 menu.addItem(item(String(localized: "Yolu Kopyala"), #selector(copyPath(_:)), entry, enabled: true))
             }
+            // Only the user's own processes; the arguments are read when chosen and not kept.
+            menu.addItem(item(String(localized: "Komut Satırını Kopyala"), #selector(copyCommandLine(_:)), entry,
+                              enabled: entry.identity.effectiveUserID == getuid()))
             return menu
+        }
+
+        /// "Terminalde Aç ▸ Terminal, iTerm2": the working folder in one of the installed apps, as Projects offers it.
+        private func addOpenerMenu(_ title: String, _ openers: [ProjectOpener], _ entry: ProcessEntry, to menu: NSMenu) {
+            guard !openers.isEmpty else { return }
+            let submenu = NSMenu()
+            for opener in openers {
+                let choice = item(opener.name, #selector(openFolder(_:)), entry, enabled: true)
+                choice.representedObject = opener.rawValue
+                submenu.addItem(choice)
+            }
+            let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            parent.submenu = submenu
+            menu.addItem(parent)
         }
 
         private func item(_ title: String, _ action: Selector, _ entry: ProcessEntry, enabled: Bool) -> NSMenuItem {
@@ -244,6 +266,23 @@ struct ProcessNativeTable: NSViewRepresentable {
         @objc private func reveal(_ item: NSMenuItem) {
             guard let entry = entry(of: item) else { return }
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.command)])
+        }
+        @objc private func openFolder(_ item: NSMenuItem) {
+            guard let entry = entry(of: item), let folder = ProcessFolder.workingDirectory(of: entry),
+                  let opener = (item.representedObject as? String).flatMap(ProjectOpener.init(rawValue:)) else { return }
+            let report = parent.report
+            report(nil)
+            opener.open(folder) { report($0) }
+        }
+        @objc private func copyCommandLine(_ item: NSMenuItem) {
+            guard let entry = entry(of: item) else { return }
+            guard let line = ProcessCommandLine.read(entry) else {
+                parent.report(String(localized: "\(entry.name) sürecinin komut satırı okunamadı; süreç kapanmış olabilir."))
+                return
+            }
+            parent.report(nil)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(line, forType: .string)
         }
         @objc private func copyPID(_ item: NSMenuItem) {
             guard let entry = entry(of: item) else { return }

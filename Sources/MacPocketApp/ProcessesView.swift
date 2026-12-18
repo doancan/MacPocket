@@ -97,6 +97,8 @@ struct ProcessesView: View {
     @State private var terminationStatus: String?
     /// Why "Notify When Finished" could not start, or that it did.
     @State private var finishWatchMessage: String?
+    /// Why a right-click action (open the folder, copy the command line) could not be done.
+    @State private var menuActionMessage: String?
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage("manager.groupByApp") private var groupByApp = true
@@ -164,6 +166,9 @@ struct ProcessesView: View {
             if let finishWatchMessage {
                 PocketMessage(finishWatchMessage, tone: .accent)
             }
+            if let menuActionMessage {
+                PocketMessage(menuActionMessage, tone: .warning)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task { if !model.paused { await model.refresh() } }
@@ -178,6 +183,7 @@ struct ProcessesView: View {
         .onChange(of: state.search.isEmpty) { _, _ in regroup() }
         .onChange(of: state.selectedPID) { _, pid in
             state.selectedIdentity = pid.flatMap { pid in visible.first { $0.pid == pid }?.identity }
+            menuActionMessage = nil
         }
         .onChange(of: state.search) { _, _ in validateSelection(in: visible) }
         .onChange(of: state.scope) { _, _ in validateSelection(in: visible) }
@@ -339,6 +345,7 @@ struct ProcessesView: View {
                            requestTermination: requestTermination,
                            isWatchedForFinish: { ProcessFinishWatcher.shared.isWatching($0) },
                            toggleFinishWatch: toggleFinishWatch,
+                           report: { menuActionMessage = $0 },
                            sort: { key, ascending in
                                state.sortKey = key
                                state.sortAscending = ascending
