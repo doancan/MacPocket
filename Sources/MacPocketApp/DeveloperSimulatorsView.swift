@@ -298,7 +298,7 @@ private struct SimulatorDeviceRow: View {
                     .disabled(!device.isBooted)
             }
             Menu("Görünüm", systemImage: "circle.lefthalf.filled") {
-                Button("Açık") { Task { await model.perform(.appearance(dark: false), on: device) } }
+                Button(String(localized: "Appearance.light", defaultValue: "Açık")) { Task { await model.perform(.appearance(dark: false), on: device) } }
                 Button("Koyu") { Task { await model.perform(.appearance(dark: true), on: device) } }
             }
             .disabled(!device.isBooted)
