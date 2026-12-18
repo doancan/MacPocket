@@ -7,30 +7,11 @@ public enum BoundedWait {
     /// on its queue; its result is dropped.
     public static func run<Value: Sendable>(limit: Duration, qos: DispatchQoS.QoSClass = .userInitiated,
                                             _ work: @escaping @Sendable () -> Value) async -> Value? {
-        let slot = ContinuationSlot<Value?>()
-        return await withCheckedContinuation { continuation in
-            slot.store(continuation)
-            DispatchQueue.global(qos: qos).async { slot.resume(returning: work()) }
-            DispatchQueue.global(qos: qos).asyncAfter(deadline: .now() + limit.timeInterval) { slot.resume(returning: nil) }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Value?, Never>) in
+            let once = ResumeOnce(continuation)
+            DispatchQueue.global(qos: qos).async { once.resume(work()) }
+            DispatchQueue.global(qos: qos).asyncAfter(deadline: .now() + limit.timeInterval) { once.resume(nil) }
         }
-    }
-}
-
-/// Resumes its continuation once; later answers are ignored.
-private final class ContinuationSlot<Value: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Value, Never>?
-
-    func store(_ continuation: CheckedContinuation<Value, Never>) {
-        lock.withLock { self.continuation = continuation }
-    }
-
-    func resume(returning value: Value) {
-        let pending = lock.withLock { () -> CheckedContinuation<Value, Never>? in
-            defer { continuation = nil }
-            return continuation
-        }
-        pending?.resume(returning: value)
     }
 }
 
