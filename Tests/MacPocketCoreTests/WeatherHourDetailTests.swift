@@ -9,7 +9,7 @@ final class WeatherHourDetailTests: XCTestCase {
     }
 
     func testOpenMeteoPreservesZeroAndPrecedingHourTotals() throws {
-        let h = try hour(#"{"current":{"temperature_2m":12},"hourly":{"time":["2026-11-09T12:00"],"temperature_2m":[12],"apparent_temperature":[10],"relative_humidity_2m":[75],"wind_speed_10m":[5],"wind_gusts_10m":[8],"wind_direction_10m":[270],"surface_pressure":[1012],"cloud_cover":[0],"precipitation_probability":[0],"precipitation":[0],"visibility":[12000],"uv_index":[2],"dew_point_2m":[8]}}"#, .openMeteo)
+        let h = try hour(#"{"current":{"temperature_2m":12},"hourly":{"time":["2026-11-09T12:00"],"temperature_2m":[12],"apparent_temperature":[10],"relative_humidity_2m":[75],"wind_speed_10m":[5],"wind_gusts_10m":[8],"wind_direction_10m":[270],"pressure_msl":[1012],"cloud_cover":[0],"precipitation_probability":[0],"precipitation":[0],"visibility":[12000],"uv_index":[2],"dew_point_2m":[8]}}"#, .openMeteo)
         XCTAssertEqual(h.apparent, 10)
         XCTAssertEqual(h.humidity, 75)
         XCTAssertEqual(h.windSpeed, 5)
@@ -25,6 +25,17 @@ final class WeatherHourDetailTests: XCTestCase {
         XCTAssertEqual(h.uvIndex, 2)
         XCTAssertEqual(h.dewPoint, 8)
         XCTAssertEqual(h.detailCount, 12)
+    }
+
+    // Every source reports sea-level pressure. Station pressure from one source would read about 100 hPa lower in a
+    // city at 900 m, so the value would jump when the source changes.
+    func testOpenMeteoAndTomorrowReportSeaLevelPressure() throws {
+        let openMeteo = try WeatherProviderClient.decode([Data(#"{"current":{"temperature_2m":12,"surface_pressure":910,"pressure_msl":1015},"hourly":{"time":["2026-11-09T12:00"],"temperature_2m":[12],"surface_pressure":[909],"pressure_msl":[1014]}}"#.utf8)],
+            source: .openMeteo, location: .init(name: "Ankara", latitude: 39.9, longitude: 32.8))
+        XCTAssertEqual(openMeteo.current.pressure, 1015)
+        XCTAssertEqual(openMeteo.hourly.first?.pressure, 1014)
+        let tomorrow = try hour(#"{"timelines":{"hourly":[{"time":"2026-11-09T12:00:00Z","values":{"temperature":12,"pressureSurfaceLevel":905,"pressureSeaLevel":1013}}]}}"#, .tomorrow)
+        XCTAssertEqual(tomorrow.pressure, 1013)
     }
 
     func testVisualCrossingConvertsMetricWindAndVisibility() throws {
@@ -95,7 +106,7 @@ final class WeatherHourDetailTests: XCTestCase {
     }
 
     func testTomorrowKeepsRainIntensityAndMetricVisibility() throws {
-        let h = try hour(#"{"timelines":{"hourly":[{"time":"2026-11-09T12:00:00Z","values":{"temperature":12,"temperatureApparent":10,"humidity":70,"windSpeed":5,"windGust":10,"windDirection":90,"pressureSurfaceLevel":1010,"cloudCover":40,"precipitationProbability":65,"rainIntensity":1.2,"visibility":8,"uvIndex":3,"dewPoint":7}}]}}"#, .tomorrow)
+        let h = try hour(#"{"timelines":{"hourly":[{"time":"2026-11-09T12:00:00Z","values":{"temperature":12,"temperatureApparent":10,"humidity":70,"windSpeed":5,"windGust":10,"windDirection":90,"pressureSeaLevel":1010,"cloudCover":40,"precipitationProbability":65,"rainIntensity":1.2,"visibility":8,"uvIndex":3,"dewPoint":7}}]}}"#, .tomorrow)
         XCTAssertEqual(h.precipitationIntensity, 1.2)
         XCTAssertEqual(h.intensityIsRainOnly, true)
         XCTAssertEqual(h.precipitationProbability, 65)
@@ -106,7 +117,7 @@ final class WeatherHourDetailTests: XCTestCase {
     }
 
     func testInvalidOptionalDetailsAreOmittedAndMissingDoesNotMeanZero() throws {
-        let h = try hour(#"{"current":{"temperature_2m":12},"hourly":{"time":["2026-11-09T12:00"],"temperature_2m":[12],"apparent_temperature":[999],"relative_humidity_2m":[true],"wind_speed_10m":[-1],"wind_direction_10m":[361],"surface_pressure":[9999],"cloud_cover":[101],"precipitation_probability":[-1],"precipitation":[null],"visibility":[-1],"uv_index":[-1]}}"#, .openMeteo)
+        let h = try hour(#"{"current":{"temperature_2m":12},"hourly":{"time":["2026-11-09T12:00"],"temperature_2m":[12],"apparent_temperature":[999],"relative_humidity_2m":[true],"wind_speed_10m":[-1],"wind_direction_10m":[361],"pressure_msl":[9999],"cloud_cover":[101],"precipitation_probability":[-1],"precipitation":[null],"visibility":[-1],"uv_index":[-1]}}"#, .openMeteo)
         XCTAssertEqual(h.detailCount, 0)
         XCTAssertNil(h.precipitationHours)
     }

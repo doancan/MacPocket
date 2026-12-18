@@ -85,6 +85,20 @@ final class WeatherProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.source, .ecmwf)
         XCTAssertEqual(snapshot.attributions.map(\.title), ["Open-Meteo", "ECMWF"])
     }
+    // A place saved with the wrong zone (the search can return none) must not shift the hours: Open-Meteo picks the
+    // zone from the coordinates and sends times as instants.
+    func testOpenMeteoTakesTheZoneFromThePlaceNotFromTheSavedLocation() throws {
+        let tokyo = WeatherLocation(name: "Tokyo", latitude: 35.68, longitude: 139.69, timeZone: "Europe/Istanbul")
+        let request = try XCTUnwrap(WeatherProviderClient.requests(source: .openMeteo, location: tokyo, language: "en").first)
+        let query = try XCTUnwrap(URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(query.first { $0.name == "timezone" }?.value, "auto")
+        XCTAssertEqual(query.first { $0.name == "timeformat" }?.value, "unixtime")
+        let snapshot = try WeatherProviderClient.decode([Data(#"{"timezone":"Asia/Tokyo","current":{"temperature_2m":12},"hourly":{"time":[1794200400],"temperature_2m":[11]},"daily":{"time":[1794150000],"temperature_2m_min":[5],"temperature_2m_max":[14]}}"#.utf8)],
+                                                        source: .openMeteo, location: tokyo)
+        XCTAssertEqual(snapshot.timeZone.identifier, "Asia/Tokyo")
+        XCTAssertEqual(snapshot.hourly.first?.time, 1_794_200_400)
+        XCTAssertEqual(snapshot.forecast.first?.start, 1_794_150_000)
+    }
     func testVisualCrossingConvertsWindAndPreservesOptionalFields() throws {
         let value = try decode(#"{"timezone":"Europe/Istanbul","currentConditions":{"temp":12,"windspeed":18,"icon":"partly-cloudy-night"},"days":[{"datetimeEpoch":1794171600,"tempmin":8,"tempmax":15,"hours":[{"datetimeEpoch":1794200000,"temp":13,"icon":"clear-night"}]}]}"#, .visualCrossing)
         XCTAssertEqual(value.current.windSpeed, 5)
