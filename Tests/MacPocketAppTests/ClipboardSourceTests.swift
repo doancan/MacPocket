@@ -1,0 +1,53 @@
+import AppKit
+import XCTest
+import MacPocketCore
+@testable import MacPocketApp
+import MacPocketTestSupport
+
+@MainActor final class ClipboardSourceTests: XCTestCase {
+    private func fixture() -> (ClipboardService, NSPasteboard) {
+        let suite = "MacPocket.ClipboardSource." + UUID().uuidString
+        let defaults = temporaryDefaults()
+        var settings = ClipboardSettings()
+        settings.enabled = true
+        settings.saveToDisk = false
+        settings.save(to: defaults)
+        let board = NSPasteboard(name: .init(suite))
+        addTeardownBlock { await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() } }
+        let archive = ClipboardArchive(directory: FileManager.default.temporaryDirectory.appendingPathComponent(suite))
+        let service = ClipboardService(defaults: defaults, archive: archive, pasteboard: board)
+        service.runWithoutSystemHooksForTesting()
+        return (service, board)
+    }
+
+    private func put(_ text: String, extra: [String: String], on board: NSPasteboard) {
+        board.clearContents()
+        board.declareTypes([.string] + extra.keys.map { NSPasteboard.PasteboardType($0) }, owner: nil)
+        board.setString(text, forType: .string)
+        for (type, value) in extra { board.setString(value, forType: .init(type)) }
+    }
+
+    /// A copy from an excluded password manager is skipped even when another app is in front.
+    func testCopyMarkedWithAnExcludedWriterIsNotKept() {
+        let (service, board) = fixture()
+        put("hunter2", extra: ["org.nspasteboard.source": "org.keepassxc.keepassxc"], on: board)
+        service.poll()
+        XCTAssertTrue(service.history.items.isEmpty)
+    }
+
+    func testMarkedWriterIsRecordedAsTheSource() throws {
+        let (service, board) = fixture()
+        put("from a helper", extra: ["org.nspasteboard.source": "com.example.menubar-helper"], on: board)
+        service.poll()
+        XCTAssertEqual(try XCTUnwrap(service.history.items.first).sourceBundleID, "com.example.menubar-helper")
+    }
+
+    func testOlderTransientMarkersAreNotKept() {
+        let (service, board) = fixture()
+        for marker in ["de.petermaurer.TransientPasteboardType", "com.typeit4me.clipping", "Pasteboard generator type"] {
+            put("expanded \(marker)", extra: [marker: ""], on: board)
+            service.poll()
+        }
+        XCTAssertTrue(service.history.items.isEmpty)
+    }
+}
