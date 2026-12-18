@@ -71,9 +71,13 @@ public enum UninstallError: Error, LocalizedError, Equatable {
     case outsideAllowedRoots(path: String)
     case symbolicLink(path: String)
     case alreadyInProgress
+    /// Homebrew is installed but its list of apps could not be read, so a cask's app cannot be told apart.
+    case homebrewUnreadable(String)
 
     public var errorDescription: String? {
         switch self {
+        case .homebrewUnreadable(let detail):
+            String(localized: "Homebrew’un kurduğu uygulamalar okunamadı, bu yüzden hiçbir şey silinmedi. Biraz sonra yeniden dene. (\(detail))")
         case .protectedApplication(let name, let reason): String(localized: "\(name) kaldırılamaz. \(reason.localizedDescription)")
         case .applicationRunning(let name):
             String(localized: "\(name) veya yardımcı süreçleri çalışıyor. Dosyalar kaldırılmadan önce kapatılmaları gerekiyor.")
@@ -416,6 +420,9 @@ public struct HomebrewCask: Identifiable, Sendable, Equatable {
     public let applicationNames: [String]
     public let outdated: Bool
     public let pinned: Bool
+    /// Where the cask put its apps: its install folder (`--appdir`) joined with each app's target name. Empty
+    /// for outdated-list entries, which do not say.
+    public var applicationPaths: [String] = []
 }
 
 public enum HomebrewError: Error, LocalizedError {
@@ -438,7 +445,34 @@ public actor HomebrewApplications {
     public init() {}
     public func installed() async throws -> [HomebrewCask] {
         let output = try await command(["info", "--cask", "--installed", "--json=v2"], timeout: 60)
-        return try Self.decodeInstalled(output)
+        let caskroom = HomebrewLocator.locate().map { URL(fileURLWithPath: $0).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Caskroom") }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return try Self.decodeInstalled(output) { token in
+            let configuration = caskroom.flatMap { try? String(contentsOf: $0.appending(path: "\(token)/.metadata/config.json"), encoding: .utf8) }
+            return Self.applicationDirectory(configuration: configuration, home: home)
+        }
+    }
+
+    /// Homebrew's default install folder for apps.
+    static let defaultApplicationDirectory = "/Applications"
+
+    /// The app folder a cask was installed with, from `Caskroom/<token>/.metadata/config.json`: an explicit
+    /// `--appdir` wins over the default of that install; the standard folder when the file says neither.
+    static func applicationDirectory(configuration: String?, home: String) -> String {
+        guard let configuration, let object = try? JSONSerialization.jsonObject(with: Data(configuration.utf8)) as? [String: Any] else {
+            return defaultApplicationDirectory
+        }
+        let folder = ["explicit", "default"].lazy.compactMap { (object[$0] as? [String: Any])?["appdir"] as? String }.first { !$0.isEmpty }
+        guard let folder else { return defaultApplicationDirectory }
+        return folder.hasPrefix("~/") ? home + folder.dropFirst() : folder
+    }
+
+    /// The cask that installed the app at `path`, decided by the path itself: another copy with the same name in
+    /// another folder was put there by hand, and brew would remove the other one.
+    public static func cask(managing path: String, in casks: [HomebrewCask],
+                            resolve: (String) -> String = { URL(fileURLWithPath: $0).standardizedFileURL.resolvingSymlinksInPath().path }) -> HomebrewCask? {
+        let target = resolve(path)
+        return casks.first { $0.applicationPaths.contains { resolve($0) == target } }
     }
     public func updates() async throws -> [HomebrewCask] {
         let output = try await command(["outdated", "--cask", "--json=v2"], timeout: 60)
@@ -486,17 +520,27 @@ public actor HomebrewApplications {
                          currentVersion: current, applicationNames: [], outdated: true, pinned: item["pinned"] as? Bool ?? false)
         }
     }
-    static func decodeInstalled(_ output: String) throws -> [HomebrewCask] {
+    static func decodeInstalled(_ output: String, applicationDirectory: (String) -> String = { _ in defaultApplicationDirectory }) throws -> [HomebrewCask] {
         let object = try jsonObject(output)
         guard let casks = object["casks"] as? [[String: Any]] else { throw HomebrewError.malformed }
         return casks.compactMap { item in
             guard let token = item["token"] as? String, validToken(token) else { return nil }
             let artifacts = item["artifacts"] as? [[String: Any]] ?? []
-            let names = artifacts.flatMap { $0["app"] as? [Any] ?? [] }.compactMap { $0 as? String }.filter { $0.hasSuffix(".app") }
+            let apps = artifacts.compactMap { $0["app"] as? [Any] }
+            let names = apps.flatMap { $0 }.compactMap { $0 as? String }.filter { $0.hasSuffix(".app") }
+            let folder = applicationDirectory(token)
+            // `app "Source.app", target: "Name.app"`: the target names the installed copy, relative to the folder
+            // unless it is a full path.
+            let paths = apps.compactMap { app -> String? in
+                guard let source = app.first as? String, source.hasSuffix(".app") else { return nil }
+                let target = app.dropFirst().compactMap { ($0 as? [String: Any])?["target"] as? String }.first
+                    ?? URL(fileURLWithPath: source).lastPathComponent
+                return target.hasPrefix("/") ? target : folder + "/" + target
+            }
             return .init(token: token, name: (item["name"] as? [String])?.first ?? token,
                          installedVersion: item["installed"] as? String ?? "—",
                          currentVersion: item["version"] as? String ?? "—", applicationNames: names,
-                         outdated: item["outdated"] as? Bool ?? false, pinned: item["pinned"] as? Bool ?? false)
+                         outdated: item["outdated"] as? Bool ?? false, pinned: item["pinned"] as? Bool ?? false, applicationPaths: paths)
         }
     }
     private static func jsonObject(_ output: String) throws -> [String: Any] {
