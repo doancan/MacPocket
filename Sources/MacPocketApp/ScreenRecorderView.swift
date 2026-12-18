@@ -87,6 +87,11 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             message = String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
             return
         }
+        guard await microphoneAllowed() else {
+            message = String(localized: "Mikrofon izni kapalı. Mikrofon iznini aç ya da mikrofon kaydını kapat.")
+            return
+        }
+        let microphone = RecordingMicrophone.resolve(chosen: settings.microphoneID, available: Self.microphones())
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let pointer = NSEvent.mouseLocation
@@ -108,6 +113,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             configuration.capturesAudio = settings.systemAudio
             configuration.excludesCurrentProcessAudio = true
             configuration.captureMicrophone = settings.microphone
+            if settings.microphone { configuration.microphoneCaptureDeviceID = microphone.deviceID }
 
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let file = ScreenRecordingFiles.url(in: folder, at: Date(), prefix: String(localized: "Ekran Kaydı")) {
@@ -127,7 +133,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             guard output === recording else { return }
             let started = Date()
             startedAt = started
-            message = nil
+            message = settings.microphone && microphone == .missing
+                ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
             hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
         } catch {
             self.stream = nil
@@ -135,6 +142,29 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.file = nil
             message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)")
         }
+    }
+
+    /// Asks for the microphone only when a recording with it starts, never when the page opens.
+    private func microphoneAllowed() async -> Bool {
+        switch RecordingMicrophoneAccess.step(wantsMicrophone: settings.microphone, access: Self.microphoneAccess()) {
+        case .record: return true
+        case .ask: return await AVCaptureDevice.requestAccess(for: .audio)
+        case .blocked: return false
+        }
+    }
+
+    static func microphoneAccess() -> RecordingMicrophoneAccess {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .granted
+        case .notDetermined: .notDetermined
+        default: .denied
+        }
+    }
+
+    /// Connected microphones by the capture device ID the recording takes. Listing them asks for no permission.
+    static func microphones() -> [RecordingMicrophone] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
+            .devices.map { RecordingMicrophone(id: $0.uniqueID, name: $0.localizedName) }
     }
 
     func stop() async {
@@ -325,6 +355,8 @@ struct ScreenRecorderView: View {
     @ObservedObject private var service = ScreenRecorderService.shared
     // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
     @State private var captureAllowed = CGPreflightScreenCaptureAccess()
+    @State private var microphones: [RecordingMicrophone] = []
+    @State private var microphoneAccess = RecordingMicrophoneAccess.granted
 
     var body: some View {
         ScrollView {
@@ -347,6 +379,14 @@ struct ScreenRecorderView: View {
                         }
                     }
                 }
+                if service.settings.microphone, microphoneAccess == .denied {
+                    VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                        PocketMessage("Mikrofon izni kapalı; açana kadar mikrofonla kayıt başlamaz.", tone: .warning)
+                        if let url = RecordingMicrophoneAccess.settingsURL {
+                            Button("Mikrofon İznini Aç…") { NSWorkspace.shared.open(url) }
+                        }
+                    }
+                }
                 if let message = service.message { PocketMessage(message, tone: .warning) }
                 if service.transitioning {
                     PocketProgressRow(message: service.isSaving ? "Kayıt dosyası tamamlanıyor…" : "Kayıt hazırlanıyor…")
@@ -363,6 +403,16 @@ struct ScreenRecorderView: View {
                     PocketSectionHeader("Ayarlar", icon: "slider.horizontal.3")
                     Toggle("Sistem sesini kaydet", isOn: $service.settings.systemAudio)
                     Toggle("Mikrofonu kaydet", isOn: $service.settings.microphone)
+                    Picker("Mikrofon", selection: $service.settings.microphoneID) {
+                        Text("Sistem mikrofonu").tag(String?.none)
+                        ForEach(microphones) { Text($0.name).tag(Optional($0.id)) }
+                        if let chosen = service.settings.microphoneID, !microphones.contains(where: { $0.id == chosen }) {
+                            Text("Bağlı olmayan mikrofon").tag(Optional(chosen))
+                        }
+                    }
+                    .fixedSize()
+                    .pocketMenuPicker()
+                    .disabled(!service.settings.microphone)
                     Toggle("İmleci göster", isOn: $service.settings.showCursor)
                     HStack(spacing: PocketSpacing.xl) {
                         Picker("Kare hızı", selection: $service.settings.framesPerSecond) {
@@ -404,10 +454,23 @@ struct ScreenRecorderView: View {
             }
         }
         .pocketPage()
-        .onAppear { captureAllowed = CGPreflightScreenCaptureAccess() }
+        .onAppear(perform: refreshDevicesAndAccess)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            captureAllowed = CGPreflightScreenCaptureAccess()
+            refreshDevicesAndAccess()
         }
+        .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)) { _ in
+            microphones = ScreenRecorderService.microphones()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification)) { _ in
+            microphones = ScreenRecorderService.microphones()
+        }
+    }
+
+    /// Reads permission states without asking for any.
+    private func refreshDevicesAndAccess() {
+        captureAllowed = CGPreflightScreenCaptureAccess()
+        microphoneAccess = ScreenRecorderService.microphoneAccess()
+        microphones = ScreenRecorderService.microphones()
     }
 }
 

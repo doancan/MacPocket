@@ -5,6 +5,8 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
 
     public var systemAudio = true
     public var microphone = false
+    /// The chosen microphone's capture device ID; nil records the system's input device.
+    public var microphoneID: String?
     public var showCursor = true
     public var framesPerSecond = 60
     public var codec = Codec.hevc
@@ -27,6 +29,60 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
     }
+}
+
+/// A microphone the recording can take its sound from.
+public struct RecordingMicrophone: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    /// Which microphone a recording uses.
+    public enum Resolution: Equatable, Sendable {
+        case systemDefault
+        case device(String)
+        /// The chosen microphone isn't connected; the recording falls back to the system's input device.
+        case missing
+
+        /// The ID for `SCStreamConfiguration.microphoneCaptureDeviceID`; nil means the system's input device.
+        public var deviceID: String? {
+            if case .device(let id) = self { id } else { nil }
+        }
+    }
+
+    public static func resolve(chosen: String?, available: [RecordingMicrophone]) -> Resolution {
+        guard let chosen else { return .systemDefault }
+        return available.contains { $0.id == chosen } ? .device(chosen) : .missing
+    }
+}
+
+/// Microphone permission as it bears on starting a recording.
+public enum RecordingMicrophoneAccess: Equatable, Sendable {
+    case granted, notDetermined, denied
+
+    public enum Step: Equatable, Sendable {
+        case record
+        /// Ask once; the system shows its prompt.
+        case ask
+        /// Permission was refused: starting would record silence where the person expects their voice.
+        case blocked
+    }
+
+    public static func step(wantsMicrophone: Bool, access: RecordingMicrophoneAccess) -> Step {
+        guard wantsMicrophone else { return .record }
+        return switch access {
+        case .granted: .record
+        case .notDetermined: .ask
+        case .denied: .blocked
+        }
+    }
+
+    /// System Settings › Privacy & Security › Microphone.
+    public static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
 }
 
 public enum ScreenRecordingFiles {
