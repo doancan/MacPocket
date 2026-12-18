@@ -42,4 +42,22 @@ final class ClipboardTextPreviewTests: XCTestCase {
         XCTAssertEqual(item.title, "İlk hata satırı")
         XCTAssertEqual(item.title, legacy(text))
     }
+
+    /// Long single lines and long blank runs around the scan window give the same titles as reading the whole text.
+    func testTextsLongerThanTheScanWindowMatchPreviousTitles() {
+        let limit = ClipboardTextPreview.scanLimit
+        let texts = [
+            String(repeating: "x", count: 1_000_000),
+            "a" + String(repeating: " ", count: limit + 10) + "b",
+            "a" + String(repeating: " ", count: limit + 10) + "\nignored",
+            String(repeating: " ", count: limit + 5) + "late title\nnext",
+            String(repeating: "\n", count: limit + 5) + "  after blank lines  ",
+            String(repeating: " \n", count: limit) + String(repeating: "👩🏽‍💻", count: 300),
+            String(repeating: "y", count: limit - 1) + "\nsecond",
+            String(repeating: "z", count: 150) + String(repeating: " ", count: limit),
+        ]
+        for text in texts {
+            XCTAssertEqual(ClipboardTextPreview.title(text), legacy(text), String(text.prefix(40)).debugDescription)
+        }
+    }
 }
