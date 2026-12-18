@@ -10,7 +10,7 @@ import MacPocketTestSupport
 @MainActor final class MenuBarOrganizerRenderTests: XCTestCase {
     private let own = "app.macpocket.Tests"
 
-    private func organizer(trusted: Bool = true, items: Bool = true) async -> MenuBarOrganizerService {
+    private func organizer(trusted: Bool = true, items: Bool = true, unanswered: Set<pid_t> = []) async -> MenuBarOrganizerService {
         let apps: [(String, String, String)] = [
             ("org.example.Notes", "Notlar Pro", "/System/Applications/Notes.app"),
             ("org.example.Music", "Müzik Kontrol", "/System/Applications/Music.app"),
@@ -38,7 +38,9 @@ import MacPocketTestSupport
         environment.schedule = { _, _ in FakeMenuBarScheduler.Work(delay: 0) {} }
         environment.makeHotKey = { _ in FakeHotKey() }
         environment.accessibilityTrusted = { trusted }
-        environment.scanItems = { _ in scanned }
+        let scan = FakeMenuBarScan()
+        scan.items = scanned
+        environment.scanItems = { _ in MenuBarItemScan(items: scan.items, unanswered: scan.unanswered) }
         environment.mover = MenuBarItemMover(poster: FakeEventPoster()) { _ in }
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: MenuBarOrganizerService.enabledKey)
@@ -51,6 +53,12 @@ import MacPocketTestSupport
         let service = MenuBarOrganizerService(defaults: defaults, autosavePrefix: "MacPocket.RenderTests." + UUID().uuidString, environment: environment)
         service.start()
         await service.refresh()
+        if !unanswered.isEmpty {
+            // A second scan in which these apps stall: their rows stay from the first one.
+            scan.items = scanned.filter { !unanswered.contains($0.processID) }
+            scan.unanswered = unanswered
+            await service.refresh()
+        }
         addTeardownBlock { @MainActor in service.stopForModule() }
         return service
     }
@@ -67,6 +75,15 @@ import MacPocketTestSupport
         PageRenderHarness.withPlainChrome(self)
         let service = await organizer()
         try PageRenderHarness.render(MenuBarOrganizerView(service: service, section: .settings), name: "organizer-settings", into: directory)
+    }
+
+    func testUnansweredAppsNote() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let variants = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 700, dark: false),
+                        PageRenderHarness.Variant(name: "dark", width: 1_000, height: 700, dark: true)]
+        let service = await organizer(unanswered: [2_000, 2_003])
+        try PageRenderHarness.render(MenuBarOrganizerView(service: service), name: "organizer-unanswered", into: directory, variants: variants)
     }
 
     func testPermissionAndEmptyStates() async throws {

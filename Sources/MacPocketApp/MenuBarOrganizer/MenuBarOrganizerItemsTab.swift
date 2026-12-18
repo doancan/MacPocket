@@ -110,6 +110,11 @@ struct MenuBarOrganizerItemsTab: View {
                 Button("Listeyi Yenile") { Task { await service.refresh() } }.fixedSize().disabled(service.scanning)
             }
         }
+        if !service.unansweredApps.isEmpty {
+            // The header's Listeyi Yenile reads them again.
+            PocketMessage("Zamanında yanıt vermeyen uygulamalar: \(service.unansweredApps.formatted(.list(type: .and).locale(pocketLocale))). Simgeleri son okunan hâliyle listeleniyor.",
+                          tone: .neutral)
+        }
         if let failure = service.moveFailure {
             HStack(spacing: PocketSpacing.m) {
                 PocketMessage(failure, tone: .warning)
