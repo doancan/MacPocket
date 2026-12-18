@@ -45,6 +45,13 @@ final class ClipboardSecretTests: XCTestCase {
             "AKIA too short",
             "ghp_short",
             "https://example.com/?token=abc",
+            #"API_KEY = os.getenv("OPENAI_API_KEY")"#,
+            "PASSWORD=${DB_PASSWORD}",
+            "TOKEN=$GITHUB_TOKEN",
+            "export SECRET_KEY=$(cat secret.txt)",
+            "API_KEY = settings.openai_api_key",
+            "PASSWORD = config[\"db_password\"]",
+            "TOKEN=abc12345 && make deploy",
         ]
         for text in ordinary { XCTAssertNil(ClipboardSecretClassifier.classify(text), text) }
     }

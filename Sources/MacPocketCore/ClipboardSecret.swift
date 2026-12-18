@@ -59,9 +59,11 @@ public enum ClipboardSecretClassifier {
         rule(.awsAccessKey, #"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#, visiblePrefix: 4),
         rule(.slackToken, #"\bxox[abposr]-[0-9A-Za-z-]{10,}"#),
         rule(.webToken, #"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"#, visiblePrefix: 3),
-        // `.env` style: a name that says it holds a secret, then a value of at least 8 non-space characters.
+        // `.env` style: a name that says it holds a secret, then a literal value of at least 8 characters that ends
+        // the line. A reference to another variable (`$TOKEN`, `${DB_PASSWORD}`) or code (`os.getenv("…")`) is not
+        // a secret, so values with `$`, brackets, dots, commas or semicolons are left alone.
         rule(.environmentSecret,
-             #"(?m)^\s*(?:export\s+)?[A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*\s*=\s*["']?([^\s"']{8,})"#,
+             #"(?m)^\s*(?:export\s+)?[A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|PRIVATE_KEY|ACCESS_KEY)[A-Za-z0-9_]*\s*=\s*["']?([^\s"'$(){}\[\]<>.,;]{8,})["']?[ \t]*(?:#.*)?$"#,
              group: 1, visiblePrefix: 0),
     ]
 
