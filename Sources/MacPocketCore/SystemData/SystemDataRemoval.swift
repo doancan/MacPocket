@@ -449,7 +449,10 @@ public actor SystemDataRemover {
                 // move for other reasons (another app writes, files removed just before settle). The disk decides
                 // when the folders cannot be read or did not shrink. Without a reading on both sides of either,
                 // the scanned size stands.
-                let diskGain = freeBefore.flatMap { before in freeSpace().map { max(0, $0 - before) } }
+                // A purge or another app freeing space meanwhile can add far more than the row held: what the scan
+                // measured, plus a tenth for what grew since, is the most this row can have freed.
+                let ceiling = item.sizeBytes + item.sizeBytes / 10
+                let diskGain = freeBefore.flatMap { before in freeSpace().map { min(max(0, $0 - before), ceiling) } }
                 var folderShrink: Int64?
                 if let pathsBefore, let pathsAfter = await measurePaths(item.paths) { folderShrink = max(0, pathsBefore - pathsAfter) }
                 let freed = folderShrink.flatMap { $0 > 0 ? $0 : nil } ?? diskGain ?? folderShrink
