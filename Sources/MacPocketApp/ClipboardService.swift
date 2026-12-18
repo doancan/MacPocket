@@ -529,12 +529,42 @@ final class ClipboardService: ObservableObject {
         let target = NSWorkspace.shared.frontmostApplication
         let pid = target?.processIdentifier
         let launch = target?.launchDate
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            guard self?.moduleRunning == true, let pid, pid != getpid(),
-                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return }
-            Self.sendPasteKeystroke()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.focusReturnDelay)
+            guard let self, self.moduleRunning, let pid, pid != getpid() else { return }
+            await self.sendPasteKeystroke(to: pid, launchedAt: launch, onProblem: onProblem)
         }
+    }
+
+    /// The modifier keys held right now; a test supplies its own.
+    var heldModifiers: @MainActor () -> CGEventFlags = { CGEventSource.flagsState(.combinedSessionState) }
+    private static let focusReturnDelay: Duration = .milliseconds(80)
+    /// How long a shortcut's keys may stay down before the paste is given up (the item stays copied).
+    static let modifierReleaseLimit: Duration = .seconds(2)
+    private static let pasteBlockingModifiers: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+
+    /// Waits until ⌘, ⌃, ⌥ and ⇧ are up: a paste sent while a shortcut's keys are still held (the paste stack's
+    /// ⌃⌥V) would reach the app as ⌃⌥⌘V.
+    func waitForModifierRelease(limit: Duration = modifierReleaseLimit) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while !heldModifiers().intersection(Self.pasteBlockingModifiers).isEmpty {
+            guard ContinuousClock.now < deadline else { return false }
+            do { try await Task.sleep(for: Self.activationPoll) } catch { return false }
+        }
+        return true
+    }
+
+    /// Sends ⌘V once the keys are up, only to the app that was in front when the paste was chosen.
+    private func sendPasteKeystroke(to pid: pid_t, launchedAt launch: Date?, onProblem: (@MainActor (String) -> Void)?) async {
+        guard await waitForModifierRelease() else {
+            let message = String(localized: "Kopyalandı; kısayol tuşları bırakılmadığı için yapıştırılamadı. ⌘V ile yapıştır.")
+            report(message)
+            onProblem?(message)
+            return
+        }
+        guard moduleRunning, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return }
+        Self.sendPasteKeystroke()
     }
 
     /// How long the target app may take to come to the front before the paste is given up (the item stays
@@ -552,7 +582,7 @@ final class ClipboardService: ObservableObject {
                 if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
                     // The app is in front; give its key window a moment to take focus.
                     try? await Task.sleep(for: Self.activationPoll)
-                    Self.sendPasteKeystroke()
+                    await self?.sendPasteKeystroke(to: pid, launchedAt: launch, onProblem: onProblem)
                     return
                 }
                 try? await Task.sleep(for: Self.activationPoll)

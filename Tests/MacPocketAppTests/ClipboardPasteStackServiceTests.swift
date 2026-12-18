@@ -73,4 +73,20 @@ import MacPocketTestSupport
         service.pasteStackShortcutPressed()
         XCTAssertNil(service.pasteStack)
     }
+
+    func testThePasteWaitsUntilTheShortcutsKeysAreUp() async {
+        let (service, _) = fixture()
+        var readings: [CGEventFlags] = [[.maskControl, .maskAlternate], [.maskControl], [.maskAlphaShift]]
+        service.heldModifiers = { readings.count > 1 ? readings.removeFirst() : readings[0] }
+        let released = await service.waitForModifierRelease(limit: .seconds(2))
+        XCTAssertTrue(released, "Caps Lock alone doesn't hold the paste back")
+        XCTAssertEqual(readings, [.maskAlphaShift])
+    }
+
+    func testThePasteIsGivenUpWhenTheKeysStayDown() async {
+        let (service, _) = fixture()
+        service.heldModifiers = { [.maskControl, .maskAlternate] }
+        let released = await service.waitForModifierRelease(limit: .milliseconds(100))
+        XCTAssertFalse(released)
+    }
 }

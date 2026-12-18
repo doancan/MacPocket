@@ -5001,6 +5001,7 @@
 "Bu hızla yaklaşık %lld gün içinde dolar." = "At this pace it fills in about %lld days.";
 "Tüm olayları göster" = "Show all events";
 "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır." = "Copied; the target app did not come to the front, so it was not pasted. Paste with ⌘V.";
+"Kopyalandı; kısayol tuşları bırakılmadığı için yapıştırılamadı. ⌘V ile yapıştır." = "Copied; the shortcut’s keys were still held, so it was not pasted. Paste with ⌘V.";
 
 /* Ağ Yönetimi, Pratik Araçlar in Tools, menu bar placement, uninstall, Sistem Verisi */
 "Araçlarını, uygulamalarını ve pencerelerini tek aramadan aç; pano geçmişini kullan." = "Open your tools, apps and windows from one search; use your clipboard history.";
