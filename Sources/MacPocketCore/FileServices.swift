@@ -181,8 +181,7 @@ public actor FileTrashService {
                     // part of it, which changes its folder's dates. The retry checks against what this attempt left.
                     let left = (try? FileIdentity.read(request.url)) ?? request.identity
                     needsAdministrator.append(FileTrashRequest(url: request.url, identity: left, root: request.root,
-                                                               applicationBundle: request.applicationBundle,
-                                                               unchangedSince: request.unchangedSince))
+                                                               applicationBundle: request.applicationBundle))
                 } else {
                     results.append(.init(source: request.url, trashURL: nil, error: error.localizedDescription, mode: mode,
                                          permissionDenied: denied))
