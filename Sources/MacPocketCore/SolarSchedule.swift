@@ -192,10 +192,14 @@ public enum NightCurve {
 
 /// Whether night mode is lifted right now by one of the optional exceptions.
 public enum NightPause {
-    public static func isPaused(now: Date, settings: NightSettings, frontmostBundleID: String?, fullScreenVideo: Bool) -> Bool {
+    /// `night` is the curve's night amount now (0 by day). `fullScreenVideo` is expensive (it reads every window
+    /// and power assertion), so it is asked only when it can change the answer: opted in, nothing else pauses,
+    /// and the curve is not at day, where a pause changes nothing.
+    public static func isPaused(now: Date, settings: NightSettings, frontmostBundleID: String?, night: Double,
+                                fullScreenVideo: () -> Bool) -> Bool {
         if let until = settings.pausedUntil, until > now { return true }
         if let frontmostBundleID, settings.excludedApps.contains(frontmostBundleID) { return true }
-        return fullScreenVideo && settings.pauseForFullScreenVideo
+        return settings.pauseForFullScreenVideo && night > 0 && fullScreenVideo()
     }
 }
 

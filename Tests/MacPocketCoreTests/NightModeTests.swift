@@ -220,30 +220,51 @@ extension NightModeTests {
 
     func testPauseUntilFutureDate() {
         var s = NightSettings()
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
         s.pausedUntil = now.addingTimeInterval(60)
-        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
         s.pausedUntil = now.addingTimeInterval(-1)
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
         s.pausedUntil = now
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
     }
 
     func testExcludedFrontmostAppPauses() {
         var s = NightSettings()
         s.excludedApps = ["com.adobe.Photoshop"]
-        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: "com.adobe.Photoshop", fullScreenVideo: false))
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: "com.apple.Safari", fullScreenVideo: false))
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: "com.adobe.Photoshop", night: 1, fullScreenVideo: { false }))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: "com.apple.Safari", night: 1, fullScreenVideo: { false }))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
     }
 
     func testFullScreenVideoOnlyWhenOptedIn() {
         var s = NightSettings()
         XCTAssertFalse(s.pauseForFullScreenVideo)
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: true))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { true }))
         s.pauseForFullScreenVideo = true
-        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: true))
-        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, fullScreenVideo: false))
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { true }))
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: { false }))
+    }
+
+    /// Looking for full-screen video reads every window and power assertion; it runs only when it can change
+    /// the answer.
+    func testFullScreenVideoIsCheckedOnlyWhenItMatters() {
+        var s = NightSettings()
+        s.pauseForFullScreenVideo = true
+        var checks = 0
+        let probe = { checks += 1; return true }
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 0, fullScreenVideo: probe))
+        s.excludedApps = ["com.adobe.Photoshop"]
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: "com.adobe.Photoshop", night: 1, fullScreenVideo: probe))
+        s.pausedUntil = now.addingTimeInterval(60)
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: probe))
+        XCTAssertEqual(checks, 0)
+        s.pausedUntil = nil
+        XCTAssertTrue(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 0.5, fullScreenVideo: probe))
+        XCTAssertEqual(checks, 1)
+        s.pauseForFullScreenVideo = false
+        XCTAssertFalse(NightPause.isPaused(now: now, settings: s, frontmostBundleID: nil, night: 1, fullScreenVideo: probe))
+        XCTAssertEqual(checks, 1)
     }
 
     func testManualHoldEndsWithCurrentOrNextTransition() {

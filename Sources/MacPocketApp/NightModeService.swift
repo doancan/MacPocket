@@ -194,7 +194,7 @@ final class NightModeService: ObservableObject {
         settings.nightKelvin = min(max(settings.nightKelvin, 1900), Self.neutralKelvin)
         let day = SolarCalculator.day(containing: now, at: coordinate, timeZone: .current)
         let target = NightCurve.target(at: now, day: day, settings: settings)
-        let paused = isPaused(now: now, settings: settings)
+        let paused = isPaused(now: now, settings: settings, night: target.night)
         let night = paused ? 0 : target.night
         effectiveNight = night
         let warm = settings.warmColor && night > 0
@@ -223,10 +223,11 @@ final class NightModeService: ObservableObject {
     }
 
     /// Whether one of the exceptions lifts night mode right now.
-    private func isPaused(now: Date, settings: NightSettings) -> Bool {
+    private func isPaused(now: Date, settings: NightSettings, night: Double) -> Bool {
         let front = NSWorkspace.shared.frontmostApplication
-        let video = settings.pauseForFullScreenVideo && front.map { Self.isPlayingFullScreenVideo(front: $0) } == true
-        return NightPause.isPaused(now: now, settings: settings, frontmostBundleID: front?.bundleIdentifier, fullScreenVideo: video)
+        return NightPause.isPaused(now: now, settings: settings, frontmostBundleID: front?.bundleIdentifier, night: night) {
+            front.map { Self.isPlayingFullScreenVideo(front: $0) } == true
+        }
     }
 
     private func setStatus(_ new: Status) {
@@ -357,7 +358,8 @@ final class NightModeService: ObservableObject {
             return nil
         }
         let today = SolarCalculator.day(containing: now, at: coordinate, timeZone: .current)
-        if NightCurve.manualChangeIsBase(at: now, day: today, settings: settings, paused: isPaused(now: now, settings: settings)) {
+        let paused = isPaused(now: now, settings: settings, night: NightCurve.target(at: now, day: today, settings: settings).night)
+        if NightCurve.manualChangeIsBase(at: now, day: today, settings: settings, paused: paused) {
             updateNight { $0.baseLevels[key] = level }
             return nil
         }
