@@ -105,7 +105,7 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
     }
     var localizedTitle: String {
         switch self {
-        case .overview: String(localized: "Genel")
+        case .overview: String(localized: "Genel Bakış")
         case .cpu: String(localized: "İşlem Gücü")
         case .processes: String(localized: "Görev Yöneticisi")
         }
