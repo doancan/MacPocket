@@ -172,6 +172,7 @@ private struct PocketGeneralSettings: View {
                         Link("Değişiklik Günlüğü", destination: PocketLinks.changelog)
                     }
                 }
+                OwnUsageRow(runningModules: PocketModule.allCases.filter(modules.isRunning).count)
                 Text("MacPocket tüm ölçümleri bu Mac’te tutar; veri göndermez.").font(.callout).foregroundStyle(.secondary)
             } header: { Text("Hakkında") }
         }
@@ -193,6 +194,37 @@ private struct PocketGeneralSettings: View {
         case .notFound: "macOS bu uygulamanın giriş kaydını bulamadı."
         case .unknown: "Otomatik başlatma durumu okunamadı."
         }
+    }
+}
+
+/// What MacPocket itself costs, read every few seconds while this tab is open; nothing runs for it otherwise.
+struct OwnUsageRow: View {
+    let runningModules: Int
+    @State private var usage = OwnProcessUsage.current()
+    private static let refreshInterval = Duration.seconds(5)
+
+    var body: some View {
+        LabeledContent("MacPocket’in kullanımı") {
+            Text(verbatim: summary).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .help("Bellek, Etkinlik Monitörü’nün Bellek sütunuyla aynı ölçüdür. İşlemci, MacPocket açıldığından beri tek çekirdeğe göre ortalamadır.")
+        .task {
+            while !Task.isCancelled {
+                usage = OwnProcessUsage.current()
+                do { try await Task.sleep(for: Self.refreshInterval) } catch { return }
+            }
+        }
+    }
+
+    private var summary: String {
+        let modules = String(localized: "\(runningModules) modül açık")
+        guard let usage else { return modules }
+        var parts = [String(localized: "\(pocketBytes(usage.footprintBytes)) bellek")]
+        if let cpu = usage.averageCPUPercent {
+            parts.append(String(localized: "ortalama \(pocketPercent(cpu, decimals: true)) işlemci"))
+        }
+        parts.append(modules)
+        return parts.joined(separator: " · ")
     }
 }
 
