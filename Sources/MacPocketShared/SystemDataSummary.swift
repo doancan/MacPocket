@@ -4,6 +4,8 @@ import Foundation
 /// The numbers of the last scan, kept so the menu bar can show them without scanning again.
 public struct SystemDataSummary: Codable, Equatable, Sendable {
     public static let key = "MacPocket.systemData.lastSummary"
+    /// The System Data widget's kind, which the app names when it asks the widget to reload.
+    public static let widgetKind = "MacPocket.SystemData"
 
     public let date: Date
     public let systemDataBytes: Int64

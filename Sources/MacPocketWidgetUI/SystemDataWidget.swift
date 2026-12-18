@@ -71,7 +71,7 @@ public struct SystemDataWidgetView: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Sistem Verisi", systemImage: "scope").font(.headline)
-            Text("Henüz tarama yok. MacPocket’ta Sistem Verisi’ni aç ve tara.").font(.caption).foregroundStyle(.secondary)
+            Text("Henüz tarama yok. MacPocket’ta Disk Yöneticisi › Disk Temizleyici’yi aç ve tara.").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -84,6 +84,8 @@ public struct SystemDataWidgetView: View {
             safeBar(summary)
             Text("\(sizeText(summary.safeBytes)) güvenle boşaltılabilir").font(.caption2).foregroundStyle(.green).lineLimit(1).minimumScaleFactor(0.7)
             Text("\(sizeText(summary.freeBytes)) boş").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            // The small size has no room for a label; the date alone says how old the numbers are.
+            Text(summary.date, format: .dateTime.day().month().hour().minute()).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -125,7 +127,7 @@ public struct SystemDataWidgetView: View {
 }
 
 public struct SystemDataWidget: Widget {
-    public static let kind = "MacPocket.SystemData"
+    public static let kind = SystemDataSummary.widgetKind
     public init() {}
 
     public var body: some WidgetConfiguration {
