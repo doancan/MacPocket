@@ -429,6 +429,22 @@ final class ClipboardService: ObservableObject {
         thumbnailCache.object(forKey: reference.fileName as NSString)
     }
 
+    /// Longest side of the panel's full preview: the panel is 580 × 460 pt, so 2x of its width is enough.
+    nonisolated static let previewPixelSize = ImageThumbnail.maxPixelSize(displayPoints: 580, scale: 2)
+
+    /// The image at the panel's preview size, decoded off the main thread and not cached: stepping through large
+    /// screenshots must neither stall the panel nor keep full-size images in memory.
+    func previewImage(for reference: ClipboardImageReference) async -> NSImage? {
+        let inMemory = memoryImages[reference.fileName]
+        let url = archive.imageURL(reference.fileName)
+        let decoded = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            guard let data = inMemory ?? (try? Data(contentsOf: url)) else { return nil }
+            return ImageThumbnail.make(from: data, maxPixelSize: Self.previewPixelSize)
+        }.value
+        guard let decoded, !Task.isCancelled else { return nil }
+        return NSImage(cgImage: decoded, size: .zero)
+    }
+
     /// A row-sized thumbnail. The file read and the decode happen off the main thread; nil when the image is gone.
     func thumbnail(for reference: ClipboardImageReference) async -> NSImage? {
         if let cached = cachedThumbnail(for: reference) { return cached }

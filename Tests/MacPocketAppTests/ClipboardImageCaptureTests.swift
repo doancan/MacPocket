@@ -64,6 +64,24 @@ import MacPocketTestSupport
         XCTAssertNotNil(service.image(for: reference))
     }
 
+    /// The panel's full preview gets the image at the panel's size, not the full screenshot.
+    func testPreviewImageIsDownscaledToThePanelSize() async throws {
+        let (service, board, _) = fixture()
+        let blank = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3_000, pixelsHigh: 2_000, bitsPerSample: 8,
+                                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                                   bytesPerRow: 0, bitsPerPixel: 0))
+        put(try XCTUnwrap(blank.representation(using: .png, properties: [:])), as: .png, on: board)
+        service.poll()
+        await service.waitForPendingCaptures()
+
+        let reference = try XCTUnwrap(imageReference(service.history.items.first))
+        let loaded = await service.previewImage(for: reference)
+        let preview = try XCTUnwrap(loaded)
+        let pixels = try XCTUnwrap(preview.representations.first)
+        XCTAssertEqual(max(pixels.pixelsWide, pixels.pixelsHigh), ClipboardService.previewPixelSize)
+        XCTAssertLessThan(ClipboardService.previewPixelSize, 3_000)
+    }
+
     /// The clear timer an image starts empties the clipboard while it still holds that image.
     func testClearAfterAnImageEmptiesTheClipboardWhileItHoldsTheImage() async throws {
         let (service, board, _) = fixture(clearAfterMinutes: 1)
