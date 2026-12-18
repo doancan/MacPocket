@@ -6,6 +6,8 @@ import SwiftUI
 struct ProcessNativeTable: NSViewRepresentable {
     let entries: [ProcessEntry]
     @Binding var selection: Int32?
+    /// Changes when a row is chosen from outside the table; the selected row is then scrolled into view.
+    var revealRequest = 0
     let showUser: Bool
     let showThreads: Bool
     let showGrowth: Bool
@@ -113,6 +115,11 @@ struct ProcessNativeTable: NSViewRepresentable {
         }
         if let selection, let row = entries.firstIndex(where: { $0.pid == selection }) {
             if table.selectedRow != row { table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
+            // Only on request: a CPU sort moves the selected row every sample, and following it would fight the scroll.
+            if coordinator.revealedRequest != revealRequest {
+                coordinator.revealedRequest = revealRequest
+                table.scrollRowToVisible(row)
+            }
         } else if table.selectedRow != -1 { table.deselectAll(nil) }
     }
 
@@ -133,6 +140,8 @@ struct ProcessNativeTable: NSViewRepresentable {
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var parent: ProcessNativeTable
         var updating = false
+        /// The last `revealRequest` the table scrolled for.
+        var revealedRequest = 0
         /// The biggest resident size in the list: a memory bar is full for it.
         var largestResident: UInt64 = 0
         var cpuScale = ProcessCPUScale.wholeMac

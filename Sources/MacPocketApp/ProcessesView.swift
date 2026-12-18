@@ -49,6 +49,18 @@ final class ProcessListState {
     var sortAscending = false
     /// The first resident size seen per process: the "Büyüme" column counts from it.
     var growthBaselines: [ProcessIdentity: UInt64] = [:]
+    /// Counts the times a row was chosen from outside the table; the table scrolls that row into view.
+    private(set) var revealRequest = 0
+
+    /// Selects `entry` and clears what would hide it. The identity is set with the PID: the row may lie past the
+    /// first rows, and the shortened list keeps only a selected identity.
+    func choose(_ entry: ProcessEntry) {
+        search = ""
+        scope = .all
+        selectedIdentity = entry.identity
+        selectedPID = entry.pid
+        revealRequest += 1
+    }
 }
 
 /// The Görev Yöneticisi tab of Sistem İzleme: every process, with details and termination. The page owns the heading.
@@ -261,9 +273,7 @@ struct ProcessesView: View {
     /// A busiest-process chip: one click selects it in the table (and clears a filter that would hide it).
     private func busiest(_ title: LocalizedStringKey, _ entry: ProcessEntry, value: String) -> some View {
         Button {
-            state.search = ""
-            state.scope = .all
-            state.selectedPID = entry.pid
+            state.choose(entry)
         } label: {
             HStack(spacing: PocketSpacing.xs) {
                 Text(title).foregroundStyle(.secondary)
@@ -292,7 +302,7 @@ struct ProcessesView: View {
     }
 
     private func processTable(_ visible: [ProcessEntry], selected: ProcessEntry?) -> some View {
-        ProcessNativeTable(entries: visible, selection: $state.selectedPID,
+        ProcessNativeTable(entries: visible, selection: $state.selectedPID, revealRequest: state.revealRequest,
                            showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, growth: growth,
                            icon: { entry in
                                model.appPIDs.contains(entry.pid) ? NSRunningApplication(processIdentifier: entry.pid)?.icon : nil
