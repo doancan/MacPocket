@@ -97,13 +97,22 @@ struct RestoreTests {
     @Test func permissionIssuesAreListedAndFixedWithChmodOnly() throws {
         let tmp = try TempDir()
         let model = makeTestModel(tmp, config: "Host a\n")
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: tmp.url.appending(path: ".ssh/config").path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o664], ofItemAtPath: tmp.url.appending(path: ".ssh/config").path)
         model.refreshPermissions()
         #expect(model.permissionIssues.map(\.kind).contains(.config))
         model.fixPermissions()
         #expect(model.permissionIssues.isEmpty)
-        #expect(try mode(tmp.url.appending(path: ".ssh/config")) == 0o600)
+        #expect(try mode(tmp.url.appending(path: ".ssh/config")) == 0o644)
         #expect(try tmp.read(".ssh/config") == "Host a\n")
+    }
+
+    /// ssh refuses a config whose Include pulls in a file others can write; the banner names it.
+    @Test func anIncludedFileOthersCanWriteIsListed() throws {
+        let tmp = try TempDir()
+        let model = makeTestModel(tmp, config: "Include conf.d/*\nHost a\n")
+        let included = try tmp.file(".ssh/conf.d/work", "Host w\n", permissions: 0o666)
+        model.refreshPermissions()
+        #expect(model.permissionIssues.contains { $0.url.resolvingSymlinksInPath().path == included.resolvingSymlinksInPath().path })
     }
 
     @Test func aConflictingHostKeyIsOnlyAddedWhenChosen() async throws {

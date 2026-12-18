@@ -25,20 +25,26 @@ public struct PermissionIssue: Identifiable, Equatable, Sendable {
 }
 
 /// Checks the modes and owners ssh cares about, and fixes modes with `chmod` only (nothing is ever deleted,
-/// moved or rewritten). Symlinks are never checked or changed: what they point at may be outside `~/.ssh`.
+/// moved or rewritten).
 ///
 /// - `~/.ssh`: owner-only (0700).
-/// - `config` and private keys: owner-only (0600); ssh refuses a key others can read.
+/// - Private keys: owner-only (0600); ssh refuses a key others can read. A symlinked key is left alone: what it
+///   points at may be outside `~/.ssh`.
+/// - `config` and every file its Include lines read: ssh follows links and refuses one that group or others can
+///   write, or that a user other than this one or root owns. The check judges the link's target, and a fix
+///   changes that target when this user owns it.
 /// - `known_hosts` and `.pub` files: not writable by others.
 public struct SSHPermissionAudit: Sendable {
     private let sshDirectory: URL
     private let configFile: URL
     private let knownHostsFile: URL
     private let uid: uid_t
+    private let includedFiles: [URL]
 
     private static let publicNames: Set<String> = ["known_hosts", "known_hosts.old", "authorized_keys"]
 
-    public init(sshDirectory: URL, configFile: URL, knownHostsFile: URL, uid: uid_t = getuid()) {
+    public init(sshDirectory: URL, configFile: URL, knownHostsFile: URL, includedFiles: [URL] = [], uid: uid_t = getuid()) {
+        self.includedFiles = includedFiles
         self.sshDirectory = sshDirectory
         self.configFile = configFile
         self.knownHostsFile = knownHostsFile
@@ -62,18 +68,33 @@ public struct SSHPermissionAudit: Sendable {
             }
         }
 
+        /// ssh's own rule for a config file, on the file a link points at.
+        func checkConfig(_ url: URL) {
+            let target = url.resolvingSymlinksInPath()
+            guard seen.insert(target.standardizedFileURL.path).inserted else { return }
+            var info = stat()
+            guard stat(target.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return }
+            if info.st_uid != uid && info.st_uid != 0 { result.append(PermissionIssue(url: target, kind: .config, problem: .wrongOwner)) }
+            let mode = UInt16(info.st_mode & 0o7777)
+            if let fixed = Self.fixedMode(mode, for: .config) {
+                result.append(PermissionIssue(url: target, kind: .config, problem: .tooOpen(mode: mode, fixed: fixed)))
+            }
+        }
+
+        let configFiles = Set(([configFile] + includedFiles).map(\.standardizedFileURL))
         var info = stat()
         if lstat(sshDirectory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR {
             check(sshDirectory, as: .sshDirectory)
             let names = (try? FileManager.default.contentsOfDirectory(atPath: sshDirectory.path)) ?? []
             for name in names.sorted() where !name.hasPrefix(".") {
                 let url = sshDirectory.appending(path: name)
-                if url.standardizedFileURL == configFile.standardizedFileURL { check(url, as: .config) }
-                else if url.standardizedFileURL == knownHostsFile.standardizedFileURL { check(url, as: .knownHosts) }
+                if configFiles.contains(url.standardizedFileURL) { continue }
+                if url.standardizedFileURL == knownHostsFile.standardizedFileURL { check(url, as: .knownHosts) }
                 else { check(url, as: nil) }
             }
         }
-        check(configFile, as: .config)
+        checkConfig(configFile)
+        includedFiles.forEach(checkConfig)
         check(knownHostsFile, as: .knownHosts)
         return result
     }
@@ -90,9 +111,9 @@ public struct SSHPermissionAudit: Sendable {
     /// The mode a fix sets, or nil when `mode` is fine. Owner bits are kept; only others' access is removed.
     static func fixedMode(_ mode: UInt16, for kind: PermissionIssue.Kind) -> UInt16? {
         switch kind {
-        case .sshDirectory, .config, .privateKey:
+        case .sshDirectory, .privateKey:
             return mode & 0o077 == 0 ? nil : mode & 0o700
-        case .knownHosts, .publicFile:
+        case .config, .knownHosts, .publicFile:
             return mode & 0o022 == 0 ? nil : mode & ~0o022
         }
     }

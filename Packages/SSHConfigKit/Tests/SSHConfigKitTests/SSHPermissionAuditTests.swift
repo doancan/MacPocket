@@ -16,7 +16,7 @@ struct SSHPermissionAuditTests {
     @Test func findsAndFixesWhatSshCaresAbout() throws {
         let tmp = try TempDir()
         let ssh = tmp.url.appending(path: ".ssh")
-        try tmp.file(".ssh/config", "Host a\n", permissions: 0o644)
+        try tmp.file(".ssh/config", "Host a\n", permissions: 0o664)
         try tmp.file(".ssh/id_ed25519", Self.privateKey, permissions: 0o644)
         try tmp.file(".ssh/id_ed25519.pub", "ssh-ed25519 AAAA\n", permissions: 0o666)
         try tmp.file(".ssh/known_hosts", "", permissions: 0o664)
@@ -27,7 +27,7 @@ struct SSHPermissionAuditTests {
         let found = Dictionary(uniqueKeysWithValues: issues.map { ($0.url.lastPathComponent, $0.problem) })
         #expect(found == [
             ".ssh": .tooOpen(mode: 0o755, fixed: 0o700),
-            "config": .tooOpen(mode: 0o644, fixed: 0o600),
+            "config": .tooOpen(mode: 0o664, fixed: 0o644),
             "id_ed25519": .tooOpen(mode: 0o644, fixed: 0o600),
             "id_ed25519.pub": .tooOpen(mode: 0o666, fixed: 0o644),
             "known_hosts": .tooOpen(mode: 0o664, fixed: 0o644),
@@ -36,7 +36,7 @@ struct SSHPermissionAuditTests {
 
         #expect(audit(ssh).fix(issues).isEmpty)
         #expect(try mode(ssh) == 0o700)
-        #expect(try mode(ssh.appending(path: "config")) == 0o600)
+        #expect(try mode(ssh.appending(path: "config")) == 0o644)
         #expect(try mode(ssh.appending(path: "id_ed25519")) == 0o600)
         #expect(try mode(ssh.appending(path: "id_ed25519.pub")) == 0o644)
         #expect(try mode(ssh.appending(path: "known_hosts")) == 0o644)
@@ -55,7 +55,7 @@ struct SSHPermissionAuditTests {
         #expect(audit(ssh).issues().isEmpty)
     }
 
-    @Test func symlinksAreNeverCheckedOrChanged() throws {
+    @Test func symlinkedKeysAreNeverCheckedOrChanged() throws {
         let tmp = try TempDir()
         let outside = try tmp.file("dotfiles/id_shared", Self.privateKey, permissions: 0o644)
         let outsideConfig = try tmp.file("dotfiles/ssh_config", "Host a\n", permissions: 0o644)
@@ -88,7 +88,45 @@ struct SSHPermissionAuditTests {
         let ssh = tmp.url.appending(path: ".ssh")
         let issues = SSHPermissionAudit(sshDirectory: ssh, configFile: custom, knownHostsFile: ssh.appending(path: "known_hosts")).issues()
         #expect(issues.map(\.kind) == [.config])
-        #expect(issues.map(\.problem) == [.tooOpen(mode: 0o666, fixed: 0o600)])
+        #expect(issues.map(\.problem) == [.tooOpen(mode: 0o666, fixed: 0o644)])
+    }
+
+    // ssh refuses a config or Include file (following links) that another user owns or group or others can
+    // write ("Bad owner or permissions"); it accepts 0644 and a root-owned file.
+
+    @Test func aConfigReadableByOthersOrOwnedByRootIsFine() throws {
+        let tmp = try TempDir()
+        let ssh = tmp.url.appending(path: ".ssh")
+        try tmp.file(".ssh/config", "Host a\n", permissions: 0o644)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ssh.path)
+        #expect(audit(ssh).issues().isEmpty)
+        let system = URL(filePath: "/etc/ssh/ssh_config")
+        #expect(SSHPermissionAudit(sshDirectory: ssh, configFile: system, knownHostsFile: ssh.appending(path: "known_hosts")).issues().isEmpty)
+    }
+
+    @Test func aSymlinkedConfigIsJudgedByItsTargetAndTheFixChangesTheTarget() throws {
+        let tmp = try TempDir()
+        let target = try tmp.file("dotfiles/ssh_config", "Host a\n", permissions: 0o664)
+        let ssh = tmp.url.appending(path: ".ssh")
+        try FileManager.default.createDirectory(at: ssh, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try FileManager.default.createSymbolicLink(at: ssh.appending(path: "config"), withDestinationURL: target)
+        let issues = audit(ssh).issues()
+        #expect(issues.map { $0.url.resolvingSymlinksInPath().path } == [target.resolvingSymlinksInPath().path])
+        #expect(issues.map(\.problem) == [.tooOpen(mode: 0o664, fixed: 0o644)])
+        #expect(audit(ssh).fix(issues).isEmpty)
+        #expect(try mode(target) == 0o644)
+    }
+
+    @Test func anIncludedFileOthersCanWriteIsReported() throws {
+        let tmp = try TempDir()
+        let ssh = tmp.url.appending(path: ".ssh")
+        try tmp.file(".ssh/config", "Include conf.d/*\n", permissions: 0o600)
+        let included = try tmp.file(".ssh/conf.d/work", "Host w\n", permissions: 0o666)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: ssh.path)
+        let issues = SSHPermissionAudit(sshDirectory: ssh, configFile: ssh.appending(path: "config"),
+                                        knownHostsFile: ssh.appending(path: "known_hosts"), includedFiles: [included]).issues()
+        #expect(issues.map(\.kind) == [.config])
+        #expect(issues.map(\.problem) == [.tooOpen(mode: 0o666, fixed: 0o644)])
     }
 }
 
