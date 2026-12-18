@@ -23,6 +23,8 @@ public actor GitProjectScanner {
     static let refFormat = "%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(objectname)"
     /// Enough commits to hold every branch tip that is on no remote; bounded so a long local history stays cheap.
     static let maximumUnpushedCommits = 20_000
+    /// How far back the default branch is searched for a squash of a branch; one merged earlier stays unpushed.
+    static let maximumSquashSearchCommits = 2_000
     public static let cacheLifetime: TimeInterval = 30
 
     private struct Cached {
@@ -36,6 +38,10 @@ public actor GitProjectScanner {
     private let concurrency: Int
     private let now: @Sendable () -> Date
     private var cache: [String: Cached] = [:]
+    /// Whether a branch tip's changes are in the default branch depends only on the two commits, so the answer is
+    /// kept for as long as the scanner lives; a repository with dozens of merged branches is otherwise compared again
+    /// on every read.
+    private let appliedVerdicts = AppliedBranchVerdicts()
 
     public init(runner: any GitRunning = SafeGit(), timeout: TimeInterval = 10, concurrency: Int = 4,
                 now: @escaping @Sendable () -> Date = { Date() }) {
@@ -61,11 +67,11 @@ public actor GitProjectScanner {
                 pending.append(path)
             }
         }
-        let runner = runner, timeout = timeout
+        let runner = runner, timeout = timeout, verdicts = appliedVerdicts
         // The fingerprint is taken before reading, so a change made during the read is seen next time.
         let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path -> (String, [Date?], GitProjectResult)? in
             let fingerprint = Self.fingerprint(path)
-            guard let result = await Self.read(path, runner: runner, timeout: timeout) else { return nil }
+            guard let result = await Self.read(path, runner: runner, timeout: timeout, verdicts: verdicts) else { return nil }
             return (path, fingerprint, result)
         }
         // A scan that was cancelled may hold reads that were cut short; none of them is remembered.
@@ -80,7 +86,8 @@ public actor GitProjectScanner {
 
     /// Nil when the read was cancelled: a cut-short read says nothing about the repository and is neither shown nor
     /// remembered.
-    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult? {
+    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval,
+                     verdicts: AppliedBranchVerdicts = AppliedBranchVerdicts()) async -> GitProjectResult? {
         if let reason = await runner.refusal(for: path) {
             // A check cut short by cancellation reads as an unreadable config; it is not one.
             return Task.isCancelled ? nil : .skipped(path: path, reason: reason)
@@ -103,9 +110,26 @@ public actor GitProjectScanner {
                 merged = GitOutputParser.branchNames(try await runner.run(["for-each-ref", "--format=%(refname)", "--merged=" + defaultBranch,
                                                                            "--no-contains=" + defaultBranch, "refs/heads"], in: path, timeout: timeout))
             }
+            var applied: Set<String> = []
+            if let defaultBranch {
+                let candidates = GitOutputParser.branchesOnNoRemote(refs: refs, commitsOnNoRemote: commitsOnNoRemote)
+                let defaultTip = candidates.isEmpty ? ""
+                    : try await runner.run(["rev-parse", "--verify", "--quiet", defaultBranch], in: path, timeout: timeout)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                for branch in candidates {
+                    guard let tip = refs.first(where: { $0.name == "refs/heads/" + branch })?.objectName else { continue }
+                    let key = path + "\u{0}" + tip + "\u{0}" + defaultTip
+                    var verdict = await verdicts.verdict(for: key)
+                    if verdict == nil {
+                        verdict = try await Self.isApplied(branch, to: defaultBranch, in: path, runner: runner, timeout: timeout)
+                        if let verdict { await verdicts.remember(verdict, for: key) }
+                    }
+                    if verdict == true { applied.insert(branch) }
+                }
+            }
             var repository = GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
-                                                        commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch,
-                                                        indexChanged: modificationDate(gitPath(path, "index")))
+                                                        commitsOnNoRemote: commitsOnNoRemote, appliedToDefault: applied,
+                                                        defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index")))
             repository.identity = try await identity(in: path, runner: runner, timeout: timeout)
             return .read(repository)
         } catch .cancelled {
@@ -113,6 +137,37 @@ public actor GitProjectScanner {
         } catch {
             if Task.isCancelled { return nil }
             return .unreadable(path: path, reason: error.localizedDescription)
+        }
+    }
+
+    /// Whether the default branch already holds everything `branch` changed: each of its commits was rebased or
+    /// cherry-picked there, or one commit there makes exactly the branch's whole change, blob for blob (a squash
+    /// merge). A squash that also took other changes, or any doubt, leaves the branch unpushed. Nil when git did not
+    /// answer in time: unknown, so not remembered.
+    static func isApplied(_ branch: String, to defaultBranch: String, in path: String, runner: any GitRunning,
+                          timeout: TimeInterval) async throws(GitCommandError) -> Bool? {
+        let ref = "refs/heads/" + branch
+        do {
+            if GitOutputParser.everyCommitIsApplied(try await runner.run(["cherry", defaultBranch, ref], in: path, timeout: timeout)) {
+                return true
+            }
+            let base = try await runner.run(["merge-base", defaultBranch, ref], in: path, timeout: timeout)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !base.isEmpty else { return false }
+            let change = GitOutputParser.rawChanges(try await runner.run(["diff", "--raw", "--no-renames", "--no-abbrev", "--no-ext-diff",
+                                                                          base, ref], in: path, timeout: timeout))
+            guard !change.isEmpty else { return false }
+            let commits = GitOutputParser.commitRawChanges(try await runner.run(
+                ["log", "--raw", "--no-renames", "--no-abbrev", "--no-show-signature", "--format=%x00",
+                 "--max-count=\(maximumSquashSearchCommits)", base + ".." + defaultBranch], in: path, timeout: timeout))
+            return commits.contains(change)
+        } catch .cancelled {
+            throw .cancelled
+        } catch .failed {
+            // Unrelated histories (no merge base) or a branch git cannot compare: not proven merged.
+            return false
+        } catch {
+            return nil
         }
     }
 
@@ -282,5 +337,19 @@ public enum GitRepositorySearch {
         return SystemDataProjectFinder.findRepositories(home: home, roots: SystemDataCatalog.projectRoots,
                                                         extraRoots: volumes.map { ($0, SystemDataExternalVolumes.projectFolderNames) },
                                                         customRoots: customRoots)
+    }
+}
+
+/// Answers already worked out by `GitProjectScanner.isApplied`, keyed by repository, branch tip and default tip.
+actor AppliedBranchVerdicts {
+    private var verdicts: [String: Bool] = [:]
+
+    func verdict(for key: String) -> Bool? { verdicts[key] }
+    /// Old tips pile up as branches move; past this many answers they are dropped and worked out again when asked.
+    static let limit = 10_000
+
+    func remember(_ verdict: Bool, for key: String) {
+        if verdicts.count >= Self.limit { verdicts.removeAll() }
+        verdicts[key] = verdict
     }
 }
