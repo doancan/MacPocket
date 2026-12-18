@@ -223,8 +223,8 @@ public enum MenuBarValue: String, Codable, Sendable, CaseIterable, Identifiable 
         case .powerFanPercent: String(localized: "Fan hızı (%)")
         case .powerThermal: String(localized: "Isı durumu")
         case .powerTemperature: String(localized: "Sıcaklık sensörü (°C)")
-        case .weatherTemperature: String(localized: "Hava sıcaklığı (°C)")
-        case .weatherApparent: String(localized: "Hissedilen sıcaklık (°C)")
+        case .weatherTemperature: String(localized: "Hava sıcaklığı")
+        case .weatherApparent: String(localized: "Hissedilen sıcaklık")
         case .aiQuota: String(localized: "Hesap kotaları")
         case .awakeRemaining: String(localized: "Kalan süre")
         case .bluetoothLowest: String(localized: "En düşük pil (%)")
@@ -1213,6 +1213,7 @@ public enum MenuBarFormatter {
 
     public static func reading(_ module: MenuBarModule, settings raw: MenuBarModuleSettings,
                                snapshot: SystemSnapshot?, binaryUnits: Bool = true, weather: WeatherSnapshot? = nil,
+                               weatherUnits: WeatherUnits = .metric,
                                aiUsage: MenuBarReading? = nil, external: MenuBarReading? = nil) -> MenuBarReading {
         // Keep awake, Bluetooth, display, clock and clipboard state live outside the snapshot; the app builds
         // their readings (`awakeReading`, `bluetoothReading`, `displayReading`, the clipboard count).
@@ -1227,10 +1228,12 @@ public enum MenuBarFormatter {
         if module == .weather {
             let settings = raw.normalized(for: module)
             let value = settings.value == .weatherApparent ? weather?.current.apparent : weather?.current.temperature
-            let temperature = value.map { number($0, fractionDigits: settings.decimals ? 1 : 0) + "°" } ?? "—°"
+            let temperature = value.map { weatherUnits.temperatureText($0, fractionDigits: settings.decimals ? 1 : 0, showsUnit: false) } ?? "—°"
             let city = settings.showCity ? weather?.location.cityName : nil
             let text = city.map { temperature + " " + $0 } ?? temperature
-            let spoken = weather.map { String(localized: "Hava durumu, \($0.location.cityName): \(settings.value.title), \(temperature)") }
+            // Spoken with its scale: "68°" alone does not say Fahrenheit.
+            let spokenTemperature = value.map { weatherUnits.temperatureText($0, fractionDigits: settings.decimals ? 1 : 0) } ?? temperature
+            let spoken = weather.map { String(localized: "Hava durumu, \($0.location.cityName): \(settings.value.title), \(spokenTemperature)") }
                 ?? String(localized: "Hava durumu: bir konum seç")
             // Reserve only the text shown: a "−88°" reserve left an empty gap beside a two-digit reading, and the
             // temperature changes rarely enough that a width change is no jitter.

@@ -2682,9 +2682,9 @@
 "Hava durumu yanıtı okunamadı. Son veriler korunuyor." = "Could not read the weather response. Keeping the last available data.";
 "Hava durumu, %@: %@, %@" = "Weather, %@: %@, %@";
 "Hava durumu: bir konum seç" = "Weather: choose a location";
-"Hava sıcaklığı (°C)" = "Air temperature (°C)";
+"Hava sıcaklığı" = "Air temperature";
 "Hissedilen" = "Feels like";
-"Hissedilen sıcaklık (°C)" = "Feels like temperature (°C)";
+"Hissedilen sıcaklık" = "Feels like temperature";
 "Konum araması tamamlanamadı. Bağlantını kontrol edip yeniden dene." = "Could not complete the location search. Check your connection and try again.";
 "Konum bulunamadı. Şehir adının yanına ülke veya bölge ekleyerek dene." = "No locations found. Try adding a country or region to the city name.";
 "Konumlar aranıyor…" = "Searching for locations…";
@@ -4285,12 +4285,10 @@
 "Kaynakları Düzenle" = "Manage Sources";
 "Kaynağı bağla" = "Connect Your Source";
 "Konum Seç" = "Choose Location";
-"Konum ve Kaynaklar" = "Location and Sources";
 "Konumunu seç" = "Choose Your Location";
 "Saatlik Tahmin" = "Hourly Forecast";
 "%@ güncellendi" = "Updated %@";
 "Son başarılı güncelleme" = "Last successful update";
-"Sıcaklık: %@ Celsius" = "Temperature: %@ Celsius";
 "Şehir veya ilçe ekleyerek hava durumunu menü çubuğundan takip et." = "Add a city or district to follow the weather from your menu bar.";
 
 /* Interactive hourly forecast */
@@ -7859,3 +7857,11 @@
 "Anahtar ve belirteçler önizlemede de gizli kalır; yapıştırınca tam hâli gider." = "Keys and tokens stay masked in the preview too; pasting sends the full value.";
 "Görsel okunamadı." = "Couldn’t read the image.";
 "İlk %lld karakter gösteriliyor; yapıştırınca tamamı gider." = "Showing the first %lld characters; pasting sends all of it.";
+"km/sa" = "km/h";
+"%@ in/sa" = "%@ in/h";
+"Ölçü Birimleri" = "Units";
+"Bölgeye göre (%@)" = "Automatic (%@)";
+"Metrik (%@)" = "Metric (%@)";
+"ABD (%@)" = "US (%@)";
+"%@, yağış olasılığı %@" = "%1$@, chance of rain %2$@";
+"Sıcaklık: %@" = "Temperature: %@";

@@ -232,6 +232,8 @@ final class SiteWeatherShotTests: SiteFeatureShotCase {
                                                                   conditions: icons[1].localizedDescription ?? "Partly cloudy", icon: icons[1]),
                                        hourly: hours, forecast: days, attributions: [], fetchedAt: start, serverTimeZone: "UTC")
         let service = WeatherService(defaults: temporaryDefaults(), credentials: NoWeatherKeys(), now: { start }, client: { _, _, _, _ in snapshot })
+        // The same images whatever region the machine drawing them is set to.
+        service.unitChoice = .metric
         service.select(location)
         service.setEnabled(true)
         for _ in 0..<200 where service.snapshot == nil { try await Task.sleep(for: .milliseconds(10)) }
