@@ -13,24 +13,36 @@ final class PortManagerModel: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var updatedAt: Date?
     static let refreshInterval: Duration = .seconds(5)
+    static let includeUDPKey = "MacPocket.ports.includeUDP"
     private let scan: @Sendable (Bool) async throws -> LocalServerScan
+    private let defaults: UserDefaults
 
-    init(scan: @escaping @Sendable (Bool) async throws -> LocalServerScan = { try await LocalServers.scan(includeUDP: $0) }) {
+    init(scan: @escaping @Sendable (Bool) async throws -> LocalServerScan = { try await LocalServers.scan(includeUDP: $0) },
+         defaults: UserDefaults = .standard) {
         self.scan = scan
+        self.defaults = defaults
+        includeUDP = defaults.bool(forKey: Self.includeUDPKey)
     }
-    @Published var includeUDP = UserDefaults.standard.bool(forKey: "MacPocket.ports.includeUDP") {
+    @Published var includeUDP: Bool {
         didSet {
-            UserDefaults.standard.set(includeUDP, forKey: "MacPocket.ports.includeUDP")
+            defaults.set(includeUDP, forKey: Self.includeUDPKey)
             Task { await load() }
         }
     }
 
+    /// One read at a time. A setting changed while a read runs makes it read again, so the list always matches
+    /// the setting.
     func load() async {
         guard !loading else { return }
         loading = true
         defer { loading = false }
         do {
-            let result = try await scan(includeUDP)
+            var includedUDP: Bool
+            var result: LocalServerScan
+            repeat {
+                includedUDP = includeUDP
+                result = try await scan(includedUDP)
+            } while includedUDP != includeUDP && !Task.isCancelled
             servers = result.servers
             lanAddress = result.lanAddress
             kindsUnknown = result.kindsUnknown
