@@ -39,4 +39,14 @@ final class ClockFormatterCacheTests: XCTestCase {
         XCTAssertEqual(cache.string(from: noonUTC.addingTimeInterval(61), template: "jms", timeZone: zone, locale: locale),
                        fresh.string(from: noonUTC.addingTimeInterval(61)))
     }
+
+    @MainActor
+    func testRemovingAllBuildsFreshFormatters() {
+        let cache = ClockFormatterCache()
+        _ = cache.string(from: Date(), template: "jm", timeZone: .gmt)
+        cache.removeAll()
+        XCTAssertEqual(cache.count, 0)
+        _ = cache.string(from: Date(), template: "jm", timeZone: .gmt)
+        XCTAssertEqual(cache.count, 1)
+    }
 }

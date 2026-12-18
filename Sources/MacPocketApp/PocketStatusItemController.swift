@@ -98,6 +98,13 @@ final class PocketStatusItemController: NSObject {
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateAppearance() }
             }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    MenuBarExternalReadings.resetClockFormatters()
+                    self?.refresh()
+                }
+            }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .pocketQuickLook)
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.showPopover(for: nil) }
@@ -221,72 +228,87 @@ final class PocketStatusItemController: NSObject {
         let preferences = store.preferences
         let keys = desiredKeys(preferences)
         if keys != itemOrder { rebuildItems(keys) }
-        let snapshot = model.system
         var wants: [MenuBarModule: Bool] = [:]
         for key in keys {
-            guard let button = items[key]?.button else { continue }
-            let appearance = button.effectiveAppearance
-            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let image: () -> NSImage
-            let renderKey: MenuBarRenderer.Key
-            let spoken: String
-            if let module = MenuBarModule(rawValue: key) {
-                let settings = MenuBarSharedThresholds.applied(module, preferences.displayedSettings(for: module))
-                let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
-                                                       binaryUnits: preferences.binaryUnits,
-                                                       weather: module == .weather ? WeatherService.shared.snapshot : nil,
-                                                       // Only the AI Usage item reads it; building it formats every account.
-                                                       aiUsage: module == .aiUsage ? AIUsageService.shared.menuBarReading : nil,
-                                                       external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
-                var moduleKey = MenuBarRenderer.moduleKey(module, settings: settings, reading: reading, snapshot: snapshot, history: history)
-                // Colored items resolve their label color for the bar's appearance, so they re-render when it
-                // flips.
-                moduleKey.parts.append(dark ? "dark" : "light")
-                if module == .aiUsage { moduleKey.parts.append(AIUsageMenuBarImage.renderKey(service: .shared, settings: settings)) }
-                renderKey = moduleKey
-                image = {
-                    if module == .aiUsage, let image = AIUsageMenuBarImage.make(service: .shared, settings: settings, dark: dark) { return image }
-                    return MenuBarRenderer.module(module, settings: settings, reading: reading, snapshot: snapshot, history: self.history,
-                                                  appearance: appearance)
-                }
-                spoken = reading.accessibility
-                wants[module] = settings.wantsToShow(reading)
-            } else {
-                let readings = preferences.enabledModules.filter(\.isSystemMetric).map {
-                    ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
-                                                  binaryUnits: preferences.binaryUnits))
-                }
-                let reasons = MenuBarAttention.current(model: model).reasons
-                let state = MenuBarRenderer.groupedState(preferences: preferences, snapshot: snapshot, history: history,
-                                                         attention: !reasons.isEmpty)
-                var groupedKey = MenuBarRenderer.groupedKey(state)
-                groupedKey.parts.append(dark ? "dark" : "light")
-                renderKey = groupedKey
-                image = { MenuBarRenderer.grouped(state, appearance: appearance) }
-                let parts = readings.map(\.1.accessibility) + (state.attention ? reasons : [])
-                spoken = parts.isEmpty ? String(localized: "Sistem durumu") : parts.joined(separator: ", ")
-            }
-            if renderKeys[key] != renderKey {
-                renderKeys[key] = renderKey
-                button.image = image()
-            }
-            // A paused reading is frozen: dim the items that show one, the way macOS shows an inactive item.
-            let dimmed = model.paused && (MenuBarModule(rawValue: key)?.showsMonitoringSamples ?? true)
-            if button.appearsDisabled != dimmed { button.appearsDisabled = dimmed }
-            if accessibilityTexts[key] != spoken {
-                accessibilityTexts[key] = spoken
-                updateTooltip(button, spoken: spoken)
-            }
-            let label = dimmed ? spoken + ", " + String(localized: "İzleme duraklatıldı") : spoken
-            if accessibilityLabels[key] != label {
-                accessibilityLabels[key] = label
-                button.setAccessibilityLabel(String(localized: "MacPocket, \(label)"))
-            }
+            guard let want = redraw(key, preferences: preferences) else { continue }
+            wants[want.module] = want.shows
         }
         updateVisibility(keys, wants: wants)
         updateClock(keys)
         updateTimeTimer(keys)
         if keys.contains(MenuBarModule.display.rawValue) { observeDisplays() }
+    }
+
+    /// The clock timer's tick: only the clock item can have changed, so only it is redrawn.
+    private func refreshClock() {
+        let key = MenuBarModule.clock.rawValue
+        guard itemOrder.contains(key) else { return refresh() }
+        _ = redraw(key, preferences: store.preferences)
+    }
+
+    /// Redraws one item when its reading changed; returns whether a module item has a reason to show.
+    private func redraw(_ key: String, preferences: MenuBarPreferences) -> (module: MenuBarModule, shows: Bool)? {
+        guard let button = items[key]?.button else { return nil }
+        let snapshot = model.system
+        let appearance = button.effectiveAppearance
+        let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let image: () -> NSImage
+        let renderKey: MenuBarRenderer.Key
+        let spoken: String
+        var want: (module: MenuBarModule, shows: Bool)?
+        if let module = MenuBarModule(rawValue: key) {
+            let settings = MenuBarSharedThresholds.applied(module, preferences.displayedSettings(for: module))
+            let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
+                                                   binaryUnits: preferences.binaryUnits,
+                                                   weather: module == .weather ? WeatherService.shared.snapshot : nil,
+                                                   // Only the AI Usage item reads it; building it formats every account.
+                                                   aiUsage: module == .aiUsage ? AIUsageService.shared.menuBarReading : nil,
+                                                   external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
+            var moduleKey = MenuBarRenderer.moduleKey(module, settings: settings, reading: reading, snapshot: snapshot, history: history)
+            // Colored items resolve their label color for the bar's appearance, so they re-render when it
+            // flips.
+            moduleKey.parts.append(dark ? "dark" : "light")
+            if module == .aiUsage { moduleKey.parts.append(AIUsageMenuBarImage.renderKey(service: .shared, settings: settings)) }
+            renderKey = moduleKey
+            image = {
+                if module == .aiUsage, let image = AIUsageMenuBarImage.make(service: .shared, settings: settings, dark: dark) { return image }
+                return MenuBarRenderer.module(module, settings: settings, reading: reading, snapshot: snapshot, history: self.history,
+                                              appearance: appearance)
+            }
+            spoken = reading.accessibility
+            want = (module, settings.wantsToShow(reading))
+        } else {
+            let readings = preferences.enabledModules.filter(\.isSystemMetric).map {
+                ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
+                                              binaryUnits: preferences.binaryUnits))
+            }
+            let reasons = MenuBarAttention.current(model: model).reasons
+            let state = MenuBarRenderer.groupedState(preferences: preferences, snapshot: snapshot, history: history,
+                                                     attention: !reasons.isEmpty)
+            var groupedKey = MenuBarRenderer.groupedKey(state)
+            groupedKey.parts.append(dark ? "dark" : "light")
+            renderKey = groupedKey
+            image = { MenuBarRenderer.grouped(state, appearance: appearance) }
+            let parts = readings.map(\.1.accessibility) + (state.attention ? reasons : [])
+            spoken = parts.isEmpty ? String(localized: "Sistem durumu") : parts.joined(separator: ", ")
+        }
+        if renderKeys[key] != renderKey {
+            renderKeys[key] = renderKey
+            button.image = image()
+        }
+        // A paused reading is frozen: dim the items that show one, the way macOS shows an inactive item.
+        let dimmed = model.paused && (MenuBarModule(rawValue: key)?.showsMonitoringSamples ?? true)
+        if button.appearsDisabled != dimmed { button.appearsDisabled = dimmed }
+        if accessibilityTexts[key] != spoken {
+            accessibilityTexts[key] = spoken
+            updateTooltip(button, spoken: spoken)
+        }
+        let label = dimmed ? spoken + ", " + String(localized: "İzleme duraklatıldı") : spoken
+        if accessibilityLabels[key] != label {
+            accessibilityLabels[key] = label
+            button.setAccessibilityLabel(String(localized: "MacPocket, \(label)"))
+        }
+        return want
     }
 
     /// Hides items whose visibility rule has no reason to show them; the item whose panel is open stays.
@@ -327,7 +349,7 @@ final class PocketStatusItemController: NSObject {
         let interval: TimeInterval = seconds ? 1 : 60
         let first = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / interval).rounded(.down) * interval + interval)
         let timer = Timer(fire: first, interval: interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated { self?.refreshClock() }
         }
         timer.tolerance = seconds ? 0.05 : 0.5
         RunLoop.main.add(timer, forMode: .common)
@@ -554,6 +576,12 @@ final class PocketStatusItemController: NSObject {
 
 /// Readings for the modules whose state lives outside the system snapshot.
 @MainActor enum MenuBarExternalReadings {
+    /// The clock item redraws every second with seconds on; a new formatter each time costs more than the drawing.
+    private static let clockFormatters = ClockFormatterCache()
+
+    /// After a change in System Settings › Language & Region the clock must use the new format.
+    static func resetClockFormatters() { clockFormatters.removeAll() }
+
     static func reading(for module: MenuBarModule, model: PocketModel, settings: MenuBarModuleSettings, now: Date = Date()) -> MenuBarReading? {
         switch module {
         case .awake:
@@ -567,7 +595,7 @@ final class PocketStatusItemController: NSObject {
             return MenuBarFormatter.bluetoothReading(service.devices, settings: service.settings, pinnedID: settings.deviceID,
                                                      showCharging: settings.showCharging)
         case .clock:
-            return MenuBarFormatter.clockReading(value: settings.value, zoneID: settings.timeZoneID, now: now)
+            return MenuBarFormatter.clockReading(value: settings.value, zoneID: settings.timeZoneID, now: now, formatters: clockFormatters)
         case .overview, .health:
             guard let snapshot = model.system else { return nil }
             let report = MenuBarInsights.shared.health(snapshot, processes: model.processes)

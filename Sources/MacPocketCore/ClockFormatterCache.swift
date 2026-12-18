@@ -14,6 +14,10 @@ public final class ClockFormatterCache {
 
     public init() {}
 
+    /// Drops every formatter, so the next call builds them with the user's current region settings (a 12/24-hour
+    /// change keeps the locale identifier).
+    public func removeAll() { formatters.removeAll() }
+
     /// Number of formatters built so far.
     public var count: Int { formatters.count }
 

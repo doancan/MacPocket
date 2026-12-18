@@ -539,6 +539,18 @@ final class MenuBarFormatterTests: TurkishFormattingTestCase {
         XCTAssertTrue(MenuBarFormatter.clockReading(value: .clockDateTime, zoneID: "UTC", now: now, locale: locale).lines[0].contains("14"))
     }
 
+    @MainActor
+    func testTheTickingClockReusesItsFormatter() {
+        let locale = Locale(identifier: "en_GB")
+        let formatters = ClockFormatterCache()
+        for second in 0..<5 {
+            let now = Date(timeIntervalSince1970: 1_700_000_000 + Double(second))
+            XCTAssertEqual(MenuBarFormatter.clockReading(value: .clockTimeSeconds, zoneID: "Asia/Tokyo", now: now, locale: locale, formatters: formatters),
+                           MenuBarFormatter.clockReading(value: .clockTimeSeconds, zoneID: "Asia/Tokyo", now: now, locale: locale))
+        }
+        XCTAssertEqual(formatters.count, 1)
+    }
+
     func testClockFallsBackToThisMacForUnknownZones() {
         let reading = MenuBarFormatter.clockReading(value: .clockTime, zoneID: "Not/AZone", now: Date(), locale: Locale(identifier: "en_GB"))
         XCTAssertEqual(reading.lines.count, 1)

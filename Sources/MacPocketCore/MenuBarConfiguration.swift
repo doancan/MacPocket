@@ -1628,14 +1628,28 @@ extension MenuBarFormatter {
     /// format.
     public static func clockReading(value: MenuBarValue, zoneID: String, now: Date = Date(),
                                     locale: Locale = .current) -> MenuBarReading {
-        let zone = TimeZone(identifier: zoneID) ?? .current
-        func format(_ template: String) -> String {
+        clockReading(value: value, zoneID: zoneID) { template, zone in
             let formatter = DateFormatter()
             formatter.locale = locale
             formatter.timeZone = zone
             formatter.setLocalizedDateFormatFromTemplate(template)
             return formatter.string(from: now)
         }
+    }
+
+    /// The same reading with formatters kept in `formatters`, for a clock that redraws every second.
+    @MainActor
+    public static func clockReading(value: MenuBarValue, zoneID: String, now: Date = Date(), locale: Locale = .current,
+                                    formatters: ClockFormatterCache) -> MenuBarReading {
+        clockReading(value: value, zoneID: zoneID) { template, zone in
+            formatters.string(from: now, template: template, timeZone: zone, locale: locale)
+        }
+    }
+
+    private static func clockReading(value: MenuBarValue, zoneID: String,
+                                     formatted: (_ template: String, _ zone: TimeZone) -> String) -> MenuBarReading {
+        let zone = TimeZone(identifier: zoneID) ?? .current
+        func format(_ template: String) -> String { formatted(template, zone) }
         let text: String
         switch value {
         case .clockTimeSeconds: text = format("jms")
