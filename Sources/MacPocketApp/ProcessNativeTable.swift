@@ -11,6 +11,8 @@ struct ProcessNativeTable: NSViewRepresentable {
     let showUser: Bool
     let showThreads: Bool
     let showGrowth: Bool
+    /// The working directory column: which project a `bun` or `node` belongs to.
+    let showFolder: Bool
     /// The change of memory since the list was first shown, per row PID.
     let growth: [Int32: Int64]
     /// The icon of an application's process; other processes get a generic one.
@@ -77,6 +79,7 @@ struct ProcessNativeTable: NSViewRepresentable {
             ("state", String(localized: "Durum"), 76), ("cpu", String(localized: "CPU %"), 86),
             ("memory", String(localized: "Bellek"), 104),
         ] + (showGrowth ? [("growth", String(localized: "Büyüme"), 80)] : []) + (showThreads ? [("threads", String(localized: "İş parç."), 56)] : [])
+            + (showFolder ? [("folder", String(localized: "Klasör"), 160)] : [])
         let descriptor = NSSortDescriptor(key: sortKey, ascending: sortAscending)
         if table.sortDescriptors.first?.key != sortKey || table.sortDescriptors.first?.ascending != sortAscending {
             table.sortDescriptors = [descriptor]
@@ -95,10 +98,11 @@ struct ProcessNativeTable: NSViewRepresentable {
                 if ["pid", "cpu", "memory", "growth", "threads"].contains(key) { column.headerCell.alignment = .right }
                 column.headerToolTip = switch key {
                 case "memory": String(localized: "Sürecin fiziksel bellek ayak izi: sıkıştırılan ve diske atılan sayfaları da sayar, paylaşılan sistem kitaplıklarını saymaz. Okunamadığında yerleşik bellek (RSS) gösterilir.")
+                case "folder": String(localized: "Sürecin çalışma klasörü; yalnız senin süreçlerin için okunabilir.")
                 case "growth": String(localized: "Listenin ilk gösterildiği andan beri bellek ayak izindeki değişim; bu bir sızıntı kanıtı değil, eğilim göstergesidir.")
                 default: nil
                 }
-                if key != "threads" {
+                if key != "threads", key != "folder" {
                     column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name")
                 }
                 table.addTableColumn(column)
@@ -174,6 +178,9 @@ struct ProcessNativeTable: NSViewRepresentable {
             if !entry.command.isEmpty {
                 menu.addItem(item(String(localized: "Finder’da Göster"), #selector(reveal(_:)), entry, enabled: true))
             }
+            if ProcessFolder.workingDirectory(of: entry) != nil {
+                menu.addItem(item(String(localized: "Klasörü Finder’da Göster"), #selector(revealFolder(_:)), entry, enabled: true))
+            }
             menu.addItem(item(String(localized: "PID’yi Kopyala"), #selector(copyPID(_:)), entry, enabled: true))
             return menu
         }
@@ -190,6 +197,11 @@ struct ProcessNativeTable: NSViewRepresentable {
         @objc private func terminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, false) } }
         @objc private func forceTerminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, true) } }
         @objc private func toggleFinishWatch(_ item: NSMenuItem) { entry(of: item).map { parent.toggleFinishWatch($0) } }
+
+        @objc private func revealFolder(_ item: NSMenuItem) {
+            guard let entry = entry(of: item), let folder = ProcessFolder.workingDirectory(of: entry) else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder, isDirectory: true)])
+        }
         @objc private func reveal(_ item: NSMenuItem) {
             guard let entry = entry(of: item) else { return }
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.command)])
@@ -211,6 +223,7 @@ struct ProcessNativeTable: NSViewRepresentable {
             label.alignment = numeric ? .right : .left
             label.textColor = .secondaryLabelColor
             label.lineBreakMode = .byTruncatingTail
+            cell.toolTip = nil
             cell.barFraction = 0
             switch key {
             case "name":
@@ -243,6 +256,11 @@ struct ProcessNativeTable: NSViewRepresentable {
                 // Growth beyond 50 MB is worth a look.
                 label.textColor = (delta ?? 0) > 50_000_000 ? .systemOrange : .secondaryLabelColor
             case "threads": label.stringValue = entry.threadCount.map { String($0) } ?? "—"
+            case "folder":
+                let folder = ProcessFolder.workingDirectory(of: entry)
+                label.stringValue = folder.map { ProcessFolder.display($0) } ?? "—"
+                label.lineBreakMode = .byTruncatingHead
+                cell.toolTip = folder
             default: label.stringValue = "—"
             }
             return cell
