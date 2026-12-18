@@ -44,3 +44,54 @@ final class CommandSearchTests: XCTestCase {
         }
     }
 }
+
+final class CommandSearchCacheTests: XCTestCase {
+    private func entry(_ id: Int) -> CommandSearchEntry {
+        CommandSearchEntry(id: "clipboard:\(id)", title: "item \(id)", keywords: "text \(id)", kind: .clipboard)
+    }
+
+    func testEntriesAreBuiltOncePerKeyAndKeysThatLeaveAreDropped() {
+        var cache = CommandSearchCache<Int>()
+        var built = 0
+        let make: (Int) -> CommandSearchEntry = { built += 1; return self.entry($0) }
+        XCTAssertEqual(cache.entries(for: Array(0..<1000), key: { $0 }, make: make).count, 1000)
+        XCTAssertEqual(built, 1000)
+
+        built = 0
+        // A new copy arrives at the front and the oldest one leaves the history.
+        let next = [1000] + Array(0..<999)
+        XCTAssertEqual(cache.entries(for: next, key: { $0 }, make: make).map(\.id), next.map { "clipboard:\($0)" })
+        XCTAssertEqual(built, 1)
+
+        built = 0
+        _ = cache.entries(for: [999], key: { $0 }, make: make)
+        XCTAssertEqual(built, 1, "an entry that left the history is built again when it comes back")
+    }
+
+    func testLongTextIsFoundByItsBeginningOnly() {
+        let text = String(repeating: "a", count: CommandSearch.maximumFieldCharacters - 7) + " needle " + String(repeating: "b", count: 10_000) + " haystack"
+        let entries = [CommandSearchEntry(id: "x", title: "Copied", keywords: text, kind: .clipboard)]
+        XCTAssertEqual(CommandSearch.results(entries, query: "needle").map(\.id), ["x"])
+        XCTAssertTrue(CommandSearch.results(entries, query: "haystack").isEmpty)
+    }
+
+    /// 1,000 clipboard entries of 4 KB each: what opening the Command Bar paid on every opening before the cache.
+    func testBuildingAThousandLongEntriesTime() {
+        let words = ["Merhaba", "dünya", "İstanbul", "çalışma", "şöyle", "ağaç", "lorem", "ipsum", "dolor"]
+        let texts = (0..<1000).map { index in String((0..<700).map { words[($0 + index) % words.count] }.joined(separator: " ").prefix(4096)) }
+        measure {
+            _ = texts.enumerated().map { CommandSearchEntry(id: "clipboard:\($0.offset)", title: String($0.element.prefix(200)), subtitle: "Pano Geçmişi",
+                                                            keywords: String($0.element.prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard) }
+        }
+    }
+
+    func testSearchingAThousandLongEntriesTime() {
+        let words = ["Merhaba", "dünya", "İstanbul", "çalışma", "şöyle", "ağaç", "lorem", "ipsum", "dolor"]
+        let entries = (0..<1000).map { index in
+            let text = String((0..<700).map { words[($0 + index) % words.count] }.joined(separator: " ").prefix(4096))
+            return CommandSearchEntry(id: "clipboard:\(index)", title: String(text.prefix(200)), subtitle: "Pano Geçmişi",
+                                      keywords: String(text.prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard)
+        }
+        measure { _ = CommandSearch.results(entries, query: "agac zzz") }
+    }
+}

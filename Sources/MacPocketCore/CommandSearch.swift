@@ -14,8 +14,9 @@ public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
         self.title = title
         self.subtitle = subtitle
         self.kind = kind
-        normalizedTitle = CommandSearch.normalize(String(title.prefix(512)))
-        normalizedText = CommandSearch.normalize(String((title + " " + subtitle + " " + keywords).prefix(4096)))
+        normalizedTitle = CommandSearch.normalize(String(title.prefix(CommandSearch.maximumFieldCharacters)))
+        normalizedText = CommandSearch.normalize([title, subtitle, keywords]
+            .map { String($0.prefix(CommandSearch.maximumFieldCharacters)) }.joined(separator: " "))
     }
 
     fileprivate func score(query: String, tokens: [String]) -> Int? {
@@ -37,6 +38,10 @@ public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
 
 /// Search tolerates Turkish keyboard variants without changing the text shown or copied to the user.
 public enum CommandSearch {
+    /// Each of title, subtitle and keywords is matched on its first characters only: every keystroke scans every
+    /// entry, and a long clipboard text is still found by its beginning.
+    public static let maximumFieldCharacters = 512
+
     public static func normalize(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .replacingOccurrences(of: "ı", with: "i")
@@ -58,6 +63,29 @@ public enum CommandSearch {
             return (score + (pinned.contains(entry.id) ? 35 : 0) + (recency[entry.id] ?? 0), index, entry)
         }.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 > $1.0 }
             .prefix(max(0, min(limit, 200))).map(\.2)
+    }
+}
+
+/// Search entries kept per key between Command Bar openings: normalizing a long clipboard history costs enough to
+/// delay the panel, and an item's text does not change while its ID stays.
+public struct CommandSearchCache<Key: Hashable & Sendable>: Sendable {
+    private var entries: [Key: CommandSearchEntry] = [:]
+
+    public init() {}
+
+    /// The entries for `elements` in order; only elements whose key was not seen before are built. Keys no longer
+    /// present are dropped.
+    public mutating func entries<Element>(for elements: some Sequence<Element>, key: (Element) -> Key,
+                                          make: (Element) -> CommandSearchEntry) -> [CommandSearchEntry] {
+        var next: [Key: CommandSearchEntry] = [:]
+        let result = elements.map { element in
+            let id = key(element)
+            let entry = next[id] ?? entries[id] ?? make(element)
+            next[id] = entry
+            return entry
+        }
+        entries = next
+        return result
     }
 }
 

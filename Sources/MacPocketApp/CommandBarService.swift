@@ -52,6 +52,7 @@ final class CommandBarService: ObservableObject {
     private(set) var moduleRunning = false
     private weak var model: PocketModel?
     private var entries: [Entry] = []
+    private var clipboardSearches = CommandSearchCache<UUID>()
     private var windowCatalog = WindowCatalog()
     private let inventory = ApplicationInventory()
     private var applications: [InstalledApplication] = []
@@ -81,6 +82,7 @@ final class CommandBarService: ObservableObject {
         shortcutRegistered = false
         model = nil
         applications = []
+        clipboardSearches = CommandSearchCache()
         windowCatalog = WindowCatalog()
         applicationsReadAt = .distantPast
     }
@@ -208,11 +210,14 @@ final class CommandBarService: ObservableObject {
                                 kind: .action), symbol: action.symbol, target: .quick(action))
         }
         if Self.includes("clipboard"), PocketModule.clipboard.isAvailable() {
-            rows += ClipboardService.shared.history.items.prefix(1000).map { item in
-                Entry(search: .init(id: "clipboard:\(item.id)", title: item.title,
-                                    subtitle: String(localized: "Pano Geçmişi") + (item.sourceName.map { " · " + $0 } ?? ""),
-                                    keywords: String((item.content.plainText ?? "").prefix(4096)), kind: .clipboard), symbol: "doc.on.clipboard", target: .clipboard(item.id))
+            let history = String(localized: "Pano Geçmişi")
+            let items = ClipboardService.shared.history.items.prefix(1000)
+            let searches = clipboardSearches.entries(for: items, key: \.id) { item in
+                CommandSearchEntry(id: "clipboard:\(item.id)", title: item.title,
+                                   subtitle: history + (item.sourceName.map { " · " + $0 } ?? ""),
+                                   keywords: String((item.content.plainText ?? "").prefix(CommandSearch.maximumFieldCharacters)), kind: .clipboard)
             }
+            rows += zip(items, searches).map { item, search in Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id)) }
         }
         rows += SSHSection.allCases.map { section in
             Entry(search: .init(id: "ssh:" + section.rawValue,
