@@ -39,6 +39,23 @@ final class ConnectionPathTests: XCTestCase {
         XCTAssertEqual(ConnectionPath.detail(for: .router, in: m), String(localized: "Ağ geçidi yok"))
     }
 
+    func testSlowLookupsTurnTheDNSStepAmberWithoutChangingTheVerdict() {
+        let m = measurement(router: probe(3), internet: probe(12), dns: probe(228))
+        let verdict = ConnectionDiagnosis.verdict(m)
+        XCTAssertEqual(verdict, .healthy)
+        XCTAssertEqual(ConnectionPath.state(for: .dns, in: m, verdict: verdict), .warning)
+        XCTAssertEqual(ConnectionPath.state(for: .internet, in: m, verdict: verdict), .ok)
+        XCTAssertEqual(ConnectionPath.notes(in: m).count, 1)
+    }
+
+    func testASignInNetworkPointsAtTheInternetStep() {
+        var m = measurement(router: probe(3), internet: probe(12), dns: probe(20))
+        m.web = .signInRequired(nil)
+        let verdict = ConnectionDiagnosis.verdict(m)
+        XCTAssertEqual(verdict.failingHop, .internet)
+        XCTAssertEqual(ConnectionPath.signInPage(in: m), ConnectionDiagnostics.webCheckURL, "without a redirect the check page itself leads to the portal")
+    }
+
     func testAnAnsweringPathKeepsItsChecksAndAdvice() {
         let m = measurement(router: probe(3), internet: probe(12), dns: probe(20))
         let verdict = ConnectionDiagnosis.verdict(m)

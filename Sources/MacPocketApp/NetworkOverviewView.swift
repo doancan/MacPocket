@@ -55,7 +55,7 @@ struct NetworkOverviewView: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 ConnectionOutageCard()
-                Label("Bu sekme her oturumda ilk açıldığında ve son ölçüm \(ConnectionAutoDiagnosis.staleMinutes) dakikadan eskiyse, pencere ekrandayken bağlantıyı kendiliğinden tanılar (ağ değişince de): modeme ve 1.1.1.1’e üçer ping, bir DNS sorgusu. Genel IP adresi api.ipify.org’dan yalnız Göster’e bastığında veya İstatistik Çubuğu’nda açıksa alınır; diğer bilgiler Mac’in kendisinden okunur.",
+                Label("Bu sekme her oturumda ilk açıldığında ve son ölçüm \(ConnectionAutoDiagnosis.staleMinutes) dakikadan eskiyse, pencere ekrandayken bağlantıyı kendiliğinden tanılar (ağ değişince de): modeme ve 1.1.1.1’e üçer ping, bir DNS sorgusu, captive.apple.com’dan bir sayfa isteği. Genel IP adresi api.ipify.org’dan yalnız Göster’e bastığında veya İstatistik Çubuğu’nda açıksa alınır; diğer bilgiler Mac’in kendisinden okunur.",
                       systemImage: "lock.shield")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
