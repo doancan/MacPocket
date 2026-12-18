@@ -115,6 +115,22 @@ struct RestoreTests {
         #expect(model.permissionIssues.contains { $0.url.resolvingSymlinksInPath().path == included.resolvingSymlinksInPath().path })
     }
 
+    /// Fixing a key from the host editor clears it from the banner at once, and keeps a 0400 key 0400.
+    @Test func fixingAKeyFromTheEditorUpdatesTheBanner() throws {
+        let tmp = try TempDir()
+        let key = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU=\n-----END OPENSSH PRIVATE KEY-----\n"
+        let model = makeTestModel(tmp, config: "Host a\n  IdentityFile ~/.ssh/id_a\n")
+        let open = try tmp.file(".ssh/id_a", key, permissions: 0o644)
+        let readOnly = try tmp.file(".ssh/id_b", key, permissions: 0o400)
+        model.refreshPermissions()
+        #expect(model.permissionIssues.contains { $0.kind == .privateKey })
+        model.restrictKeyPermissions("~/.ssh/id_a")
+        #expect(!model.permissionIssues.contains { $0.kind == .privateKey })
+        #expect(try mode(open) == 0o600)
+        model.restrictKeyPermissions("~/.ssh/id_b")
+        #expect(try mode(readOnly) == 0o400)
+    }
+
     @Test func aConflictingHostKeyIsOnlyAddedWhenChosen() async throws {
         let ours = "web.example ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPfUPYg1znbIXwm8qtmbk2fUgbpCS0X0aPBTqX90D7ND\n"
         let theirs = "web.example ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtherKeyOtherKeyOtherKeyOtherKeyOtherKey123\n"

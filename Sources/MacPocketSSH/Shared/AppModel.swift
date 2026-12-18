@@ -717,17 +717,6 @@ final class AppModel {
         })
     }
 
-    /// Makes a private key owner-only (0600), which ssh requires. `value` is the IdentityFile text as written.
-    func restrictKeyPermissions(_ value: String) {
-        guard let url = KeyUsage.resolve(value, home: settings.homeDirectory) else { return }
-        do {
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.resolvingSymlinksInPath().path)
-            invalidateLint()
-        } catch {
-            AppLog.error(.edit, error)
-            errorMessage = Messages.text(for: error)
-        }
-    }
 
     /// The group the selected host's block has in the document.
     func savedGroup(for item: SidebarItem) -> String {

@@ -30,6 +30,20 @@ extension AppModel {
     }
 }
 
+extension AppModel {
+    /// Makes one private key owner-only, as ssh requires, by the banner's rule; then the banner and the host
+    /// list hints are checked again. `value` is the IdentityFile text as written.
+    func restrictKeyPermissions(_ value: String) {
+        guard let url = KeyUsage.resolve(value, home: settings.homeDirectory) else { return }
+        let changed = permissionAudit.restrictPrivateKey(url)
+        refreshPermissions()
+        invalidateLint()
+        guard !changed else { return }
+        AppLog.info(.edit, PermissionFixError(count: 1))
+        errorMessage = String(localized: "SSH.permissions.fixFailed %@", defaultValue: "Şu öğelerin izinleri değiştirilemedi: \(url.lastPathComponent)")
+    }
+}
+
 private struct PermissionFixError: Error {
     let count: Int
 }
