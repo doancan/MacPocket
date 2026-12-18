@@ -31,6 +31,8 @@ final class AppFreezerService: ObservableObject {
     @Published private(set) var holds: [pid_t: FreezeHold] = [:]
 
     private let controller: AppFreezerController
+    /// Resumes the frozen apps if MacPocket ends without thawing them (crash, forced quit, SIGKILL).
+    private let guardian = AppFreezerGuardianLink()
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
     /// The process table being read for a freeze, off the main thread; one at a time.
@@ -50,6 +52,7 @@ final class AppFreezerService: ObservableObject {
         self.settings = settings
         controller = AppFreezerController(settings: settings, apps: WorkspaceRunningApps(), signals: DarwinProcessSignaler(),
                                           store: .standard)
+        controller.recordChanged = { [guardian] stamps in guardian.update(stamps) }
     }
 
     func stopForModule() {
