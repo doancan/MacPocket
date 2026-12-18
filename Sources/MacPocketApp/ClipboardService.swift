@@ -1,7 +1,6 @@
 import AppKit
 import ApplicationServices
 import Combine
-import CryptoKit
 import MacPocketCore
 
 /// Watches the general pasteboard and keeps the clipboard history.
@@ -62,6 +61,13 @@ final class ClipboardService: ObservableObject {
     private var lastChangeCount: Int
     private var ownChangeCount: Int?
     private var memoryImages: [String: Data] = [:]
+    /// Copies read from the pasteboard but not yet in the history (an image is decoded off the main thread).
+    /// They run one after another, so the history keeps the order the copies were made in.
+    private var captureChain: Task<Void, Never>?
+    private var pendingCaptures = 0
+    /// Bumped when the history is erased, cleared, switched between disk and memory or turned off: a capture
+    /// still being prepared then is dropped instead of reappearing.
+    private var captureGeneration: UInt64 = 0
     /// Bounded by decoded pixel bytes so a few 4K/5K pastes cannot pin hundreds of MiB; evicted
     /// images are re-read from the archive on demand.
     private let imageCache: NSCache<NSString, NSImage> = {
@@ -153,6 +159,7 @@ final class ClipboardService: ObservableObject {
     }
 
     private func deactivate() {
+        captureGeneration &+= 1
         pollTimer?.invalidate()
         pollTimer = nil
         clearTimer?.invalidate()
@@ -196,51 +203,123 @@ final class ClipboardService: ObservableObject {
         guard count != lastChangeCount else { return }
         lastChangeCount = count
         if count == ownChangeCount { return }
-        guard var capture = readPasteboard() else { return }
-        if settings.cleanCopiedLinks, case let .link(url) = capture.content,
-           let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
-            capture.content = .link(cleaned)
-            writeToPasteboard(.link(cleaned), plain: true)
+        guard let read = readPasteboard() else { return }
+        let copiedAt = Date()
+        switch read {
+        case var .ready(capture):
+            if settings.cleanCopiedLinks, case let .link(url) = capture.content,
+               let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
+                capture.content = .link(cleaned)
+                writeToPasteboard(.link(cleaned), plain: true)
+            }
+            let ready = capture
+            if pendingCaptures == 0 {
+                record(ready, at: copiedAt)
+            } else {
+                enqueueCapture(at: copiedAt) { .ready(ready) }
+            }
+        case let .image(data, sourceBundleID, sourceName):
+            let maximumBytes = settings.maximumImageBytes
+            let disk = settings.saveToDisk ? archive : nil
+            enqueueCapture(at: copiedAt) {
+                await Task.detached(priority: .utility) {
+                    Self.prepareImage(data, maximumBytes: maximumBytes, storingIn: disk, sourceBundleID: sourceBundleID, sourceName: sourceName)
+                }.value
+            }
         }
-        let outcome = history.record(capture, at: Date(), settings: settings)
+    }
+
+    /// What one pasteboard change holds: a capture that is ready, or image bytes still to be decoded.
+    private enum PasteboardRead {
+        case ready(ClipboardCapture)
+        case image(Data, sourceBundleID: String?, sourceName: String?)
+    }
+
+    private enum PreparedCapture: Sendable {
+        case ready(ClipboardCapture)
+        /// `storedOnDisk`: the PNG was already written to the archive.
+        case image(ClipboardCapture, png: Data, storedOnDisk: Bool)
+        case failed(String)
+        case skipped
+    }
+
+    private func readPasteboard() -> PasteboardRead? {
+        let types = Set((pasteboard.types ?? []).map(\.rawValue))
+        let source = NSWorkspace.shared.frontmostApplication
+        // Passwords and one-time codes are marked concealed or transient by their writers: never read them.
+        guard types.isDisjoint(with: Self.concealedTypes) else { return nil }
+        if let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty {
+            return .ready(ClipboardCapture(content: .files(files), sourceBundleID: source?.bundleIdentifier, sourceName: source?.localizedName))
+        }
+        if let text = pasteboard.string(forType: .string) {
+            return .ready(ClipboardCapture.text(text, sourceBundleID: source?.bundleIdentifier, sourceName: source?.localizedName))
+        }
+        guard settings.keepImages, !settings.excludes(sourceBundleID: source?.bundleIdentifier) else { return nil }
+        // Only the raw bytes are read here; decoding, encoding and hashing run off the main thread, whose run loop
+        // also serves MacPocket's event taps.
+        guard let data = imageData(), data.count <= settings.maximumImageBytes * 4 else { return nil }
+        return .image(data, sourceBundleID: source?.bundleIdentifier, sourceName: source?.localizedName)
+    }
+
+    /// PNG when the writer offers it (stored as is), otherwise the writer's first image type.
+    private func imageData() -> Data? {
+        let available = pasteboard.types ?? []
+        let imageTypes = Set(NSImage.imageTypes)
+        let type = available.first { $0 == .png } ?? available.first { imageTypes.contains($0.rawValue) }
+        return type.flatMap { pasteboard.data(forType: $0) }
+    }
+
+    nonisolated private static func prepareImage(_ data: Data, maximumBytes: Int, storingIn archive: ClipboardArchive?,
+                                                 sourceBundleID: String?, sourceName: String?) -> PreparedCapture {
+        // ImageIO reads PNG, TIFF, JPEG, HEIC and the like; AppKit also draws PDF and other vector types.
+        guard let encoded = ClipboardImageEncoder.encode(data)
+                ?? NSImage(data: data)?.tiffRepresentation.flatMap(ClipboardImageEncoder.encode) else { return .skipped }
+        guard encoded.png.count <= maximumBytes else { return .skipped }
+        let capture = ClipboardCapture(content: .image(encoded.reference), sourceBundleID: sourceBundleID, sourceName: sourceName)
+        guard let archive else { return .image(capture, png: encoded.png, storedOnDisk: false) }
+        do { _ = try archive.storeImage(encoded.png, named: encoded.fileName) } catch { return .failed(error.localizedDescription) }
+        return .image(capture, png: encoded.png, storedOnDisk: true)
+    }
+
+    private func enqueueCapture(at copiedAt: Date, _ prepare: @escaping @Sendable () async -> PreparedCapture) {
+        let previous = captureChain, generation = captureGeneration
+        pendingCaptures += 1
+        captureChain = Task { [weak self] in
+            await previous?.value
+            let prepared = await prepare()
+            self?.finishCapture(prepared, at: copiedAt, generation: generation)
+        }
+    }
+
+    private func finishCapture(_ prepared: PreparedCapture, at copiedAt: Date, generation: UInt64) {
+        pendingCaptures -= 1
+        let current = generation == captureGeneration
+        switch prepared {
+        case .skipped: return
+        case let .failed(message): if current { report(message) }
+        case let .ready(capture): if current { record(capture, at: copiedAt) }
+        case let .image(capture, png, storedOnDisk):
+            guard case let .image(reference) = capture.content else { return }
+            if current, settings.saveToDisk == storedOnDisk {
+                if !storedOnDisk { memoryImages[reference.fileName] = png }
+                record(capture, at: copiedAt)
+            }
+            // A capture that was dropped or ignored must not leave its file or bytes behind.
+            if !history.references(imageNamed: reference.fileName) { forgetImage(reference.fileName, onDisk: storedOnDisk) }
+        }
+    }
+
+    private func record(_ capture: ClipboardCapture, at copiedAt: Date) {
+        let outcome = history.record(capture, at: copiedAt, settings: settings)
         deleteImages(outcome.orphanedImages)
         if case .ignored = outcome.result { return }
         scheduleSave()
         scheduleClear(for: pasteboard.changeCount)
     }
 
-    private func readPasteboard() -> ClipboardCapture? {
-        let types = Set((pasteboard.types ?? []).map(\.rawValue))
-        let source = NSWorkspace.shared.frontmostApplication
-        // Passwords and one-time codes are marked concealed or transient by their writers: never read them.
-        guard types.isDisjoint(with: Self.concealedTypes) else { return nil }
-        func capture(_ content: ClipboardContent) -> ClipboardCapture {
-            ClipboardCapture(content: content, sourceBundleID: source?.bundleIdentifier, sourceName: source?.localizedName)
-        }
-        if let files = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty {
-            return capture(.files(files))
-        }
-        if let text = pasteboard.string(forType: .string) {
-            return ClipboardCapture.text(text, sourceBundleID: source?.bundleIdentifier, sourceName: source?.localizedName)
-        }
-        guard settings.keepImages, !settings.excludes(sourceBundleID: source?.bundleIdentifier) else { return nil }
-        // Check the raw size before decoding: converting a huge screenshot on the main thread would stall the
-        // run loop that also serves MacPocket's event taps.
-        let rawSize = [NSPasteboard.PasteboardType.png, .tiff].lazy.compactMap { self.pasteboard.data(forType: $0)?.count }.first ?? 0
-        guard rawSize <= settings.maximumImageBytes * 4, let image = NSImage(pasteboard: pasteboard), let reference = storeImage(image) else { return nil }
-        return capture(.image(reference))
-    }
-
-    private func storeImage(_ image: NSImage) -> ClipboardImageReference? {
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:]), png.count <= settings.maximumImageBytes else { return nil }
-        let name = SHA256.hash(data: png).prefix(16).map { String(format: "%02x", $0) }.joined() + ".png"
-        if settings.saveToDisk {
-            do { _ = try archive.storeImage(png, named: name) } catch { report(error.localizedDescription); return nil }
-        } else {
-            memoryImages[name] = png
-        }
-        return ClipboardImageReference(fileName: name, pixelWidth: bitmap.pixelsWide, pixelHeight: bitmap.pixelsHigh, byteCount: png.count)
+    /// Returns once every copy read so far is in the history.
+    func waitForPendingCaptures() async {
+        while pendingCaptures > 0, let chain = captureChain { await chain.value }
     }
 
     func image(for reference: ClipboardImageReference) -> NSImage? {
@@ -370,6 +449,7 @@ final class ClipboardService: ObservableObject {
     }
 
     func clearHistory(includingPinned: Bool) {
+        captureGeneration &+= 1
         deleteImages(history.clear(includingPinned: includingPinned))
         if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
         scheduleSave()
@@ -470,6 +550,7 @@ final class ClipboardService: ObservableObject {
     }
 
     private func switchStorage() {
+        captureGeneration &+= 1
         invalidatePendingSave()
         if settings.saveToDisk {
             for (name, data) in memoryImages { _ = try? archive.storeImage(data, named: name) }
@@ -484,6 +565,11 @@ final class ClipboardService: ObservableObject {
             }
             do { try archiveWriter.eraseAllSynchronously() } catch { report(error.localizedDescription) }
         }
+    }
+
+    private func forgetImage(_ name: String, onDisk: Bool) {
+        memoryImages[name] = nil
+        if onDisk { archive.deleteImages([name]) }
     }
 
     private func deleteImages(_ names: [String]) {
@@ -558,6 +644,7 @@ final class ClipboardService: ObservableObject {
 
     /// Deletes everything stored, including pinned items and images.
     func eraseEverything() {
+        captureGeneration &+= 1
         invalidatePendingSave()
         history = ClipboardHistory()
         memoryImages = [:]
