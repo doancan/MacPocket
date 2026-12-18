@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 @testable import MacPocketCore
 
@@ -35,6 +36,16 @@ struct DevServerKindTests {
         ("Python", "/Users/me/.venv/bin/python /Users/me/.venv/bin/flask run --debug", .flask),
         ("ollama", "/Applications/Ollama.app/Contents/Resources/ollama serve", .ollama),
         ("LM Studio", "/Applications/LM Studio.app/Contents/MacOS/LM Studio", .lmStudio),
+        ("Python", "/Users/me/api/.venv/bin/python /Users/me/api/.venv/bin/uvicorn main:app --reload", .uvicorn),
+        ("Python", "python3 -m uvicorn app.main:app --port 8001", .uvicorn),
+        ("Python", "gunicorn: master [shop.wsgi:application]", .gunicorn),
+        ("Python", "/Users/me/shop/.venv/bin/python /Users/me/shop/.venv/bin/gunicorn shop.wsgi -b 127.0.0.1:8002", .gunicorn),
+        ("php", "php artisan serve --port 8003", .laravel),
+        ("php", "/opt/homebrew/bin/php -S 127.0.0.1:8000 /Users/me/blog/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php", .laravel),
+        ("hugo", "hugo server -D", .hugo),
+        ("beam.smp", "/opt/homebrew/lib/erlang/erts-15.0/bin/beam.smp -- -root /opt/homebrew/lib/erlang -- -extra /opt/homebrew/bin/mix phx.server", .phoenix),
+        ("java", "/usr/bin/java -cp /Users/me/svc/target/classes:/Users/me/.m2/repository/org/springframework/boot/spring-boot/3.3.0/spring-boot-3.3.0.jar com.example.Application", .springBoot),
+        ("java", "java -jar /Users/me/svc/target/svc.jar org.springframework.boot.loader.launch.JarLauncher", .springBoot),
     ])
     func detectsTheServer(command: String, commandLine: String, kind: DevServerKind) {
         #expect(DevServerKind.detect(command: command, commandLine: commandLine) == kind)
@@ -52,6 +63,9 @@ struct DevServerKindTests {
         ("bun", "bun run build"),
         ("node", "node /Users/me/old/node_modules/.bin/parcel build src/index.html"),
         ("node", "node /Users/me/tools/ng-helper.js serve-docs"),
+        ("hugo", "hugo --minify"),
+        ("php", "php artisan migrate"),
+        ("java", "java -jar /Users/me/tools/jenkins.war"),
     ])
     func leavesOtherProcessesUnnamed(command: String, commandLine: String) {
         #expect(DevServerKind.detect(command: command, commandLine: commandLine) == nil)
@@ -150,6 +164,128 @@ struct LocalServersTests {
         let servers = LocalServers.inspect(owners, commandLines: [1: "node node_modules/.bin/vite", 2: "claude", 3: "ollama serve"]) { _ in nil }
         #expect(servers.map(\.servesPages) == [true, false, false], "an unknown process is not assumed to answer HTTP; a model server answers an API")
     }
+}
+
+struct LocalPageProbeTests {
+    private func server(_ pid: Int32, address: String = "127.0.0.1", port: Int = 4422, directory: String? = "/Users/me/Projects/web",
+                        commandLine: String = "bun run server.ts") -> LocalServer {
+        let owner = PortOwner(pid: pid, command: "bun", sockets: [ListeningSocket(transport: .tcp, address: address, port: port, isIPv6: false)])
+        return LocalServers.inspect([owner], commandLines: [pid: commandLine], workingDirectory: { _ in directory },
+                                    stamp: { ProcessStamp(pid: $0, startSeconds: 100, startMicroseconds: 1) })[0]
+    }
+
+    @Test(arguments: [
+        ("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 120", LocalPageProbe.page),
+        ("HTTP/1.1 200 OK\r\ncontent-type: TEXT/HTML", .page),
+        ("HTTP/1.1 302 Found\r\nLocation: /login", .page),
+        ("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/html; charset=utf-8", .page),
+        ("HTTP/1.1 200 OK\r\nContent-Type: application/json", .noPage),
+        ("HTTP/1.1 404 Not Found\r\ncontent-type: text/plain;charset=utf-8", .noPage),
+        ("HTTP/1.1 426 Upgrade Required\r\nUpgrade: websocket", .noPage),
+        ("SSH-2.0-OpenSSH_9.6", .noPage),
+        ("", .noPage),
+    ])
+    func answersAreClassified(head: String, expected: LocalPageProbe) {
+        #expect(LocalPageProbe.classify(head) == expected)
+    }
+
+    @Test func onlyUnknownLocalListenersInAProjectAreAsked() {
+        #expect(LocalServers.shouldProbe(server(1)))
+        #expect(LocalServers.shouldProbe(server(1, address: "*")))
+        #expect(!LocalServers.shouldProbe(server(1, address: "192.168.1.20")), "an address on the network is not this Mac's loopback")
+        #expect(!LocalServers.shouldProbe(server(1, directory: nil)), "no project folder: an app's or the system's own port")
+        #expect(!LocalServers.shouldProbe(server(1, commandLine: "node node_modules/.bin/vite")), "a known kind is named already")
+    }
+
+    @Test func anUnknownServerThatAnswersWithAPageOffersABrowserAddress() async {
+        let servers = [server(1, port: 4422), server(2, port: 59447), server(3, port: 8090)]
+        let answers: [Int: LocalPageProbe] = [4422: .page, 59447: .noPage]
+        let probed = await LocalServers.probePages(servers, memory: LocalPageProbeMemory()) { answers[$0] ?? .noPage }
+        #expect(probed.map(\.servesPages) == [true, false, false])
+        let unasked = server(4, address: "10.0.0.5", port: 9000)
+        let listed = LocalServers.developmentServers(probed + [unasked], projects: ["/Users/me/Projects/web"])
+        #expect(listed.map(\.id) == [1, 4], "a listener in a project with no page is left to Ports; one not asked stays")
+    }
+
+    @Test func eachProcessIsAskedOnce() async {
+        let memory = LocalPageProbeMemory()
+        let asked = AskCounter()
+        for _ in 0..<3 {
+            _ = await LocalServers.probePages([server(1)], memory: memory) { _ in await asked.add(); return .page }
+        }
+        #expect(await asked.count == 1)
+    }
+
+    @Test func aLiveServerIsAskedOverTheLoopback() async throws {
+        let page = try await CannedServer.start(answer: "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n")
+        defer { page.stop() }
+        #expect(await LocalPageProbe.probe(port: page.port) == .page)
+        #expect(page.requests.first?.hasPrefix("GET / HTTP/1.1\r\nHost: localhost:\(page.port)\r\n") == true)
+        #expect(page.requests.first?.lowercased().contains("cookie") == false)
+
+        let silent = try await CannedServer.start(answer: nil)
+        defer { silent.stop() }
+        let start = ContinuousClock.now
+        #expect(await LocalPageProbe.probe(port: silent.port) == .noPage)
+        #expect(ContinuousClock.now - start < .seconds(2), "a server that never answers is given up on")
+    }
+}
+
+private actor AskCounter {
+    private(set) var count = 0
+    func add() { count += 1 }
+}
+
+/// A loopback TCP server that answers every connection with fixed bytes, or never.
+// @unchecked Sendable: `received` is only touched under `lock`; the listener runs on its own queue.
+private final class CannedServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "CannedServer")
+    private let lock = NSLock()
+    private var received: [String] = []
+    private var connections: [NWConnection] = []
+    var requests: [String] { lock.withLock { received } }
+    var port: Int { Int(listener.port?.rawValue ?? 0) }
+
+    private init(listener: NWListener) { self.listener = listener }
+
+    static func start(answer: String?) async throws -> CannedServer {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let server = CannedServer(listener: try NWListener(using: parameters))
+        server.listener.newConnectionHandler = { connection in
+            server.lock.withLock { server.connections.append(connection) }
+            connection.start(queue: server.queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 4_096) { data, _, _, _ in
+                if let data { server.lock.withLock { server.received.append(String(decoding: data, as: UTF8.self)) } }
+                guard let answer else { return }
+                connection.send(content: Data(answer.utf8), completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let once = OnceFlag()
+            server.listener.stateUpdateHandler = { state in
+                switch state {
+                case .ready, .failed, .cancelled: if once.claim() { continuation.resume() }
+                default: break
+                }
+            }
+            server.listener.start(queue: server.queue)
+        }
+        return server
+    }
+
+    func stop() {
+        listener.cancel()
+        lock.withLock { connections.forEach { $0.cancel() } }
+    }
+}
+
+// @unchecked Sendable: `claimed` is only touched under `lock`.
+private final class OnceFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+    func claim() -> Bool { lock.withLock { defer { claimed = true }; return !claimed } }
 }
 
 struct LocalServerStopNoticeTests {
