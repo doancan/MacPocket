@@ -21,6 +21,8 @@ final class PocketStatusItemController: NSObject {
     private var itemOrder: [String] = []
     private var renderKeys: [String: MenuBarRenderer.Key] = [:]
     private var accessibilityTexts: [String: String] = [:]
+    /// The spoken label as set on each item: its reading, plus the paused note while the item is dimmed.
+    private var accessibilityLabels: [String: String] = [:]
     /// Colored items are drawn for the bar's light or dark appearance, which can flip (system setting, wallpaper)
     /// while no sample arrives to redraw them, e.g. with monitoring paused.
     private var appearanceObservations: [NSKeyValueObservation] = []
@@ -79,7 +81,11 @@ final class PocketStatusItemController: NSObject {
         PocketModuleRuntime.shared.$available.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
-        observe({ [model] in model.paused }) { controller, _ in controller.updateTooltips() }
+        // No sample arrives to redraw the items while paused, so the pause itself dims or restores them.
+        observe({ [model] in model.paused }) { controller, _ in
+            controller.refresh()
+            controller.updateTooltips()
+        }
         observe({ [model] in model.awakeSession }) { controller, _ in controller.refresh() }
         // Favorites and events change without a new sample (and samples stop while monitoring is paused).
         observe({ LauncherStore.shared.items.count }) { controller, _ in controller.refresh() }
@@ -252,10 +258,17 @@ final class PocketStatusItemController: NSObject {
                 renderKeys[key] = renderKey
                 button.image = image()
             }
+            // A paused reading is frozen: dim the items that show one, the way macOS shows an inactive item.
+            let dimmed = model.paused && (MenuBarModule(rawValue: key)?.showsMonitoringSamples ?? true)
+            if button.appearsDisabled != dimmed { button.appearsDisabled = dimmed }
             if accessibilityTexts[key] != spoken {
                 accessibilityTexts[key] = spoken
-                button.setAccessibilityLabel(String(localized: "MacPocket, \(spoken)"))
                 updateTooltip(button, spoken: spoken)
+            }
+            let label = dimmed ? spoken + ", " + String(localized: "İzleme duraklatıldı") : spoken
+            if accessibilityLabels[key] != label {
+                accessibilityLabels[key] = label
+                button.setAccessibilityLabel(String(localized: "MacPocket, \(label)"))
             }
         }
         updateVisibility(keys, wants: wants)
@@ -334,6 +347,7 @@ final class PocketStatusItemController: NSObject {
         appearanceObservations = []
         renderKeys = [:]
         accessibilityTexts = [:]
+        accessibilityLabels = [:]
         itemOrder = keys
         // macOS places each new item to the left of the previous one, so create right-to-left.
         for key in keys.reversed() {

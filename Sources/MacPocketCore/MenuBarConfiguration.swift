@@ -41,6 +41,12 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
+    /// Its reading comes from the monitoring samples, so it stops changing while monitoring is paused. The
+    /// clock, keep awake, weather, AI quota and the others keep their own sources.
+    public var showsMonitoringSamples: Bool {
+        isSystemMetric || self == .overview || self == .health
+    }
+
     /// Short uppercase label for compact menu bar rendering.
     public var shortLabel: String {
         switch self {
