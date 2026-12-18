@@ -252,3 +252,19 @@ final class DockEdgeReaderTests: XCTestCase {
         XCTAssertEqual(reader.edge(), .bottom)
     }
 }
+
+final class DockApplicationCommandErrorTests: XCTestCase {
+    func testARefusedQuitOrHideIsReported() {
+        XCTAssertThrowsError(try DockApplicationCommandError.check([false], for: .quit)) {
+            XCTAssertEqual($0 as? DockApplicationCommandError, .quitRefused)
+        }
+        XCTAssertThrowsError(try DockApplicationCommandError.check([false, false], for: .hide)) {
+            XCTAssertEqual($0 as? DockApplicationCommandError, .hideRefused)
+        }
+    }
+
+    func testOneProcessTakingTheRequestIsEnough() {
+        XCTAssertNoThrow(try DockApplicationCommandError.check([false, true], for: .quit))
+        XCTAssertNoThrow(try DockApplicationCommandError.check([true], for: .hide))
+    }
+}
