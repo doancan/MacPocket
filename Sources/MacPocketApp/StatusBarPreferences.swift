@@ -24,6 +24,7 @@ extension MenuBarModule {
         case .health: Color(hex: 0xE5484D)
         case .timeline: Color(hex: 0x8E6CEF)
         case .launcher: Color(hex: 0xF5A524)
+        case .sound: Color(hex: 0xE0457B)
         }
     }
 
@@ -50,6 +51,7 @@ extension MenuBarModule {
         case .bluetooth: .bluetoothBattery
         case .display: .displays
         case .clipboard: .clipboard
+        case .sound: .audioOutput
         default: nil
         }
     }

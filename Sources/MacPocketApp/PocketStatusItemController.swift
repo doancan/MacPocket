@@ -150,6 +150,19 @@ final class PocketStatusItemController: NSObject {
             }
             moduleSubscriptions[module] = [AnyCancellable { task.cancel() }]
             updateWeather()
+        case .audioOutput:
+            guard running else { return }
+            // The Sound item names the output and shows the microphone mute.
+            let output = AudioOutputService.shared, microphone = MicrophoneMuteService.shared
+            moduleSubscriptions[module] = [
+                // Only the name in use is drawn; device list reads that leave it unchanged redraw nothing.
+                output.$current.combineLatest(output.$devices).map { current, devices in devices.first { $0.objectID == current }?.name }
+                    .removeDuplicates().dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+                        MainActor.assumeIsolated { self?.refresh() }
+                    },
+                microphone.$muted.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh() }
+                }]
         case .aiUsage:
             aiUsageFollowed = running
             guard running else { AIUsageIntegration.shared.stopForModule(); return }
@@ -609,6 +622,8 @@ final class PocketStatusItemController: NSObject {
             let count = MenuBarInsights.shared.events.events.count
             return MenuBarReading(lines: ["\(count)"], reserve: ["999"], fraction: nil, magnitude: Double(count),
                                   accessibility: String(localized: "\(count) olay"), symbol: module.symbol)
+        case .sound:
+            return soundReading()
         case .launcher:
             let count = LauncherStore.shared.items.count
             return MenuBarReading(lines: ["\(count)"], reserve: ["99"], fraction: nil, magnitude: Double(count),
@@ -633,6 +648,20 @@ final class PocketStatusItemController: NSObject {
         default:
             return nil
         }
+    }
+
+    /// The output in use, and a crossed-out microphone while it is muted. With the module off, a dash.
+    private static func soundReading() -> MenuBarReading {
+        guard PocketModule.audioOutput.isAvailable() else {
+            return MenuBarReading(lines: ["—"], reserve: ["—"], fraction: nil, magnitude: nil,
+                                  accessibility: String(localized: "Ses Çıkışı modülü kapalı"), symbol: MenuBarModule.sound.symbol)
+        }
+        let output = AudioOutputService.shared
+        let name = output.devices.first { $0.objectID == output.current }?.name ?? "—"
+        let muted = MicrophoneMuteService.shared.muted
+        let spoken = muted ? String(localized: "Ses çıkışı: \(name), mikrofon sessizde") : String(localized: "Ses çıkışı: \(name)")
+        return MenuBarReading(lines: [name], reserve: [name], fraction: nil, magnitude: nil, accessibility: spoken,
+                              symbol: muted ? "mic.slash.fill" : MenuBarModule.sound.symbol)
     }
 }
 

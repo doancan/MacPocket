@@ -78,12 +78,14 @@ final class PocketModuleRuntime: ObservableObject {
                 MouseScrollService.shared.stopForModule()
             }),
             .trackpad: .init(start: { TrackpadGestureService.shared.start() }, stop: { TrackpadGestureService.shared.stopForModule() }),
-            .audioOutput: .init(start: {
+            .audioOutput: .init(start: { [weak statusItem] in
                 AudioOutputService.shared.start()
                 MonitorVolumeService.shared.start()
                 MicrophoneMuteService.shared.start()
                 MusicLaunchGuardService.shared.start()
-            }, stop: {
+                statusItem?.follow(.audioOutput, running: true)
+            }, stop: { [weak statusItem] in
+                statusItem?.follow(.audioOutput, running: false)
                 MusicLaunchGuardService.shared.stopForModule()
                 MicrophoneMuteService.shared.stopForModule()
                 MonitorVolumeService.shared.stopForModule()

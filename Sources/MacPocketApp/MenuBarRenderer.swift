@@ -79,7 +79,7 @@ final class MenuBarHistory: ObservableObject {
         }
         switch module {
         case .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard,
-             .overview, .health, .timeline, .launcher: return []
+             .overview, .health, .timeline, .launcher, .sound: return []
         case .cpu:
             return recent.map { sample in
                 switch settings.value {
