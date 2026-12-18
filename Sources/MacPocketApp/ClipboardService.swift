@@ -55,6 +55,9 @@ final class ClipboardService: ObservableObject {
     private var searchPreparation: Task<Void, Never>?
     private var pollTimer: Timer?
     private var clearTimer: Timer?
+    /// The pasteboard change the clear timer may empty: the last copy the history kept or MacPocket wrote back.
+    /// A later copy the history ignored (too large, images off, an excluded app) is in no history and stays.
+    private var clearableChangeCount: Int?
     private var saveTask: Task<Void, Never>?
     private var lastChangeCount: Int
     private var ownChangeCount: Int?
@@ -188,7 +191,7 @@ final class ClipboardService: ObservableObject {
 
     // MARK: Capture
 
-    private func poll() {
+    func poll() {
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
@@ -203,7 +206,7 @@ final class ClipboardService: ObservableObject {
         deleteImages(outcome.orphanedImages)
         if case .ignored = outcome.result { return }
         scheduleSave()
-        scheduleClear()
+        scheduleClear(for: pasteboard.changeCount)
     }
 
     private func readPasteboard() -> ClipboardCapture? {
@@ -292,7 +295,7 @@ final class ClipboardService: ObservableObject {
         }
         history.markUsed(item.id, at: Date())
         scheduleSave()
-        scheduleClear()
+        scheduleClear(for: pasteboard.changeCount)
         return true
     }
 
@@ -413,15 +416,26 @@ final class ClipboardService: ObservableObject {
 
     // MARK: Clearing the system clipboard
 
+    private func scheduleClear(for changeCount: Int) {
+        clearableChangeCount = changeCount
+        scheduleClear()
+    }
+
     private func scheduleClear() {
         clearTimer?.invalidate()
         clearTimer = nil
         guard settings.enabled, let minutes = settings.clearClipboardAfterMinutes else { return }
         let timer = Timer(timeInterval: Double(minutes) * 60, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.clearSystemClipboard() }
+            MainActor.assumeIsolated { self?.clearExpiredClipboard() }
         }
         RunLoop.main.add(timer, forMode: .common)
         clearTimer = timer
+    }
+
+    /// Runs when the clear timer fires: empties the clipboard only while it still holds the content the history kept.
+    func clearExpiredClipboard() {
+        guard let clearableChangeCount, pasteboard.changeCount == clearableChangeCount else { return }
+        clearSystemClipboard()
     }
 
     /// With the history on, the cleared content stays in it; with the history off it is gone for good, so the
@@ -571,6 +585,10 @@ final class ClipboardService: ObservableObject {
 
 #if DEBUG
 extension ClipboardService {
+    /// Lets a test drive `poll()` on a private pasteboard without the poll timer, the global shortcut and the
+    /// sleep observers that `start()` installs.
+    func runWithoutSystemHooksForTesting() { moduleRunning = true }
+
     var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0] }
 }
 #endif
