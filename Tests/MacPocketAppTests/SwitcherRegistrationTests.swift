@@ -118,21 +118,29 @@ import MacPocketTestSupport
         XCTAssertFalse(h.controller.canRetryNativeKeys)
     }
 
-    func testUnexpectedGuardianDeathDoesNotRestartUntilExplicitRetry() {
+    func testUnexpectedGuardianDeathIsRetakenAFewTimesThenWaitsForExplicitRetry() {
         let h = RegistrationHarness(defaults: temporaryDefaults())
         defer { h.close() }
         h.start()
-        h.leases[0].isActive = false
-        h.leases[0].isRunning = false
+        for retry in 1...SwitcherNativeKeyRecovery.maximumRetries {
+            h.leases.last?.isActive = false
+            h.leases.last?.isRunning = false
+            h.controller.checkNativeKeysForAudit()
+            XCTAssertEqual(h.acquisitions, 1 + retry, "a lost takeover is taken back by itself")
+            XCTAssertEqual(h.ids, [1,2,3,4])
+            XCTAssertFalse(h.controller.canRetryNativeKeys)
+        }
+        h.leases.last?.isActive = false
+        h.leases.last?.isRunning = false
         h.controller.checkNativeKeysForAudit()
-        XCTAssertEqual(h.ids,[3,4])
-        XCTAssertEqual(h.acquisitions,1)
+        XCTAssertEqual(h.ids, [3,4], "past the hourly limit ⌘Tab stays with macOS")
+        XCTAssertTrue(h.controller.canRetryNativeKeys)
         h.controller.checkNativeKeysForAudit()
         h.controller.refreshRegistrationForAudit()
-        XCTAssertEqual(h.acquisitions,1)
+        XCTAssertEqual(h.acquisitions, 1 + SwitcherNativeKeyRecovery.maximumRetries)
         h.controller.retryNativeKeys()
-        XCTAssertEqual(h.acquisitions,2)
-        XCTAssertEqual(h.ids,[1,2,3,4])
+        XCTAssertEqual(h.acquisitions, 2 + SwitcherNativeKeyRecovery.maximumRetries)
+        XCTAssertEqual(h.ids, [1,2,3,4])
     }
 
     func testEditingCommandProfileToOrdinaryRestoresAndStopsWatch() {
