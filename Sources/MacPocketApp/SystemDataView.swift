@@ -68,7 +68,7 @@ struct SystemDataView: View {
                         case .items: SystemDataItemsTab(model: model, searchFocus: $searchFocused)
                         case .projects: SystemDataProjectsTab(model: model)
                         case .history: SystemDataHistoryTab(model: model, rememberChanges: $rememberChanges)
-                        case .automation: SystemDataAutomationTab(rememberChanges: rememberChanges)
+                        case .automation: SystemDataAutomationTab(rememberChanges: rememberChanges) { model.tab = .history }
                         }
                     }
                 }
@@ -774,6 +774,7 @@ private struct SystemDataHistoryTab: View {
 
 private struct SystemDataAutomationTab: View {
     let rememberChanges: Bool
+    let showHistory: () -> Void
     @State private var settings = SystemDataAutomationSettings.load(from: .standard)
     @State private var state = SystemDataAutomationState.load(from: .standard)
     @State private var notificationsDenied = false
@@ -849,8 +850,13 @@ private struct SystemDataAutomationTab: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 lastRun("Son otomatik tarama", state.lastScan)
                 lastRun("Son otomatik temizlik", state.lastAutoClean)
+                if let result = state.lastAutoCleanResult, !result.needsAttention { Text(result.text).fixedSize(horizontal: false, vertical: true) }
             }
             .font(.caption).foregroundStyle(Color.readableSecondary)
+            if let result = state.lastAutoCleanResult, result.needsAttention {
+                PocketMessage(result.text, tone: .warning)
+                if rememberChanges { Button("Geçmiş’te göster", action: showHistory).buttonStyle(.link).font(.caption) }
+            }
         }
         .onChange(of: settings) { old, new in
             new.save(to: .standard)
