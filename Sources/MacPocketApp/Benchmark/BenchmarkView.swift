@@ -548,7 +548,7 @@ struct BenchmarkSetupCard: View {
     }
 
     private func volumeRow(_ volume: DiskBenchmarkVolume) -> some View {
-        let selected = Binding(get: { benchmark.diskVolumePaths.contains(volume.path) }, set: { on in
+        let selected = Binding(get: { benchmark.selectedVolumes.contains(volume) }, set: { on in
             if on { benchmark.diskVolumePaths.insert(volume.path) } else { benchmark.diskVolumePaths.remove(volume.path) }
         })
         let disk = DiskBenchmark(volume: volume, fileSizeBytes: benchmark.diskFileSize)

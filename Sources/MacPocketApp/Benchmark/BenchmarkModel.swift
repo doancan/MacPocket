@@ -183,8 +183,9 @@ final class BenchmarkModel {
         return history.dropFirst(index + 1).first { $0.device.chip == shown.device.chip && $0.suiteVersion == shown.suiteVersion }
     }
 
-    /// Selected volumes in list order (startup disk first).
-    var selectedVolumes: [DiskBenchmarkVolume] { volumes.filter { diskVolumePaths.contains($0.path) } }
+    /// The volumes a run measures, in list order (startup disk first). The saved choice is never changed for an
+    /// unplugged drive: the startup disk stands in only while no chosen drive is attached.
+    var selectedVolumes: [DiskBenchmarkVolume] { DiskBenchmarkVolume.measured(chosen: diskVolumePaths, in: volumes) }
 
     var estimatedSeconds: Double {
         selectedCategories.reduce(0) { total, category in
@@ -232,11 +233,6 @@ final class BenchmarkModel {
         Task {
             let found = await Task.detached(priority: .utility) { DiskBenchmarkVolume.available() }.value
             volumes = found
-            // An unplugged drive stays selected for when it comes back (`selectedVolumes` skips it); with no
-            // selected drive present, the startup disk is chosen.
-            if !found.contains(where: { diskVolumePaths.contains($0.path) }), let first = found.first {
-                diskVolumePaths.insert(first.path)
-            }
         }
     }
 

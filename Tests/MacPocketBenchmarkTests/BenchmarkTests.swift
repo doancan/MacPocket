@@ -792,3 +792,20 @@ final class DiskConnectionTests: XCTestCase {
         XCTAssertNil(BenchmarkDiskTarget(volumeName: "HD", volumePath: "/", fileSizeBytes: 1 << 30).linkUtilization(sequentialReadMegabytesPerSecond: 5_000))
     }
 }
+
+/// Which disks a run measures, from the saved choice and the disks attached now.
+final class DiskBenchmarkSelectionTests: XCTestCase {
+    private let startup = DiskBenchmarkVolume(name: "Macintosh HD", path: "/", availableBytes: 0, totalBytes: 0, isInternal: true)
+    private let external = DiskBenchmarkVolume(name: "T7", path: "/Volumes/T7", availableBytes: 0, totalBytes: 0, isInternal: false)
+
+    func testTheChosenDisksThatArePresentAreMeasuredInListOrder() {
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7", "/"], in: [startup, external]), [startup, external])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: [startup, external]), [external])
+    }
+
+    func testWithNoChosenDiskPresentTheStartupDiskStandsIn() {
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: [startup]), [startup])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: [], in: [startup, external]), [], "every disk turned off by hand")
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: []), [])
+    }
+}

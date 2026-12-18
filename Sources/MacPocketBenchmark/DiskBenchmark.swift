@@ -24,6 +24,15 @@ public struct DiskBenchmarkVolume: Codable, Equatable, Identifiable, Sendable {
         self.connection = connection
     }
 
+    /// The disks a run measures: the chosen ones attached now, in list order. When none of them is attached (an
+    /// external drive unplugged), the first listed disk, the startup disk, stands in without becoming a choice.
+    /// With nothing chosen, nothing is measured.
+    public static func measured(chosen: Set<String>, in available: [DiskBenchmarkVolume]) -> [DiskBenchmarkVolume] {
+        let present = available.filter { chosen.contains($0.path) }
+        guard present.isEmpty, !chosen.isEmpty, let first = available.first else { return present }
+        return [first]
+    }
+
     /// Lists local, writable volumes: the startup disk first, then others by name. Disk images, network
     /// shares and read-only media are left out.
     public static func available() -> [DiskBenchmarkVolume] {
