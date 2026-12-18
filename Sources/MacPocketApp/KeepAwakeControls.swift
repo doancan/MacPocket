@@ -30,6 +30,9 @@ struct AwakeDurationChoice: Identifiable, Equatable, Sendable {
 struct AwakeDurationButtons: View {
     var model: PocketModel
     var controlSize: ControlSize = .regular
+    /// true: the pop-up on the leading edge and Start on the trailing one (the menu bar panel); false: Start right
+    /// after the pop-up, for a row that puts both on its trailing side (the Power page).
+    var spread = true
     /// The chosen entry: an `AwakeDurationChoice.id`, or `untilID`.
     @AppStorage("MacPocket.power.awakeChoice") private var choiceID = "1800"
     /// Minutes after midnight for "until"; 18:00 until the user picks another time.
@@ -59,7 +62,7 @@ struct AwakeDurationButtons: View {
                 DatePicker("Şu saate kadar", selection: time, displayedComponents: .hourAndMinute)
                     .labelsHidden().datePickerStyle(.field).fixedSize()
             }
-            Spacer(minLength: PocketSpacing.xs)
+            if spread { Spacer(minLength: PocketSpacing.xs) }
             Button("Başlat", action: start)
                 .buttonStyle(.pocketPrimary)
                 .disabled(starting)
@@ -112,23 +115,59 @@ struct AwakeResumeToggle: View {
     }
 }
 
-/// "Keep the display on too". It shows what the running session really holds and changes that session in
-/// place; with no session it is the choice for the next one.
-struct AwakeDisplayToggle: View {
+/// What the display does while the Mac is kept awake: stays on, turns off after some idle minutes, or follows
+/// macOS. It shows what the running session really does and changes that session in place; with no session it is
+/// the choice for the next one. The Power page and the menu bar panel share it.
+struct AwakeDisplayPicker: View {
     var model: PocketModel
+    /// The Power page explains the choice under the row; the menu bar panel has no room for it.
+    var explained = true
     @AppStorage(PocketModel.awakeDisplayKey) private var preferred = PocketModel.awakeDisplayDefault
+    @AppStorage(IdleDisplayOffSettings.key) private var storedIdleOff = Data()
+
+    private var idleOff: IdleDisplayOffSettings {
+        IdleDisplayOffSettings.decodeKeepingStoredValues(from: storedIdleOff) ?? IdleDisplayOffSettings()
+    }
 
     var body: some View {
         let session = model.awakeSession?.active == true ? model.awakeSession : nil
-        let isOn = Binding(get: { session?.keepDisplayAwake ?? preferred },
-                           set: { value in Task { await model.setAwakeDisplay(value) } })
-        Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Ekranı da açık tut")
-                Text(session != nil ? "Çalışan oturuma hemen uygulanır." : "Kapalıyken yalnız sistem uyumaz; ekran kararabilir.")
+        let choice = AwakeDisplayChoice(keepsDisplayOn: session?.keepDisplayAwake ?? preferred, idleOff: idleOff)
+        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            // The panel is narrow: a short label that never wraps and a small pop-up, like its other controls.
+            StudioRow(title: explained ? "Uyanıkken ekran" : "Ekran") {
+                Picker("Uyanıkken ekran", selection: Binding(get: { choice }, set: choose)) {
+                    ForEach(AwakeDisplayChoice.all, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden().pocketMenuPicker().fixedSize()
+                .controlSize(explained ? .regular : .small)
+            }
+            if explained {
+                Text(choice.explanation)
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .pocketSwitchRow()
+    }
+
+    private func choose(_ choice: AwakeDisplayChoice) {
+        choice.idleOff(updating: idleOff).save(to: .standard)
+        Task { await model.setAwakeDisplay(choice.keepsDisplayOn) }
+    }
+}
+
+extension AwakeDisplayChoice {
+    var title: LocalizedStringKey {
+        switch self {
+        case .staysOn: "Açık kalsın"
+        case .turnsOffWhenIdle(let minutes): "\(minutes) dk boşta kalınca kapansın"
+        case .followsSystem: "macOS ayarına uysun"
+        }
+    }
+
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .staysOn: "Ekran kararmaz. Çalışan oturuma hemen uygulanır."
+        case .turnsOffWhenIdle: "Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık kalır, dokununca ekran açılır."
+        case .followsSystem: "Ekran macOS’un enerji ayarına göre kararır; Mac uyanık kalır."
+        }
     }
 }

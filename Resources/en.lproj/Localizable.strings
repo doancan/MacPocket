@@ -341,7 +341,13 @@
 "Ekran, GPU ve çevre birimleri dahil Mac’in çektiği toplam güç" = "Total power drawn by the Mac, including display, GPU and peripherals";
 "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık." = "Black out your displays briefly and block stray input inside MacPocket. Exit with Escape or a two-second press.";
 "Ekranları kısa süreliğine karart, yanlışlıkla tıklamayı önle." = "Black out your displays briefly and prevent accidental clicks.";
-"Ekranı da açık tut" = "Keep the display on too";
+"Uyanıkken ekran" = "Display while awake";
+"Açık kalsın" = "Stays on";
+"%lld dk boşta kalınca kapansın" = "Turns off after %lld min idle";
+"macOS ayarına uysun" = "Follows macOS";
+"Ekran kararmaz. Çalışan oturuma hemen uygulanır." = "The display stays on. Applies to the running session right away.";
+"Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık kalır, dokununca ekran açılır." = "When the keyboard and mouse are idle only the display turns off; the Mac stays awake and the display comes back at a touch.";
+"Ekran macOS’un enerji ayarına göre kararır; Mac uyanık kalır." = "The display turns off by the macOS energy settings; the Mac stays awake.";
 "Yeniden başlatınca son durumu sürdür" = "Resume after restart";
 "Boşta uyku geçici olarak engellenir; süre dolunca sona erer. MacPocket kapanınca durur, yeniden açıldığında süre dolmadıysa sürer. Kalıcı ayar değişmez." = "Idle sleep is blocked temporarily and ends when the time is up. It stops when MacPocket quits and continues on relaunch if the time has not run out. No permanent setting changes.";
 "Uyanık tutma açıkken MacPocket kapanır ya da Mac yeniden başlarsa, süre dolmadıysa aynı ayarlarla geri açılır." = "If MacPocket quits or the Mac restarts while Keep Awake is on, it turns back on with the same settings unless its time has run out.";
@@ -4321,7 +4327,6 @@
 "Eşik ve altı kırmızı, %lld puan üstüne kadarı turuncu; menü çubuğu rengi de bunu izler." = "At or below the threshold is red, up to %lld points above it orange; the menu bar color follows it too.";
 "Renk eşiği Pil uyarısı bölümündeki eşiği izler." = "The color threshold follows the one in the Low-battery alert section.";
 "En düşük pil (%)" = "Lowest battery (%)";
-"Kapalıyken yalnız sistem uyumaz; ekran kararabilir." = "When off, only the system stays awake; the display may turn off.";
 "Logitech pilleri için Giriş İzleme izni gerekir." = "Logitech batteries need Input Monitoring permission.";
 "Mac normal enerji ayarlarına göre uyur." = "The Mac sleeps according to its usual energy settings.";
 "Mac süresiz uyanık tutuluyor" = "Mac kept awake until stopped";
@@ -4517,11 +4522,6 @@
 
 "1 dakika" = "1 minute";
 "7 gün (en uzun)" = "7 days (longest)";
-"Boşta kalınca ekranı kapat, Mac uyanık kalsın" = "Turn the display off when idle, keep the Mac awake";
-"Ekranı kapatma süresi" = "Turn display off after";
-"Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır." = "When the keyboard and mouse are idle only the display turns off; background work continues while the Mac is kept awake. Touching the mouse or keyboard turns the display back on right away.";
-"“Ekranı da açık tut” seçili olduğu için ekran boşta kapanmıyor." = "The display doesn’t turn off when idle because “Keep the display on too” is selected.";
-"Ekranı Açık Tutmayı Kapat" = "Stop Keeping the Display On";
 "Ekran kapatılamadı." = "Could not turn the display off.";
 
 /* Sistem Verisi */
@@ -5650,7 +5650,6 @@
 "15 dk" = "15 min";
 "4 sa" = "4 hr";
 "8 sa" = "8 hr";
-"Çalışan oturuma hemen uygulanır." = "Applies to the running session right away.";
 "Düşük pil eşiği" = "Low battery threshold";
 "Kopyalamak için tıkla" = "Click to copy";
 "Şu saate kadar" = "Until";
