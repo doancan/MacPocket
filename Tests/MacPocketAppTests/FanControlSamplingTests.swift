@@ -90,6 +90,31 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         XCTAssertTrue(stopped)
     }
 
+    func testLaunchResumesASavedManualProfileWithoutOpeningGucMerkezi() async {
+        // After a quit or restart the helper has handed the fans back to macOS; launch applies the choice again.
+        let defaults = temporaryDefaults()
+        defaults.set(try? JSONEncoder().encode(FanProfile.fixed(percent: 50)), forKey: "MacPocket.fan.profile")
+        let relaunched = FanHelperFixture()
+        var resumed: FanControlService?
+        FanControlService.resumeSavedProfile(defaults: defaults) {
+            let service = FanControlService(defaults: defaults, temperatures: FanTemperatureFixture(), helper: relaunched)
+            resumed = service
+            return service
+        }
+        let applied = await wait { relaunched.snapshot.targets == [3000] }
+        XCTAssertTrue(applied)
+        if let resumed { await stop(resumed, helper: relaunched) }
+    }
+
+    func testLaunchLeavesTheHelperAloneUnderTheSystemProfile() {
+        let defaults = temporaryDefaults()
+        var created = false
+        FanControlService.resumeSavedProfile(defaults: defaults) { created = true; return FanControlService(defaults: defaults, helper: FanHelperFixture()) }
+        defaults.set(try? JSONEncoder().encode(FanProfile.system), forKey: "MacPocket.fan.profile")
+        FanControlService.resumeSavedProfile(defaults: defaults) { created = true; return FanControlService(defaults: defaults, helper: FanHelperFixture()) }
+        XCTAssertFalse(created)
+    }
+
     func testFixedProfileResendsItsTargetWhenAFanDriftedAwayFromIt() async {
         let helper = FanHelperFixture()
         helper.reportedRPM = 1500 // 3000 requested: macOS took the fan back
