@@ -1,5 +1,7 @@
+import Synchronization
 import XCTest
 @testable import MacPocketApp
+@testable import MacPocketCore
 
 @MainActor final class PowerCenterPollingTests: XCTestCase {
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
@@ -29,5 +31,20 @@ import XCTest
         task.cancel()
         await task.value
         XCTAssertTrue(read)
+    }
+
+    func testThermalLimitsAreReadOnlyForTheOverviewTab() async {
+        let thermalReads = Mutex(0)
+        let center = PowerCenterModel(readers: .init(assertions: { PMAssertionParser.parse("") },
+                                                     thermal: { thermalReads.withLock { $0 += 1 }; return PMThermalParser.parse("") }))
+        for tab in [PowerTab.settings, .history, .blockers, .energy] {
+            center.tab = tab
+            await center.refreshAssertionsAndThermal()
+        }
+        XCTAssertEqual(thermalReads.withLock { $0 }, 0, "only the overview tab shows the thermal limits")
+        XCTAssertNotNil(center.assertions, "the header badge needs the assertions on every tab")
+        center.tab = .overview
+        await center.refreshAssertionsAndThermal()
+        XCTAssertEqual(thermalReads.withLock { $0 }, 1)
     }
 }

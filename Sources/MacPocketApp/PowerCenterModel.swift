@@ -85,8 +85,19 @@ final class PowerCenterModel {
     @ObservationIgnored private var lastOverviewReading: PowerOverview?
     static let wattCapacity = 150
 
-    init(runner: any PMSetPrivilegedRunning = AppleScriptPMSetRunner()) {
+    /// The `pmset` reads the polling loop makes; each is a process launch.
+    struct Readers: Sendable {
+        var assertions: @Sendable () async throws -> PMAssertionReport
+        var thermal: @Sendable () async throws -> PMThermalReport
+        static let system = Readers(assertions: { try await PowerCommandReader.assertions() },
+                                    thermal: { try await PowerCommandReader.thermal() })
+    }
+
+    private let readers: Readers
+
+    init(runner: any PMSetPrivilegedRunning = AppleScriptPMSetRunner(), readers: Readers = .system) {
         self.runner = runner
+        self.readers = readers
     }
 
     // MARK: Polling
@@ -145,14 +156,16 @@ final class PowerCenterModel {
 
     func refreshAssertionsAndThermal() async {
         do {
-            assign(\.assertions, try await PowerCommandReader.assertions())
+            assign(\.assertions, try await readers.assertions())
             assign(\.assertionsError, nil)
         } catch is CancellationError {
             return
         } catch {
             assign(\.assertionsError, error.localizedDescription)
         }
-        assign(\.thermal, try? await PowerCommandReader.thermal())
+        // Only the overview tab shows the thermal limits; other tabs skip that process launch.
+        guard tab == .overview else { return }
+        assign(\.thermal, try? await readers.thermal())
     }
 
     func refreshEnergy() async {
