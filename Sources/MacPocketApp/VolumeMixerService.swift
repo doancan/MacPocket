@@ -405,7 +405,10 @@ final class VolumeMixerService {
     }
     var moduleDiagnosticResources: [String: Int] {
         ["timer": timer?.isValid == true ? 1 : 0, "taps": taps.count, "pending": builds.count + retiringBuilds.values.reduce(0) { $0 + $1.count },
-         "releasing": releasing.count, "listeners": observers.count + deviceObservers.count + workspaceObservers.count, "inventoryRead": scanInFlight ? 1 : 0]
+         "releasing": releasing.count, "listeners": observers.count + deviceObservers.count + workspaceObservers.count, "inventoryRead": scanInFlight ? 1 : 0,
+         // Summed over the running taps: a count that keeps rising means audible gaps or skips in the mixed sound.
+         "underruns": Int(clamping: taps.values.reduce(UInt64(0)) { $0 &+ ($1.path.glitches?.underruns ?? 0) }),
+         "resyncs": Int(clamping: taps.values.reduce(UInt64(0)) { $0 &+ ($1.path.glitches?.resyncs ?? 0) })]
     }
     #endif
 }
