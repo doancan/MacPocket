@@ -31,6 +31,37 @@ final class DuplicateFinderTests: StorageFixtureCase {
                        Set(["Documents/a.bin", "my.git-notes/a.bin", "vendor/a.bin"].map { root.appendingPathComponent($0).path }))
     }
 
+    /// Finder keeps the modification date when it moves a file to the Trash, and the Trash path is often the
+    /// shorter one. A copy in the Trash is no copy to keep: keeping it and deleting the real one loses the file
+    /// once the Trash is emptied.
+    func testCopiesInTheTrashAreNeverDuplicates() async throws {
+        let root = try fixture()
+        let stamp = Date(timeIntervalSince1970: Date().addingTimeInterval(-30 * 86_400).timeIntervalSince1970.rounded(.down))
+        let copies = [".Trash/f.bin", "Downloads/f.bin", "Volume/.Trashes/501/f.bin"].map { root.appendingPathComponent($0) }
+        for url in copies {
+            try write(url, bytes: 30_000, byte: 0x41)
+            try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+        }
+        try write(root.appendingPathComponent("Documents/f.bin"), bytes: 30_000, byte: 0x41)
+        try FileManager.default.setAttributes([.modificationDate: stamp],
+                                              ofItemAtPath: root.appendingPathComponent("Documents/f.bin").path)
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertEqual(groups.first.map { Set($0.files.map(\.path)) },
+                       Set(["Downloads/f.bin", "Documents/f.bin"].map { root.appendingPathComponent($0).path }))
+    }
+
+    /// A copy in a cache or temporary folder can vanish with the next clean; the copy kept by default is one the
+    /// person put somewhere on purpose, even when the cached copy is older or has the shorter path.
+    func testTheDefaultKeeperIsNeverACachedCopyWhenAnotherExists() async throws {
+        let root = try fixture()
+        let cached = try write(root.appendingPathComponent("Library/Caches/a.bin"), bytes: 30_000)
+        let kept = try write(root.appendingPathComponent("Documents/Projects/a.bin"), bytes: 30_000)
+        try age(cached, days: 10)
+        try age(kept, days: 1)
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertEqual(groups.first?.defaultKeeper.path, kept.path)
+    }
+
     func testGroupsIdenticalContentAndSeparatesSameSizeDifferentContent() async throws {
         let root = try fixture()
         try write(root.appendingPathComponent("a"), bytes: 30_000, byte: 0x41)
