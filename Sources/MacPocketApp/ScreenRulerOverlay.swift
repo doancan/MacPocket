@@ -109,11 +109,15 @@ final class RulerView: NSView {
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { owner?.close(); return } // Esc
-        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "c", let copyText {
-            owner?.copy(copyText)
-            return
-        }
         super.keyDown(with: event)
+    }
+
+    /// ⌘C arrives as a key equivalent, before the main menu's Copy item can take it.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+              event.charactersIgnoringModifiers == "c" else { return super.performKeyEquivalent(with: event) }
+        if let copyText { owner?.copy(copyText) }
+        return true
     }
 
     override func mouseMoved(with event: NSEvent) { owner?.pointerMoved() }
