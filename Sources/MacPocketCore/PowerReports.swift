@@ -71,6 +71,8 @@ public struct PMAssertion: Identifiable, Equatable, Sendable {
     public let name: String
     public let details: [String]
     public var effect: PMAssertionEffect { PMAssertionEffect(type: type) }
+    /// One of `processID`'s own Keep Awake assertions (`SleepController` names them "MacPocket Awake <id> …").
+    public func isKeepAwake(of processID: Int32) -> Bool { pid == processID && name.hasPrefix("MacPocket Awake ") }
     /// "Timeout will fire in 73 secs" if reported.
     public var timeoutSeconds: Int? {
         for line in details {
@@ -95,6 +97,9 @@ public struct PMAssertionReport: Equatable, Sendable {
     public let kernelAssertions: [PMKernelAssertion]
 
     public var sleepBlockers: [PMAssertion] { assertions.filter { $0.effect.blocksSleep } }
+    /// How many processes hold the Mac awake; one process often holds several assertions (MacPocket holds two
+    /// while it keeps the display on too), and every count shown counts processes.
+    public var sleepBlockingProcessCount: Int { Set(sleepBlockers.map(\.pid)).count }
     public var preventsIdleSystemSleep: Bool {
         (systemWide["PreventUserIdleSystemSleep"] ?? 0) > 0 || (systemWide["PreventSystemSleep"] ?? 0) > 0
     }
