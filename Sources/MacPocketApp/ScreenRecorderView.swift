@@ -173,11 +173,11 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         finishWait = Task { [weak self] in
             try? await Task.sleep(for: Self.finishLimit)
             guard !Task.isCancelled else { return }
-            await self?.recordingFinished(recording, failure: nil)
+            await self?.recordingFinished(recording, failure: nil, writerConfirmed: false)
         }
     }
 
-    private func recordingFinished(_ recording: ObjectIdentifier, failure: String?) async {
+    private func recordingFinished(_ recording: ObjectIdentifier, failure: String?, writerConfirmed: Bool = true) async {
         guard output.map(ObjectIdentifier.init) == recording else { return }
         finishWait?.cancel()
         finishWait = nil
@@ -192,13 +192,20 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         transitioning = false
         isSaving = false
         hud.hide()
-        if let failure {
-            message = String(localized: "Kayıt tamamlanamadı: \(failure)")
-        } else if let finishedFile, FileManager.default.fileExists(atPath: finishedFile.path) {
+        let fileExists = finishedFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        switch RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason) {
+        case .failed(let reason):
+            message = String(localized: "Kayıt tamamlanamadı: \(reason)")
+        case .saved(let stopReason):
             message = stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
             lastFile = finishedFile
-            PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle")
-        } else {
+            if let finishedFile { PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle") }
+        case .mayBeIncomplete:
+            // The file is there, but the writer never said it closed it: offer it without calling it saved.
+            lastFile = finishedFile
+            message = String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
+            PocketToast.show(message ?? "", symbol: "exclamationmark.triangle")
+        case .missing:
             message = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
         }
         try? await activeStream?.stopCapture()
@@ -211,6 +218,23 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         panel.directoryURL = folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         settings.folder = url.path
+    }
+}
+
+/// How a recording ended, from what the recording output reported and what is on disk.
+enum RecordingOutcome: Equatable {
+    case failed(String)
+    /// Written and closed by the recording output; the reason is set when macOS stopped the stream.
+    case saved(stopReason: String?)
+    /// A file exists, but the wait for the recording output ran out before it confirmed the file was closed.
+    case mayBeIncomplete
+    case missing
+
+    init(failure: String?, fileExists: Bool, writerConfirmed: Bool, stopReason: String?) {
+        if let failure { self = .failed(failure) }
+        else if !fileExists { self = .missing }
+        else if !writerConfirmed { self = .mayBeIncomplete }
+        else { self = .saved(stopReason: stopReason) }
     }
 }
 

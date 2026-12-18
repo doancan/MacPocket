@@ -7795,3 +7795,4 @@
 "MacPocket’in Bluetooth izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Bluetooth’tan izin ver." = "MacPocket doesn’t have Bluetooth access. Allow it in System Settings › Privacy & Security › Bluetooth.";
 "%@ aygıtına bağlanılıyor" = "Connecting to %@";
 "macOS kaydı durdurdu: %@. Kaydedilen kısım dosyada." = "macOS stopped the recording: %@. The part recorded is in the file.";
+"Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir." = "The recording ended before its file was closed; the file may be incomplete.";
