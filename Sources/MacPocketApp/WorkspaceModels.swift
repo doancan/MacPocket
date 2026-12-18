@@ -86,6 +86,8 @@ final class ApplicationWorkspaceModel {
     var measureFailure: String?
     var installerFiles: [InstallerFile] = []
     var installerState: InstallerScanState = .idle
+    /// What the last installer scan could not look at; nil when it saw everything.
+    var installerNotice: String?
     var batchProgress: String?
     @ObservationIgnored let footprintCache = ApplicationFootprintCache()
     @ObservationIgnored var measureTask: Task<Void, Never>?

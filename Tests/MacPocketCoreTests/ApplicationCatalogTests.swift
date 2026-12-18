@@ -257,9 +257,37 @@ final class ApplicationCatalogTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: downloads.appendingPathComponent("Linked.dmg"),
                                                    withDestinationURL: outside.appendingPathComponent("Linked.dmg"))
         let missing = downloads.appendingPathComponent("does-not-exist")
-        let result = try await InstallerFileScanner.scan(folders: [downloads, missing])
+        let result = try await InstallerFileScanner.scan(folders: [downloads, missing], mountedImages: [])
         XCTAssertEqual(Set(result.files.map(\.name)), ["Tool.dmg", "Setup.pkg"])
         XCTAssertTrue(result.files.allSatisfy { $0.bytes > 0 })
         XCTAssertNoThrow(try result.files.forEach { try $0.request.validate() })
+    }
+
+    func testEncryptedAndMountedDiskImagesAreNeverListed() async throws {
+        let downloads = try fixture()
+        try Data(count: 4096).write(to: downloads.appendingPathComponent("Tool.dmg"))
+        try (Data("encrcdsa".utf8) + Data(count: 4096)).write(to: downloads.appendingPathComponent("Vault.dmg"))
+        try (Data(count: 4096) + Data("cdsaencr".utf8)).write(to: downloads.appendingPathComponent("OldVault.dmg"))
+        try Data(count: 4096).write(to: downloads.appendingPathComponent("Open.dmg"))
+        let open = try XCTUnwrap(existingCanonicalPath(downloads.appendingPathComponent("Open.dmg")))
+        let result = try await InstallerFileScanner.scan(folders: [downloads], mountedImages: [open])
+        XCTAssertEqual(result.files.map(\.name), ["Tool.dmg"])
+        XCTAssertFalse(result.diskImagesUnchecked)
+    }
+
+    func testWhenMountedImagesCannotBeReadNoDiskImageIsListed() async throws {
+        let downloads = try fixture()
+        try Data(count: 4096).write(to: downloads.appendingPathComponent("Tool.dmg"))
+        try Data(count: 4096).write(to: downloads.appendingPathComponent("Setup.pkg"))
+        let result = try await InstallerFileScanner.scan(folders: [downloads], mountedImages: nil)
+        XCTAssertEqual(result.files.map(\.name), ["Setup.pkg"])
+        XCTAssertTrue(result.diskImagesUnchecked)
+    }
+
+    func testMountedImagePathsAreReadFromHdiutil() {
+        let plist = #"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>images</key><array><dict><key>image-path</key><string>/Users/me/Downloads/Open.dmg</string></dict><dict><key>other</key><true/></dict></array></dict></plist>"#
+        XCTAssertEqual(InstallerFileScanner.mountedImagePaths(plist: Data(plist.utf8)), ["/Users/me/Downloads/Open.dmg"])
+        XCTAssertEqual(InstallerFileScanner.mountedImagePaths(plist: Data(#"<plist version="1.0"><dict/></plist>"#.utf8)), [])
+        XCTAssertNil(InstallerFileScanner.mountedImagePaths(plist: Data("garbage".utf8)))
     }
 }

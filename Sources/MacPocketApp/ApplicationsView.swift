@@ -71,7 +71,8 @@ struct ApplicationsView: View {
             Button("Kalıcı Olarak Sil", role: .destructive, action: deleteAllInstallers)
         } message: {
             Text(String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.") + " "
-                 + model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false)) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
+                 + model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false)) + "\n"
+                 + model.installerNames(Set(model.installerFiles.map(\.id))) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
         }
         .alert("Uygulama güncellensin mi?", isPresented: $confirmUpdate) {
             Button("Vazgeç", role: .cancel) { pendingUpdate = nil }

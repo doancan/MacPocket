@@ -112,10 +112,16 @@ struct ApplicationsOverview: View {
         case .failed(let message):
             (value, detail, tone) = (String(localized: "Okunamadı"), message, .warning)
         case .loaded:
-            value = model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
-            detail = model.installerFiles.isEmpty ? String(localized: "İndirilenler ve Masaüstü’nde disk görüntüsü veya paket yok.")
-                : String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.")
-            tone = .neutral
+            // Nothing found where a folder could not be read is not "0 bytes".
+            value = model.installerFiles.isEmpty && model.installerNotice != nil ? String(localized: "Okunamadı")
+                : model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
+            let found: String? = if !model.installerFiles.isEmpty {
+                String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.")
+            } else if model.installerNotice == nil {
+                String(localized: "İndirilenler ve Masaüstü’nde disk görüntüsü veya paket yok.")
+            } else { nil }
+            detail = [found, model.installerNotice].compactMap { $0 }.joined(separator: " ")
+            tone = model.installerNotice == nil ? .neutral : .warning
         }
         return ApplicationSummaryCard(
             title: "Kurulum dosyaları", symbol: "externaldrive.badge.plus", value: value, detail: detail, tone: tone,
@@ -398,6 +404,9 @@ struct InstallerFilesSheet: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             .padding(PocketSpacing.xl)
+            if let notice = model.installerNotice {
+                PocketMessage(notice, tone: .warning).padding([.horizontal, .bottom], PocketSpacing.xl)
+            }
             Divider()
             content.frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
             Divider()
@@ -421,7 +430,7 @@ struct InstallerFilesSheet: View {
             Button("Vazgeç", role: .cancel) {}
             Button("Kalıcı Olarak Sil", role: .destructive, action: deleteSelected)
         } message: {
-            Text("Kalıcı silme geri alınamaz.")
+            Text(model.installerNames(selection) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
         }
     }
 
@@ -448,8 +457,13 @@ struct InstallerFilesSheet: View {
                 Button("Yeniden Dene") { model.scanInstallers() }
             }
         case .loaded where model.installerFiles.isEmpty:
-            ContentUnavailableView("Kurulum dosyası yok", systemImage: "checkmark.circle",
-                                   description: Text("İndirilenler ve Masaüstü’nde disk görüntüsü veya paket bulunamadı."))
+            if model.installerNotice == nil {
+                ContentUnavailableView("Kurulum dosyası yok", systemImage: "checkmark.circle",
+                                       description: Text("İndirilenler ve Masaüstü’nde disk görüntüsü veya paket bulunamadı."))
+            } else {
+                ContentUnavailableView("Listelenecek dosya yok", systemImage: "questionmark.folder",
+                                       description: Text("Okunabilen yerlerde listelenecek disk görüntüsü veya paket bulunamadı."))
+            }
         case .loaded:
             List(model.installerFiles) { file in
                 HStack(spacing: PocketSpacing.m) {

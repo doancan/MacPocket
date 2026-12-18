@@ -67,8 +67,10 @@ extension ApplicationWorkspaceModel {
         installerState = .loading
         installerTask = Task { [weak self] in
             do {
-                let result = try await InstallerFileScanner.scan()
+                let mounted = await InstallerFileScanner.mountedDiskImages()
+                let result = try await InstallerFileScanner.scan(mountedImages: mounted)
                 self?.installerFiles = result.files
+                self?.installerNotice = Self.installerNotice(result)
                 self?.installerState = .loaded
             } catch is CancellationError {
                 self?.installerState = .idle
@@ -76,6 +78,28 @@ extension ApplicationWorkspaceModel {
                 self?.installerState = .failed(error.localizedDescription)
             }
         }
+    }
+
+    /// Folders that could not be read, and disk images left out, said plainly so an empty list is not read as
+    /// "nothing here".
+    static func installerNotice(_ result: InstallerFileScanner.Result) -> String? {
+        var parts: [String] = []
+        if !result.unreadable.isEmpty {
+            let names = result.unreadable.map { FileManager.default.displayName(atPath: $0.path) }.formatted(.list(type: .and))
+            parts.append(String(localized: "\(names) okunamadı; oradaki dosyalar listede yok."))
+        }
+        if result.diskImagesUnchecked {
+            parts.append(String(localized: "Bağlı disk görüntüleri okunamadığı için .dmg dosyaları listelenmedi."))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// The names of the files a confirmation is about: the first five, then how many more.
+    func installerNames(_ ids: Set<String>) -> String {
+        let names = installerFiles.filter { ids.contains($0.id) }.map(\.name)
+        let shown = 5
+        let listed = names.prefix(shown).joined(separator: ", ")
+        return names.count > shown ? listed + " " + String(localized: "ve \(names.count - shown) dosya daha") : listed
     }
 
     /// Deletes the chosen installer files for good after revalidating each one.
@@ -90,9 +114,9 @@ extension ApplicationWorkspaceModel {
         let moved = Set(results.filter(\.succeeded).map(\.id))
         installerFiles.removeAll { moved.contains($0.id) }
         resultMessage = RemovalMode.deletePermanently.completed(moved.count)
-        let errors = results.compactMap(\.error)
-        failure = errors.isEmpty ? nil : errors.prefix(3).joined(separator: "\n")
-        return errors.isEmpty
+        let failures = FileTrashResult.failures(in: results)
+        failure = FileTrashResult.failureSummary(failures)
+        return failures.isEmpty
     }
 
     // MARK: Removing checked apps
