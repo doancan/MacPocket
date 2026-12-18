@@ -55,6 +55,8 @@ final class DeveloperStorageService {
         /// The history file that could not be written, if any.
         let historyError: String?
     }
+    /// The person closed the Overview's low-disk suggestion; it stays closed until MacPocket starts again.
+    var lowDiskSuggestionDismissed = false
 
     @ObservationIgnored private var stopDiskObservation: (@MainActor () -> Void)?
     @ObservationIgnored private var quitObserver: NSObjectProtocol?
@@ -288,6 +290,44 @@ final class DeveloperStorageService {
     private func withdrawUnplugged() {
         guard PocketAlertNotifier.isAvailable else { return }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationIdentifier])
+    }
+}
+
+/// The Overview's suggestion while the startup disk is low: developer data can live on an external drive. It
+/// only opens Storage Location, where nothing moves until the person confirms a move.
+struct DeveloperStorageSuggestionCard: View {
+    var service: DeveloperStorageService
+    /// Read in this view's own body so the page around it does not redraw on every sample.
+    var model: PocketModel
+    let open: () -> Void
+
+    var body: some View {
+        if !service.lowDiskSuggestionDismissed, let startup = model.system?.startupVolume,
+           DeveloperStorageSuggestion.applies(startupAvailableBytes: startup.availableBytes, startupTotalBytes: startup.totalBytes,
+                                              status: service.status) {
+            HStack(spacing: PocketSpacing.m) {
+                PocketIconTile(symbol: "externaldrive.badge.plus", tint: .orange, size: 32)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                    Text(verbatim: String(localized: "Başlangıç diskinde \(pocketDiskBytes(startup.availableBytes)) boş kaldı")).font(.headline)
+                    Text("Xcode DerivedData, arşivler ve model önbellekleri harici bir diske taşınabilir. Depolama Yeri en büyüklerini ve takılı diskleri gösterir; sen onaylamadan hiçbir şey taşınmaz.")
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: PocketSpacing.m)
+                Button("Depolama Yeri’ni Aç", action: open).buttonStyle(.pocketPrimary)
+                Button {
+                    service.lowDiskSuggestionDismissed = true
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.borderless)
+                .help("Kapat")
+                .accessibilityLabel(Text("Öneriyi kapat"))
+            }
+            .pocketCard(padding: PocketSpacing.m)
+        }
     }
 }
 

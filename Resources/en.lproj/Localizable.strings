@@ -7622,3 +7622,8 @@
 "Konteynerler’de Göster" = "Show in Containers";
 "Konteyneri Durdur…" = "Stop Container…";
 "%@ Motorunu Durdur…" = "Stop the %@ Engine…";
+"Başlangıç diskinde %@ boş kaldı" = "Only %@ left on the startup disk";
+"Xcode DerivedData, arşivler ve model önbellekleri harici bir diske taşınabilir. Depolama Yeri en büyüklerini ve takılı diskleri gösterir; sen onaylamadan hiçbir şey taşınmaz." = "Xcode DerivedData, archives and model caches can live on an external drive. Storage Location shows the largest ones and the connected drives; nothing moves until you confirm.";
+"Depolama Yeri’ni Aç" = "Open Storage Location";
+"Öneriyi kapat" = "Close suggestion";
+"Başlangıç diskinde %@ boş kaldı. En çok yer açacak olanlar: %@. Seçip harici diske taşıyabilirsin." = "Only %1$@ left on the startup disk. These would free the most room: %2$@. Select them to move them to the external drive.";
