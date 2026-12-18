@@ -7708,3 +7708,4 @@
 "macOS en son bağlanan aygıta geçer. Bu açıkken MacPocket, bağlı olan en üst aygıtı seçer; listedeki hiçbir aygıt bağlı değilse seçime dokunmaz. Kullanılmayacak mikrofon bağlanıp varsayılan olursa başka bir mikrofona geçilir." = "macOS switches to the device that connected last. With this on, MacPocket picks the highest connected device; if none in the list is connected, it leaves the choice alone. When a microphone you never use connects and becomes the default, another microphone is chosen.";
 "Çıkış ekle" = "Add Output";
 "Çıkış sırası" = "Output order";
+"Son çekim sabitlenemedi: %@" = "The last capture couldn’t be pinned: %@";
