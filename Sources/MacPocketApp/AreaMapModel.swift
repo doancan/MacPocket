@@ -659,17 +659,35 @@ final class AreaMapModel {
             if case .running = duplicateStatus { hashing = true }
             cancelDuplicates()
             PocketOperationState.shared.begin(.diskCleanup)
-            let results = await trashService.remove(requests, mode: removalMode)
+            // Checked against the disk right before deleting, after any prompt: a kept copy edited, moved or
+            // deleted since the scan no longer holds the content, so its copies stay.
+            let unprotected = copiesWithoutIntactKeeper(requests)
+            let results = await trashService.remove(requests.filter { !unprotected.paths.contains($0.url.path) }, mode: removalMode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
             let freed = entries.filter { moved.contains($0.path) }.reduce(Int64(0)) { $0 + $1.allocatedBytes }
             applyRemoval(moved)
             resultMessage = moved.isEmpty ? nil : Self.removalSummary(mode: removalMode, count: moved.count, bytes: freed)
-            let errors = results.compactMap(\.error)
+            let errors = unprotected.messages + results.compactMap(\.error)
             failure = errors.isEmpty ? nil : errors.prefix(3).joined(separator: "\n")
             working = false
             PocketOperationState.shared.end(.diskCleanup)
             if hashing { findDuplicates() }
         }
+    }
+
+    /// Copies about to be deleted whose group would keep no copy that still matches the scan, with one message
+    /// per such group naming the copy that was meant to stay.
+    private func copiesWithoutIntactKeeper(_ requests: [FileTrashRequest]) -> (paths: Set<String>, messages: [String]) {
+        let removed = Set(requests.map(\.url.path))
+        var paths = Set<String>()
+        var messages: [String] = []
+        for group in duplicateGroups where group.files.contains(where: { removed.contains($0.path) }) && group.intactCopy(outside: removed) == nil {
+            paths.formUnion(group.files.map(\.path).filter(removed.contains))
+            // The copy meant to stay: the one outside the removal (the kept copy, unless the person picked it).
+            let name = group.files.first { !isCovered($0.path, by: removed) }?.name ?? keeper(of: group).name
+            messages.append(String(localized: "“\(name)” taramadan sonra değişti ya da kaldırıldı; içerik kaybolmasın diye kopyaları silinmedi. Yeniden tara."))
+        }
+        return (paths, messages)
     }
 
     private func applyRemoval(_ moved: Set<String>) {

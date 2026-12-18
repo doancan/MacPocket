@@ -184,6 +184,50 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertEqual(model.removalRefusal, model.failure)
     }
 
+    /// The one-copy rule is checked against the disk, not only against the selection: when the kept copy was
+    /// edited or deleted after the scan, deleting the "extra" copy would remove the last copy of the content.
+    func testAnExtraCopyStaysWhenTheKeptCopyChangedAfterTheScan() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        let original = root.appendingPathComponent("a/original.bin")
+        let copy = root.appendingPathComponent("b/copy.bin")
+        model.selectExtraCopies()
+        XCTAssertEqual(model.selection, [copy.path])
+        try write(original, megabytes: 2, byte: 0x7A)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path), "the only copy of the scanned content stays")
+        XCTAssertTrue(try XCTUnwrap(model.failure).contains("original.bin"), "the message names the kept copy")
+        XCTAssertNil(model.resultMessage)
+    }
+
+    func testAnExtraCopyStaysWhenTheKeptCopyWasDeletedAfterTheScan() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        let original = root.appendingPathComponent("a/original.bin")
+        let copy = root.appendingPathComponent("b/copy.bin")
+        model.selectExtraCopies()
+        try FileManager.default.removeItem(at: original)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        XCTAssertTrue(try XCTUnwrap(model.failure).contains("original.bin"))
+    }
+
+    func testTheMessageNamesTheCopyMeantToStayWhenThePersonRemovesTheKeptOne() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        let original = root.appendingPathComponent("a/original.bin")
+        let copy = root.appendingPathComponent("b/copy.bin")
+        model.toggle(original.path)
+        try write(copy, megabytes: 2, byte: 0x7A)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
+        let failure = try XCTUnwrap(model.failure)
+        XCTAssertTrue(failure.contains("copy.bin") && !failure.contains("original.bin"), failure)
+    }
+
     /// Removing a folder is its own decision: duplicates living inside it must not make it undeletable.
     func testAFolderHoldingEveryCopyCanStillBeRemoved() async throws {
         let root = try fixture()

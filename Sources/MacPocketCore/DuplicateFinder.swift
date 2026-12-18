@@ -2,8 +2,8 @@ import CryptoKit
 import Darwin
 import Foundation
 
-/// Files with identical content. `files[0]` is the one kept by default: the oldest, and among equally old
-/// files the one with the shortest path.
+/// Files with identical content. `files[0]` is the one kept by default: one outside cache and temporary
+/// folders when there is one, then the oldest, and among equally old files the one with the shortest path.
 public struct DuplicateGroup: Identifiable, Sendable, Equatable {
     /// SHA-256 of the content.
     public let id: String
@@ -24,7 +24,15 @@ public struct DuplicateGroup: Identifiable, Sendable, Equatable {
         return remaining.count >= 2 ? DuplicateGroup(id: id, files: remaining) : nil
     }
 
+    /// A copy outside `removed` that is still the file the scan hashed (same file, size and modification time);
+    /// nil when every such copy changed or is gone since, so removing the others could lose the content.
+    public func intactCopy(outside removed: Set<String>) -> CatalogFile? {
+        files.first { !isCovered($0.path, by: removed) && (try? FileIdentity.read($0.url)) == $0.identity }
+    }
+
     static func keepsFirst(_ lhs: CatalogFile, _ rhs: CatalogFile) -> Bool {
+        let lhsRisk = DuplicateFinder.disposalRisk(lhs.path), rhsRisk = DuplicateFinder.disposalRisk(rhs.path)
+        if lhsRisk != rhsRisk { return lhsRisk < rhsRisk }
         if lhs.modifiedSeconds != rhs.modifiedSeconds { return lhs.modifiedSeconds < rhs.modifiedSeconds }
         if lhs.path.count != rhs.path.count { return lhs.path.count < rhs.path.count }
         return lhs.path < rhs.path
@@ -71,9 +79,25 @@ public struct DuplicateFinder: Sendable {
         return zip(components, components.dropFirst()).contains { $0 == "vendor" && $1 == "bundle" }
     }
 
+    /// A Trash folder (the home folder's, a volume's, iCloud Drive's). What sits there is on its way out, so it
+    /// is never offered as a copy to keep or to delete.
+    static func isInTrash(_ path: String) -> Bool {
+        path.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" }
+    }
+
+    /// How likely a file's folder is to be emptied without anyone deciding on this file: 2 for a cache folder,
+    /// 1 for a temporary folder, 0 for anywhere else. The copy kept by default is the one least at risk.
+    static func disposalRisk(_ path: String) -> Int {
+        let components = path.split(separator: "/")
+        if zip(components, components.dropFirst()).contains(where: { $0 == "Library" && $1 == "Caches" }) { return 2 }
+        return temporaryRoots.contains { path.hasPrefix($0) } ? 1 : 0
+    }
+
+    private static let temporaryRoots = ["/private/var/folders/", "/private/tmp/", "/tmp/", "/var/folders/"]
+
     private func compare(_ files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void,
                          cancel: CancelFlag) async throws -> [DuplicateGroup] {
-        let eligible = files.filter { $0.logicalBytes > 0 && !Self.isInsideDeveloperInternals($0.path) }
+        let eligible = files.filter { $0.logicalBytes > 0 && !Self.isInsideDeveloperInternals($0.path) && !Self.isInTrash($0.path) }
         let candidates = Dictionary(grouping: eligible, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
         let tracker = ProgressTracker(total: candidates.reduce(0) { $0 + $1.logicalBytes }, report: progress)
         progress(DuplicateProgress(completedBytes: 0, totalBytes: tracker.total))
