@@ -7612,3 +7612,13 @@
 "“%@” yeniden başlatılsın mı?" = "Restart “%@”?";
 "Kalıcı" = "Permanent";
 "%@ çalışıyor; bitince yeniden dene." = "%@ is running; try again when it finishes.";
+
+/* Port Manager › containers */
+"Yalnız bu konteyner yeniden başlar; %@ ve diğer konteynerler etkilenmez. Açık bağlantılar kopar." = "Only this container restarts; %@ and the other containers aren’t affected. Open connections drop.";
+"Yalnız bu konteyner durur; %@ ve diğer konteynerler çalışmaya devam eder. Yazılmamış veriler kaybolabilir." = "Only this container stops; %@ and the other containers keep running. Unsaved data may be lost.";
+"%@ bu portları %@ konteyneri için dinliyor." = "%1$@ listens on these ports for the %2$@ container.";
+"Yalnız %@ konteynerini durdurur; %@ çalışmaya devam eder." = "Stops only the %1$@ container; %2$@ keeps running.";
+"%@ konteynerini durdur" = "Stop the %@ container";
+"Konteynerler’de Göster" = "Show in Containers";
+"Konteyneri Durdur…" = "Stop Container…";
+"%@ Motorunu Durdur…" = "Stop the %@ Engine…";

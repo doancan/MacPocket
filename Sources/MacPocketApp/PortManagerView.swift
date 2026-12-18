@@ -5,6 +5,12 @@ import SwiftUI
 @MainActor
 final class PortManagerModel: ObservableObject {
     @Published private(set) var servers: [LocalServer] = []
+    /// The rows: `servers` with each container engine's backend split into the containers it listens for.
+    @Published private(set) var entries: [PortListEntry] = []
+    /// The result of the last container stop or restart.
+    @Published var notice: ContainersModel.Notice?
+    /// Containers with a stop or restart in flight; their row is disabled so nothing is sent twice.
+    @Published private(set) var busyContainers: Set<String> = []
     /// This Mac's address on its main network, for the address other devices open.
     @Published private(set) var lanAddress: String?
     /// `ps` could not be run, so no server kind is shown.
@@ -16,11 +22,16 @@ final class PortManagerModel: ObservableObject {
     static let includeUDPKey = "MacPocket.ports.includeUDP"
     private let scan: @Sendable (Bool) async throws -> LocalServerScan
     private let defaults: UserDefaults
+    private let makeContainerClient: @Sendable () -> ContainerClient?
+    /// Read on every refresh while an engine listens, so it gives up quickly; the engine's row stays as it is then.
+    static let containerListTimeout: TimeInterval = 3
 
     init(scan: @escaping @Sendable (Bool) async throws -> LocalServerScan = { try await LocalServers.scan(includeUDP: $0) },
-         defaults: UserDefaults = .standard) {
+         defaults: UserDefaults = .standard,
+         makeContainerClient: @escaping @Sendable () -> ContainerClient? = { DockerProcessRunner.located().map { ContainerClient(runner: $0) } }) {
         self.scan = scan
         self.defaults = defaults
+        self.makeContainerClient = makeContainerClient
         includeUDP = defaults.bool(forKey: Self.includeUDPKey)
     }
     @Published var includeUDP: Bool {
@@ -43,7 +54,9 @@ final class PortManagerModel: ObservableObject {
                 includedUDP = includeUDP
                 result = try await scan(includedUDP)
             } while includedUDP != includeUDP && !Task.isCancelled
+            let containers = result.servers.contains { $0.containerHost != nil } ? await listContainers() : nil
             servers = result.servers
+            entries = ContainerPortAttribution.entries(result.servers, containers: containers)
             lanAddress = result.lanAddress
             kindsUnknown = result.kindsUnknown
             error = nil
@@ -53,6 +66,31 @@ final class PortManagerModel: ObservableObject {
             guard !Task.isCancelled else { return }
             self.error = error.localizedDescription
         }
+    }
+
+    /// The engine's containers, or nil when docker is missing, slow or failing.
+    private func listContainers() async -> [DockerContainer]? {
+        guard let client = makeContainerClient() else { return nil }
+        return try? await client.containers(timeout: Self.containerListTimeout)
+    }
+
+    /// Stops or restarts one container, never its engine; the ports are read again afterwards.
+    func perform(_ action: ContainerAction, on container: DockerContainer) async {
+        guard busyContainers.insert(container.id).inserted else { return }
+        defer { busyContainers.remove(container.id) }
+        guard let client = makeContainerClient() else {
+            notice = .init(text: ContainerCommandError.dockerMissing.localizedDescription, tone: .warning)
+            return
+        }
+        do {
+            try await client.perform(action, on: [container])
+            notice = .init(text: ContainersModel.success(action, subject: container.name, isProject: false), tone: .success)
+        } catch .cancelled {
+            return
+        } catch {
+            notice = .init(text: String(localized: "“\(container.name)”: \(error.localizedDescription)"), tone: .warning)
+        }
+        await load()
     }
 
     /// Reads the ports once, then every five seconds with automatic refresh on, while the window is on screen. A
@@ -89,16 +127,28 @@ struct PortManagerView: View {
     /// The lookup behind the latest Stop click; a newer click replaces it.
     @State private var stopRequest: Task<Void, Never>?
     @State private var sharing: SharedAddress?
+    /// A container stop or restart waiting for its confirmation.
+    @State private var pendingContainer: PendingContainerChange?
     @FocusState private var searchFocused: Bool
 
-    private var visible: [LocalServer] {
-        ports.servers.filter { server in
-            let owner = server.owner
-            let words = [owner.command, String(owner.pid), owner.ports.map(String.init).joined(separator: " "),
-                         owner.sockets.compactMap(\.serviceName).joined(separator: " "), server.kind?.displayName ?? "",
-                         server.workingDirectory.map { ($0 as NSString).lastPathComponent } ?? ""]
-            return (!exposedOnly || owner.isExposed) && (search.isEmpty || words.joined(separator: " ").localizedCaseInsensitiveContains(search))
+    private var visible: [PortListEntry] {
+        ports.entries.filter { entry in
+            (!exposedOnly || entry.isExposed) && (search.isEmpty || Self.searchText(entry).localizedCaseInsensitiveContains(search))
         }
+    }
+
+    private static func searchText(_ entry: PortListEntry) -> String {
+        let sockets = entry.sockets
+        var words = [sockets.map { String($0.port) }.joined(separator: " "), sockets.compactMap(\.serviceName).joined(separator: " ")]
+        switch entry {
+        case .server(let server):
+            words += [server.owner.command, String(server.owner.pid), server.kind?.displayName ?? "",
+                      server.workingDirectory.map { ($0 as NSString).lastPathComponent } ?? ""]
+        case .container(let container, _, let engine):
+            words += [container.name, container.image, container.composeProject ?? "", container.composeService ?? "",
+                      engine.containerHost?.displayName ?? "", "docker"]
+        }
+        return words.joined(separator: " ")
     }
 
     var body: some View {
@@ -112,6 +162,7 @@ struct PortManagerView: View {
             if let error = ports.error { PocketMessage(error, tone: .warning) }
             if ports.kindsUnknown { PocketMessage(String(localized: "Süreçlerin komut satırı okunamadı; sunucu türleri gösterilmiyor."), tone: .neutral) }
             if let stopStatus { PocketMessage(stopStatus, tone: .neutral) }
+            if let notice = ports.notice { PocketMessage(notice.text, tone: notice.tone).dismissible { ports.notice = nil } }
             controls
             list
         }
@@ -121,6 +172,23 @@ struct PortManagerView: View {
             await ports.follow(visible: windowVisible, autoRefresh: autoRefresh)
         }
         .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
+        // A success needs no action and goes away on its own; a warning stays until it is closed.
+        .task(id: ports.notice) {
+            guard let notice = ports.notice, notice.tone == .success else { return }
+            try? await Task.sleep(for: DeveloperContainersView.successNoticeLifetime)
+            guard !Task.isCancelled, ports.notice == notice else { return }
+            ports.notice = nil
+        }
+        .pocketConfirmation(Text(pendingContainer?.title ?? ""), isPresented: Binding(
+            get: { pendingContainer != nil }, set: { if !$0 { pendingContainer = nil } }), skip: .changeContainers) {
+            if let change = pendingContainer {
+                Button(change.action == .stop ? String(localized: "Durdur") : String(localized: "Containers.restart", defaultValue: "Yeniden Başlat"),
+                       role: change.action == .stop ? .destructive : nil) { run(change) }
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            if let change = pendingContainer { Text(change.message) }
+        }
         .confirmationDialog(pending.map { String(localized: "\($0.owner.command) durdurulsun mu?") } ?? "", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             if let server = pending {
@@ -159,17 +227,26 @@ struct PortManagerView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, server in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 { Divider() }
-                        PortOwnerRow(server: server, lanAddress: ports.lanAddress, stop: { requestStop(server) },
-                                     share: { sharing = $0 })
+                        switch entry {
+                        case .server(let server):
+                            PortOwnerRow(server: server, lanAddress: ports.lanAddress, stop: { requestStop(server) },
+                                         share: { sharing = $0 })
+                        case .container(let container, let sockets, let engine):
+                            ContainerPortRow(container: container, sockets: sockets, engine: engine,
+                                             busy: ports.busyContainers.contains(container.id),
+                                             change: { requestContainerChange($0, container, engine) },
+                                             stopEngine: { requestStop(engine) },
+                                             showInContainers: { model.navigation.open(DeveloperTab.containers) })
+                        }
                     }
                 }
                 .padding(.horizontal, PocketSpacing.l)
                 .padding(.vertical, PocketSpacing.s)
             }
             .pocketCard(padding: 0)
-            Text("\(visible.filter(\.owner.isExposed).count) süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.")
+            Text("\(visible.filter(\.isExposed).count) süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
     }
@@ -184,6 +261,17 @@ struct PortManagerView: View {
             pendingConsequence = consequence
             pending = server
         }
+    }
+
+    /// Stopping or restarting a container is confirmed unless the person turned that off, like on the Konteynerler tab.
+    private func requestContainerChange(_ action: ContainerAction, _ container: DockerContainer, _ engine: LocalServer) {
+        let change = PendingContainerChange(action: action, container: container, engine: engine.containerHost?.displayName ?? "Docker")
+        if PocketConfirmation.changeContainers.isSkipped { run(change) } else { pendingContainer = change }
+    }
+
+    private func run(_ change: PendingContainerChange) {
+        pendingContainer = nil
+        Task { await ports.perform(change.action, on: change.container) }
     }
 
     private func stop(_ server: LocalServer, force: Bool) {
@@ -313,5 +401,109 @@ private struct PortChip: View {
         .padding(.horizontal, 7).padding(.vertical, 2)
         .background(Color.primary.opacity(0.07), in: Capsule())
         .help(Text(verbatim: "\(socket.transport.rawValue) \(socket.address):\(socket.port)"))
+    }
+}
+
+/// A container stop or restart from the port list, with what it leaves running.
+private struct PendingContainerChange {
+    let action: ContainerAction
+    let container: DockerContainer
+    /// The engine's name; it keeps running.
+    let engine: String
+
+    var title: String {
+        action == .restart ? String(localized: "“\(container.name)” yeniden başlatılsın mı?")
+            : String(localized: "“\(container.name)” durdurulsun mu?")
+    }
+
+    var message: String {
+        action == .restart
+            ? String(localized: "Yalnız bu konteyner yeniden başlar; \(engine) ve diğer konteynerler etkilenmez. Açık bağlantılar kopar.")
+            : String(localized: "Yalnız bu konteyner durur; \(engine) ve diğer konteynerler çalışmaya devam eder. Yazılmamış veriler kaybolabilir.")
+    }
+}
+
+/// A port a container publishes, listed under the container instead of the engine process that holds the socket.
+/// Stop stops the container; stopping the engine itself stays in the context menu.
+struct ContainerPortRow: View {
+    let container: DockerContainer
+    let sockets: [ListeningSocket]
+    let engine: LocalServer
+    var busy = false
+    let change: (ContainerAction) -> Void
+    let stopEngine: () -> Void
+    let showInContainers: () -> Void
+    @State private var hovering = false
+
+    private var engineName: String { engine.containerHost?.displayName ?? engine.owner.command }
+    private var isExposed: Bool { sockets.contains { !$0.isLocalOnly } }
+
+    /// "shop (compose) · postgres:18-alpine · Docker Desktop"
+    private var detail: String {
+        [container.composeProject.map { "\($0) (compose)" }, container.image, engineName].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: PocketSpacing.m) {
+            Image(systemName: "shippingbox.fill").font(.system(size: 16)).foregroundStyle(.tint)
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: PocketSpacing.s) {
+                    Text(verbatim: container.name).font(.body.weight(.medium))
+                    if container.isUnhealthy {
+                        PocketStatusBadge(text: "Sağlıksız", systemImage: "exclamationmark.triangle", tone: .warning)
+                            .help(Text(verbatim: container.status))
+                    } else if container.state == .paused {
+                        PocketStatusBadge(text: "Duraklatıldı", systemImage: "pause.fill", tone: .neutral)
+                    }
+                }
+                Label { Text(verbatim: detail) } icon: { Image(systemName: "shippingbox") }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(Text("\(engineName) bu portları \(container.name) konteyneri için dinliyor."))
+                PocketFlowLayout {
+                    ForEach(sockets, id: \.self) { socket in PortChip(socket: socket) }
+                }
+            }
+            Spacer(minLength: PocketSpacing.m)
+            if isExposed {
+                PocketStatusBadge(text: "Ağa açık", systemImage: "globe", tone: .warning)
+                    .help("Diğer cihazlar bu portlara bağlanabilir (güvenlik duvarı izin veriyorsa).")
+            } else {
+                PocketStatusBadge(text: "Yalnız bu Mac", systemImage: "lock", tone: .success)
+            }
+            if busy {
+                ProgressView().controlSize(.small).accessibilityLabel("İşlem sürüyor")
+            }
+            Button { change(.stop) } label: { Label("Durdur", systemImage: "stop.circle") }
+                .controlSize(.small)
+                .opacity(hovering ? 1 : 0.6)
+                .disabled(busy)
+                .help(Text("Yalnız \(container.name) konteynerini durdurur; \(engineName) çalışmaya devam eder."))
+                .accessibilityLabel(Text("\(container.name) konteynerini durdur"))
+        }
+        .padding(.vertical, PocketSpacing.s)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button(String(localized: "Containers.restart.menu", defaultValue: "Yeniden Başlat…")) { change(.restart) }
+                .disabled(busy)
+            Button("Konteynerler’de Göster", action: showInContainers)
+            Button("Portu kopyala") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(sockets.map { String($0.port) }.joined(separator: ", "), forType: .string)
+            }
+            Divider()
+            Button("Konteyneri Durdur…", role: .destructive) { change(.stop) }
+                .disabled(busy)
+            Button("\(engineName) Motorunu Durdur…", role: .destructive, action: stopEngine)
+        }
+        .accessibilityElement(children: .combine)
+        // The context menu's actions, for VoiceOver and keyboard users.
+        .accessibilityAction(named: Text(String(localized: "Containers.restart.menu", defaultValue: "Yeniden Başlat…"))) { change(.restart) }
+        .accessibilityAction(named: Text("Konteynerler’de Göster"), showInContainers)
+        .accessibilityAction(named: Text("\(engineName) Motorunu Durdur…"), stopEngine)
     }
 }

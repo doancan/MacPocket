@@ -1,8 +1,8 @@
 import Foundation
 
 /// One container from `docker ps -a`, as the Konteynerler tab lists it.
-public struct DockerContainer: Identifiable, Equatable, Sendable {
-    public enum State: Equatable, Sendable {
+public struct DockerContainer: Identifiable, Hashable, Sendable {
+    public enum State: Hashable, Sendable {
         case running, paused, restarting, created, exited, dead, removing
         case other(String)
 
