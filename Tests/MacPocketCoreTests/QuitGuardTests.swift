@@ -12,16 +12,24 @@ final class QuitGuardTests: XCTestCase {
     func testHoldFiresOnlyAfterTheFullDuration() {
         XCTAssertEqual(send(.keyDown(.quit, isRepeat: false, at: 0)), [.swallow, .hint(.quit, mode: .hold, progress: 0)])
         XCTAssertEqual(send(.keyDown(.quit, isRepeat: true, at: 0.1)), [.swallow], "auto-repeat while held")
-        XCTAssertEqual(send(.tick(at: 0.3)), [.hint(.quit, mode: .hold, progress: 0.5)])
-        XCTAssertEqual(send(.tick(at: 0.61)), [.hideHint, .fire(.quit)])
+        XCTAssertEqual(send(.tick(at: 0.3, stillHeld: true)), [.hint(.quit, mode: .hold, progress: 0.5)])
+        XCTAssertEqual(send(.tick(at: 0.61, stillHeld: true)), [.hideHint, .fire(.quit)])
         XCTAssertFalse(guardState.isHolding)
-        XCTAssertEqual(send(.tick(at: 0.8)), [], "fires once")
+        XCTAssertEqual(send(.tick(at: 0.8, stillHeld: true)), [], "fires once")
     }
 
     func testReleasingEarlyCancels() {
         _ = send(.keyDown(.quit, isRepeat: false, at: 0))
         XCTAssertEqual(send(.released(at: 0.2)), [.hideHint])
-        XCTAssertEqual(send(.tick(at: 1)), [])
+        XCTAssertEqual(send(.tick(at: 1, stillHeld: true)), [])
+    }
+
+    func testAHoldWhoseReleaseWasMissedNeverFires() {
+        _ = send(.keyDown(.quit, isRepeat: false, at: 0))
+        // The key-up never reached the tap, and the next tick comes after the full hold time.
+        XCTAssertEqual(send(.tick(at: 1, stillHeld: false)), [.hideHint])
+        XCTAssertFalse(guardState.isHolding)
+        XCTAssertEqual(send(.tick(at: 1.1, stillHeld: true)), [], "nothing left to fire")
     }
 
     func testDoublePressPassesTheSecondPressWithinTheInterval() {
@@ -31,7 +39,7 @@ final class QuitGuardTests: XCTestCase {
 
     func testDoublePressTooSlowStartsOverAndHintExpires() {
         _ = send(.keyDown(.closeWindow, isRepeat: false, at: 0))
-        XCTAssertEqual(send(.tick(at: 0.6)), [.hideHint])
+        XCTAssertEqual(send(.tick(at: 0.6, stillHeld: false)), [.hideHint])
         XCTAssertEqual(send(.keyDown(.closeWindow, isRepeat: false, at: 0.7)), [.swallow, .hint(.closeWindow, mode: .doublePress, progress: nil)])
     }
 

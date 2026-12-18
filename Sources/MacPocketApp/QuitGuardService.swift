@@ -163,6 +163,10 @@ final class QuitGuardService: ObservableObject {
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            // Key events went by unseen while the tap was off, a release among them: drop the hold in progress.
+            stopTicker()
+            hud.hide()
+            machine = QuitGuard()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         case .keyDown:
@@ -212,7 +216,8 @@ final class QuitGuardService: ObservableObject {
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.apply(self.machine.handle(.tick(at: ProcessInfo.processInfo.systemUptime), mode: self.settings.mode(for:),
+                let tick = QuitGuard.Event.tick(at: ProcessInfo.processInfo.systemUptime, stillHeld: self.holdIsStillPressed())
+                self.apply(self.machine.handle(tick, mode: self.settings.mode(for:),
                                                holdDuration: self.settings.holdDuration,
                                                doublePressInterval: self.settings.doublePressInterval))
                 if !self.machine.isHolding && !self.hud.isVisible { self.stopTicker() }
@@ -220,6 +225,17 @@ final class QuitGuardService: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
+    }
+
+    /// Whether the held key and ⌘ are down right now, read from the key state rather than from the events the tap
+    /// saw. Either table counts: the hardware one, and the session one that also holds keys other apps post
+    /// (remote desktop).
+    private func holdIsStillPressed() -> Bool {
+        guard let shortcut = machine.heldShortcut else { return false }
+        let key = CGKeyCode(keys.keyCode(for: shortcut))
+        return [CGEventSourceStateID.hidSystemState, .combinedSessionState].contains { state in
+            CGEventSource.flagsState(state).contains(.maskCommand) && CGEventSource.keyState(state, key: key)
+        }
     }
 
     private func stopTicker() {
