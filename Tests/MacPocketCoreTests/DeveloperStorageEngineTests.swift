@@ -854,6 +854,28 @@ import Testing
         #expect(try fixture.store.load() == nil)
     }
 
+    /// An empty folder already waiting at the destination is reused by the copy; a stop afterwards removes the copy and
+    /// leaves the empty folder as it was.
+    @Test func aMoveStoppedAfterTheCopyKeepsAnEmptyDestinationFolder() async throws {
+        let box = TaskBox()
+        let fixture = try fixture(ditto: { executable, arguments in
+            let result = await DeveloperStorageMover.liveRunner(executable, arguments)
+            await box.cancel()
+            return result
+        })
+        defer { fixture.cleanUp() }
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        let destination = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)
+        try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+        let plan = await plan(fixture, [.xcodeArchives])
+        let move = Task { await fixture.engine.move(plan, to: fixture.volume) }
+        box.set(move)
+        let events = await move.value
+        #expect(events.map(\.outcome) == [.skipped(DeveloperStorageEngineError.stopped.localizedDescription)])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: destination).isEmpty)
+        #expect(try fixture.store.load() == nil)
+    }
+
     @Test func aSettingThatDoesNotReadBackIsRolledBack() async throws {
         let fixture = try fixture()
         defer { fixture.cleanUp() }

@@ -183,8 +183,8 @@ public actor DeveloperStorageEngine {
         // The switch writes the shell file's block; a damaged one would refuse only after a copy that may take hours.
         if case .environment(let name) = item.tool.setting { _ = try settings.environment.readPersisted(name) }
         var fingerprint: DeveloperStorageFingerprint?
-        // Only a folder this move creates is removed when the move is stopped; one found in place is left alone.
-        let destinationExisted = FileManager.default.fileExists(atPath: item.destination)
+        // A folder that held data is never removed when the move is stopped; an empty one found in place is put back empty.
+        let destinationState = Self.destinationState(item.destination)
         switch item.mode {
         case .copy:
             // The plan's size was measured earlier and other copies may have filled the drive since: the source's
@@ -202,7 +202,7 @@ public actor DeveloperStorageEngine {
         case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
         if Task.isCancelled {
-            if !destinationExisted { try Self.removeStoppedCopy(item.destination) }
+            try Self.discardStoppedCopy(at: item.destination, was: destinationState)
             throw DeveloperStorageEngineError.stopped
         }
         // From here the move finishes even when stopped: a switch cut short between the record and the setting, or
@@ -212,8 +212,24 @@ public actor DeveloperStorageEngine {
         try await switching.value
     }
 
-    private static func removeStoppedCopy(_ path: String) throws {
-        do { try FileManager.default.removeItem(atPath: path) } catch {
+    private enum DestinationState { case missing, empty, hasContents }
+
+    private static func destinationState(_ path: String) -> DestinationState {
+        guard FileManager.default.fileExists(atPath: path) else { return .missing }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? [""]
+        return names.isEmpty ? .empty : .hasContents
+    }
+
+    /// Removes the copy a stopped move left at `path`. A folder that held data before the move keeps what is there and
+    /// the error names it; an empty one found in place is recreated empty.
+    private static func discardStoppedCopy(at path: String, was state: DestinationState) throws {
+        guard state != .hasContents else {
+            throw DeveloperStorageEngineError.stoppedCopyLeft(path: path, reason: String(localized: "klasörde önceden veri vardı"))
+        }
+        do {
+            try FileManager.default.removeItem(atPath: path)
+            if state == .empty { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false) }
+        } catch {
             throw DeveloperStorageEngineError.stoppedCopyLeft(path: path, reason: error.localizedDescription)
         }
     }

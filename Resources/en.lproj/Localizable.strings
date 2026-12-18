@@ -7416,4 +7416,5 @@
 "yaklaşık %@ / %@" = "about %1$@ of %2$@";
 "Taşıma durduruluyor; yarım kopya siliniyor…" = "Stopping the move; removing the partial copy…";
 "Taşıma durduruldu; bu araca dokunulmadı." = "The move was stopped; this tool was left alone.";
+"klasörde önceden veri vardı" = "the folder already held data";
 "Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (%@). Kendin silebilirsin: %@" = "The move was stopped and the setting was not changed, but the copy on the drive could not be removed (%1$@). You can delete it yourself: %2$@";
