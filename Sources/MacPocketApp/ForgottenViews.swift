@@ -2,13 +2,17 @@ import MacPocketCore
 import SwiftUI
 
 /// "Unutulan süreçler" at the top of Görev Yöneticisi: each finding with how long it has run, how busy it is and
-/// who owns it, with Stop and Ignore. Shows nothing while there is nothing to report.
+/// who owns it, with Stop and Ignore. While the warnings are paused it shows one line with Resume; otherwise
+/// nothing while there is nothing to report.
 struct ForgottenFindingsSection: View {
     var service: ForgottenGuardService
 
     var body: some View {
-        if !service.findings.isEmpty || service.notice != nil {
+        if !service.findings.isEmpty || service.notice != nil || service.activePauseEnd != nil {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                if let until = service.activePauseEnd, service.findings.isEmpty {
+                    ForgottenPausedRow(until: until, service: service)
+                }
                 if !service.findings.isEmpty {
                     PocketSectionHeader("Unutulan süreçler", icon: "hourglass.badge.eye") {
                         ForgottenPauseMenu(service: service)
@@ -140,12 +144,32 @@ private struct ForgottenGraceCountdown: View {
     }
 }
 
+/// "Warnings paused until 17:05 · Resume". Ends itself when the pause runs out.
+struct ForgottenPausedRow: View {
+    let until: Date
+    var service: ForgottenGuardService
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.m) {
+            Label(String(localized: "Unutulan süreç uyarıları \(pocketClockTime(until)) saatine kadar duraklatıldı"),
+                  systemImage: "pause.circle")
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer(minLength: PocketSpacing.m)
+            Button("Sürdür") { service.resume() }.buttonStyle(.pocketSecondary)
+        }
+        .task(id: until) {
+            do { try await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow))) } catch { return }
+            service.endExpiredPause()
+        }
+    }
+}
+
 /// Pause for 1 h, 4 h or until tomorrow, or resume.
 struct ForgottenPauseMenu: View {
     var service: ForgottenGuardService
 
     var body: some View {
-        if let until = service.settings.pausedUntil, until > Date() {
+        if let until = service.activePauseEnd {
             Button(String(localized: "Sürdür")) { service.resume() }
                 .buttonStyle(.pocketSecondary)
                 .help(String(localized: "\(until.formatted(date: .omitted, time: .shortened)) saatine kadar duraklatıldı"))

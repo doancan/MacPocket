@@ -243,6 +243,7 @@ final class ForgottenGuardService {
     /// One pass: sample, detect, notify, and handle automatic stops whose grace is over.
     func tick() async {
         guard settings.enabled else { return }
+        endExpiredPause()
         let sampler = sampler ?? makeSampler()
         self.sampler = sampler
         let pass = stops
@@ -319,6 +320,15 @@ final class ForgottenGuardService {
     }
 
     func resume() {
+        settings.pausedUntil = nil
+    }
+
+    /// When the paused warnings come back, or nil while they are not paused.
+    var activePauseEnd: Date? { settings.isPaused(at: now()) ? settings.pausedUntil : nil }
+
+    /// Clears a pause whose time has come, so no view keeps offering "Sürdür" for it.
+    func endExpiredPause() {
+        guard let until = settings.pausedUntil, until <= now() else { return }
         settings.pausedUntil = nil
     }
 

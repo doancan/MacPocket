@@ -68,4 +68,16 @@ final class ForgottenRenderTests: XCTestCase {
         try PageRenderHarness.render(Form { ForgottenSettingsSections(service: service) }.formStyle(.grouped),
                                      name: "forgotten-settings", into: directory, variants: settingsVariants)
     }
+
+    func testPausedSectionRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let service = await populatedService()
+        service.pause(.oneHour)
+        XCTAssertTrue(service.findings.isEmpty)
+        let variants = [PageRenderHarness.Variant(name: "light", width: 900, height: 120, dark: false),
+                        PageRenderHarness.Variant(name: "dark", width: 900, height: 120, dark: true)]
+        try PageRenderHarness.render(ForgottenFindingsSection(service: service).padding(PocketSpacing.page),
+                                     name: "forgotten-paused", into: directory, variants: variants)
+    }
 }

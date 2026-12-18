@@ -6075,6 +6075,7 @@
 "%@ kısmen durduruldu; bazı süreçler hâlâ çalışıyor ya da MacPocket’in durdurmasına izin verilmiyor." = "%@ was partly stopped; some processes are still running or MacPocket isn’t allowed to stop them.";
 "%@ muafiyetini kaldır" = "Stop ignoring %@";
 "%@ saatine kadar duraklatıldı" = "Paused until %@";
+"Unutulan süreç uyarıları %@ saatine kadar duraklatıldı" = "Forgotten process warnings are paused until %@";
 "%@ zaten çalışmıyordu." = "%@ wasn’t running anymore.";
 "%@ çalışıyor ve ortalama %@ işlemci kullanıyor. %@" = "It has been running for %1$@ and uses %2$@ CPU on average. %3$@";
 "%lld sn sonra otomatik durdurulacak" = "Stops automatically in %lld s";
