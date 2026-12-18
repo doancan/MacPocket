@@ -24,6 +24,9 @@ final class WindowArrangementService: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     /// Bumped by every display change: a window read that started before it must not be saved under either setup.
     private var generation: UInt64 = 0
+    /// The setup before the current burst of display changes, and whether the burst includes a wake from sleep.
+    private var setupBeforeChange: String?
+    private var wokeFromSleep = false
 
     private static let snapshotInterval: TimeInterval = 30
     /// macOS sends several changes while a display connects; the windows are moved once they stop.
@@ -58,7 +61,11 @@ final class WindowArrangementService: ObservableObject {
         snapshotTimer = timer
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
                                                                 queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.displaysChanged() }
+            MainActor.assumeIsolated { self?.displaysChanged(wokeFromSleep: false) }
+        })
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil,
+                                                                           queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaysChanged(wokeFromSleep: true) }
         })
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil,
                                                                            queue: .main) { [weak self] _ in
@@ -72,6 +79,8 @@ final class WindowArrangementService: ObservableObject {
         snapshotTimer = nil
         settling?.cancel()
         settling = nil
+        setupBeforeChange = nil
+        wokeFromSleep = false
         observers.forEach {
             NotificationCenter.default.removeObserver($0)
             NSWorkspace.shared.notificationCenter.removeObserver($0)
@@ -126,20 +135,27 @@ final class WindowArrangementService: ObservableObject {
         lastResult = String(localized: "Yerine kondu: \(Self.windows(moved)).")
     }
 
-    private func displaysChanged() {
+    private func displaysChanged(wokeFromSleep woke: Bool) {
         generation &+= 1
+        if settling == nil { setupBeforeChange = currentSetup }
+        wokeFromSleep = wokeFromSleep || woke
         settling?.cancel()
         settling = Task { [weak self] in
             try? await Task.sleep(for: Self.settleDelay)
             guard !Task.isCancelled, let self else { return }
+            let before = self.setupBeforeChange ?? self.currentSetup
             self.refreshSetup()
-            if WindowArrangementTiming.afterSettling(hasSavedArrangement: self.saved != nil) == .restoreThenResume,
-               let saved = self.saved, AXIsProcessTrusted() {
+            // A running Save owns the busy flag; a restore started over it would end the flag early.
+            if WindowArrangementTiming.afterSettling(hasSavedArrangement: self.saved != nil, setupBefore: before,
+                                                     setupNow: self.currentSetup, wokeFromSleep: self.wokeFromSleep) == .restoreThenResume,
+               let saved = self.saved, !self.busy, AXIsProcessTrusted() {
                 let moved = await self.restore(saved)
                 if moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
                 try? await Task.sleep(for: Self.resumeDelay)
             }
             guard !Task.isCancelled else { return }
+            self.setupBeforeChange = nil
+            self.wokeFromSleep = false
             self.settling = nil
         }
     }

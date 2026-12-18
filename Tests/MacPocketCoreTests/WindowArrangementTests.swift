@@ -77,10 +77,23 @@ final class WindowArrangementTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(WindowLayoutSettings.self, from: JSONEncoder().encode(changed)), changed)
     }
 
-    func testAfterTheDisplaysSettleWindowsGoBackWheneverTheSetupHasAnArrangement() {
-        // A new setup, and the same setup after sleep or a monitor power cycle: macOS may have moved windows either way.
-        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true), .restoreThenResume)
-        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: false), .resume)
+    func testWindowsGoBackWhenTheSetOfDisplaysChanged() {
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "B", wokeFromSleep: false),
+                       .restoreThenResume)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: false, setupBefore: "A", setupNow: "B", wokeFromSleep: false),
+                       .resume)
+    }
+
+    func testANotificationWithTheSameDisplaysLeavesWindowsTheUserMoved() {
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "A", wokeFromSleep: false),
+                       .resume)
+    }
+
+    func testWakingOnTheSameDisplaysPutsWindowsBack() {
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "A", wokeFromSleep: true),
+                       .restoreThenResume)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: false, setupBefore: "A", setupNow: "A", wokeFromSleep: true),
+                       .resume)
     }
 
     func testAReadIsKeptOnlyWhenNothingChangedWhileItRan() {

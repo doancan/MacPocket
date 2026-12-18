@@ -142,11 +142,13 @@ public enum WindowArrangementTiming {
         case resume
     }
 
-    /// Once the displays have settled, windows go back whenever the setup has an arrangement, also when it is the
-    /// same setup as before (sleep, a monitor turned off and on): macOS may have moved them meanwhile, and windows
-    /// already in place are left alone.
-    public static func afterSettling(hasSavedArrangement: Bool) -> AfterSettling {
-        hasSavedArrangement ? .restoreThenResume : .resume
+    /// Once the displays have settled, windows go back when the set of displays is not the one from before the change,
+    /// or when the Mac woke from sleep (macOS may have moved windows while the displays were off). A notification that
+    /// leaves the same displays changes nothing, so windows the user moved by hand stay where they are.
+    public static func afterSettling(hasSavedArrangement: Bool, setupBefore: String, setupNow: String,
+                                     wokeFromSleep: Bool) -> AfterSettling {
+        guard hasSavedArrangement, wokeFromSleep || setupBefore != setupNow else { return .resume }
+        return .restoreThenResume
     }
 
     /// A read is kept only when no display change began while it ran, the displays are the ones it started with and
