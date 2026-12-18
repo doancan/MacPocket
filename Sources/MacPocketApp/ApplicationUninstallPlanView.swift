@@ -9,7 +9,7 @@ struct UninstallPlanView: View {
     @State private var selected: Set<String>
     @StateObject private var preparation: UninstallPreparationModel
     @State private var confirm = false
-    /// Force-quitting is never skippable: it has its own alert without "Don't ask again".
+    /// Force-quitting and complete removal are never skippable: they use an alert without "Don't ask again".
     @State private var confirmForce = false
     @State private var forceConfirmation = false
     @State private var forceConsent = Set<ProcessIdentity>()
@@ -19,7 +19,6 @@ struct UninstallPlanView: View {
     @State private var work: Task<Void, Never>?
     @State private var processesExpanded = false
     @State private var removingEverything = false
-    private let startsComplete: Bool
 
     private var working: Bool { pending || model.busy || model.updatingToken != nil }
     private var includesApplication: Bool { selected.contains(plan.application.id) }
@@ -29,12 +28,10 @@ struct UninstallPlanView: View {
     private var temporaryItems: [UninstallCandidate] { plan.candidates.filter { !$0.request.applicationBundle && !$0.containsUserData } }
     private var userDataItems: [UninstallCandidate] { plan.candidates.filter(\.containsUserData) }
 
-    init(plan: UninstallPlan, model: ApplicationWorkspaceModel, removeEverything: Bool = false,
-         preparation: UninstallPreparationModel? = nil) {
+    init(plan: UninstallPlan, model: ApplicationWorkspaceModel, preparation: UninstallPreparationModel? = nil) {
         self.plan = plan
         self.model = model
-        startsComplete = removeEverything
-        _selected = State(initialValue: removeEverything ? plan.completeSelection : [plan.application.id])
+        _selected = State(initialValue: [plan.application.id])
         _preparation = StateObject(wrappedValue: preparation ?? model.uninstallPreparation(for: plan.application))
     }
 
@@ -76,10 +73,6 @@ struct UninstallPlanView: View {
         .frame(minWidth: 700, idealWidth: 800, maxWidth: 1000, minHeight: 560, idealHeight: 680, maxHeight: 850)
         .interactiveDismissDisabled(working)
         .task {
-            if startsComplete {
-                await preparation.refresh()
-                askCompleteRemoval()
-            }
             while !Task.isCancelled {
                 if !pending { await preparation.refresh() }
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -299,11 +292,19 @@ struct UninstallPlanView: View {
         forceConsent = []
         present(force: false)
     }
-    /// The button already said what happens; once the user ticked "Don't ask again", it acts at once.
+    enum Confirmation: Equatable { case alert, skippable, none }
+    /// "Don't ask again" covers removing hand-picked items only. Removing the app with all of its data and
+    /// force-quitting always ask, in an alert without that option.
+    static func confirmation(force: Bool, everything: Bool, skipped: Bool) -> Confirmation {
+        if force || everything { return .alert }
+        return skipped ? .none : .skippable
+    }
     private func present(force: Bool) {
-        if force { confirmForce = true }
-        else if PocketConfirmation.removeApplicationItems.isSkipped { execute() }
-        else { confirm = true }
+        switch Self.confirmation(force: force, everything: removingEverything, skipped: PocketConfirmation.removeApplicationItems.isSkipped) {
+        case .alert: confirmForce = true
+        case .skippable: confirm = true
+        case .none: execute()
+        }
     }
     private func execute() {
         let selection = confirmedSelection, consent = forceConfirmation ? forceConsent : nil
