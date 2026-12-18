@@ -99,7 +99,6 @@ final class BenchmarkModel {
     @ObservationIgnored private var stressStop: BenchmarkStop?
     @ObservationIgnored private let store: BenchmarkHistoryStore
     @ObservationIgnored private var historyLoaded = false
-    @ObservationIgnored private var terminationPending = false
 
     private enum Keys {
         static let categories = "MacPocket.benchmark.categories"
@@ -370,7 +369,6 @@ final class BenchmarkModel {
             if case .skipped = status { continue }
             testStatus[test] = .skipped
         }
-        replyToTerminationIfIdle()
     }
 
     // MARK: Stress
@@ -410,7 +408,6 @@ final class BenchmarkModel {
             stressRunning = false
             stressStopping = false
             monitoring.suppressResourceAlerts = isRunning
-            replyToTerminationIfIdle()
         }
     }
 
@@ -468,20 +465,10 @@ final class BenchmarkModel {
 
     // MARK: Quitting
 
-    /// Called when the app is asked to quit during a run: stops it and, once the workloads have unwound (the
-    /// disk test removes its file on the way out), asks to quit again so the app's other quit checks
-    /// (operations in progress, keep-awake, SSH sessions) run as usual.
-    func stopAllForTermination() {
-        terminationPending = true
+    /// Called when the app quits during a run. The quit guard waits until `.benchmark` is no longer reported busy:
+    /// the workloads have unwound and the disk test has removed its file.
+    func stopAll() {
         stopBenchmark()
         stopStress()
-        replyToTerminationIfIdle()
-    }
-
-    private func replyToTerminationIfIdle() {
-        guard terminationPending, !isBusy else { return }
-        terminationPending = false
-        NSApp.reply(toApplicationShouldTerminate: false)
-        DispatchQueue.main.async { NSApp.terminate(nil) }
     }
 }

@@ -29,6 +29,12 @@ apps that update themselves (`auto_updates`) and apps whose version is `latest`,
   is busy at the first step (the tab, the Applications page, another brew holding its lock) the run ends without a
   record and the next check tries again; a package whose step finds Homebrew busy later in the run is skipped and
   says so. While a run holds Homebrew, the tab's change buttons wait and quitting is held back as for any change.
+- **Logout, restart and shutdown are not held back.** That hold applies to the person's quit (⌘Q, the menu, an
+  update restart). When the system quits MacPocket (the quit event's `kAEQuitReason` is a logout, restart or
+  shutdown), nobody may be there to answer, and refusing cancels the logout. The running brew command gets up to
+  10 seconds, the same time a stopped command gets to exit, and then the quit goes on and brew gets SIGINT as on
+  any quit; the next scheduled run starts over. Other operations are handled the same way, and a benchmark or a
+  recording is stopped at once (`TerminationBlockers.plan`).
 - **Where results go.** A run that upgraded something, failed, or left a step to the person (a password, a busy
   Homebrew) is kept in a history of the last 20 such runs in the tab; a run whose only news would repeat every day
   (pinned, an open app, a package no longer installed) is not, so it cannot push failures out. A notification
