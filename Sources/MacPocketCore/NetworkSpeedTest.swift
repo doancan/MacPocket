@@ -117,8 +117,11 @@ public enum SpeedTestParser {
         let download = number("dl_throughput"), upload = number("ul_throughput")
         guard download != nil || upload != nil else { throw SpeedTestParseError.reported(String(localized: "hız ölçülemedi")) }
         let bytes = Int64(number("dl_bytes_transferred") ?? 0) + Int64(number("ul_bytes_transferred") ?? 0)
+        // Sequential and one-direction runs report responsiveness per direction only; the slower direction is
+        // what a person notices.
+        let responsiveness = number("responsiveness") ?? [number("dl_responsiveness"), number("ul_responsiveness")].compactMap { $0 }.min()
         return SpeedTestResult(date: now, downloadBitsPerSecond: download, uploadBitsPerSecond: upload,
-                               responsivenessRPM: number("responsiveness"), baseRTTMilliseconds: number("base_rtt"),
+                               responsivenessRPM: responsiveness, baseRTTMilliseconds: number("base_rtt"),
                                interface: object["interface_name"] as? String, endpoint: object["test_endpoint"] as? String,
                                transferredBytes: bytes, mode: mode)
     }
