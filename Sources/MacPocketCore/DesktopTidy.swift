@@ -24,6 +24,21 @@ public struct DesktopTidyFile: Equatable, Sendable {
     }
 }
 
+/// A file by its volume and inode, which stay the same when it is moved or renamed on that volume.
+public struct DesktopTidyFileKey: Codable, Hashable, Sendable {
+    public let device: Int32
+    public let inode: UInt64
+
+    public init(device: Int32, inode: UInt64) {
+        self.device = device
+        self.inode = inode
+    }
+
+    public init(_ identity: FileIdentity) {
+        self.init(device: identity.device, inode: identity.inode)
+    }
+}
+
 /// One file moved by a tidy run; `to` is where it is now (the month folder or the Trash).
 public struct DesktopTidyMove: Codable, Equatable, Sendable {
     public let from: URL
@@ -40,11 +55,13 @@ public struct DesktopTidyReport: Equatable, Sendable {
     public var moved: [DesktopTidyMove] = []
     /// Files left where they were, with the reason.
     public var failed: [(name: String, reason: String)] = []
+    /// Files Undo put back, so later runs leave them where they are.
+    public var restored: [DesktopTidyFileKey] = []
 
     public init() {}
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.moved == rhs.moved && lhs.failed.map(\.name) == rhs.failed.map(\.name) && lhs.failed.map(\.reason) == rhs.failed.map(\.reason)
+        lhs.moved == rhs.moved && lhs.restored == rhs.restored && lhs.failed.map(\.name) == rhs.failed.map(\.name) && lhs.failed.map(\.reason) == rhs.failed.map(\.reason)
     }
 }
 
@@ -71,14 +88,26 @@ public enum DesktopTidy {
         return false
     }
 
+    /// Whether a settings change can make files due that were not due before (the rule turned on, a shorter
+    /// age): the page asks before those move.
+    public static func changeCanMoveFiles(enabled: (old: Bool, new: Bool), ageDays: (old: Int, new: Int)) -> Bool {
+        guard enabled.new else { return false }
+        return !enabled.old || ageDays.new < ageDays.old
+    }
+
     public static func isDue(created: Date, ageDays: Int, now: Date) -> Bool {
         now.timeIntervalSince(created) >= TimeInterval(max(1, ageDays)) * 86_400
     }
 
-    /// The captures to move now, oldest first.
-    public static func candidates(_ files: [DesktopTidyFile], prefixes: [String], ageDays: Int, now: Date) -> [DesktopTidyFile] {
+    /// Files put back by Undo are remembered at most this many at a time (the oldest are forgotten first).
+    public static let keptBackLimit = 500
+
+    /// The captures to move now, oldest first. `keptBack` are files Undo put back: they stay on the Desktop.
+    public static func candidates(_ files: [DesktopTidyFile], prefixes: [String], ageDays: Int, now: Date,
+                                  keptBack: Set<DesktopTidyFileKey> = []) -> [DesktopTidyFile] {
         files.filter { file in
-            guard isDue(created: file.created, ageDays: ageDays, now: now) else { return false }
+            guard isDue(created: file.created, ageDays: ageDays, now: now),
+                  !keptBack.contains(DesktopTidyFileKey(file.identity)) else { return false }
             let name = file.url.lastPathComponent
             return isCaptureName(name, prefixes: prefixes)
                 || (file.markedAsScreenCapture && extensions.contains(file.url.pathExtension.lowercased()))
@@ -185,6 +214,7 @@ public struct DesktopTidyRunner: Sendable {
             do {
                 try FileManager.default.moveItem(at: move.to, to: move.from)
                 report.moved.append(DesktopTidyMove(from: move.to, to: move.from))
+                if let identity = try? FileIdentity.read(move.from) { report.restored.append(DesktopTidyFileKey(identity)) }
             } catch {
                 report.failed.append((name, error.localizedDescription))
             }

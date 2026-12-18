@@ -72,6 +72,21 @@ final class DesktopTidyTests: XCTestCase {
         let undo = DesktopTidyRunner().undo(report.moved)
         XCTAssertTrue(undo.failed.isEmpty)
         XCTAssertEqual(try String(contentsOf: desktop.appendingPathComponent(name), encoding: .utf8), "new")
+
+        // The file Undo put back stays on the Desktop in later runs, the next capture does not.
+        XCTAssertEqual(undo.restored.count, 1)
+        try Data("later".utf8).write(to: desktop.appendingPathComponent("Ekran Resmi 2026-12-02 10.00.00.png"))
+        let later = DesktopTidy.candidates(try DesktopTidyRunner.files(in: desktop), prefixes: prefixes, ageDays: 1,
+                                           now: Date().addingTimeInterval(2 * 86_400), keptBack: Set(undo.restored))
+        XCTAssertEqual(later.map(\.url.lastPathComponent), ["Ekran Resmi 2026-12-02 10.00.00.png"])
+    }
+
+    func testOnlyChangesThatMakeMoreFilesDueAskFirst() {
+        XCTAssertTrue(DesktopTidy.changeCanMoveFiles(enabled: (false, true), ageDays: (7, 7)), "turning the rule on")
+        XCTAssertTrue(DesktopTidy.changeCanMoveFiles(enabled: (true, true), ageDays: (7, 1)), "a shorter age")
+        XCTAssertFalse(DesktopTidy.changeCanMoveFiles(enabled: (true, true), ageDays: (1, 7)), "a longer age moves nothing new")
+        XCTAssertFalse(DesktopTidy.changeCanMoveFiles(enabled: (true, false), ageDays: (7, 7)), "turning it off")
+        XCTAssertFalse(DesktopTidy.changeCanMoveFiles(enabled: (false, false), ageDays: (7, 1)), "a shorter age while off")
     }
 
     func testAFileChangedAfterListingIsLeftAlone() throws {

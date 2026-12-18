@@ -23,9 +23,13 @@ final class DesktopTidyService: ObservableObject {
     private var moduleRunning = false
     private var lastCheck = Date.distantPast
     private static let lastRunKey = "MacPocket.screenshot.tidyLastRun"
+    private static let keptBackKey = "MacPocket.screenshot.tidyKeptBack"
+    /// Files Undo put back on the Desktop, oldest first; no later run moves them again.
+    private var keptBack: [DesktopTidyFileKey]
 
     private init() {
         lastRun = UserDefaults.standard.data(forKey: Self.lastRunKey).flatMap { try? JSONDecoder().decode(LastRun.self, from: $0) }
+        keptBack = UserDefaults.standard.data(forKey: Self.keptBackKey).flatMap { try? JSONDecoder().decode([DesktopTidyFileKey].self, from: $0) } ?? []
     }
 
     private var settings: ScreenshotSettings { ScreenshotService.shared.settings }
@@ -61,12 +65,12 @@ final class DesktopTidyService: ObservableObject {
         timer = nil
     }
 
-    /// Settings changed: the next check happens at once.
+    /// Settings changed: the page counts again and asks before anything moves now (`runNow`); the automatic run
+    /// waits a full interval.
     func settingsChanged() {
         guard moduleRunning else { return }
-        lastCheck = .distantPast
+        lastCheck = Date()
         dueCount = nil
-        runIfDue()
         Task { await countDue() }
     }
 
@@ -79,9 +83,11 @@ final class DesktopTidyService: ObservableObject {
     /// Counts what a run would move now, for the page.
     func countDue() async {
         guard moduleRunning else { return }
-        let ageDays = settings.tidyAgeDays, prefixes = Self.prefixes, desktop = Self.desktop
+        let ageDays = settings.tidyAgeDays, prefixes = Self.prefixes, desktop = Self.desktop, keptBack = Set(keptBack)
         let count = await Task.detached(priority: .utility) {
-            (try? DesktopTidyRunner.files(in: desktop)).map { DesktopTidy.candidates($0, prefixes: prefixes, ageDays: ageDays, now: Date()).count }
+            (try? DesktopTidyRunner.files(in: desktop)).map {
+                DesktopTidy.candidates($0, prefixes: prefixes, ageDays: ageDays, now: Date(), keptBack: keptBack).count
+            }
         }.value
         dueCount = count
     }
@@ -93,9 +99,11 @@ final class DesktopTidyService: ObservableObject {
         running = true
         defer { running = false }
         let ageDays = settings.tidyAgeDays, action = settings.tidyAction, folder = folder, prefixes = Self.prefixes, desktop = Self.desktop
+        let keptBack = Set(keptBack)
         let result = await Task.detached(priority: .utility) { () -> Result<DesktopTidyReport, Error> in
             Result {
-                let due = DesktopTidy.candidates(try DesktopTidyRunner.files(in: desktop), prefixes: prefixes, ageDays: ageDays, now: Date())
+                let due = DesktopTidy.candidates(try DesktopTidyRunner.files(in: desktop), prefixes: prefixes, ageDays: ageDays, now: Date(),
+                                                 keptBack: keptBack)
                 return DesktopTidyRunner().tidy(due, action: action, folder: folder, calendar: .current)
             }
         }.value
@@ -121,6 +129,7 @@ final class DesktopTidyService: ObservableObject {
         Task {
             let report = await Task.detached(priority: .userInitiated) { DesktopTidyRunner().undo(lastRun.moves) }.value
             running = false
+            keepBack(report.restored)
             // Files that could not go back stay listed, so a second try (after freeing the name) can finish.
             let undone = Set(report.moved.map(\.to))
             let left = lastRun.moves.filter { !undone.contains($0.from) }
@@ -143,6 +152,12 @@ final class DesktopTidyService: ObservableObject {
         self.message = message
     }
     #endif
+
+    private func keepBack(_ keys: [DesktopTidyFileKey]) {
+        guard !keys.isEmpty else { return }
+        keptBack = Array((keptBack.filter { !keys.contains($0) } + keys).suffix(DesktopTidy.keptBackLimit))
+        if let data = try? JSONEncoder().encode(keptBack) { UserDefaults.standard.set(data, forKey: Self.keptBackKey) }
+    }
 
     private func remember(_ run: LastRun?) {
         lastRun = run

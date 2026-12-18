@@ -8,6 +8,8 @@ struct DesktopTidyGroup: View {
     @ObservedObject var service: ScreenshotService
     @ObservedObject private var tidy = DesktopTidyService.shared
     @State private var confirming = false
+    /// Set while the dialog asks about a settings change that would move files: cancelling undoes the change.
+    @State private var undoSettingOnCancel: (() -> Void)?
 
     var body: some View {
         SettingsGroup(title: "Masaüstü düzeni") {
@@ -39,14 +41,44 @@ struct DesktopTidyGroup: View {
             statusRow
         }
         .task(id: service.settings.tidyAgeDays) { await tidy.countDue() }
-        .onChange(of: service.settings.tidyDesktop) { tidy.settingsChanged() }
-        .onChange(of: service.settings.tidyAgeDays) { tidy.settingsChanged() }
+        .onChange(of: service.settings.tidyDesktop) { old, new in
+            tidy.settingsChanged()
+            let age = service.settings.tidyAgeDays
+            if DesktopTidy.changeCanMoveFiles(enabled: (old, new), ageDays: (age, age)) {
+                askBeforeMoving { service.settings.tidyDesktop = false }
+            }
+        }
+        .onChange(of: service.settings.tidyAgeDays) { old, new in
+            tidy.settingsChanged()
+            let enabled = service.settings.tidyDesktop
+            if DesktopTidy.changeCanMoveFiles(enabled: (enabled, enabled), ageDays: (old, new)) {
+                askBeforeMoving { service.settings.tidyAgeDays = old }
+            }
+        }
         .onChange(of: service.settings.tidyAction) { tidy.settingsChanged() }
         .onChange(of: service.settings.tidyFolder) { tidy.settingsChanged() }
         .confirmationDialog(confirmationTitle, isPresented: $confirming) {
-            Button("Şimdi Topla") { tidy.runNow() }
+            Button("Şimdi Topla") {
+                undoSettingOnCancel = nil
+                tidy.runNow()
+            }
+            Button("Vazgeç", role: .cancel) {
+                undoSettingOnCancel?()
+                undoSettingOnCancel = nil
+            }
         } message: {
             Text("Yalnızca adı çekim tarihini taşıyan ya da macOS’un ekran görüntüsü olarak işaretlediği resim ve videolar taşınır. Geri Al hepsini yerine koyar.")
+        }
+    }
+
+    /// A change that makes captures due now (turning the rule on, a shorter age) asks before they move; the
+    /// automatic run would otherwise move them unannounced. Cancelling puts the setting back.
+    private func askBeforeMoving(undo: @escaping () -> Void) {
+        Task {
+            await tidy.countDue()
+            guard (tidy.dueCount ?? 0) > 0 else { return }
+            undoSettingOnCancel = undo
+            confirming = true
         }
     }
 
