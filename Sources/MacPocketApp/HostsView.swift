@@ -15,6 +15,9 @@ final class HostsModel: ObservableObject {
 
     /// The file as it was read; the draft's edits are made on it.
     @Published private(set) var saved = HostsFile(parsing: "")
+    /// The text exactly as read; `saved.text` is normalized (it always ends in a newline), so a file without one
+    /// would look changed against it. Every comparison with the disk and the write's base use this.
+    private var savedRaw = ""
     @Published var draft = HostsFile(parsing: "")
     @Published private(set) var error: String?
     @Published private(set) var notice: String?
@@ -35,8 +38,9 @@ final class HostsModel: ObservableObject {
         do {
             let text = try String(contentsOfFile: path, encoding: .utf8)
             if isDirty {
-                changedOnDisk = text != saved.text
+                changedOnDisk = text != savedRaw
             } else {
+                savedRaw = text
                 saved = HostsFile(parsing: text)
                 draft = saved
                 changedOnDisk = false
@@ -57,7 +61,7 @@ final class HostsModel: ObservableObject {
 
     func save() async {
         if changedOnDisk { conflictPresented = true; return }
-        await write(draft.text, replacing: saved.text, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi."))
+        await write(draft.text, replacing: savedRaw, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi."))
     }
 
     /// Saves the edits over whatever the file holds now, after the person chose to.

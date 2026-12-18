@@ -56,4 +56,17 @@ final class HostsModelTests: XCTestCase {
         XCTAssertTrue(model.draft.text.contains("other.local"))
         XCTAssertFalse(model.changedOnDisk)
     }
+
+    /// A file that does not end in a newline, or is empty, is not "changed" just because the parsed text adds one.
+    func testFileWithoutTrailingNewlineOrEmptyIsNotReportedAsChanged() throws {
+        for content in ["127.0.0.1\tlocalhost", ""] {
+            try content.write(to: hosts, atomically: true, encoding: .utf8)
+            let model = HostsModel(path: hosts.path)
+            model.load()
+            XCTAssertTrue(model.add(address: "10.0.0.1", hostnames: "nas.local", comment: "", group: nil))
+            model.load()
+            XCTAssertFalse(model.changedOnDisk, "content: \(content.debugDescription)")
+            XCTAssertTrue(model.isDirty)
+        }
+    }
 }
