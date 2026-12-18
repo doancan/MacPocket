@@ -67,4 +67,44 @@ final class ApplicationLeftoversModelTests: XCTestCase {
         XCTAssertEqual(model.failure?.contains("com.example.locked"), true, model.failure ?? "no failure")
         XCTAssertEqual(model.rows.map(\.bundleID), ["com.example.locked"])
     }
+
+    /// One item at a time, stopping when cancelled, like the real service.
+    private func slowModel(_ rows: [ApplicationLeftover]) -> ApplicationLeftoversModel {
+        ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] }, scanner: { _ in rows }, isRegistered: { _ in false },
+                                  remove: { requests, mode in
+                                      var results: [FileTrashResult] = []
+                                      for request in requests {
+                                          try? await Task.sleep(for: .milliseconds(40))
+                                          if Task.isCancelled { break }
+                                          results.append(FileTrashResult(source: request.url, trashURL: nil, error: nil, mode: mode))
+                                      }
+                                      return results
+                                  })
+    }
+
+    func testLeavingTheTabDoesNotStopARemoval() async throws {
+        let model = slowModel(try (1...5).map { try leftover("com.example.gone\($0)") })
+        model.scan()
+        await settle(model)
+        model.selection = Set(model.rows.map(\.id))
+        model.trash()
+        try await Task.sleep(for: .milliseconds(60))
+        model.leave()
+        await settle(model)
+        XCTAssertTrue(model.rows.isEmpty, "\(model.rows.count) left")
+    }
+
+    func testAStoppedRemovalSaysWhatWasNotTriedAndKeepsItSelected() async throws {
+        let model = slowModel(try (1...5).map { try leftover("com.example.gone\($0)") })
+        model.scan()
+        await settle(model)
+        model.selection = Set(model.rows.map(\.id))
+        model.trash()
+        try await Task.sleep(for: .milliseconds(100))
+        model.cancel()
+        await settle(model)
+        XCTAssertFalse(model.rows.isEmpty)
+        XCTAssertEqual(model.selection, Set(model.rows.map(\.id)))
+        XCTAssertEqual(model.message?.contains(String(localized: "\(model.rows.count) öğe durdurulduğu için taşınmadı.")), true, model.message ?? "nil")
+    }
 }
