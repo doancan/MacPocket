@@ -792,3 +792,38 @@ final class DiskConnectionTests: XCTestCase {
         XCTAssertNil(BenchmarkDiskTarget(volumeName: "HD", volumePath: "/", fileSizeBytes: 1 << 30).linkUtilization(sequentialReadMegabytesPerSecond: 5_000))
     }
 }
+
+/// Which disks a run measures, from the saved choice and the disks attached now.
+final class DiskBenchmarkSelectionTests: XCTestCase {
+    private let startup = DiskBenchmarkVolume(name: "Macintosh HD", path: "/", availableBytes: 0, totalBytes: 0, isInternal: true)
+    private let external = DiskBenchmarkVolume(name: "T7", path: "/Volumes/T7", availableBytes: 0, totalBytes: 0, isInternal: false)
+
+    func testTheChosenDisksThatArePresentAreMeasuredInListOrder() {
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7", "/"], in: [startup, external]), [startup, external])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: [startup, external]), [external])
+    }
+
+    func testWithNoChosenDiskPresentTheStartupDiskStandsIn() {
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: [startup]), [startup])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: [], in: [startup, external]), [], "every disk turned off by hand")
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: []), [])
+    }
+
+    /// The stand-in startup disk is ticked on screen while the saved choice is an unplugged drive; unticking it must work.
+    func testUntickingTheStandInReplacesTheSavedChoice() {
+        let choice = DiskBenchmarkVolume.choice(afterSetting: startup, to: false, chosen: ["/Volumes/Gone"], in: [startup])
+        XCTAssertEqual(choice, [])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: choice, in: [startup]), [])
+    }
+
+    func testTickingAnotherDiskKeepsTheStandInTicked() {
+        let choice = DiskBenchmarkVolume.choice(afterSetting: external, to: true, chosen: ["/Volumes/Gone"], in: [startup, external])
+        XCTAssertEqual(choice, ["/", "/Volumes/T7"])
+    }
+
+    func testTogglingWithAPresentChoiceChangesOnlyThatDisk() {
+        XCTAssertEqual(DiskBenchmarkVolume.choice(afterSetting: startup, to: true, chosen: ["/Volumes/T7"], in: [startup, external]),
+                       ["/", "/Volumes/T7"])
+        XCTAssertEqual(DiskBenchmarkVolume.choice(afterSetting: external, to: false, chosen: ["/", "/Volumes/T7"], in: [startup, external]), ["/"])
+    }
+}
