@@ -514,20 +514,40 @@ final class FakeMenuBarScan: @unchecked Sendable {
                     MenuBarRunningApplication(pid: 12, name: "Apple", url: nil, launchedAt: nil, bundleID: "com.apple.Safari")]
         let groups: (String) -> MenuBarItemGroup = { $0 == self.hiddenApp || $0 == "com.apple.Safari" ? .hidden : .visible }
         let merged = MenuBarOrganizerService.merge(scanned: [item("org.example.Visible", x: 500, pid: 11)], previous: [], apps: apps, groups: groups,
-                                                   canHide: { MenuBarOrganizerSettings.canHide($0, ownBundleID: self.own) }, stillRunning: { _ in true })
+                                                   blocked: [hiddenApp], stillRunning: { _ in true })
         XCTAssertEqual(merged.map(\.bundleID), ["org.example.Visible", hiddenApp])
         XCTAssertTrue(merged[1].isPlaceholder)
         XCTAssertEqual(merged[1].title, "Hidden")
+    }
+
+    /// An app in a hidden group that the bar shows right now and the scan did not find has no icon: no row for it.
+    func testAnAppTheBarShowsGetsNoStandInRow() {
+        let apps = [MenuBarRunningApplication(pid: 10, name: "Hidden", url: nil, launchedAt: nil, bundleID: hiddenApp)]
+        let merged = MenuBarOrganizerService.merge(scanned: [], previous: [], apps: apps, groups: { _ in .hidden }, blocked: [],
+                                                   stillRunning: { _ in true })
+        XCTAssertTrue(merged.isEmpty)
+    }
+
+    func testHiddenCountIgnoresHiddenGroupAppsWithoutIcons() async {
+        trusted = true
+        running = ["org.example.Visible", hiddenApp]
+        scanned = [item("org.example.Visible", x: 200, pid: 1_001)]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        XCTAssertEqual(organizer.items.map(\.bundleID), ["org.example.Visible"], "the expanded bar shows the hidden app, and it has no icon")
+        XCTAssertEqual(organizer.hiddenIconCount, 0, "collapsing would hide nothing")
+        organizer.stopForModule()
     }
 
     func testRestrictedItemsKeepTheirLastHandleWhileTheProcessLives() {
         let remembered = item(hiddenApp, x: 700, pid: 10)
         let apps = [MenuBarRunningApplication(pid: 10, name: "Hidden", url: nil, launchedAt: nil, bundleID: hiddenApp)]
         let merged = MenuBarOrganizerService.merge(scanned: [], previous: [remembered], apps: apps, groups: { _ in .hidden },
-                                                   canHide: { _ in true }, stillRunning: { _ in true })
+                                                   blocked: [hiddenApp], stillRunning: { _ in true })
         XCTAssertEqual(merged.map(\.id), [remembered.id])
         let gone = MenuBarOrganizerService.merge(scanned: [], previous: [remembered], apps: [], groups: { _ in .hidden },
-                                                 canHide: { _ in true }, stillRunning: { _ in false })
+                                                 blocked: [hiddenApp], stillRunning: { _ in false })
         XCTAssertTrue(gone.isEmpty)
     }
 

@@ -354,18 +354,25 @@ struct MenuBarRunningApplication: Sendable {
         }
     }
 
-    /// Icons the collapsed bar hides. Before the first scan it counts apps instead.
+    /// Icons the collapsed bar hides. Before the first scan it counts apps instead; after it, an app with no icon
+    /// counts nothing.
     var hiddenIconCount: Int {
         let blocked = MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: .collapsed,
                                                ownBundleID: environment.ownBundleID)
-        let icons = items.filter { blocked.contains($0.bundleID) }.count
-        return icons > 0 ? icons : blocked.count
+        guard scanned else { return blocked.count }
+        return items.filter { blocked.contains($0.bundleID) }.count
     }
 
     /// Whether `item` is off the bar right now.
     func isHiddenNow(_ item: ManagedMenuBarItem) -> Bool {
-        enabled && MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: mode,
-                                            ownBundleID: environment.ownBundleID, alsoShowing: temporaryApplications).contains(item.bundleID)
+        currentlyBlocked.contains(item.bundleID)
+    }
+
+    /// Apps off the bar right now.
+    private var currentlyBlocked: Set<String> {
+        guard enabled else { return [] }
+        return MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: mode,
+                                        ownBundleID: environment.ownBundleID, alsoShowing: temporaryApplications)
     }
 
     // MARK: Control status item
@@ -518,6 +525,7 @@ struct MenuBarRunningApplication: Sendable {
         let token = generation
         let apps = environment.runningApplications()
         let groupsByID = Dictionary(uniqueKeysWithValues: Set(apps.map(\.bundleID)).map { ($0, settings.group(of: $0)) })
+        let blocked = currentlyBlocked
         let scan = environment.scanItems
         scanInFlight = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) { scan(apps) }.value
@@ -526,7 +534,7 @@ struct MenuBarRunningApplication: Sendable {
             scanning = false
             freshItemIDs = Set(result.map(\.id))
             items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
-                               canHide: canHide, stillRunning: environment.stillRunning)
+                               blocked: blocked, stillRunning: environment.stillRunning)
             scanned = true
             itemError = nil
             updateControl()
@@ -534,10 +542,11 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     /// Restricted items disappear from AX: keep the last handle while its process lives, and add a stand-in
-    /// row for a hidden app with no handle at all (for example after a collapsed launch), so it can still be
-    /// opened or moved back to the visible group.
+    /// row for a blocked app with no handle at all (for example after a collapsed launch), so it can still be
+    /// opened or moved back to the visible group. An app the bar shows right now that the scan did not find has
+    /// no icon, so it gets no row.
     static func merge(scanned: [ManagedMenuBarItem], previous: [ManagedMenuBarItem], apps: [MenuBarRunningApplication],
-                      groups: (String) -> MenuBarItemGroup, canHide: (String) -> Bool,
+                      groups: (String) -> MenuBarItemGroup, blocked: Set<String>,
                       stillRunning: (ManagedMenuBarItem) -> Bool) -> [ManagedMenuBarItem] {
         let current = Set(scanned.map(\.id))
         let scannedProcesses = Set(scanned.map(\.processID))
@@ -545,7 +554,7 @@ struct MenuBarRunningApplication: Sendable {
             !$0.isPlaceholder && groups($0.bundleID) != .visible && !current.contains($0.id) && !scannedProcesses.contains($0.processID) && stillRunning($0)
         }
         let covered = scannedProcesses.union(remembered.map(\.processID))
-        let standIns = apps.filter { !covered.contains($0.pid) && canHide($0.bundleID) && groups($0.bundleID) != .visible }.map {
+        let standIns = apps.filter { !covered.contains($0.pid) && blocked.contains($0.bundleID) }.map {
             ManagedMenuBarItem(id: "\($0.pid)-hidden", application: $0.name, bundleID: $0.bundleID, processID: $0.pid, launchedAt: $0.launchedAt,
                                title: $0.name, applicationURL: $0.url, element: nil, frame: .null)
         }
