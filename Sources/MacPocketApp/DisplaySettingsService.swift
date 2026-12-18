@@ -121,16 +121,16 @@ final class DisplaySettingsService: ObservableObject {
 
     func setMirroring(_ on: Bool) {
         guard pending == nil, let main = displays.first(where: \.isMain) else { return }
-        let others = displays.filter { !$0.isMain }.map(\.id)
-        guard configure({ config in
-            for id in others { CGConfigureDisplayMirrorOfDisplay(config, id, on ? main.id : kCGNullDirectDisplay) }
-        }, option: .forSession) else { return }
+        let plan = DisplayArrangement.mirroring(on, main: main.id, current: Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.mirroredFrom) }))
+        guard configure({ Self.mirror(plan.apply, in: $0) }, option: .forSession) else { return }
         begin(PendingChange(display: main.id, description: on ? String(localized: "Ekranlar yansıtılıyor") : String(localized: "Yansıtma kapalı"),
                             confirmation: DisplayChangeConfirmation(),
-                            keep: { [weak self] in _ = self?.configure({ config in
-                                for id in others { CGConfigureDisplayMirrorOfDisplay(config, id, on ? main.id : kCGNullDirectDisplay) } }, option: .permanently) },
-                            revert: { [weak self] in _ = self?.configure({ config in
-                                for id in others { CGConfigureDisplayMirrorOfDisplay(config, id, on ? kCGNullDirectDisplay : main.id) } }, option: .forSession) }))
+                            keep: { [weak self] in _ = self?.configure({ Self.mirror(plan.apply, in: $0) }, option: .permanently) },
+                            revert: { [weak self] in _ = self?.configure({ Self.mirror(plan.revert, in: $0) }, option: .forSession) }))
+    }
+
+    private static func mirror(_ sources: [UInt32: UInt32?], in config: CGDisplayConfigRef) {
+        for (id, source) in sources { CGConfigureDisplayMirrorOfDisplay(config, id, source ?? kCGNullDirectDisplay) }
     }
 
     func keep() {

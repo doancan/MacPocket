@@ -61,6 +61,18 @@ final class DisplayModesTests: XCTestCase {
         XCTAssertEqual(moved[3]?.y, 120)
     }
 
+    /// A main, B mirroring A, C extended: turning mirroring off and letting the question expire must put back
+    /// exactly that, not make C mirror A as well.
+    func testMirroringRevertRestoresEachDisplaysOwnSource() {
+        let current: [UInt32: UInt32?] = [1: nil, 2: 1, 3: nil]
+        let off = DisplayArrangement.mirroring(false, main: 1, current: current)
+        XCTAssertEqual(off.apply, [2: nil, 3: nil])
+        XCTAssertEqual(off.revert, [2: 1, 3: nil])
+        let on = DisplayArrangement.mirroring(true, main: 1, current: current)
+        XCTAssertEqual(on.apply, [2: 1, 3: 1])
+        XCTAssertEqual(on.revert, [2: 1, 3: nil])
+    }
+
     func testConfirmationCountsDown() {
         let start = Date(timeIntervalSince1970: 1000)
         let confirmation = DisplayChangeConfirmation(startedAt: start)
