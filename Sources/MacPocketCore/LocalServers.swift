@@ -18,6 +18,12 @@ public enum DevServerKind: String, CaseIterable, Sendable {
     case rails = "Rails"
     case django = "Django"
     case flask = "Flask"
+    case uvicorn = "Uvicorn"
+    case gunicorn = "Gunicorn"
+    case laravel = "Laravel"
+    case hugo = "Hugo"
+    case phoenix = "Phoenix"
+    case springBoot = "Spring Boot"
     case ollama = "Ollama"
     case lmStudio = "LM Studio"
 
@@ -85,6 +91,17 @@ public enum DevServerKind: String, CaseIterable, Sendable {
         if runs("rails", ["s", "server"]) || line.contains("/bin/rails server") || names.first == "puma" { return .rails }
         if runs("manage.py", ["runserver"]) || runs("django-admin", ["runserver"]) { return .django }
         if runs("flask", ["run"]) { return .flask }
+        if runs("uvicorn") { return .uvicorn }
+        // Gunicorn's master retitles itself "gunicorn: master [app]".
+        if runs("gunicorn") || line.hasPrefix("gunicorn:") { return .gunicorn }
+        // `artisan serve` hands the port to a `php -S` child running Laravel's router script.
+        if runs("artisan", ["serve"]) || line.contains("/illuminate/foundation/resources/server.php") { return .laravel }
+        if runs("hugo", ["server", "serve"]) { return .hugo }
+        // `mix phx.server` runs inside the Erlang VM, whose command line ends with the mix task.
+        if runs("mix", ["phx.server"]) { return .phoenix }
+        if (process == "java" || names.first == "java") && (line.contains("/spring-boot-") || line.contains("org.springframework.boot")) {
+            return .springBoot
+        }
         return nil
     }
 }
@@ -98,6 +115,8 @@ public struct LocalServer: Identifiable, Hashable, Sendable {
     public let kind: DevServerKind?
     /// The process's start, read with the list: stopping it later checks the PID still names this same process.
     public let stamp: ProcessStamp?
+    /// What a server of no known kind answered to `GET /`; nil when it was not asked.
+    public internal(set) var pageProbe: LocalPageProbe?
 
     public var id: Int32 { owner.pid }
 
@@ -111,9 +130,9 @@ public struct LocalServer: Identifiable, Hashable, Sendable {
     /// The first TCP port: the one a browser opens.
     public var webSocket: ListeningSocket? { owner.sockets.first { $0.transport == .tcp } }
 
-    /// Whether a browser address is offered: only for a recognized server that serves pages. A process of no
-    /// known kind (an agent CLI's local port) is not assumed to answer HTTP.
-    public var servesPages: Bool { kind?.servesPages == true }
+    /// Whether a browser address is offered: for a recognized server that serves pages, or one of no known kind
+    /// that answered with a page. Any other process (an editor's or a CLI's local port) is not assumed to answer HTTP.
+    public var servesPages: Bool { kind.map(\.servesPages) ?? (pageProbe == .page) }
 }
 
 extension ListeningSocket {
@@ -179,8 +198,8 @@ public enum LocalServers {
         // Start stamps first, right after lsof, so a PID reused later does not lend its start to the listed process.
         let stamps = Dictionary(owners.map { ($0.pid, DarwinProcessLineageReader.stamp(of: $0.pid)) }, uniquingKeysWith: { first, _ in first })
         let commandLines = await readCommandLines(of: owners.map(\.pid))
-        let servers = inspect(owners, commandLines: commandLines ?? [:], workingDirectory: BuildActivity.workingDirectory(of:),
-                              stamp: { stamps[$0] ?? nil })
+        let servers = await probePages(inspect(owners, commandLines: commandLines ?? [:], workingDirectory: BuildActivity.workingDirectory(of:),
+                                               stamp: { stamps[$0] ?? nil }))
         return LocalServerScan(servers: servers, lanAddress: LocalNetwork.ipv4Address(), kindsUnknown: commandLines == nil && !owners.isEmpty)
     }
 
@@ -193,11 +212,45 @@ public enum LocalServers {
         }
     }
 
-    /// Development servers worth listing next to projects: TCP listeners that are a known kind or run inside
-    /// one of `projects`, ordered by port.
+    /// Whether to ask a listener for a page: of no known kind, running in a project folder, and reachable on this
+    /// Mac's loopback. Others are named by their command line, or are an app's or the system's own port.
+    public static func shouldProbe(_ server: LocalServer) -> Bool {
+        guard server.kind == nil, server.workingDirectory != nil, let socket = server.webSocket else { return false }
+        return socket.isLocalOnly || ["*", "0.0.0.0", "::", ""].contains(socket.address)
+    }
+
+    /// Asks each listener `shouldProbe` picks for a page, all at once; a process is asked once per start, port and
+    /// `memory`.
+    public static func probePages(_ servers: [LocalServer], memory: LocalPageProbeMemory = .shared,
+                                  probe: @escaping @Sendable (Int) async -> LocalPageProbe = { await LocalPageProbe.probe(port: $0) })
+        async -> [LocalServer] {
+        let asked = await withTaskGroup(of: (Int, LocalPageProbe).self) { group in
+            for (index, server) in servers.enumerated() where shouldProbe(server) {
+                guard let port = server.webSocket?.port else { continue }
+                let key = server.stamp.map { LocalPageProbeMemory.Key(stamp: $0, port: port) }
+                group.addTask {
+                    if let key, let known = await memory.answer(for: key) { return (index, known) }
+                    let answer = await probe(port)
+                    if let key, answer != .noAnswer { await memory.remember(answer, for: key) }
+                    return (index, answer)
+                }
+            }
+            return await group.reduce(into: [Int: LocalPageProbe]()) { $0[$1.0] = $1.1 }
+        }
+        return servers.enumerated().map { index, server in
+            var server = server
+            server.pageProbe = asked[index]
+            return server
+        }
+    }
+
+    /// Development servers worth listing next to projects, ordered by port: TCP listeners of a known kind, or
+    /// running inside one of `projects` unless asked and found to have no page (an editor's bridge, an API; Ports
+    /// still lists them).
     public static func developmentServers(_ servers: [LocalServer], projects: [String]) -> [LocalServer] {
         servers.filter { server in
-            server.webSocket != nil && (server.kind != nil || project(of: server, among: projects) != nil)
+            server.webSocket != nil
+                && (server.kind != nil || (project(of: server, among: projects) != nil && server.pageProbe != .noPage))
         }
         .sorted { ($0.webSocket?.port ?? 0) < ($1.webSocket?.port ?? 0) }
     }
