@@ -182,6 +182,9 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     /// Longer text (e.g. a whole log file) isn't kept.
     public static let maximumTextLength = 1_000_000
 
+    /// What the history may hold in memory besides its item count.
+    public var memoryBudget: ClipboardMemoryBudget { saveToDisk ? .textOnly : .textAndImages }
+
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
@@ -244,6 +247,28 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     }
 }
 
+/// Bytes the history may hold in memory; past them the oldest unpinned items go. Pinned items and the newest item
+/// always stay, even when they alone exceed it.
+public struct ClipboardMemoryBudget: Equatable, Sendable {
+    /// UTF-8 bytes of texts, links and file paths.
+    public var textBytes: Int
+    /// PNG bytes of images; nil when images are saved to disk and only their names are in memory.
+    public var imageBytes: Int?
+
+    public init(textBytes: Int, imageBytes: Int?) { self.textBytes = textBytes; self.imageBytes = imageBytes }
+
+    public static let textOnly = ClipboardMemoryBudget(textBytes: 64 * 1_048_576, imageBytes: nil)
+    public static let textAndImages = ClipboardMemoryBudget(textBytes: 64 * 1_048_576, imageBytes: 256 * 1_048_576)
+
+    /// The (text, image) bytes `item` counts against this budget.
+    func cost(of item: ClipboardItem) -> (text: Int, image: Int) {
+        switch item.content {
+        case let .image(image): (0, imageBytes == nil ? 0 : image.byteCount)
+        default: (item.content.plainText?.utf8.count ?? 0, 0)
+        }
+    }
+}
+
 // MARK: - History rules
 
 public struct ClipboardHistory: Codable, Equatable, Sendable {
@@ -290,17 +315,29 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
         let item = ClipboardItem(content: capture.content, copiedAt: date, sourceBundleID: capture.sourceBundleID,
                                  sourceName: capture.sourceName)
         items.insert(item, at: 0)
-        return (.added(item.id), enforceCapacity(settings.capacity))
+        return (.added(item.id), enforceCapacity(settings.capacity, budget: settings.memoryBudget))
     }
 
-    /// Drops the oldest unpinned items beyond `capacity`. Pinned items never count against it.
-    public mutating func enforceCapacity(_ capacity: Int) -> [String] {
+    /// Drops the oldest unpinned items beyond `capacity`, and older unpinned items that would take the history past
+    /// `budget`. Pinned items never count against the capacity and are never dropped; the newest item always stays.
+    public mutating func enforceCapacity(_ capacity: Int, budget: ClipboardMemoryBudget? = nil) -> [String] {
+        let pinnedCosts = items.filter(\.pinned).compactMap { budget?.cost(of: $0) }
+        var textBytes = pinnedCosts.reduce(0) { $0 + $1.text }
+        var imageBytes = pinnedCosts.reduce(0) { $0 + $1.image }
+        let newest = items.first?.id
         var unpinned = 0
         var removed: [ClipboardItem] = []
         items.removeAll { item in
             guard !item.pinned else { return false }
             unpinned += 1
             if unpinned > capacity { removed.append(item); return true }
+            if let budget {
+                let cost = budget.cost(of: item)
+                let fits = textBytes + cost.text <= budget.textBytes && imageBytes + cost.image <= (budget.imageBytes ?? .max)
+                guard fits || item.id == newest else { removed.append(item); return true }
+                textBytes += cost.text
+                imageBytes += cost.image
+            }
             return false
         }
         return orphanedImages(after: removed)

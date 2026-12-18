@@ -126,7 +126,9 @@ final class ClipboardService: ObservableObject {
             return
         }
         guard settings.enabled else { return }
-        if settings.capacity < old.capacity || settings.retentionDays != old.retentionDays { enforceLimits() }
+        if settings.capacity < old.capacity || settings.retentionDays != old.retentionDays || settings.saveToDisk != old.saveToDisk {
+            enforceLimits()
+        }
         if settings.shortcut != old.shortcut { registerShortcut() }
         if settings.clearClipboardAfterMinutes != old.clearClipboardAfterMinutes { scheduleClear() }
     }
@@ -451,7 +453,7 @@ final class ClipboardService: ObservableObject {
 
     private func enforceLimits() {
         deleteImages(history.prune(olderThan: settings.retentionDays, now: Date()))
-        deleteImages(history.enforceCapacity(settings.capacity))
+        deleteImages(history.enforceCapacity(settings.capacity, budget: settings.memoryBudget))
         scheduleSave()
     }
 
