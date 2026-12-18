@@ -331,6 +331,8 @@ public enum SimulatorControlError: Error, Equatable, Sendable, LocalizedError {
     case deviceBusy
     case deviceNotFound
     case invalidInput
+    /// The device has no light and dark appearance (a watch or a TV).
+    case appearanceUnsupported
     /// The task that waited for simctl was cancelled (the tab was left); not something to report.
     case cancelled
 
@@ -346,6 +348,7 @@ public enum SimulatorControlError: Error, Equatable, Sendable, LocalizedError {
         case .deviceBusy: String(localized: "Simülatör şu an açılıyor ya da kapanıyor. Kapandığında yeniden dene.")
         case .deviceNotFound: String(localized: "Bu simülatör artık yok; liste yenilendi.")
         case .invalidInput: String(localized: "Girilen değer geçerli değil.")
+        case .appearanceUnsupported: String(localized: "Bu simülatörün açık ve koyu görünümü yok.")
         case .cancelled: String(localized: "İşlem durduruldu.")
         }
     }
@@ -453,6 +456,29 @@ public struct SimulatorController: Sendable {
         }
         defer { try? FileManager.default.removeItem(at: file) }
         _ = try await runner.run(action.arguments(udid: udid, payloadPath: file.path), timeout: action.timeout)
+    }
+}
+
+extension SimulatorController {
+    /// A screenshot in the current appearance, then one in the other, then the device's own appearance back, also
+    /// when a step fails. `settle` gives the apps time to redraw after a switch.
+    public func screenshotsInBothAppearances(on udid: String, lightPath: String, darkPath: String,
+                                             settle: Duration = .seconds(1)) async throws(SimulatorControlError) {
+        guard SimulatorInput.isUDID(udid), SimulatorAction.screenshot(path: lightPath).hasValidArguments,
+              SimulatorAction.screenshot(path: darkPath).hasValidArguments, lightPath != darkPath else { throw .invalidInput }
+        let current = try await runner.run(["ui", udid, "appearance"], timeout: 30).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let startsDark = ["light": false, "dark": true][current] else { throw .appearanceUnsupported }
+        do {
+            for dark in [startsDark, !startsDark] {
+                try await perform(.appearance(dark: dark), on: udid)
+                try? await Task.sleep(for: settle)
+                try await perform(.screenshot(path: dark ? darkPath : lightPath), on: udid)
+            }
+        } catch {
+            try? await perform(.appearance(dark: startsDark), on: udid)
+            throw error
+        }
+        try await perform(.appearance(dark: startsDark), on: udid)
     }
 }
 

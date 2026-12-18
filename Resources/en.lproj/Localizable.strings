@@ -6906,6 +6906,9 @@
 "Kurulu ama başlangıç dosyaların klasörünü PATH’e eklemiyor ya da araç bunu kabuk çalışırken yapıyor." = "Installed, but your start-up files don’t add its folder to PATH, or the tool does so while the shell runs.";
 "Kaydediliyor %@" = "Recording %@";
 "Ekran Görüntüsü Al" = "Take Screenshot";
+"Açık ve Koyu Ekran Görüntüsü Al" = "Take Light and Dark Screenshots";
+"Açık ve koyu ekran görüntüleri Masaüstü’ne kaydedildi." = "Light and dark screenshots saved to the Desktop.";
+"Bu simülatörün açık ve koyu görünümü yok." = "This simulator has no light and dark appearance.";
 "Kaydı Durdur" = "Stop Recording";
 "Ekran Kaydını Başlat" = "Start Screen Recording";
 "Konum Ayarla…" = "Set Location…";

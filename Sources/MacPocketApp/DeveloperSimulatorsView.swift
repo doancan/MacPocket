@@ -291,6 +291,10 @@ private struct SimulatorDeviceRow: View {
                 Task { await model.takeScreenshot(of: device) }
             }
             .disabled(!device.isBooted)
+            Button("Açık ve Koyu Ekran Görüntüsü Al", systemImage: "circle.lefthalf.filled") {
+                Task { await model.takeLightAndDarkScreenshots(of: device) }
+            }
+            .disabled(!device.isBooted)
             if model.isRecording(device) {
                 Button("Kaydı Durdur", systemImage: "stop.circle") { Task { await model.stopRecording(device) } }
             } else {

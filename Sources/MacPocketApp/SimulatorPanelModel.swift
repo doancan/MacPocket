@@ -167,6 +167,27 @@ final class SimulatorPanelModel {
         if await perform(.screenshot(path: path), on: device) { reveal(path) }
     }
 
+    /// Saves the screen in light and in dark on the Desktop and shows them in Finder; the device keeps its appearance.
+    func takeLightAndDarkScreenshots(of device: SimulatorDevice, now: Date = Date()) async {
+        guard busy.insert(device.udid).inserted else {
+            notice = Notice(text: String(localized: "“\(device.name)” için önceki işlem sürüyor; bitince yeniden dene."), tone: .warning)
+            return
+        }
+        defer { busy.remove(device.udid) }
+        let folder = outputFolder()
+        let light = SimulatorRecordingFile.path(in: folder, deviceName: device.name + " light", kind: "png", date: now)
+        let dark = SimulatorRecordingFile.path(in: folder, deviceName: device.name + " dark", kind: "png", date: now)
+        do {
+            try await controller.screenshotsInBothAppearances(on: device.udid, lightPath: light, darkPath: dark)
+            notice = Notice(text: String(localized: "Açık ve koyu ekran görüntüleri Masaüstü’ne kaydedildi."), tone: .success)
+            reveal(dark)
+        } catch .cancelled {
+            return
+        } catch {
+            notice = Notice(text: error.localizedDescription, tone: .warning)
+        }
+    }
+
     func setLocation(_ text: String, on device: SimulatorDevice) async {
         guard let location = SimulatorLocation.parse(text) else {
             notice = Notice(text: String(localized: "Konum geçerli değil; ayarlanmadı."), tone: .warning)
