@@ -28,12 +28,17 @@ public struct AppNetworkPolicy: Codable, Equatable, Sendable {
     public var rules: [AppNetworkRule]
     public init(rules: [AppNetworkRule] = []) { self.rules = rules }
     /// Unknown applications and missing attribution pass. A rule never matches solely by a display name or
-    /// PID.
+    /// PID. A team-signed rule also covers the app's own helpers, signed `<identifier>.<something>` by the same
+    /// team: Electron and Chromium apps do their networking there. An ad hoc rule stays exact.
     public func action(for identity: AppNetworkIdentity?) -> AppNetworkAction {
         guard let identity else { return .allow }
         let matches = rules.filter { rule in
-            guard rule.enabled, rule.identity.identifier == identity.identifier else { return false }
-            if let team = rule.identity.teamIdentifier { return !team.isEmpty && team == identity.teamIdentifier }
+            guard rule.enabled else { return false }
+            if let team = rule.identity.teamIdentifier {
+                guard !team.isEmpty, team == identity.teamIdentifier else { return false }
+                return identity.identifier == rule.identity.identifier || identity.identifier.hasPrefix(rule.identity.identifier + ".")
+            }
+            guard rule.identity.identifier == identity.identifier else { return false }
             guard let hash = rule.identity.codeHash, !hash.isEmpty else { return false }
             return hash == identity.codeHash
         }
