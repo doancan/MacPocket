@@ -7865,3 +7865,5 @@
 "ABD (%@)" = "US (%@)";
 "%@, yağış olasılığı %@" = "%1$@, chance of rain %2$@";
 "Sıcaklık: %@" = "Temperature: %@";
+"Komut Satırını Kopyala" = "Copy Command Line";
+"%@ sürecinin komut satırı okunamadı; süreç kapanmış olabilir." = "The command line of %@ couldn’t be read; the process may have ended.";
