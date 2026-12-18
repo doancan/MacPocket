@@ -737,5 +737,20 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld dosya taşınamadı.</string>
 	</dict>
+	<key>%lld satır · %lld süreç</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld satır · %lld süreç</string>
+	</dict>
+	<key>%lld sürecin kullanımı okunuyor; diğer hesapların %lld sürecinin kullanımını macOS vermiyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld sürecin kullanımı okunuyor; diğer hesapların %lld sürecinin kullanımını macOS vermiyor.</string>
+	</dict>
+	<key>%lld süreç ölçüm sırasında kapandı ya da okunamadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld süreç ölçüm sırasında kapandı ya da okunamadı.</string>
+	</dict>
 </dict>
 </plist>

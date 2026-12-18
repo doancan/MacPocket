@@ -57,7 +57,6 @@
 "%lld dk" = "%lld min";
 "%lld dosya" = "%lld files";
 "%lld dosya · %@ kullanılan alanın" = "Files: %1$lld · %2$@ of used space";
-"%lld gösterilen · %lld okunabilen · %lld erişilemeyen/çıkmış" = "%lld shown · %lld readable · %lld inaccessible or exited";
 "%lld gün %lld sa" = "%lld d %lld h";
 "%lld küçük öğe" = "%lld small items";
 "%lld mA" = "%lld mA";

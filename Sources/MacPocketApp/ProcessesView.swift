@@ -401,7 +401,9 @@ struct ProcessesView: View {
         let scale = cpuScale
         let cores = ProcessInfo.processInfo.activeProcessorCount
         return HStack(spacing: PocketSpacing.s) {
-            Text("\(visibleCount) gösterilen · \(model.processes.count) okunabilen · \(model.unreadableCount) erişilemeyen/çıkmış")
+            let count = ProcessFooterCount(shownRows: visibleCount, ownProcesses: model.processes.count,
+                                           otherUserProcesses: model.otherUserProcesses.count, unreadable: model.unreadableCount)
+            Text(verbatim: count.text).help(count.help)
             if total > Self.defaultRowLimit && state.search.isEmpty {
                 Button(showAllRows ? "İlk \(Self.defaultRowLimit) satırı göster" : "Tümünü göster (\(total))") { showAllRows.toggle() }
                     .buttonStyle(.link)
@@ -600,5 +602,22 @@ struct ProcessesView: View {
             state.selectedPID = nil
             state.selectedIdentity = nil
         }
+    }
+}
+
+/// The footer's count: rows shown out of all processes listed, with what could and couldn't be read in its help, so the
+/// line stays short.
+struct ProcessFooterCount: Equatable {
+    let shownRows: Int
+    let ownProcesses: Int
+    let otherUserProcesses: Int
+    let unreadable: Int
+
+    var text: String { String(localized: "\(shownRows) satır · \(ownProcesses + otherUserProcesses) süreç") }
+
+    var help: String {
+        let readable = String(localized: "\(ownProcesses) sürecin kullanımı okunuyor; diğer hesapların \(otherUserProcesses) sürecinin kullanımını macOS vermiyor.")
+        guard unreadable > 0 else { return readable }
+        return readable + " " + String(localized: "\(unreadable) süreç ölçüm sırasında kapandı ya da okunamadı.")
     }
 }
