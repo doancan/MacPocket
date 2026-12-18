@@ -219,29 +219,39 @@ final class ClipboardService: ObservableObject {
         refreshPasteAccess()
         guard pasteAccess.canReadInBackground else { return }
         guard let read = readPasteboard() else { return }
-        let copiedAt = Date()
+        // The clipboard state this copy is: the clear timer it starts may empty only that state, even when the
+        // copy is recorded later, after an image was prepared.
+        let copy = CopyMoment(at: Date(), changeCount: count)
         switch read {
         case var .ready(capture):
+            var moment = copy
             if settings.cleanCopiedLinks, case let .link(url) = capture.content,
                let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
                 capture.content = .link(cleaned)
                 writeToPasteboard(.link(cleaned), plain: true)
+                moment.changeCount = pasteboard.changeCount
             }
-            let ready = capture
+            let ready = capture, readyMoment = moment
             if pendingCaptures == 0 {
-                record(ready, at: copiedAt)
+                record(ready, at: readyMoment)
             } else {
-                enqueueCapture(at: copiedAt) { .ready(ready) }
+                enqueueCapture(at: readyMoment) { .ready(ready) }
             }
         case let .image(data, sourceBundleID, sourceName):
             let maximumBytes = settings.maximumImageBytes
             let disk = settings.saveToDisk ? archive : nil
-            enqueueCapture(at: copiedAt) {
+            enqueueCapture(at: copy) {
                 await Task.detached(priority: .utility) {
                     Self.prepareImage(data, maximumBytes: maximumBytes, storingIn: disk, sourceBundleID: sourceBundleID, sourceName: sourceName)
                 }.value
             }
         }
+    }
+
+    /// When a copy was made and the pasteboard change count it left.
+    private struct CopyMoment {
+        let at: Date
+        var changeCount: Int
     }
 
     /// What one pasteboard change holds: a capture that is ready, or image bytes still to be decoded.
@@ -307,40 +317,40 @@ final class ClipboardService: ObservableObject {
         return .image(capture, png: encoded.png, storedOnDisk: true)
     }
 
-    private func enqueueCapture(at copiedAt: Date, _ prepare: @escaping @Sendable () async -> PreparedCapture) {
+    private func enqueueCapture(at copy: CopyMoment, _ prepare: @escaping @Sendable () async -> PreparedCapture) {
         let previous = captureChain, generation = captureGeneration
         pendingCaptures += 1
         captureChain = Task { [weak self] in
             await previous?.value
             let prepared = await prepare()
-            self?.finishCapture(prepared, at: copiedAt, generation: generation)
+            self?.finishCapture(prepared, at: copy, generation: generation)
         }
     }
 
-    private func finishCapture(_ prepared: PreparedCapture, at copiedAt: Date, generation: UInt64) {
+    private func finishCapture(_ prepared: PreparedCapture, at copy: CopyMoment, generation: UInt64) {
         pendingCaptures -= 1
         let current = generation == captureGeneration
         switch prepared {
         case .skipped: return
         case let .failed(message): if current { report(message) }
-        case let .ready(capture): if current { record(capture, at: copiedAt) }
+        case let .ready(capture): if current { record(capture, at: copy) }
         case let .image(capture, png, storedOnDisk):
             guard case let .image(reference) = capture.content else { return }
             if current, settings.saveToDisk == storedOnDisk {
                 if !storedOnDisk { memoryImages[reference.fileName] = png }
-                record(capture, at: copiedAt)
+                record(capture, at: copy)
             }
             // A capture that was dropped or ignored must not leave its file or bytes behind.
             if !history.references(imageNamed: reference.fileName) { forgetImage(reference.fileName, onDisk: storedOnDisk) }
         }
     }
 
-    private func record(_ capture: ClipboardCapture, at copiedAt: Date) {
-        let outcome = history.record(capture, at: copiedAt, settings: settings)
+    private func record(_ capture: ClipboardCapture, at copy: CopyMoment) {
+        let outcome = history.record(capture, at: copy.at, settings: settings)
         deleteImages(outcome.orphanedImages)
         if case .ignored = outcome.result { return }
         scheduleSave()
-        scheduleClear(for: pasteboard.changeCount)
+        scheduleClear(for: copy.changeCount)
     }
 
     /// Returns once every copy read so far is in the history.
