@@ -20,12 +20,23 @@ extension ClipboardService {
     }
 
     /// Pastes (or, with "paste into the app in front" off, copies) the next item; after the last one the stack ends.
+    /// A paste that did not happen leaves its item next in line.
     func pasteNextFromStack() {
-        guard var stack = pasteStack else { return }
+        guard !stackPasteInFlight, var stack = pasteStack else { return }
         let next = stack.takeNext { id in history.items.contains { $0.id == id } }
         pasteStack = stack
-        if let id = next, let item = history.items.first(where: { $0.id == id }) { paste(item) }
-        if pasteStack?.nextPosition == nil { endPasteStack() }
+        guard let id = next, let item = history.items.first(where: { $0.id == id }) else {
+            endPasteStack()
+            return
+        }
+        stackPasteInFlight = true
+        paste(item, finished: { [weak self] pasted in
+            guard let self else { return }
+            self.stackPasteInFlight = false
+            guard self.pasteStack != nil else { return }
+            if !pasted { self.pasteStack?.returnLast() }
+            if self.pasteStack?.nextPosition == nil { self.endPasteStack() }
+        })
     }
 
     func endPasteStack() {

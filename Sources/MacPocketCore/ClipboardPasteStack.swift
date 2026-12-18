@@ -29,6 +29,11 @@ public struct ClipboardPasteStack: Equatable, Sendable {
         return nil
     }
 
+    /// Puts the last taken item back in line, when its paste did not happen.
+    public mutating func returnLast() {
+        taken = max(0, taken - 1)
+    }
+
     public enum ShortcutStep: Equatable, Sendable { case start, pasteNext, end }
 
     /// One shortcut drives the stack: it starts one, pastes the next item while any is left, and otherwise ends it.

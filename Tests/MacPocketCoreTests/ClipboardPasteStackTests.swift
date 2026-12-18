@@ -33,6 +33,15 @@ final class ClipboardPasteStackTests: XCTestCase {
         XCTAssertEqual([stack.takeNext { _ in true }, stack.takeNext { _ in true }, stack.takeNext { _ in true }], [first, second, first])
     }
 
+    func testAnItemWhosePasteFailedIsNextAgain() {
+        var stack = ClipboardPasteStack()
+        [first, second].forEach { stack.add($0) }
+        XCTAssertEqual(stack.takeNext { _ in true }, first)
+        stack.returnLast()
+        XCTAssertEqual(stack.nextPosition, 1)
+        XCTAssertEqual(stack.takeNext { _ in true }, first)
+    }
+
     func testAnEmptyStackIsNotFinished() {
         let stack = ClipboardPasteStack()
         XCTAssertFalse(stack.isFinished)
