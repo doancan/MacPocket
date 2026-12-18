@@ -375,7 +375,7 @@ struct TrafficGroupRow: View {
     }
 
     private var subtitle: String {
-        group.rows.count == 1 ? String(localized: "PID \(group.rows[0].pid)") : String(localized: "\(group.rows.count) süreç")
+        group.rows.count == 1 ? String(localized: "PID \(String(group.rows[0].pid))") : String(localized: "\(group.rows.count) süreç")
     }
 
     private func rate(_ value: Double) -> some View {

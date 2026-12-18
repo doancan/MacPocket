@@ -93,7 +93,7 @@ struct PowerBlockersPanel: View {
                 Circle().fill(color(row.effect)).frame(width: 8, height: 8).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(row.process).font(.callout.weight(.medium)).lineLimit(1)
-                    Text("PID \(row.pid)").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: "PID \(row.pid)").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             .frame(width: 170, alignment: .leading)
@@ -147,7 +147,7 @@ struct PowerEnergyRow: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack {
                     Text(displayName).font(.callout.weight(.medium)).lineLimit(1)
-                    if !compact { Text("PID \(process.pid)").font(.caption2).foregroundStyle(.secondary).monospacedDigit() }
+                    if !compact { Text(verbatim: "PID \(process.pid)").font(.caption2).foregroundStyle(.secondary).monospacedDigit() }
                 }
                 GeometryReader { proxy in
                     Capsule().fill(PocketTheme.power.opacity(0.85))

@@ -67,21 +67,21 @@ public enum ProcessMonitorError: Error, LocalizedError, Equatable, Sendable {
         case .enumerationFailed(let code):
             return String(localized: "Süreç listesi okunamadı (\(code)).")
         case .protectedProcess(let pid):
-            return String(localized: "Korunan süreç sonlandırılamaz (PID \(pid)).")
+            return String(localized: "Korunan süreç sonlandırılamaz (PID \(String(pid))).")
         case .processNotObserved(let pid):
-            return String(localized: "Süreç bu izleyicide seçilmeden sonlandırılamaz (PID \(pid)).")
+            return String(localized: "Süreç bu izleyicide seçilmeden sonlandırılamaz (PID \(String(pid))).")
         case .differentUser(let pid):
-            return String(localized: "Başka kullanıcıya ait süreç sonlandırılamaz (PID \(pid)).")
+            return String(localized: "Başka kullanıcıya ait süreç sonlandırılamaz (PID \(String(pid))).")
         case .identityChanged(let pid):
-            return String(localized: "Süreç kimliği değişti; listeyi yenileyip yeniden seçin (PID \(pid)).")
+            return String(localized: "Süreç kimliği değişti; listeyi yenileyip yeniden seçin (PID \(String(pid))).")
         case .identityUnavailable(let pid):
-            return String(localized: "Süreç kimliği doğrulanamadı (PID \(pid)).")
+            return String(localized: "Süreç kimliği doğrulanamadı (PID \(String(pid))).")
         case .notRunning(let pid):
-            return String(localized: "Süreç artık çalışmıyor (PID \(pid)).")
+            return String(localized: "Süreç artık çalışmıyor (PID \(String(pid))).")
         case .signalFailed(let pid, let code):
-            return String(localized: "Sonlandırma isteği gönderilemedi (PID \(pid), hata \(code)).")
+            return String(localized: "Sonlandırma isteği gönderilemedi (PID \(String(pid)), hata \(String(code))).")
         case .quitRequestFailed(let pid):
-            return String(localized: "Uygulamaya çıkış isteği gönderilemedi (PID \(pid)).")
+            return String(localized: "Uygulamaya çıkış isteği gönderilemedi (PID \(String(pid))).")
         }
     }
 }

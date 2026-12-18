@@ -109,7 +109,7 @@ public enum NetworkTraffic {
             let label = fields[0..<(fields.count - 2)].joined(separator: ",")
             guard let dot = label.lastIndex(of: "."), let pid = Int32(label[label.index(after: dot)...]), pid > 0 else { continue }
             let name = String(label[..<dot])
-            samples.append(NetworkTrafficSample(pid: pid, name: name.isEmpty ? String(localized: "PID \(pid)") : name, bytesIn: bytesIn, bytesOut: bytesOut))
+            samples.append(NetworkTrafficSample(pid: pid, name: name.isEmpty ? String(localized: "PID \(String(pid))") : name, bytesIn: bytesIn, bytesOut: bytesOut))
         }
         return samples
     }

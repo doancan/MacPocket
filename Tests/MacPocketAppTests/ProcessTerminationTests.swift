@@ -54,7 +54,7 @@ private final class ExitAfterChecks: @unchecked Sendable {
         XCTAssertEqual(exit.checks, 3)
         let reads = await reader.reads
         XCTAssertEqual(reads, 1, "one refresh after the process exited")
-        XCTAssertEqual(status, String(localized: "\(entry.name) · PID \(entry.pid) sonlandı."))
+        XCTAssertEqual(status, String(localized: "\(entry.name) · PID \(String(entry.pid)) sonlandı."))
         XCTAssertNil(model.terminatingPID)
     }
 
