@@ -1,9 +1,9 @@
 ## en
 
 ### Fixed
-- Maintenance’s “Verify Startup Disk” checks the volume your files are on, and says no errors were found only when the check reports so.
+- Maintenance’s “Verify Startup Disk” checks the volume your files are on, not the sealed system snapshot.
 
 ## tr
 
 ### Fixed
-- Bakım’daki “Başlangıç Diskini Doğrula” dosyalarının bulunduğu birimi denetler ve hata yok demesi için denetimin bunu bildirmesi gerekir.
+- Bakım’daki “Başlangıç Diskini Doğrula” mühürlü sistem anlık görüntüsünü değil, dosyalarının bulunduğu birimi denetler.

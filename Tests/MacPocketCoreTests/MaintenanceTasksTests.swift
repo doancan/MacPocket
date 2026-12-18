@@ -167,9 +167,25 @@ final class MaintenanceTasksTests: XCTestCase {
         XCTAssertEqual(task.steps.map(\.arguments), [["verifyVolume", "/System/Volumes/Data"]])
     }
 
-    /// "No errors" only when diskutil said the volume is OK, not from the exit code alone.
-    func testTheNoErrorsNoteNeedsDiskutilToSayTheVolumeIsOK() {
-        XCTAssertNotNil(MaintenanceRunner.note(for: .verifyDisk, output: Self.verifiedOutput))
-        XCTAssertNil(MaintenanceRunner.note(for: .verifyDisk, output: "Started file system verification on disk3s3\n"))
+    /// diskutil's text follows the system language; the note must not depend on it.
+    static let verifiedOutputTurkish = """
+    disk3s3 (Macintosh HD - Veri) üzerinde dosya sistemi doğrulaması başlatıldı
+    Canlı mod kullanılıyor
+    UUID’si A2D2EF81-1678-4DE6-A2F7-01E5846599ED olan /dev/rdisk3s3 bölümü sorunsuz gözüküyor
+    disk3s3 (Macintosh HD - Veri) üzerinde dosya sistemi doğrulaması bitti
+    """
+
+    func testAPassingVerificationSaysNoErrorsInAnyLanguage() async {
+        for output in [Self.verifiedOutput, Self.verifiedOutputTurkish] {
+            let results = await MaintenanceRunner.run(catalog(only: [.verifyDisk]), execute: { _, _, _ in
+                BoundedProcess.Result(status: 0, output: output, errorOutput: "")
+            })
+            guard case let .ran(_, note)? = outcome(results, .verifyDisk) else { return XCTFail("ran") }
+            XCTAssertNotNil(note)
+        }
+        let failed = await MaintenanceRunner.run(catalog(only: [.verifyDisk]), execute: { _, _, _ in
+            BoundedProcess.Result(status: 1, output: "error: the volume was found corrupt", errorOutput: "")
+        })
+        guard case .failed? = outcome(failed, .verifyDisk) else { return XCTFail("a non-zero exit is a failure, with no note") }
     }
 }

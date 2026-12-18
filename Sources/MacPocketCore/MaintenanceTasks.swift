@@ -239,8 +239,9 @@ public enum MaintenanceRunner {
 
     static func note(for id: MaintenanceTaskID, output: String) -> String? {
         switch id {
-        // Said only when diskutil reported the volume OK; an exit status of 0 alone does not prove it.
-        case .verifyDisk where output.contains("appears to be OK"): String(localized: "Dosya sisteminde hata bulunmadı.")
+        // Reached only when diskutil exited 0, which it does only when fsck_apfs found the volume OK. Its text is
+        // localized ("appears to be OK", "sorunsuz gözüküyor"), so the exit status decides, not the words.
+        case .verifyDisk: String(localized: "Dosya sisteminde hata bulunmadı.")
         default: nil
         }
     }
