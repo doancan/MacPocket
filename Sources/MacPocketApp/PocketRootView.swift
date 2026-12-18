@@ -35,18 +35,18 @@ struct PocketRootView: View {
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 List(selection: sidebarSelection) {
                     if !sidebarSearch.isEmpty {
-                        SidebarSearchResults(query: sidebarSearch, available: modules.available) { destination in
-                            switch destination {
-                            case .page(let page): navigation.select(page)
-                            case .tool(let id): openCatalogTool(id)
-                            }
-                            sidebarSearch = ""
-                        }
+                        SidebarSearchResults(query: sidebarSearch, available: modules.available, open: openSearchResult)
                     } else {
                         PocketSidebarPages(navigation: navigation, available: modules.available)
                     }
                 }
                 .searchable(text: $sidebarSearch, isPresented: $sidebarSearchFocused, placement: .sidebar, prompt: Text("Sayfa veya araç ara"))
+                // Return opens the top result, so a page is one search and one key away.
+                .onSubmit(of: .search) {
+                    if let destination = SidebarSearchIndex.shared.submitDestination(for: sidebarSearch, available: modules.available) {
+                        openSearchResult(destination)
+                    }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: .pocketSidebarSearch)) { _ in
                     columnVisibility = .all
                     sidebarSearchFocused = true
@@ -182,6 +182,14 @@ struct PocketRootView: View {
     }
 
     private func openCatalogTool(_ id: String) { model.openCatalogTool(id) }
+
+    private func openSearchResult(_ destination: SidebarDestination) {
+        switch destination {
+        case .page(let page): navigation.select(page)
+        case .tool(let id): openCatalogTool(id)
+        }
+        sidebarSearch = ""
+    }
 
 }
 

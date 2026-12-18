@@ -12,6 +12,33 @@ final class SidebarSearchTests: XCTestCase {
         XCTAssertTrue(index.results(for: "json").contains { $0.destination == .tool("practical-tools") }, "descriptions are searched too")
     }
 
+    func testFindsTheSystemMonitorTabsAndThePowerPage() {
+        let index = SidebarSearchIndex.shared
+        let processes = SidebarDestination.tool(PerformanceTab.processes.rawValue)
+        XCTAssertEqual(index.results(for: "görev").first?.destination, processes)
+        XCTAssertEqual(index.results(for: "task manager").first?.destination, processes)
+        XCTAssertTrue(index.results(for: "işlem gücü").contains { $0.destination == .tool(PerformanceTab.cpu.rawValue) })
+        XCTAssertTrue(index.results(for: "pil").contains { $0.destination == .page(.power) })
+        let model = PocketModel(startMonitoring: false)
+        model.openCatalogTool(PerformanceTab.processes.rawValue)
+        XCTAssertEqual(model.navigation.page, .performance)
+        XCTAssertEqual(model.navigation.performanceTab, .processes)
+    }
+
+    func testReturnOpensTheTopResultOnlyForARealQuery() {
+        let index = SidebarSearchIndex.shared
+        XCTAssertNil(index.submitDestination(for: ""))
+        XCTAssertNil(index.submitDestination(for: "   "))
+        XCTAssertEqual(index.submitDestination(for: "task manager"), .tool(PerformanceTab.processes.rawValue))
+    }
+
+    func testTheCommandBarFindsTheSameTabsAsTheSidebar() {
+        let commandBar = Set(CommandBarService.shared.builtInEntries().map(\.search.id).filter { $0.hasPrefix("tool:") })
+        let sidebar = Set(SidebarSearchIndex.shared.items.map(\.id).filter { $0.hasPrefix("tool:") })
+        XCTAssertEqual(sidebar.subtracting(commandBar), [])
+        XCTAssertTrue(commandBar.contains("tool:" + PerformanceTab.processes.rawValue))
+    }
+
     func testEveryResultOpensSomethingThatExists() {
         let model = PocketModel(startMonitoring: false)
         for item in SidebarSearchIndex.shared.items {

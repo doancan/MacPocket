@@ -66,6 +66,7 @@ enum CatalogTarget: Equatable {
         if let section = ApplicationsSection(rawValue: id) { self = .applications(section); return }
         if let tab = DiskManagerTab(stored: id) { self = .disk(tab); return }
         if let tab = DeveloperTab(rawValue: id) { self = .developer(tab); return }
+        if let tab = PerformanceTab(rawValue: id) { self = .performance(tab); return }
         guard let target = Self.named[id] else { return nil }
         self = target
     }
