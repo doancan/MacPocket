@@ -90,8 +90,10 @@ public enum NetworkTraffic {
             }
     }
 
-    /// One sample, per process, raw byte counts, no header resolution.
-    public static let nettopArguments = ["-P", "-L", "1", "-n", "-x", "-J", "bytes_in,bytes_out"]
+    /// One sample, per process, raw byte counts, no header resolution. `-t external` leaves out loopback: traffic
+    /// between programs on this Mac (a language server, a dev server) is not network traffic, and counted on
+    /// loopback it shows up twice, as upload and download.
+    public static let nettopArguments = ["-P", "-L", "1", "-n", "-x", "-t", "external", "-J", "bytes_in,bytes_out"]
     public static let nettopPath = "/usr/bin/nettop"
 
     /// Parses `nettop -P -L 1 -x -J bytes_in,bytes_out` CSV: a header line, then `name.pid,in,out,`.
