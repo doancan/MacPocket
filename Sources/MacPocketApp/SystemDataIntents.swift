@@ -30,8 +30,8 @@ struct FreeSafeSystemDataIntent: AppIntent {
     }
 }
 
-/// The app's one Shortcuts provider: page navigation, connection diagnosis, Sistem Verisi, pausing trackpad gestures
-/// and the microphone mute.
+/// The app's one Shortcuts provider: page navigation, connection diagnosis, Sistem Verisi, pausing trackpad gestures,
+/// the microphone mute and Keep Awake.
 struct SystemDataShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenPocketPageIntent(), phrases: ["\(.applicationName) sayfası aç", "\(.applicationName)’te \(\.$page) aç"],
@@ -46,6 +46,10 @@ struct SystemDataShortcuts: AppShortcutsProvider {
                     shortTitle: "Trackpad’i Duraklat", systemImageName: "pause.circle")
         AppShortcut(intent: ToggleMicrophoneIntent(), phrases: ["\(.applicationName) ile mikrofonu aç veya kapat"],
                     shortTitle: "Mikrofonu Aç / Kapat", systemImageName: "mic.slash")
+        AppShortcut(intent: KeepAwakeIntent(), phrases: ["\(.applicationName) ile Mac’i uyanık tut"],
+                    shortTitle: "Uyanık Tut", systemImageName: "cup.and.saucer")
+        AppShortcut(intent: StopKeepAwakeIntent(), phrases: ["\(.applicationName) ile uyanık tutmayı durdur"],
+                    shortTitle: "Uyanık Tutmayı Durdur", systemImageName: "moon.zzz")
     }
 }
 

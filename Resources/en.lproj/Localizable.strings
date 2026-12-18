@@ -7718,3 +7718,12 @@
 "Son çekim sabitlenemedi: %@" = "The last capture couldn’t be pinned: %@";
 "Sürecin çalışma klasörü; yalnız senin süreçlerin için okunabilir." = "The process’s working folder; it can be read only for your own processes.";
 "Klasörü Finder’da Göster" = "Show Folder in Finder";
+"Mac’i Uyanık Tut" = "Keep Mac Awake";
+"Mac’i girilen dakika kadar uyanık tutar; süre boş kalırsa durdurana kadar. Ekranın ne yapacağı MacPocket’teki ayarına göre." = "Keeps the Mac awake for the minutes given, or until you stop it when left empty. The display does what MacPocket is set to.";
+"Mac’i %@ dakika uyanık tut" = "Keep Mac awake for %@ minutes";
+"Mac’i uyanık tutmayı bırakır; Mac yeniden olağan zamanında uyur." = "Stops keeping the Mac awake; it sleeps on its usual schedule again.";
+"Mac uyanık tutulamadı." = "The Mac could not be kept awake.";
+"Mac sen durdurana kadar uyanık tutulacak." = "The Mac will stay awake until you stop it.";
+"Mac zaten uyanık tutulmuyor." = "The Mac is not being kept awake.";
+"Uyanık tutma durdurulamadı." = "Keeping the Mac awake could not be stopped.";
+"Uyanık tutma durduruldu." = "The Mac is no longer kept awake.";

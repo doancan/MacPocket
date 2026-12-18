@@ -6,6 +6,7 @@ import MacPocketCore
 /// stay stable for saved shortcuts whatever the app renames.
 enum PocketPageIntentValue: String, AppEnum {
     case overview, performance, power, menuBar, diskManager, cleanup, storage, applications, tools, network, connectionDiagnosis, ssh, benchmark, developer
+    case taskManager, homebrew
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "MacPocket Sayfası"
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
@@ -24,6 +25,8 @@ enum PocketPageIntentValue: String, AppEnum {
         .ssh: DisplayRepresentation(title: "SSH Yöneticisi", image: .init(systemName: "server.rack")),
         .benchmark: DisplayRepresentation(title: LocalizedStringResource("Page.benchmark", defaultValue: "Performans"), image: .init(systemName: "gauge.with.dots.needle.67percent")),
         .developer: DisplayRepresentation(title: "Geliştirici", image: .init(systemName: "chevron.left.forwardslash.chevron.right")),
+        .taskManager: DisplayRepresentation(title: "Görev Yöneticisi", image: .init(systemName: "list.bullet.rectangle")),
+        .homebrew: DisplayRepresentation(title: "Homebrew", image: .init(systemName: "mug")),
     ]
 
     /// The modules the page belongs to; with all of them off, the intent opens Settings › Modules instead.
@@ -32,7 +35,8 @@ enum PocketPageIntentValue: String, AppEnum {
         case .network, .connectionDiagnosis: PocketPage.network.owners
         case .ssh: PocketPage.ssh.owners
         case .benchmark: PocketPage.benchmark.owners
-        case .developer: PocketPage.developer.owners
+        case .developer, .homebrew: PocketPage.developer.owners
+        case .taskManager: PocketPage.performance.owners
         case .overview, .performance, .power, .menuBar, .diskManager, .cleanup, .storage, .applications, .tools: []
         }
     }
@@ -53,6 +57,8 @@ enum PocketPageIntentValue: String, AppEnum {
         case .ssh: navigation.select(.ssh)
         case .benchmark: navigation.select(.benchmark)
         case .developer: navigation.select(.developer)
+        case .taskManager: navigation.open(PerformanceTab.processes)
+        case .homebrew: navigation.open(DeveloperTab.homebrew)
         }
     }
 }
