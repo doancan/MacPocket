@@ -92,7 +92,6 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - İzleme duraklatıldığında menü çubuğu panelindeki süreç listeleri sonsuza dek ölçmek yerine bunu söyler ve Sürdür düğmesini gösterir.
 - Saat panelindeki dünya saati, tarihi bu Mac’inkinden farklıysa yalnızca 24 saat fark olduğunda değil her zaman Yarın ya da Dün yazar.
 - Menü Çubuğu Düzenleyici’de taşımayı iptal etmek ya da macOS’un yarıda kestiği bir taşıma simgeyi yarı yolda bırakmak yerine eski yerine koyar.
-- macOS gizli bir simgeyi göstermeyi reddettiğinde Menü Çubuğu Düzenleyici, işe yaramayacak bir liste yenilemesi önermek yerine bunu söyler.
 - Menü Çubuğu Düzenleyici, menü çubuğu simgesi olmayan gizli gruptaki uygulamaları artık listelemez ve saymaz.
 - Kesinti bildirimleri artık yalnız bağlantı koptuğunda değil, Wi-Fi bağlıyken internet gittiğinde de fark eder.
 - Mac’i uyutup uyandırmak artık kesinti kaydetmez ve bağlantı bildirimi göndermez.

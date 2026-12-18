@@ -90,7 +90,6 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - While monitoring is paused, the menu bar panel’s process lists say so and offer Resume instead of measuring forever.
 - The Clock panel labels a world clock Tomorrow or Yesterday whenever its date differs from this Mac’s, not only 24 hours apart.
 - Cancelling a Menu Bar Organizer move, or a move macOS interrupts, puts the icon back where it was instead of dropping it halfway.
-- When macOS refuses to show a hidden icon, Menu Bar Organizer says so instead of suggesting a list refresh that cannot help.
 - Menu Bar Organizer no longer lists or counts hidden-group apps that have no menu bar icon.
 - Outage notifications now notice when Wi-Fi stays joined but the internet is down, not only when the link drops.
 - Putting the Mac to sleep and waking it no longer records an outage or sends a connection notification.
