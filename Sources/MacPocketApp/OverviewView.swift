@@ -794,8 +794,11 @@ private struct KeepAwakeTile: View {
             }
         } bottom: {
             if session != nil {
-                Button("Durdur", role: .destructive) { Task { await model.stopAwake() } }
-                    .controlSize(.regular)
+                HStack(spacing: PocketSpacing.xs) {
+                    AwakeExtendButtons(model: model, fill: true)
+                    Button(role: .destructive) { Task { await model.stopAwake() } } label: { Text("Durdur").frame(maxWidth: .infinity) }
+                }
+                .controlSize(.regular)
             } else {
                 HStack(spacing: PocketSpacing.xs) {
                     awake("30 dk", 1800)

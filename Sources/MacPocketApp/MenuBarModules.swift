@@ -1044,7 +1044,11 @@ private struct AwakeMenuDetail: View {
                 Text(session.keepDisplayAwake ? "Ekran da açık" : "Yalnız sistem").font(.caption2).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
-            Button("Durdur", role: .destructive) { Task { await model.stopAwake() } }.controlSize(.small)
+            VStack(alignment: .trailing, spacing: PocketSpacing.xs) {
+                Button("Durdur", role: .destructive) { Task { await model.stopAwake() } }
+                HStack(spacing: PocketSpacing.xs) { AwakeExtendButtons(model: model) }
+            }
+            .controlSize(.small)
         }
         .menuBarSection()
         .accessibilityElement(children: .combine)

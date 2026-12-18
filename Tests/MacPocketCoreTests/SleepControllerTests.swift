@@ -47,6 +47,46 @@ final class SleepControllerTests: XCTestCase {
         return current.filter { ($0[kIOPMAssertionNameKey as String] as? String)?.contains(session.id.uuidString) == true }
     }
 
+    /// Extending keeps the same session and assertions (the Mac can't sleep in a gap) and moves only the end.
+    func testExtendingKeepsTheSessionAndMovesItsEnd() async throws {
+        let controller = SleepController()
+        let session = try await controller.start(durationSeconds: 2, keepDisplayAwake: false)
+        let assertionsBefore = try nativeAssertions(for: session).count
+        let extended = try await controller.extend(by: 2)
+        XCTAssertEqual(extended?.id, session.id)
+        XCTAssertEqual(extended?.startedAt, session.startedAt)
+        let end = try XCTUnwrap(session.endsAt)
+        XCTAssertEqual(try XCTUnwrap(extended?.endsAt).timeIntervalSince(end), 2, accuracy: 0.001)
+        XCTAssertEqual(try nativeAssertions(for: session).count, assertionsBefore, "the same assertions, none released or added")
+        try await Task.sleep(for: .milliseconds(2_500))
+        let stillRunning = await controller.status()
+        XCTAssertEqual(stillRunning?.id, session.id, "the first end has passed; the session runs to the new one")
+        try await Task.sleep(for: .milliseconds(2_000))
+        let afterNewEnd = await controller.status()
+        XCTAssertNil(afterNewEnd)
+        XCTAssertTrue(try nativeAssertions(for: session).isEmpty)
+    }
+
+    func testOnlyATimedSessionCanBeExtended() async throws {
+        let controller = SleepController()
+        let idle = try await controller.extend(by: 60)
+        XCTAssertNil(idle)
+        _ = try await controller.start(durationSeconds: nil, keepDisplayAwake: false)
+        let untimed = try await controller.extend(by: 60)
+        XCTAssertNil(untimed, "until stopped has no end to move")
+        do { _ = try await controller.extend(by: -1); XCTFail("a negative extension is refused") } catch {}
+        try await controller.stop()
+    }
+
+    func testAnExtensionIsCappedAtTheLongestSession() async throws {
+        let controller = SleepController()
+        _ = try await controller.start(durationSeconds: SleepController.maximumDurationSeconds - 60, keepDisplayAwake: false)
+        let extended = try await controller.extend(by: 3_600)
+        let end = try XCTUnwrap(extended?.endsAt)
+        XCTAssertLessThanOrEqual(end.timeIntervalSinceNow, SleepController.maximumDurationSeconds + 1)
+        try await controller.stop()
+    }
+
     func testDisplayChoiceAppliesToTheRunningSessionWithoutRestartingIt() async throws {
         let controller = SleepController()
         let session = try await controller.start(durationSeconds: 600, keepDisplayAwake: false)

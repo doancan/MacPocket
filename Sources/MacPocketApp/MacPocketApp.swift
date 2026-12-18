@@ -713,6 +713,22 @@ final class PocketModel {
         }
     }
 
+    /// Moves the running timed session's end later in place: the Mac stays awake throughout (no stop and start),
+    /// and the resume record follows the new end.
+    func extendAwake(by seconds: Double) async {
+        guard let session = awakeSession, session.active, session.endsAt != nil else { return }
+        let generation = awakeOperationGeneration
+        do {
+            let updated = try await sleepController.extend(by: seconds)
+            guard generation == awakeOperationGeneration, let updated else { return }
+            awakeSession = updated; awakeError = nil
+            if !awakeIsAutomatic { AwakeResume.store(updated, in: awakePreferences) }
+        } catch {
+            let current = await sleepController.status()
+            if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
+        }
+    }
+
     /// Starts the manual session that was running when MacPocket quit, the Mac restarted or the user logged
     /// out, once per launch and only when "Resume after restart" is on. Only manual sessions are recorded;
     /// automation (app running, power, display, lock) re-evaluates its own conditions through the normal tick.
