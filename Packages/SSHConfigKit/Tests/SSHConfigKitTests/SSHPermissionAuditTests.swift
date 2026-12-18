@@ -128,6 +128,23 @@ struct SSHPermissionAuditTests {
         #expect(issues.map(\.kind) == [.config])
         #expect(issues.map(\.problem) == [.tooOpen(mode: 0o666, fixed: 0o644)])
     }
+
+    /// The editor's "fix" for one key uses the same rule as the banner: only others' access goes, so a 0400 key
+    /// stays 0400; a link is followed, since the person asked for that key.
+    @Test func restrictingOneKeyKeepsItsOwnerBits() throws {
+        let tmp = try TempDir()
+        let ssh = tmp.url.appending(path: ".ssh")
+        let open = try tmp.file(".ssh/id_open", Self.privateKey, permissions: 0o644)
+        let readOnly = try tmp.file(".ssh/id_read_only", Self.privateKey, permissions: 0o400)
+        let shared = try tmp.file("dotfiles/id_shared", Self.privateKey, permissions: 0o640)
+        try FileManager.default.createSymbolicLink(at: ssh.appending(path: "id_shared"), withDestinationURL: shared)
+        #expect(audit(ssh).restrictPrivateKey(open))
+        #expect(audit(ssh).restrictPrivateKey(readOnly))
+        #expect(audit(ssh).restrictPrivateKey(ssh.appending(path: "id_shared")))
+        #expect(try mode(open) == 0o600)
+        #expect(try mode(readOnly) == 0o400)
+        #expect(try mode(shared) == 0o600)
+    }
 }
 
 struct KnownHostsMergeTests {

@@ -118,6 +118,18 @@ public struct SSHPermissionAudit: Sendable {
         }
     }
 
+    /// Makes one private key owner-only by the same rule as the audit: only others' access goes, so 0400 stays
+    /// 0400. The person asked for this key, so a link is followed to the file ssh reads; the file must be a
+    /// regular file this user owns. Returns false when the key could not be changed.
+    public func restrictPrivateKey(_ url: URL) -> Bool {
+        let target = url.resolvingSymlinksInPath()
+        var info = stat()
+        guard stat(target.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == uid else { return false }
+        let mode = UInt16(info.st_mode & 0o7777)
+        guard let fixed = Self.fixedMode(mode, for: .privateKey) else { return true }
+        return fix([PermissionIssue(url: target, kind: .privateKey, problem: .tooOpen(mode: mode, fixed: fixed))]).isEmpty
+    }
+
     /// Applies `chmod` to the fixable issues, each only if the item is still the same kind of file (not
     /// replaced by a symlink meanwhile) and owned by this user. Returns the issues that could not be fixed.
     @discardableResult
