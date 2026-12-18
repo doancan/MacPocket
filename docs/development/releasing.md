@@ -136,13 +136,15 @@ change to the app's contract: raise `schema` and update the app's decoder in the
 4. Imports the Developer ID certificate into a temporary keychain.
 5. Builds the signed Apple Silicon app (including the helper, widget and network
    filter) and checks that the app, the helper and every extension are signed by the release team. A
-   component without a team would make the privileged helper trust its bundle identifier alone.
+   component without a team would make the privileged helper trust its bundle identifier alone. The app and
+   helper executables are stripped of their debug symbols, which `scripts/build/build-app.sh` first writes to
+   `.build/dSYMs` (zipped as `MacPocket-<version>-macOS-arm64-dSYMs.zip` for symbolicating crash reports).
 6. Notarizes and staples the app.
 7. Builds, notarizes and staples the disk image.
 8. Signs the update zip with the Sparkle EdDSA key, generates `appcast.xml` with the release notes in English and
    Turkish (`<description xml:lang="…">`; Sparkle shows the app's language), signs the feed itself with the same
    key and checks that signature against `SUPublicEDKey` (`scripts/release/make-appcast.sh`).
-9. Creates the GitHub release with the zip, the dmg, a version-less copy of the dmg (the website's download link), `SHA256SUMS` and `appcast.xml`.
+9. Creates the GitHub release with the zip, the dSYMs zip, the dmg, a version-less copy of the dmg (the website's download link), `SHA256SUMS` and `appcast.xml`.
 10. Deletes the temporary keychain and signing material.
 11. A second job (`verify-published`) downloads the published assets and checks the checksums, that the
     version-less dmg equals the versioned one, the appcast version, build, URL and archive length, its release notes

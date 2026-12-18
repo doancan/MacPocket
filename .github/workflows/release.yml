@@ -105,6 +105,9 @@ jobs:
           codesign --verify --strict --verbose=2 "$filter"
           codesign --verify --strict --deep --verbose=2 "$app"
           codesign -dvv "$app" 2>&1 | grep -q 'flags=0x10000(runtime)'
+          # The debug symbols stripped from the shipped executables, for symbolicating crash reports of this version.
+          mkdir -p dist
+          ditto -c -k --keepParent .build/dSYMs "dist/MacPocket-$VERSION-macOS-arm64-dSYMs.zip"
       - name: Check that every component is signed by the team
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

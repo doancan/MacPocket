@@ -42,6 +42,16 @@ mkdir -p "$macpocket_app_dir/Contents/Resources"
 install -m 755 "$macpocket_binary_dir/MacPocket" "$macpocket_app_dir/Contents/MacOS/MacPocket"
 # Keep the installed executable and daemon identities used by the original setup wizard.
 install -m 755 "$macpocket_binary_dir/MacPocketHelper" "$macpocket_app_dir/Contents/MacOS/MacPocketFanHelper"
+# Release executables ship without their debug map and local symbols (about 60 % of the app's size, which every
+# update downloads). The symbols go to .build/dSYMs first, for symbolicating crash reports.
+if [ "$macpocket_configuration" = release ]; then
+    macpocket_dsyms="$macpocket_root/.build/dSYMs"
+    rm -rf "$macpocket_dsyms"
+    mkdir -p "$macpocket_dsyms"
+    dsymutil "$macpocket_binary_dir/MacPocket" -o "$macpocket_dsyms/MacPocket.dSYM"
+    dsymutil "$macpocket_binary_dir/MacPocketHelper" -o "$macpocket_dsyms/MacPocketFanHelper.dSYM"
+    strip -rSTx "$macpocket_app_dir/Contents/MacOS/MacPocket" "$macpocket_app_dir/Contents/MacOS/MacPocketFanHelper"
+fi
 mkdir -p "$macpocket_app_dir/Contents/Library/LaunchDaemons"
 # The daemon's label, Mach service and owning app follow the variant (PocketIdentity.helperServiceName).
 macpocket_daemon_plist="$macpocket_app_dir/Contents/Library/LaunchDaemons/$macpocket_helper_label.plist"
