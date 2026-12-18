@@ -158,3 +158,22 @@ struct FanControlCard: View {
         }
     }
 }
+
+/// Shown outside Güç Merkezi while a manual fan profile is on, so loud fans always have a visible cause and a
+/// one-click way back to macOS.
+struct FanManualNotice: View {
+    @ObservedObject private var service = FanControlService.shared
+
+    var body: some View {
+        if let summary = FanControlService.manualSummary(service.profile) {
+            HStack(spacing: PocketSpacing.s) {
+                Image(systemName: "fan.fill").foregroundStyle(PocketTone.warning.color).accessibilityHidden(true)
+                Text("Fanlar elle ayarlı · \(summary)").font(.callout)
+                Spacer(minLength: PocketSpacing.s)
+                Button("Sisteme Bırak") { service.profile = .system }
+                    .controlSize(.small)
+                    .help("Fanların denetimini macOS’e geri verir")
+            }
+        }
+    }
+}

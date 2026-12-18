@@ -115,6 +115,13 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         XCTAssertFalse(created)
     }
 
+    func testManualSummaryNamesTheProfileOnlyWhenFansAreManual() {
+        XCTAssertNil(FanControlService.manualSummary(.system))
+        XCTAssertEqual(FanControlService.manualSummary(.fixed(percent: 60)),
+                       String(localized: "Sabit \(pocketPercent(60))"))
+        XCTAssertEqual(FanControlService.manualSummary(FanControlService.temperatureCurve), String(localized: "Sıcaklığa göre"))
+    }
+
     func testFixedProfileResendsItsTargetWhenAFanDriftedAwayFromIt() async {
         let helper = FanHelperFixture()
         helper.reportedRPM = 1500 // 3000 requested: macOS took the fan back

@@ -656,6 +656,7 @@ private struct ConnectionTile: View {
 private struct PowerTile: View {
     var model: PocketModel
     @ObservedObject private var history = MenuBarHistory.shared
+    @ObservedObject private var fanControl = FanControlService.shared
     let navigation: PocketNavigation
     private var open: () -> Void { { OverviewDestination.power.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.power.pageName }
@@ -698,7 +699,8 @@ private struct PowerTile: View {
         let charge = system?.power.chargePercent
         let chargeLevel = charge.map { StatusScale.batteryPercent.level($0) }
         let batteryText = battery ? charge.map { [String(localized: "Pil \(pocketPercent($0))"), pocketLevelNote(chargeLevel)].compactMap { $0 }.joined(separator: " ") } : nil
-        return [rpm.map { String(localized: "Fan \($0)") }, batteryText,
+        let manualFans = FanControlService.manualSummary(fanControl.profile).map { String(localized: "Fanlar elle ayarlı · \($0)") }
+        return [manualFans, rpm.map { String(localized: "Fan \($0)") }, batteryText,
                 system?.systemPowerWatts.map { String(localized: "Sistem \(powerWatts($0))") }]
             .compactMap { $0 }.joined(separator: " · ")
     }

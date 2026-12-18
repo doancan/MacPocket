@@ -892,6 +892,7 @@ private struct PowerDetail: View {
             if let fans = system?.fans, !fans.isEmpty {
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
                     SectionTitle(title: "Fanlar")
+                    FanManualNotice()
                     ForEach(Array(fans.enumerated()), id: \.offset) { index, fan in
                         FanRow(number: index + 1, fan: fan, tint: module.tint)
                     }
