@@ -113,10 +113,11 @@ enum MenuBarPreviewAppearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     static let storageKey = "MacPocket.menubar.previewAppearance"
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .system: "Sistem"
-        case .light: "Açık"
+        // "Açık" alone is the on/off state; the appearance needs its own key.
+        case .light: LocalizedStringResource("Appearance.light", defaultValue: "Açık")
         case .dark: "Koyu"
         }
     }
