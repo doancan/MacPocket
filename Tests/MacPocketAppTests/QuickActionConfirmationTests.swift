@@ -173,3 +173,20 @@ final class QuickActionConfirmationTests: XCTestCase {
                       isRemovable: true, isInternal: false, isRoot: false)
     }
 }
+
+@MainActor
+final class QuickActionOutcomeTests: XCTestCase {
+    func testATimedOutTrashSaysFinderIsStillEmptyingIt() {
+        let outcome = QuickActionService.failure(BoundedProcess.Failure.timedOut, stillRunning: "Finder Çöp’ü boşaltmaya devam ediyor.")
+        XCTAssertEqual(outcome.text, "Finder Çöp’ü boşaltmaya devam ediyor.")
+        XCTAssertEqual(outcome.tone, .neutral)
+    }
+
+    func testOtherFailuresAndOtherActionsStayWarnings() {
+        let other = QuickActionService.failure(BoundedProcess.Failure.timedOut, stillRunning: nil)
+        XCTAssertEqual(other.tone, .warning)
+        XCTAssertEqual(other.text, BoundedProcess.Failure.timedOut.localizedDescription)
+        let refused = QuickActionService.failure(CocoaError(.fileNoSuchFile), stillRunning: "x")
+        XCTAssertEqual(refused.tone, .warning)
+    }
+}

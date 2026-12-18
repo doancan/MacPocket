@@ -120,8 +120,17 @@ final class QuickActionService: ObservableObject {
         case .ejectDisks:
             return nil
         case .emptyTrash:
-            return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp boşaltıldı."))
+            // Finder answers only when the Trash is empty, which takes minutes for a large one; it goes on after the
+            // wait ends, and the other tiles are not held up for it.
+            return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp boşaltıldı."),
+                                     stillRunning: String(localized: "Finder Çöp’ü boşaltmaya devam ediyor."))
         }
+    }
+
+    /// Stopping osascript does not stop what it asked another app to do: a time-out there is not a failure.
+    static func failure(_ error: Error, stillRunning: String?) -> Outcome {
+        if let stillRunning, error as? BoundedProcess.Failure == .timedOut { return Outcome(text: stillRunning, tone: .neutral) }
+        return Outcome(text: error.localizedDescription, tone: .warning)
     }
 
     /// The login framework's immediate lock, the same call the menu bar lock item uses.
@@ -144,12 +153,14 @@ final class QuickActionService: ObservableObject {
     }
 
     /// Through osascript, off the main thread with a time limit, so a busy Finder can't stall MacPocket.
-    private static func appleScript(_ source: String, success: String?) async -> Outcome? {
+    /// `stillRunning` is what to say when the time runs out while the work goes on in the other app.
+    private static func appleScript(_ source: String, success: String?, timeout: TimeInterval = 60,
+                                    stillRunning: String? = nil) async -> Outcome? {
         let result: BoundedProcess.Result
         do {
-            result = try await BoundedProcess.run("/usr/bin/osascript", ["-e", source], timeout: 60)
+            result = try await BoundedProcess.run("/usr/bin/osascript", ["-e", source], timeout: timeout)
         } catch {
-            return Outcome(text: error.localizedDescription, tone: .warning)
+            return failure(error, stillRunning: stillRunning)
         }
         guard result.status != 0 else { return success.map { Outcome(text: $0, tone: .success) } }
         if result.errorOutput.contains("-1743") {
