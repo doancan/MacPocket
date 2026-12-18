@@ -12,6 +12,18 @@ enum BluetoothConnector {
         case notPermitted
         /// The accessory did not answer: out of range, switched off or connected to another device.
         case failed(IOReturn)
+        /// IOBluetooth did not answer within `answerLimit`.
+        case timedOut
+    }
+
+    /// IOBluetooth normally gives up after a few seconds; this bounds the wait if it never answers.
+    static let answerLimit: Duration = .seconds(15)
+
+    /// `setConnected` without blocking the caller for longer than `limit`.
+    static func setConnected(_ connected: Bool, address: String, limit: Duration = answerLimit,
+                             operation: @escaping @Sendable (Bool, String) -> Result<Void, Failure> = { setConnected($0, address: $1) })
+        async -> Result<Void, Failure> {
+        await BoundedWait.run(limit: limit) { operation(connected, address) } ?? .failure(.timedOut)
     }
 
     /// Blocks until the accessory answers or IOBluetooth gives up (a few seconds), so callers run it off the main

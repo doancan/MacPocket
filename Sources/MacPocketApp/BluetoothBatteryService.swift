@@ -197,7 +197,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         guard moduleRunning, !switching.contains(address) else { return }
         switching.insert(address)
         connectionFailure = nil
-        let result = await Task.detached { BluetoothConnector.setConnected(connected, address: address) }.value
+        let result = await BluetoothConnector.setConnected(connected, address: address, limit: BluetoothConnector.answerLimit)
         switching.remove(address)
         guard moduleRunning else { return }
         if case .failure(let failure) = result {
@@ -212,7 +212,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
             String(localized: "\(name) artık eşleşmiş değil. Sistem Ayarları › Bluetooth’tan yeniden eşleştir.")
         case .notPermitted:
             String(localized: "MacPocket’in Bluetooth izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Bluetooth’tan izin ver.")
-        case .failed:
+        case .failed, .timedOut:
             connecting
                 ? String(localized: "\(name) bağlanamadı. Açık ve yakında olduğundan, başka bir aygıta bağlı olmadığından emin ol.")
                 : String(localized: "\(name) bağlantısı kesilemedi. Yenileyip tekrar dene.")
