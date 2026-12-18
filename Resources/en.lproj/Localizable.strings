@@ -424,7 +424,7 @@
 "Görüntüler yalnız bellekte tutulur; diske kaydedilmez." = "Images are kept in memory only and never saved to disk.";
 "Görünüm" = "Appearance";
 "Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır." = "Appearance, menu bar, monitoring, window switcher and tool settings (mouse and trackpad included) are saved as a JSON file. Importing replaces your current settings.";
-"Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi ve güç geçmişi korunur." = "Appearance, menu bar, monitoring, window switcher and tool settings (mouse and trackpad included) return to their defaults. Your language choice and power history are kept.";
+"Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi, geçmişler ve kurulum bilgileri korunur." = "Appearance, menu bar, monitoring, window switcher and tool settings (mouse and trackpad included) return to their defaults. Your language choice, histories and setup progress are kept.";
 "Göster" = "Show";
 "Güncellemeler" = "Updates";
 "Güncellemeler kontrol ediliyor…" = "Checking for updates…";

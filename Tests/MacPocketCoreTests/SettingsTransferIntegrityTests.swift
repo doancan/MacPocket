@@ -46,6 +46,35 @@ final class SettingsTransferIntegrityTests: XCTestCase {
         XCTAssertEqual(SwitcherCursorPolicy.load(d),.differentDisplay)
         XCTAssertEqual(d.dictionary(forKey: "switcher.future")?["value"] as? String,"keep")
     }
+    /// What this Mac remembers about itself (setup done, histories, What's New, recovery markers) is neither a
+    /// setting to reset nor one to carry to another Mac.
+    func testResetExportAndImportLeaveThisMacsOwnStateAlone() throws {
+        let local: [String: Any] = [
+            "MacPocket.onboarding.completedVersion": "1.5.4", "MacPocket.whatsNew.lastSeenBuild": 154,
+            "MacPocket.speedTest.history": Data([1]), "MacPocket.forgottenProcesses.history": Data([2]),
+            "MacPocket.developer.homebrew.autoUpdateState": Data([3]), "MacPocket.mousePointer.pendingRestore": Data([6]),
+            "MacPocket.power.awakeResumeRecord": Data([4]), "MacPocket.microphone.pendingRestore": Data([5]),
+        ]
+        let (d,name) = defaults()
+        for (key,value) in local { d.set(value,forKey: key) }
+        d.set("dark",forKey: "MacPocket.appearance")
+
+        let exported = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(d,domain: name))
+        let values = try SettingsTransfer.importValues(from: exported)
+        XCTAssertEqual(Set(values.keys),["MacPocket.appearance"])
+
+        SettingsTransfer.reset(d,domain: name)
+        XCTAssertNil(d.object(forKey: "MacPocket.appearance"))
+        for key in local.keys { XCTAssertNotNil(d.object(forKey: key),"reset removed \(key)") }
+
+        let otherMac: [String: Any] = ["MacPocket.onboarding.completedVersion": "1.0.0", "MacPocket.power.awakeResumeRecord": "x",
+                                       "MacPocket.appearance": "light"]
+        try SettingsTransfer.importAndApply(try file(otherMac),to: d,domain: name)
+        XCTAssertEqual(d.string(forKey: "MacPocket.appearance"),"light")
+        XCTAssertEqual(d.string(forKey: "MacPocket.onboarding.completedVersion"),"1.5.4")
+        XCTAssertEqual(d.data(forKey: "MacPocket.power.awakeResumeRecord"),Data([4]))
+    }
+
     func testCorruptDataWrapperCannotSilentlyDeleteOtherSettings() throws {
         try rejectWithoutChanges(file(["MacPocket.appearance": "light","switcher.shortcuts.v2": ["$data": "%%%"]]))
         try rejectWithoutChanges(file(["MacPocket.appearance": "light","MacPocket.payload": ["$data": 123]]))
