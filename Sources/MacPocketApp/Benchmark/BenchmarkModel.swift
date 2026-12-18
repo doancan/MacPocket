@@ -237,6 +237,9 @@ final class BenchmarkModel {
         } catch {
             stressHistoryProblem = String(localized: "Stres testi geçmişi okunamadı: \(error.localizedDescription)")
         }
+        if let backup = await stressStore.takeRecoveredBackup() {
+            stressHistoryProblem = String(localized: "Stres testi geçmişi okunamadı; yeni bir geçmiş başlatıldı. Eski dosya şuraya taşındı: \(backup.path)")
+        }
     }
 
     func dismissRecoveredHistoryNotice() { recoveredHistoryBackup = nil }
@@ -478,10 +481,6 @@ final class BenchmarkModel {
         section = .benchmark
     }
 
-    // MARK: Notifying
-
-    /// A run can take minutes; when the person has moved to another app, a notification says it ended. In the
-    /// foreground the page itself shows it. Sent only when notifications are already allowed.
     /// Keeps a finished run's figures (not its samples) so they outlive the page and the app.
     private func remember(_ summary: StressSummary, plan: StressTestPlan) async {
         let peak = stressSamples.compactMap(\.hottestCelsius).max()
@@ -495,6 +494,10 @@ final class BenchmarkModel {
         }
     }
 
+    // MARK: Notifying
+
+    /// A run can take minutes; when the person has moved to another app, a notification says it ended. In the
+    /// foreground the page itself shows it. Sent only when notifications are already allowed.
     private static func notifyIfInBackground(title: String, body: String, id: String) {
         guard !NSApp.isActive, PocketAlertNotifier.isAvailable else { return }
         Task {

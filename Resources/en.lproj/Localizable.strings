@@ -7804,3 +7804,4 @@
 "En sıcak sensör: %@ °C" = "Hottest sensor: %@ °C";
 "Stres testi geçmişi okunamadı: %@" = "The stress test history couldn’t be read: %@";
 "Stres testi sonucu kaydedilemedi: %@" = "The stress test result couldn’t be saved: %@";
+"Stres testi geçmişi okunamadı; yeni bir geçmiş başlatıldı. Eski dosya şuraya taşındı: %@" = "The stress test history couldn’t be read, so a new one was started. The old file was moved to %@.";
