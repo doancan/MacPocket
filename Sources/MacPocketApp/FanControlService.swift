@@ -216,6 +216,9 @@ final class FanControlService: ObservableObject {
         guard availability == .ready else { fans = []; message = nil; return }
         await releaseIfPending()
         guard profile != .system || isWindowVisible() else { return }
+        // Under the system profile the card shows the sensor readings, so the helper is asked once, for the fans
+        // and their ranges; it is polled only while a manual profile needs its targets checked.
+        guard profile != .system || reading != .loaded else { return }
         guard !Task.isCancelled, pollingWanted else { return }
         let reading: [Fan]? = await request(failure: nil) { helper, done in
             helper.status { values, error in

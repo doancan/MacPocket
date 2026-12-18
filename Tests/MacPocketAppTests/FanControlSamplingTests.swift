@@ -138,6 +138,25 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         service.viewDisappeared()
     }
 
+    func testSystemProfileAsksTheHelperOnceWhileTheWindowStaysOpen() async {
+        // Under the system profile the card shows the sensor readings; the helper only reports fans and ranges.
+        let helper = FanHelperFixture()
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.viewAppeared()
+        let loaded = await wait { service.reading == .loaded }
+        XCTAssertTrue(loaded)
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(helper.snapshot.status, 1)
+        service.profile = .fixed(percent: 50)
+        let polled = await wait { helper.snapshot.status >= 3 }
+        XCTAssertTrue(polled)
+        await stop(service, helper: helper)
+        let afterRelease = helper.snapshot.status
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(helper.snapshot.status, afterRelease)
+    }
+
     func testSystemProfileReadsFanStatusWithoutReadingTemperature() async {
         let (service, temperatures, helper) = fixture()
         XCTAssertFalse(service.isPolling)
