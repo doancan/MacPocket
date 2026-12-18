@@ -507,10 +507,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld disk görüntüsü veya kurulum paketi.</string>
 	</dict>
-	<key>Kaldırılmış uygulamalardan kalan %lld öğe.</key>
+	<key>Yüklü bir uygulamayla eşleşmeyen %lld öğe.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Kaldırılmış uygulamalardan kalan %lld öğe.</string>
+		<string>Yüklü bir uygulamayla eşleşmeyen %lld öğe.</string>
 	</dict>
 	<key>Mac’inde %lld uygulama bulundu.</key>
 	<dict>

@@ -43,14 +43,23 @@ public actor ApplicationLeftoverScanner {
                 if folder == "Saved Application State", (!id.hasSuffix(".savedState") || !identity.isDirectory) { continue }
                 if folder == "Preferences", id.hasSuffix(".plist") { id = String(id.dropLast(6)) }
                 if folder == "Saved Application State", id.hasSuffix(".savedState") { id = String(id.dropLast(11)) }
-                guard id.range(of: #"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$"#, options: .regularExpression) != nil,
-                      !id.hasPrefix("com.apple."), !id.hasPrefix("com.doancan.MacPocket"),
-                      !installed.containsApplicationOrHelper(id) else { continue }
+                guard Self.isOwnerCandidate(id), !installed.containsApplicationOrHelper(id) else { continue }
                 results.append(.init(bundleID: id, category: category, request: .init(url: url, identity: identity, root: library),
                                      sharedVendor: sharesVendor(id)))
                 await Task.yield()
             }
         }
         return results.sorted { $0.bundleID < $1.bundleID }
+    }
+
+    /// Only a name that reads as an app's own reverse-DNS bundle identifier can be a leftover. App Group and
+    /// Team ID prefixed names (`group.com.apple.mail`, `systemgroup.com.apple.…`, `ABCDE12345.com.x`) are shared
+    /// containers whose owner can't be told from the name, and anything of Apple's belongs to macOS.
+    static func isOwnerCandidate(_ id: String) -> Bool {
+        guard id.range(of: #"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2,}$"#, options: .regularExpression) != nil else { return false }
+        let parts = id.lowercased().split(separator: ".").map(String.init)
+        guard ApplicationVendor.reverseDNSRoots.contains(parts[0]) else { return false }
+        let isApple = zip(parts, parts.dropFirst()).contains { $0 == "com" && $1 == "apple" }
+        return !isApple && !id.lowercased().hasPrefix("com.doancan.macpocket")
     }
 }

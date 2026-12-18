@@ -41,4 +41,22 @@ final class ApplicationLeftoversTests: XCTestCase {
         let rows = try await ApplicationLeftoverScanner().scan(installedIDs: [], home: root)
         XCTAssertEqual(rows.map(\.bundleID), ["com.example.removed"])
     }
+
+    func testAppleGroupPreferencesAndNonBundleNamesAreNotCandidates() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let preferences = root.appendingPathComponent("Library/Preferences")
+        let caches = root.appendingPathComponent("Library/Caches")
+        try FileManager.default.createDirectory(at: preferences, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["group.com.apple.mail", "systemgroup.com.apple.icloud.searchpartyd.sharedsettings", "GROUP.COM.APPLE.Y",
+                     "ABCDE12345.com.apple.notes", "COM.APPLE.Upper", "MacPocketTests.menubar.0F8C", "group.com.example.shared",
+                     "com.example.removed"] {
+            try Data().write(to: preferences.appendingPathComponent(name + ".plist"))
+        }
+        try FileManager.default.createDirectory(at: caches.appendingPathComponent("main.kts.compiled.cache"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: caches.appendingPathComponent("sh.example.tool"), withIntermediateDirectories: true)
+        let rows = try await ApplicationLeftoverScanner().scan(installedIDs: [], home: root)
+        XCTAssertEqual(rows.map(\.bundleID), ["com.example.removed", "sh.example.tool"])
+    }
 }
