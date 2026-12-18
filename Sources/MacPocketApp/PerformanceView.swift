@@ -50,7 +50,7 @@ struct PerformanceView: View {
     }
 }
 
-// MARK: - Genel
+// MARK: - Genel Bakış
 
 private struct PerformanceOverviewTab: View {
     let model: PocketModel
