@@ -13,10 +13,26 @@ public enum DockApplicationCommandError: Error, LocalizedError, Equatable {
     case noNewWindowItem
     /// The application refused the menu press.
     case newWindowFailed
+    /// macOS could not ask the application to quit (Finder, for one, never quits this way).
+    case quitRefused
+    /// macOS could not hide the application.
+    case hideRefused
     public var errorDescription: String? {
         switch self {
         case .noNewWindowItem: String(localized: "Bu uygulamanın ⌘N ile açılan bir Yeni menü öğesi yok.")
         case .newWindowFailed: String(localized: "Uygulama yeni pencere isteğine yanıt vermedi.")
+        case .quitRefused: String(localized: "Uygulama kapatma isteğini kabul etmedi.")
+        case .hideRefused: String(localized: "Uygulama gizlenemedi.")
+        }
+    }
+
+    /// Hide and quit go to every process of the application; they count as done when any of them took the request.
+    static func check(_ accepted: [Bool], for command: DockApplicationCommand) throws {
+        guard !accepted.contains(true) else { return }
+        switch command {
+        case .quit: throw quitRefused
+        case .hide: throw hideRefused
+        case .newWindow: return
         }
     }
 }
@@ -40,10 +56,16 @@ public struct DockApplicationCommander: DockApplicationCommanding {
         guard let first = processIDs.min() else { throw WindowCatalogError.expired }
         switch command {
         case .hide:
-            await MainActor.run { for pid in processIDs { _ = NSRunningApplication(processIdentifier: pid)?.hide() } }
+            // An app that is already hidden needs nothing more.
+            let accepted = await MainActor.run {
+                processIDs.map { NSRunningApplication(processIdentifier: $0).map { $0.isHidden || $0.hide() } == true }
+            }
+            try DockApplicationCommandError.check(accepted, for: .hide)
         case .quit:
-            // A plain quit: the application asks about unsaved documents itself.
-            await MainActor.run { for pid in processIDs { _ = NSRunningApplication(processIdentifier: pid)?.terminate() } }
+            // A plain quit: the application asks about unsaved documents itself. Cancelling that later is the app's
+            // own answer, which macOS does not report back.
+            let accepted = await MainActor.run { processIDs.map { NSRunningApplication(processIdentifier: $0)?.terminate() == true } }
+            try DockApplicationCommandError.check(accepted, for: .quit)
         case .newWindow:
             guard AXIsProcessTrusted() else { throw WindowCatalogError.permissionRequired }
             await MainActor.run { _ = NSRunningApplication(processIdentifier: first)?.activate() }

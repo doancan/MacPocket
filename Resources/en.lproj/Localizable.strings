@@ -3000,6 +3000,8 @@
 "dockPreview.size.large" = "Large";
 "Bu uygulamanın ⌘N ile açılan bir Yeni menü öğesi yok." = "This app has no New menu item that opens with ⌘N.";
 "Uygulama yeni pencere isteğine yanıt vermedi." = "The app didn’t respond to the new window request.";
+"Uygulama kapatma isteğini kabul etmedi." = "The app didn’t accept the request to quit.";
+"Uygulama gizlenemedi." = "The app couldn’t be hidden.";
 "Açılış sırasına göre" = "By opening order";
 "Bütün pencereler küçültülmüş" = "All windows are minimized";
 "Dock simgelerini okumak ve pencere işlemleri için gerekli." = "Needed to read Dock icons and act on windows.";
