@@ -68,6 +68,9 @@ final class DeveloperNavigationTests: XCTestCase {
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "Toolchain").map(\.id).contains("tool:" + DeveloperTab.toolchain.id))
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "brew").map(\.id).contains("tool:" + DeveloperTab.homebrew.id))
         XCTAssertEqual(DeveloperTab(rawValue: "developer-homebrew"), .homebrew)
+        XCTAssertTrue(SidebarSearchIndex.shared.results(for: "docker").map(\.id).contains("tool:" + DeveloperTab.containers.id))
+        XCTAssertTrue(SidebarSearchIndex.shared.results(for: "compose").map(\.id).contains("tool:" + DeveloperTab.containers.id))
+        XCTAssertEqual(DeveloperTab(rawValue: "developer-containers"), .containers)
     }
 
     func testTheShortcutsPageOpensIt() {

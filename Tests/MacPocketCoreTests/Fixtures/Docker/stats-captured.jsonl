@@ -1,0 +1,2 @@
+{"BlockIO":"130MB / 54.5GB","CPUPerc":"1.24%","Container":"8da0764e251d29e6352530add868afb61e66fc57e4eef3d8e5908fd5c67f2a03","ID":"8da0764e251d","MemPerc":"5.11%","MemUsage":"405MiB / 7.748GiB","Name":"shop-postgres-1","NetIO":"8.47GB / 7.41GB","PIDs":"13"}
+{"BlockIO":"75.7MB / 0B","CPUPerc":"1.97%","Container":"9f866ae08e8bb42e668dbb14cacff60730a2f49db05258828c4029a3efb0f1f6","ID":"9f866ae08e8b","MemPerc":"1.16%","MemUsage":"91.82MiB / 7.748GiB","Name":"shop-redis-1","NetIO":"3.08MB / 906kB","PIDs":"6"}

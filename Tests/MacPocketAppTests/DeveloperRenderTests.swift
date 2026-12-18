@@ -153,6 +153,73 @@ final class DeveloperRenderTests: XCTestCase {
         .pocketPage(), name: "developer-toolchain", into: directory)
     }
 
+    /// Geliştirici › Konteynerler with two compose projects and a standalone container, then the engine-stopped and
+    /// no-docker states.
+    func testContainersTabRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let docker = ScriptedDocker()
+        docker.reply("ps", output: """
+        {"container":{"ID":"8da0764e251d29e6352530add868afb61e66fc57e4eef3d8e5908fd5c67f2a03","Names":"shop-postgres-1","Image":"postgres:18-alpine","State":"running","Status":"Up 2 days (healthy)","Ports":"127.0.0.1:5432->5432/tcp"},"project":"shop","service":"postgres"}
+        {"container":{"ID":"9f866ae08e8bb42e668dbb14cacff60730a2f49db05258828c4029a3efb0f1f6","Names":"shop-redis-1","Image":"redis:8-alpine","State":"running","Status":"Up 2 days (healthy)","Ports":"127.0.0.1:6379->6379/tcp"},"project":"shop","service":"redis"}
+        {"container":{"ID":"bbbbbbbbbbbb2222222222222222222222222222222222222222222222222222","Names":"shop-worker-1","Image":"shop-worker:latest","State":"exited","Status":"Exited (137) 2 hours ago","Ports":""},"project":"shop","service":"worker"}
+        {"container":{"ID":"aaaaaaaaaaaa1111111111111111111111111111111111111111111111111111","Names":"blog-web-1","Image":"nginx:1.29","State":"running","Status":"Up 5 minutes (unhealthy)","Ports":"0.0.0.0:8080->80/tcp, [::]:8080->80/tcp"},"project":"blog","service":"web"}
+        {"container":{"ID":"cccccccccccc3333333333333333333333333333333333333333333333333333","Names":"scratch","Image":"alpine:3.22","State":"paused","Status":"Up 3 days (Paused)","Ports":""},"project":"","service":""}
+        """)
+        docker.reply("stats", output: """
+        {"Container":"8da0764e251d29e6352530add868afb61e66fc57e4eef3d8e5908fd5c67f2a03","CPUPerc":"1.24%","MemUsage":"405MiB / 7.748GiB"}
+        {"Container":"9f866ae08e8bb42e668dbb14cacff60730a2f49db05258828c4029a3efb0f1f6","CPUPerc":"0.31%","MemUsage":"91.82MiB / 7.748GiB"}
+        {"Container":"aaaaaaaaaaaa1111111111111111111111111111111111111111111111111111","CPUPerc":"12.50%","MemUsage":"12.4MiB / 7.748GiB"}
+        """)
+        let model = ContainersModel(makeClient: { ContainerClient(runner: docker) }, applicationURL: { _ in URL(fileURLWithPath: "/Applications/Docker.app") },
+                                    openApplication: { _ in true })
+        await model.load()
+        XCTAssertEqual(model.groups.count, 3)
+        try PageRenderHarness.render(containersPage(model), name: "developer-containers", into: directory)
+
+        docker.reply("logs", output: """
+        2026-12-18T09:00:01.120Z 2026-12-18 09:00:01.119 UTC [1] LOG:  starting PostgreSQL 18.1 on aarch64-unknown-linux-musl
+        2026-12-18T09:00:01.300Z 2026-12-18 09:00:01.300 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+        2026-12-18T09:00:01.410Z 2026-12-18 09:00:01.409 UTC [1] LOG:  database system is ready to accept connections
+        2026-12-18T09:05:12.004Z 2026-12-18 09:05:12.003 UTC [88] ERROR:  relation "orders_archive" does not exist at character 15
+        2026-12-18T09:05:12.004Z 2026-12-18 09:05:12.003 UTC [88] STATEMENT:  SELECT * FROM orders_archive WHERE created_at < now() - interval '90 days' ORDER BY created_at DESC LIMIT 500
+
+        """)
+        let postgres = try XCTUnwrap(model.containers.first { $0.name == "shop-postgres-1" })
+        let lines = try await ContainerClient(runner: docker).logs(of: postgres)
+        try PageRenderHarness.render(ContainerLogsContent(container: postgres, lines: lines, loading: false, error: nil, reload: {}, close: {}),
+                                     name: "developer-containers-logs", into: directory,
+                                     variants: [PageRenderHarness.Variant(name: "light", width: 760, height: 520, dark: false),
+                                                PageRenderHarness.Variant(name: "dark", width: 760, height: 520, dark: true)])
+
+        let dark = [PageRenderHarness.Variant(name: "medium", width: 1_000, height: 700, dark: false),
+                    PageRenderHarness.Variant(name: "medium-dark", width: 1_000, height: 700, dark: true)]
+        docker.reply("ps", status: 1, error: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")
+        docker.reply("context", output: "desktop-linux\n")
+        let stopped = ContainersModel(makeClient: { ContainerClient(runner: docker) }, applicationURL: { _ in URL(fileURLWithPath: "/Applications/Docker.app") },
+                                      openApplication: { _ in true })
+        await stopped.load()
+        XCTAssertEqual(stopped.phase, .engineStopped(.dockerDesktop))
+        try PageRenderHarness.render(containersPage(stopped), name: "developer-containers-engine-stopped", into: directory, variants: dark)
+        let missing = ContainersModel(makeClient: { nil })
+        await missing.load()
+        try PageRenderHarness.render(containersPage(missing), name: "developer-containers-missing", into: directory, variants: dark)
+    }
+
+    private func containersPage(_ model: ContainersModel) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.containers.subtitle, icon: PocketPage.developer.icon) {
+                DeveloperContainersActions(model: model)
+            }
+            .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                selection: .constant(DeveloperTab.containers), label: "Bölüm")
+            DeveloperContainersView(model: model)
+        }
+        .environment(\.pocketTint, PocketPage.developer.tint)
+        .buttonStyle(.pocketSecondary)
+        .pocketPage()
+    }
+
     /// Every Homebrew section from scripted brew output, with a finished change on top of the overview.
     func testHomebrewTabRenders() async throws {
         let directory = try PageRenderHarness.outputDirectory()
