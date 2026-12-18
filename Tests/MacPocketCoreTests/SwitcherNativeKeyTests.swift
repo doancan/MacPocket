@@ -61,3 +61,29 @@ final class SwitcherNativeKeyTests: XCTestCase {
         XCTAssertEqual(io.writes.map(\.0),[1,2,1,2])
     }
 }
+
+final class SwitcherNativeKeyRecoveryTests: XCTestCase {
+    func testALossIsRetriedAtMostThreeTimesAnHour() {
+        var recovery = SwitcherNativeKeyRecovery()
+        XCTAssertTrue(recovery.retryAfterLoss(at: 100))
+        XCTAssertTrue(recovery.retryAfterLoss(at: 200))
+        XCTAssertTrue(recovery.retryAfterLoss(at: 300))
+        XCTAssertFalse(recovery.retryAfterLoss(at: 400), "the fourth loss within the hour stays with macOS")
+        XCTAssertFalse(recovery.retryAfterLoss(at: 100 + 3599))
+        XCTAssertTrue(recovery.retryAfterLoss(at: 100 + 3600), "the first retry has left the window")
+    }
+
+    func testTryAgainStartsAfresh() {
+        var recovery = SwitcherNativeKeyRecovery()
+        for time in [1.0, 2, 3] { XCTAssertTrue(recovery.retryAfterLoss(at: time)) }
+        XCTAssertFalse(recovery.retryAfterLoss(at: 4))
+        recovery.reset()
+        XCTAssertTrue(recovery.retryAfterLoss(at: 5))
+    }
+
+    func testAClockThatWentBackDoesNotHoldOldLosses() {
+        var recovery = SwitcherNativeKeyRecovery()
+        for time in [1000.0, 1001, 1002] { XCTAssertTrue(recovery.retryAfterLoss(at: time)) }
+        XCTAssertTrue(recovery.retryAfterLoss(at: 10))
+    }
+}
