@@ -48,6 +48,8 @@ final class DeveloperStorageLocationModel {
     /// Another MacPocket build (release or development) has its own record; read once per load, not per redraw.
     private(set) var otherBuildManages = false
     var selection: Set<DeveloperStorageTool> = []
+    /// Free bytes on the startup disk when it is low enough for the Overview to suggest this page; nil otherwise.
+    private(set) var lowStartupFreeBytes: Int64?
 
     let service: DeveloperStorageService
     @ObservationIgnored private var context = DeveloperStorageContext(home: NSHomeDirectory())
@@ -118,7 +120,18 @@ final class DeveloperStorageLocationModel {
                 volume.uuid.map { ($0, DeveloperStorageVolumes.occupiedDestinations(mountPath: volume.url.path, tools: DeveloperStorageTool.allCases)) }
             }, uniquingKeysWith: { first, _ in first })
         }.value
+        let startup = await Task.detached(priority: .userInitiated) { () -> (free: Int64, total: Int64)? in
+            let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+            guard let free = values?.volumeAvailableCapacityForImportantUsage, let total = values?.volumeTotalCapacity else { return nil }
+            return (free, Int64(total))
+        }.value
         guard isCurrent() else { return }
+        if let (free, total) = startup,
+           DeveloperStorageSuggestion.applies(startupAvailableBytes: free, startupTotalBytes: total, status: service.status) {
+            lowStartupFreeBytes = free
+        } else {
+            lowStartupFreeBytes = nil
+        }
         self.otherBuildManages = otherBuildManages
         occupiedDestinations = occupied
         volumes = drives
@@ -267,6 +280,12 @@ final class DeveloperStorageLocationModel {
 
     static func driveIdentities(_ volumes: [SystemDataExternalVolumes.Volume]) -> Set<String> {
         Set(volumes.map { $0.uuid ?? $0.url.path })
+    }
+
+    /// The tools that would free the most room on the Mac, among those that can be selected now.
+    var largestMovable: [ToolRow] {
+        let sizes = Dictionary(uniqueKeysWithValues: rows.filter(isSelectable).compactMap { row in row.size.knownBytes.map { (row.tool, $0) } })
+        return DeveloperStorageSuggestion.largest(sizes).compactMap { tool in rows.first { $0.tool == tool } }
     }
 
     // MARK: Selection and plan

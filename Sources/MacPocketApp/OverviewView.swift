@@ -53,6 +53,10 @@ struct OverviewView: View {
                 if modules.available.contains(.forgottenProcesses) {
                     ForgottenOverviewCard(service: .shared, open: { navigation.open(PerformanceTab.processes) })
                 }
+                if modules.available.contains(.developer) {
+                    DeveloperStorageSuggestionCard(service: .shared, model: model,
+                                                   open: { navigation.open(DeveloperTab.storageLocation) })
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, navigation: navigation, hostTopology: cpuTopology)

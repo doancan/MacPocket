@@ -25,6 +25,9 @@ struct DeveloperStorageLocationView: View {
                     PocketMessage(String(localized: "Taşıma kaydı okunamadı (\(problem)). Taşınan araçlar disk takılınca ya da çıkarılınca güncellenmiyor ve kayıt okunana kadar yeni araç taşınamaz."),
                                   tone: .warning)
                 }
+                if let free = model.lowStartupFreeBytes, !model.largestMovable.isEmpty {
+                    PocketMessage(lowDiskText(free: free), tone: .warning)
+                }
                 if let notice = model.notice {
                     PocketMessage(notice.text, tone: notice.tone == .success ? .success : .warning)
                         .dismissible { model.dismissNotice() }
@@ -110,6 +113,14 @@ struct DeveloperStorageLocationView: View {
     private func trashDriveFolderMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
         let path = model.leftDriveFolder(for: row.tool) ?? ""
         return String(localized: "\(path) Çöp Sepeti’ne taşınır; araç sonra yeniden taşınabilir. Bu klasörde geri almadan sonra diske yazılmış ve başka yerde olmayan veriler olabilir; önce Finder’da göz at. Çöp boşaltılana kadar geri alabilirsin.")
+    }
+
+    /// Names the largest movable tools while the startup disk is low; selecting and moving stays the person's.
+    private func lowDiskText(free: Int64) -> String {
+        let names = model.largestMovable.map { row in
+            developerStorageSizeText(row.size).map { "\(row.tool.title) (\($0))" } ?? row.tool.title
+        }.joined(separator: ", ")
+        return String(localized: "Başlangıç diskinde \(pocketDiskBytes(free)) boş kaldı. En çok yer açacak olanlar: \(names). Seçip harici diske taşıyabilirsin.")
     }
 
     private var undoTitle: String {
