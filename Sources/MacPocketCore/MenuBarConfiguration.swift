@@ -1144,7 +1144,8 @@ public enum MenuBarFormatter {
     /// A small negative value rounds to "-0" (−0.3 °C); a reading that rounds to zero carries no sign.
     private static func unsigned(_ value: Double, fractionDigits: Int) -> Double {
         let scale = pow(10, Double(max(0, fractionDigits)))
-        return (value * scale).rounded() == 0 ? 0 : value
+        // Rounded the way the formatter rounds (half to even), so -0.5 is "0", not "-0".
+        return (value * scale).rounded(.toNearestOrEven) == 0 ? 0 : value
     }
 
     /// Compact size, e.g. "512 MB", "1,2 GB", "18 GB". One decimal below 10 of a unit.

@@ -385,6 +385,8 @@ final class MenuBarFormatterTests: TurkishFormattingTestCase {
 
     func testNumberRoundingToZeroHasNoMinusSign() {
         XCTAssertEqual(MenuBarFormatter.number(-0.3, fractionDigits: 0), "0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.5, fractionDigits: 0), "0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.05, fractionDigits: 1), "0,0")
         XCTAssertEqual(MenuBarFormatter.number(-0.04, fractionDigits: 1), "0,0")
         XCTAssertEqual(MenuBarFormatter.number(-0.6, fractionDigits: 0), "-1")
         XCTAssertEqual(MenuBarFormatter.number(-2.25, fractionDigits: 1), "-2,2")
