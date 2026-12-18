@@ -25,9 +25,10 @@ enum ClaudeDate {
 enum ClaudeUsageMapper {
     static func map(_ entries: [ClaudeUsageResponse.Entry],
                     warning: Double, critical: Double) -> [UsageLimit] {
-        entries.map { entry in
-            let label: String
-            let id: String
+        var used: [String: Int] = [:]
+        return entries.map { entry in
+            var label: String
+            var id: String
             switch entry.kind {
             case "session":
                 label = "Session (5h)"
@@ -46,6 +47,13 @@ enum ClaudeUsageMapper {
             default:
                 label = entry.kind.replacingOccurrences(of: "_", with: " ").capitalized
                 id = entry.kind
+            }
+
+            // Limits are told apart by their id (lists, alerts, placements), so a repeated one gets a number.
+            used[id, default: 0] += 1
+            if let count = used[id], count > 1 {
+                id += " (\(count))"
+                label += " (\(count))"
             }
 
             let resets = ClaudeDate.parse(entry.resetsAt)

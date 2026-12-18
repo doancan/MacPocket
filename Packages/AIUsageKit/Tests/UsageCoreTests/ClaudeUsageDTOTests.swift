@@ -30,4 +30,17 @@ final class ClaudeUsageDTOTests: XCTestCase {
         XCTAssertEqual(r.limits.count, 3)
         XCTAssertEqual(r.limits.first?.kind, "session")
     }
+
+    func testAnEntryWithoutAPercentIsSkippedAndTheOthersKept() throws {
+        let json = Data("""
+        {"limits": [
+            {"kind":"session","percent":62.5,"resets_at":null},
+            {"kind":"weekly_all","percent":null,"resets_at":null},
+            {"kind":"weekly_scoped","percent":"n/a"},
+            {"kind":"weekly_scoped","percent":30}
+        ]}
+        """.utf8)
+        let response = try JSONDecoder().decode(ClaudeUsageResponse.self, from: json)
+        XCTAssertEqual(response.limits.map(\.kind), ["session", "weekly_scoped"])
+    }
 }

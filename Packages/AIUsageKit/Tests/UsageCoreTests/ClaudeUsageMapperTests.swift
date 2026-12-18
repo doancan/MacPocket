@@ -76,4 +76,14 @@ final class ClaudeUsageMapperTests: XCTestCase {
                                            warning: 80, critical: 95)
         XCTAssertNil(limits[0].resetsAt)
     }
+
+    func testLimitsThatWouldShareAnIDGetDistinctOnes() {
+        let limits = ClaudeUsageMapper.map([entry("weekly_scoped", 10), entry("weekly_scoped", 20),
+                                            entry("weekly_scoped", 30, model: "Opus"), entry("weekly_scoped", 40, model: "Opus")],
+                                           warning: 80, critical: 95)
+        XCTAssertEqual(Set(limits.map(\.id)).count, 4, limits.map(\.id).description)
+        XCTAssertEqual(limits[0].id, "weekly_scoped")
+        XCTAssertEqual(limits[2].id, "weekly_scoped#Opus")
+        XCTAssertTrue(limits.allSatisfy { $0.id.hasPrefix("weekly_scoped") })
+    }
 }
