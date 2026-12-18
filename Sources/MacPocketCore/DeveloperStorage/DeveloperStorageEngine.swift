@@ -19,6 +19,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case driveCopyMissing(String)
     case stopped
     case stoppedCopyLeft(path: String, reason: String)
+    case driveFolderInUse
 
     public var errorDescription: String? {
         switch self {
@@ -44,6 +45,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .stopped: String(localized: "Taşıma durduruldu; bu araca dokunulmadı.")
         case .stoppedCopyLeft(let path, let reason):
             String(localized: "Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (\(reason)). Kendin silebilirsin: \(path)")
+        case .driveFolderInUse: String(localized: "Bu klasörü bir araç kullanıyor; önce aracı eski konumuna geri al.")
         case .driveCopyMissing(let path):
             String(localized: "Diskteki kopya bulunamadı, geri kopyalanacak veri yok; ayar diskte bırakıldı: \(path)")
         }
@@ -199,7 +201,8 @@ public actor DeveloperStorageEngine {
                 // could not be removed keeps its own message, which says where it is.
                 throw DeveloperStorageEngineError.stopped
             }
-        case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
+        // Cache the tool rebuilds: a folder kept by an earlier undo is its own and is used as it is.
+        case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path, keepingContents: true)
         }
         if Task.isCancelled {
             try Self.discardStoppedCopy(at: item.destination, was: destinationState)
@@ -515,6 +518,25 @@ public actor DeveloperStorageEngine {
             guard results.count == requests.count else { throw DeveloperStorageEngineError.removalStopped }
         }
         try update(tool) { $0.oldCopyRemoved = true }
+    }
+
+    /// Moves the tool's folder on the drive to the Trash: what an undo or a move that stopped before switching left
+    /// there, which blocks the next move. Refused while the record says a tool uses it; the folder must be a real
+    /// folder on that volume, never a link.
+    public func trashDriveFolder(of tool: DeveloperStorageTool, on volume: SystemDataExternalVolumes.Volume) async throws {
+        await beginOperation()
+        defer { endOperation() }
+        if let record = try store.load(), record.entry(for: tool) != nil { throw DeveloperStorageEngineError.driveFolderInUse }
+        let path = DeveloperStorageVolumes.destination(for: tool, mountPath: volume.url.path)
+        guard let uuid = volume.uuid, volumeUUID(path) == uuid else { throw DeveloperStorageCopyError.notOnVolume(path) }
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return }
+        guard info.st_mode & S_IFMT == S_IFDIR else { throw DeveloperStorageCopyError.unsafeDestination(path) }
+        let url = URL(fileURLWithPath: path)
+        let request = FileTrashRequest(url: url, identity: try FileIdentity.read(url), root: url.deletingLastPathComponent())
+        let results = await trash.remove([request], mode: .moveToTrash)
+        if let failure = results.compactMap(\.error).first { throw DeveloperStorageEngineError.removalFailed(failure) }
+        guard results.count == 1 else { throw DeveloperStorageEngineError.removalStopped }
     }
 
     /// Rebuildable caches are deleted; anything else goes to the Trash, from where it can still be put back.

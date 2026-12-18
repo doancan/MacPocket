@@ -26,6 +26,9 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
     case setInShellFile(String)
     /// A shell file could not be read; it may set the tool's variable.
     case shellFileUnreadable(String)
+    /// The drive already holds a folder for this tool (left by an undo or a move that failed before switching);
+    /// copied data is never merged into it.
+    case driveFolderExists(String)
 
     public var explanation: String {
         switch self {
@@ -38,6 +41,8 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
             String(localized: "Kabuk ayarların yönetiyor: \(file) bu aracın konumunu ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
         case .shellFileUnreadable(let file):
             String(localized: "\(file) okunamadı; bu aracın konumunu ayarlıyor olabilir. Dosya okunabilir olunca taşınabilir.")
+        case .driveFolderExists(let path):
+            String(localized: "Diskte bu araç için önceden kalmış bir klasör var: \(path). Taşımak için önce onu Çöp Sepeti’ne taşı.")
         }
     }
 }
@@ -114,6 +119,8 @@ public enum DeveloperStoragePlanner {
         public var runningProcesses: Set<String>
         public var record: DeveloperStorageRecord?
         public var otherBuildManages: Bool
+        /// Tools whose folder on the volume already holds something (see `DeveloperStorageVolumes.occupiedDestinations`).
+        public var occupiedDestinations: Set<DeveloperStorageTool> = []
 
         /// - Parameter selection: the tools to move; a nil mode picks the default (switch for rebuildable data).
         public init(selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?], sizes: [DeveloperStorageTool: DeveloperStorageSize],
@@ -182,6 +189,10 @@ public enum DeveloperStoragePlanner {
         }
         if input.record?.entry(for: tool) != nil { return .alreadyMoved }
         if isInside(input.context.currentLocation(of: tool), mountPath) { return .alreadyOnVolume }
+        // A rebuildable cache switches to the folder as it is; copied data would have to replace it.
+        if !tool.isRebuildable, input.occupiedDestinations.contains(tool) {
+            return .driveFolderExists(DeveloperStorageVolumes.destination(for: tool, mountPath: mountPath))
+        }
         if let file = input.context.shellFile(overriding: tool) { return .setInShellFile(file) }
         if let file = input.context.unreadableShellFiles.first, !input.context.shellRelevantVariables(of: tool).isEmpty {
             return .shellFileUnreadable(file)

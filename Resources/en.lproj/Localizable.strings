@@ -7428,3 +7428,10 @@
 "Kaldırılamayanlar seçili kaldı." = "The items that couldn’t be removed are still selected.";
 "macOS, MacPocket’in diğer uygulamalardan kopyalananları okumasını engelliyor; yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç." = "macOS is blocking MacPocket from reading what other apps copy, so new copies are not added to the history. Turn on MacPocket in System Settings › Privacy & Security › Paste from Other Apps.";
 "macOS, MacPocket panoyu her okuduğunda izin soruyor; her kopyada uyarı çıkmasın diye yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç." = "macOS asks for permission every time MacPocket reads the clipboard, so new copies are not added to the history to avoid an alert on every copy. Turn on MacPocket in System Settings › Privacy & Security › Paste from Other Apps.";
+"Diskte bu araç için önceden kalmış bir klasör var: %@. Taşımak için önce onu Çöp Sepeti’ne taşı." = "The drive already has a folder for this tool: %@. Move it to the Trash first to move the tool.";
+"Bu klasörü bir araç kullanıyor; önce aracı eski konumuna geri al." = "A tool is using this folder; move the tool back to its old location first.";
+"Diskteki eski klasör Çöp Sepeti’ne taşındı; araç yeniden taşınabilir." = "The old folder on the drive was moved to the Trash; the tool can be moved again.";
+"Diskteki %@ klasörü Çöp Sepeti’ne taşınsın mı?" = "Move the %@ folder on the drive to the Trash?";
+"%@ Çöp Sepeti’ne taşınır; araç sonra yeniden taşınabilir. Bu klasörde geri almadan sonra diske yazılmış ve başka yerde olmayan veriler olabilir; önce Finder’da göz at. Çöp boşaltılana kadar geri alabilirsin." = "%@ goes to the Trash, and the tool can then be moved again. The folder may hold data written to the drive after the undo that exists nowhere else; look at it in Finder first. You can put it back until the Trash is emptied.";
+"Diskteki eski klasör Çöp Sepeti’ne taşınıyor: %@…" = "Moving the old folder on the drive to the Trash: %@…";
+"Diskteki Klasörü Çöp Sepetine Taşı…" = "Move Folder on Drive to Trash…";

@@ -23,6 +23,7 @@ final class DeveloperStorageLocationModel {
         case undoing
         case checkingUndo
         case deleting(DeveloperStorageTool)
+        case trashingDriveFolder(DeveloperStorageTool)
     }
 
     struct Notice: Equatable {
@@ -42,6 +43,8 @@ final class DeveloperStorageLocationModel {
     var chosenVolumeUUID: String? {
         didSet { if chosenVolumeUUID != oldValue { measureSpeedIfNeeded() } }
     }
+    /// Tools whose folder on each candidate drive (by UUID) already holds something; read once per load.
+    private(set) var occupiedDestinations: [String: Set<DeveloperStorageTool>] = [:]
     /// Another MacPocket build (release or development) has its own record; read once per load, not per redraw.
     private(set) var otherBuildManages = false
     var selection: Set<DeveloperStorageTool> = []
@@ -65,6 +68,7 @@ final class DeveloperStorageLocationModel {
         case .moving(let tool)?: .moving(tool)
         case .undoing?: .undoing
         case .deleting(let tool)?: .deleting(tool)
+        case .trashingDriveFolder(let tool)?: .trashingDriveFolder(tool)
         case nil: pageActivity
         }
     }
@@ -108,9 +112,16 @@ final class DeveloperStorageLocationModel {
             }
         }.value
         let mounted = await Task.detached(priority: .userInitiated) { SystemDataExternalVolumes.mounted(detailed: true) }.value
+        let drives = DeveloperStorageVolumes.candidates(mounted)
+        let occupied = await Task.detached(priority: .userInitiated) {
+            Dictionary(drives.compactMap { volume in
+                volume.uuid.map { ($0, DeveloperStorageVolumes.occupiedDestinations(mountPath: volume.url.path, tools: DeveloperStorageTool.allCases)) }
+            }, uniquingKeysWith: { first, _ in first })
+        }.value
         guard isCurrent() else { return }
         self.otherBuildManages = otherBuildManages
-        volumes = DeveloperStorageVolumes.candidates(mounted)
+        occupiedDestinations = occupied
+        volumes = drives
         if chosenVolumeUUID == nil || !volumes.contains(where: { $0.uuid == chosenVolumeUUID }) {
             chosenVolumeUUID = volumes.first { DeveloperStorageVolumes.problem(with: $0) == nil }?.uuid
         }
@@ -292,8 +303,11 @@ final class DeveloperStorageLocationModel {
 
     private func moveInput(_ selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?],
                            volume: SystemDataExternalVolumes.Volume) -> DeveloperStoragePlanner.MoveInput {
-        return .init(selection: selection, sizes: Self.plannedSizes(rows), context: context, volume: volume, speed: speed(of: volume),
-                     runningProcesses: running, record: record, otherBuildManages: otherBuildManages)
+        var input = DeveloperStoragePlanner.MoveInput(selection: selection, sizes: Self.plannedSizes(rows), context: context, volume: volume,
+                                                      speed: speed(of: volume), runningProcesses: running, record: record,
+                                                      otherBuildManages: otherBuildManages)
+        input.occupiedDestinations = volume.uuid.flatMap { occupiedDestinations[$0] } ?? []
+        return input
     }
 
     /// The sizes a plan may use. A size from before the last reload is not current: while a row is measured
@@ -341,6 +355,17 @@ final class DeveloperStorageLocationModel {
     /// Undo copies back only what was deleted, and nothing for data the tool cannot rebuild whose old copy was kept.
     static func leavesDataOnDrive(_ entry: DeveloperStorageEntry) -> Bool {
         !entry.tool.isRebuildable && (!entry.oldCopyRemoved || entry.tool.oldCopyRemovableSubpaths != nil)
+    }
+
+    /// The tool's folder on the shown drive, when an undo or an earlier move left one that blocks moving it.
+    func leftDriveFolder(for tool: DeveloperStorageTool) -> String? {
+        guard case .driveFolderExists(let path)? = skipReason(for: tool) else { return nil }
+        return path
+    }
+
+    func trashDriveFolder(_ tool: DeveloperStorageTool) {
+        guard !isBusy, let volume else { return }
+        service.startTrashingDriveFolder(of: tool, on: volume)
     }
 
     func deleteOldCopy(_ tool: DeveloperStorageTool) {

@@ -10,6 +10,7 @@ struct DeveloperStorageLocationView: View {
     @State private var deleting: DeveloperStorageLocationModel.ToolRow?
     @State private var undoing: DeveloperStorageLocationModel.ToolRow?
     @State private var confirmingStop = false
+    @State private var trashingDriveFolder: DeveloperStorageLocationModel.ToolRow?
 
     var body: some View {
         ScrollView {
@@ -85,12 +86,30 @@ struct DeveloperStorageLocationView: View {
         } message: { row in
             Text(deleteMessage(row))
         }
+        .alert(trashDriveFolderTitle, isPresented: Binding(get: { trashingDriveFolder != nil }, set: { if !$0 { trashingDriveFolder = nil } }),
+               presenting: trashingDriveFolder) { row in
+            Button("Çöp Sepetine Taşı", role: .destructive) { model.trashDriveFolder(row.tool) }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { row in
+            Text(trashDriveFolderMessage(row))
+        }
         .alert(undoTitle, isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }), presenting: undoing) { row in
             Button("Geri Al") { model.undo([row.tool]) }
             Button("Vazgeç", role: .cancel) {}
         } message: { row in
             Text(undoMessage(row))
         }
+    }
+
+    private var trashDriveFolderTitle: String {
+        guard let row = trashingDriveFolder else { return "" }
+        return String(localized: "Diskteki \(row.tool.title) klasörü Çöp Sepeti’ne taşınsın mı?")
+    }
+
+    /// The folder may hold what the tool wrote on the drive after an undo pointed it back: that exists nowhere else.
+    private func trashDriveFolderMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
+        let path = model.leftDriveFolder(for: row.tool) ?? ""
+        return String(localized: "\(path) Çöp Sepeti’ne taşınır; araç sonra yeniden taşınabilir. Bu klasörde geri almadan sonra diske yazılmış ve başka yerde olmayan veriler olabilir; önce Finder’da göz at. Çöp boşaltılana kadar geri alabilirsin.")
     }
 
     private var undoTitle: String {
@@ -154,7 +173,8 @@ struct DeveloperStorageLocationView: View {
             VStack(spacing: 0) {
                 let rows = model.rows.filter { $0.tool != .docker }
                 ForEach(rows) { row in
-                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row }, onUndo: {
+                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row },
+                                            onTrashDriveFolder: { trashingDriveFolder = row }, onUndo: {
                         Task {
                             await model.checkDriveOnlyData([row.tool])
                             undoing = row
@@ -227,6 +247,8 @@ struct DeveloperStorageLocationView: View {
         case .undoing: PocketProgressRow(message: "Eski konumlar geri yükleniyor…")
         case .checkingUndo: PocketProgressRow(message: "Diskte yalnız orada olan veriler kontrol ediliyor…")
         case .deleting(let tool): PocketProgressRow(message: String(localized: "Eski kopya siliniyor: \(tool.title)…"))
+        case .trashingDriveFolder(let tool):
+            PocketProgressRow(message: String(localized: "Diskteki eski klasör Çöp Sepeti’ne taşınıyor: \(tool.title)…"))
         case .idle, .loading: EmptyView()
         }
     }
@@ -434,6 +456,7 @@ private struct DeveloperStorageToolRow: View {
     let model: DeveloperStorageLocationModel
     let row: DeveloperStorageLocationModel.ToolRow
     let onDeleteOldCopy: () -> Void
+    let onTrashDriveFolder: () -> Void
     let onUndo: () -> Void
 
     var body: some View {
@@ -508,6 +531,19 @@ private struct DeveloperStorageToolRow: View {
             .help("Diğer işlemler")
             .accessibilityLabel(String(localized: "\(row.tool.title) işlemleri"))
             .id(entry.tool)
+        } else if let folder = model.leftDriveFolder(for: row.tool) {
+            Menu {
+                Button("Finder’da Göster") { model.reveal(folder) }
+                Button("Diskteki Klasörü Çöp Sepetine Taşı…", role: .destructive, action: onTrashDriveFolder)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(model.isBusy)
+            .help("Diğer işlemler")
+            .accessibilityLabel(String(localized: "\(row.tool.title) işlemleri"))
         }
     }
 
@@ -516,6 +552,7 @@ private struct DeveloperStorageToolRow: View {
     private var noteIsWarning: Bool {
         if waitingOwners != nil || followFailure != nil { return true }
         if case .ownerRunning? = model.skipReason(for: row.tool), row.entry == nil { return true }
+        if case .driveFolderExists? = model.skipReason(for: row.tool), row.entry == nil { return true }
         if row.entry == nil, row.tool.isLatencySensitive, let volume = model.volume, model.speed(of: volume) == .slow { return true }
         return false
     }
