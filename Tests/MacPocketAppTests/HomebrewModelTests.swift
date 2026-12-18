@@ -14,6 +14,11 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
     private var held: CheckedContinuation<Void, Never>?
     private var holding = false
     var dependents = ""
+    /// Replaces a read's answer, by its first argument (`info --installed` is "info-installed").
+    private var replacedOutputs: [String: String] = [:]
+    /// Reads whose first argument is listed wait here, in order, until the test releases them.
+    private var heldReadNames: Set<String> = []
+    private var heldReads: [CheckedContinuation<Void, Never>] = []
     var changeReplies: [BoundedProcess.Result] = []
     /// Plays sudo with `-A`: called with the change's environment when set; a nil answer fails the step as sudo does.
     var sudo: (@Sendable ([String: String]) async -> String?)?
@@ -42,6 +47,23 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
     var changes: [[String]] { lock.withLock { recordedChanges } }
     var environments: [[String: String]] { lock.withLock { recordedEnvironments } }
 
+    func replaceOutput(of name: String, with output: String) { lock.withLock { replacedOutputs[name] = output } }
+    func holdReads(_ name: String) { lock.withLock { _ = heldReadNames.insert(name) } }
+    var heldReadCount: Int { lock.withLock { heldReads.count } }
+    /// Lets the held read at `index` go on; the others keep waiting.
+    func releaseRead(at index: Int) {
+        let continuation = lock.withLock { heldReads.remove(at: index) }
+        continuation.resume()
+    }
+    func stopHoldingReads() {
+        let waiting = lock.withLock {
+            heldReadNames = []
+            defer { heldReads = [] }
+            return heldReads
+        }
+        waiting.forEach { $0.resume() }
+    }
+
     func hold() { lock.withLock { holding = true } }
     var isHolding: Bool { lock.withLock { held != nil } }
     func release() {
@@ -60,7 +82,12 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         if arguments.first == "search", arguments.last == "nomatch" {
             return .init(status: 1, output: "", errorOutput: "Error: No formulae or casks found for \"nomatch\".\n")
         }
-        let output: String = switch arguments.first {
+        let name = arguments.first == "info" && arguments.contains("--installed") ? "info-installed" : (arguments.first ?? "")
+        let replaced = lock.withLock { replacedOutputs[name] }
+        if lock.withLock({ heldReadNames.contains(name) }) {
+            await withCheckedContinuation { continuation in lock.withLock { heldReads.append(continuation) } }
+        }
+        let output: String = if let replaced { replaced } else { switch arguments.first {
         case "info": arguments.contains("--installed") ? Self.info : Self.lookup
         case "search": arguments.contains("--formula") ? "node\nnode@22\n" : "example-editor\n"
         case "config": "HOMEBREW_VERSION: 7.0.21\nHOMEBREW_PREFIX: /opt/homebrew\nCLT: 26.0.0.0.1.1700000000\nmacOS: 26.2-arm64\n"
@@ -78,7 +105,7 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         case "doctor": "Warning: one\nsomething\n"
         case "cleanup": "Would remove: /opt/homebrew/Cellar/node/26.14.0 (2,410 files, 98.2MB)\n==> This operation would free approximately 98.2MB of disk space.\n"
         default: ""
-        }
+        } }
         return .init(status: arguments.first == "doctor" ? 1 : 0, output: output, errorOutput: "")
     }
 
@@ -119,6 +146,54 @@ final class HomebrewModelTests: XCTestCase {
             guard Date() < deadline else { return XCTFail("still running") }
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    private func waitFor(_ condition: () -> Bool, _ message: String = "condition never held") async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail(message) }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private static let infoWithWget = ScriptedBrew.info.replacingOccurrences(of: #"{"formulae":["#, with: #"""
+        {"formulae":[{"name":"wget","full_name":"wget","desc":"Internet file retriever","versions":{"stable":"1.25.0"},
+         "installed":[{"version":"1.25.0","installed_on_request":true,"runtime_dependencies":[]}],"linked_keg":"1.25.0","pinned":false,"outdated":false},
+        """#)
+
+    /// A refresh that started before ⌘R reads the older state: when it ends last it must not replace what ⌘R read,
+    /// and Refresh stays busy until both have ended.
+    func testARefreshThatEndsAfterANewerLoadDoesNotOverwriteIt() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.holdReads("info-installed")
+        model.refreshAfterAutomaticUpdate()
+        try await waitFor({ brew.heldReadCount == 1 }, "the refresh reads the list")
+        brew.replaceOutput(of: "info-installed", with: Self.infoWithWget)
+        let loading = Task { await model.load() }
+        try await waitFor({ brew.heldReadCount == 2 }, "⌘R reads the list")
+        brew.releaseRead(at: 1)
+        await loading.value
+        XCTAssertTrue(model.inventory?.packages.contains { $0.name == "wget" } == true)
+        XCTAssertTrue(model.refreshing, "the earlier refresh is still reading")
+
+        brew.stopHoldingReads()
+        try await waitUntilIdle(model)
+        XCTAssertTrue(model.inventory?.packages.contains { $0.name == "wget" } == true, "the older read does not win")
+    }
+
+    /// ⌘R measures the download cache again: a cleanup in Terminal may have emptied it.
+    func testRefreshMeasuresTheCacheAgain() async throws {
+        let brew = ScriptedBrew()
+        self.brew = brew
+        let measured = MeasureCounter()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(measured.next()) }, defaults: temporaryDefaults(), busy: { _ in },
+                                  now: { Date(timeIntervalSince1970: 1_797_000_000) })
+        await model.load()
+        try await waitFor({ model.cacheSize == .known(1) }, "the first measurement")
+        await model.load()
+        try await waitFor({ model.cacheSize == .known(2) }, "Refresh measures again")
     }
 
     func testLoadsOncePerSession() async {
@@ -540,4 +615,11 @@ private final class SwitchingAnalytics: HomebrewAnalyticsFetching, @unchecked Se
         if failingKind == kind { throw .http(503) }
         return try await FixedAnalytics().data(for: kind, period: period)
     }
+}
+
+/// Hands out 1, 2, 3… for each cache measurement.
+private final class MeasureCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count: Int64 = 0
+    func next() -> Int64 { lock.withLock { count += 1; return count } }
 }
