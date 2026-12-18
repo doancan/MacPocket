@@ -7675,3 +7675,12 @@
 "Çalışan süreçler; en çok işlemci ve bellek kullananları gör, sonlandır" = "Running processes; see which use the most CPU and memory, and quit them";
 "Çekirdek başına yük, frekans ve işlemci geçmişi" = "Per-core load, frequency and CPU history";
 "İşlemci, bellek, disk, ağ ve sistemin tek bakışta durumu" = "CPU, memory, disk, network and the system at a glance";
+"%@ boyutunu bu pencerede dene" = "Try the %@ size on this window";
+"%@ boyutunu sil" = "Delete the %@ size";
+"Boyutlar nokta cinsindendir; Retina ekranda görüntü iki kat piksel olur. Ortalanmayan pencere sol üst köşesini korur. Ekrana sığmayan boyut ekranın görünür alanına küçültülür." = "Sizes are in points; on a Retina display the image has twice as many pixels. A window that isn’t centered keeps its top-left corner. A size that doesn’t fit is reduced to the screen’s visible area.";
+"Boyutu sil" = "Delete size";
+"Pencere %@ olamadı; %lld × %lld oldu." = "The window couldn’t be %1$@; it is %2$lld × %3$lld.";
+"Pencere boyutları" = "Window sizes";
+"Pencereyi ekranda ortala" = "Center the window on the screen";
+"nokta" = "points";
+"Pencere boyutu: %@" = "Window size: %@";

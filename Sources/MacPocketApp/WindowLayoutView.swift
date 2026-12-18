@@ -34,8 +34,10 @@ struct WindowLayoutView: View {
                         .accessibilityLabel("Uyarıyı kapat")
                 }
             }
-            if !service.refused.isEmpty {
-                PocketMessage("Kaydedilemeyen kısayollar: \(service.refused.map(\.title).joined(separator: ", ")). Başka bir uygulama kullanıyor olabilir.",
+            if !service.refused.isEmpty || !service.refusedPresets.isEmpty {
+                let names = service.refused.map(\.title)
+                    + service.settings.sizePresets.filter { service.refusedPresets.contains($0.id) }.map(\.title)
+                PocketMessage("Kaydedilemeyen kısayollar: \(names.joined(separator: ", ")). Başka bir uygulama kullanıyor olabilir.",
                               tone: .warning)
             }
             ScrollView {
@@ -44,6 +46,10 @@ struct WindowLayoutView: View {
                     ForEach(WindowLayoutAction.Group.allCases, id: \.self) { group in
                         shortcuts(group)
                     }
+                    WindowSizePresetsCard(service: service, tryOut: { id in
+                        trusted = AXIsProcessTrusted()
+                        service.resize(to: id)
+                    })
                 }
                 .padding(.bottom, PocketSpacing.l)
             }
@@ -111,6 +117,98 @@ struct WindowLayoutView: View {
     private func tryOut(_ action: WindowLayoutAction) {
         trusted = AXIsProcessTrusted()
         service.perform(action)
+    }
+}
+
+/// Exact window sizes, each with an optional shortcut, and a row to add one.
+private struct WindowSizePresetsCard: View {
+    @ObservedObject var service: WindowLayoutService
+    let tryOut: (WindowSizePreset.ID) -> Void
+    @State private var width = ""
+    @State private var height = ""
+
+    var body: some View {
+        let conflicts = service.settings.presetConflicts
+        VStack(alignment: .leading, spacing: 0) {
+            PocketSectionHeader("Pencere boyutları", icon: "aspectratio")
+                .padding(.bottom, PocketSpacing.s)
+            ForEach($service.settings.sizePresets) { $preset in
+                HStack(spacing: PocketSpacing.m) {
+                    WindowSizePreview(width: preset.width, height: preset.height)
+                    Text(verbatim: preset.title).monospacedDigit()
+                    if conflicts.contains(preset.id) {
+                        PocketStatusBadge(text: "Çakışıyor", systemImage: "exclamationmark.triangle", tone: .warning)
+                            .help("Bu kısayol başka bir eylemde de kullanılıyor; yalnız ilki çalışır.")
+                    }
+                    Spacer(minLength: PocketSpacing.m)
+                    Button { service.settings.sizePresets.removeAll { $0.id == preset.id } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                        .help("Boyutu sil")
+                        .accessibilityLabel("\(preset.title) boyutunu sil")
+                    KeyComboRecorder(combo: $preset.shortcut, allowsClearing: true, recording: { service.recording = $0 },
+                                     accessibilityTitle: Text("\(preset.title) kısayolu"))
+                    Button { tryOut(preset.id) } label: { Image(systemName: "play.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Bu pencerede dene")
+                        .accessibilityLabel("\(preset.title) boyutunu bu pencerede dene")
+                }
+                .padding(.vertical, PocketSpacing.xs + 1)
+            }
+            HStack(spacing: PocketSpacing.s) {
+                TextField("Genişlik", text: $width).frame(width: 80).onSubmit(add)
+                Text(verbatim: "×").foregroundStyle(.secondary)
+                TextField("Yükseklik", text: $height).frame(width: 80).onSubmit(add)
+                Text("nokta").foregroundStyle(.secondary)
+                Button("Ekle", action: add).disabled(newSize == nil)
+                Spacer()
+            }
+            .padding(.top, PocketSpacing.s)
+            Toggle("Pencereyi ekranda ortala", isOn: $service.settings.centersSizedWindows)
+                .toggleStyle(.checkbox)
+                .padding(.top, PocketSpacing.m)
+            Text("Boyutlar nokta cinsindendir; Retina ekranda görüntü iki kat piksel olur. Ortalanmayan pencere sol üst köşesini korur. Ekrana sığmayan boyut ekranın görünür alanına küçültülür.")
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, PocketSpacing.xs)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard()
+    }
+
+    /// The typed size when both sides are whole numbers in the allowed range.
+    private var newSize: (width: Int, height: Int)? {
+        guard let width = Int(width.trimmingCharacters(in: .whitespaces)), let height = Int(height.trimmingCharacters(in: .whitespaces)),
+              WindowSizePreset.sizeRange.contains(width), WindowSizePreset.sizeRange.contains(height) else { return nil }
+        return (width, height)
+    }
+
+    private func add() {
+        guard let size = newSize else { return }
+        if !service.settings.sizePresets.contains(where: { $0.width == size.width && $0.height == size.height }) {
+            service.settings.sizePresets.append(WindowSizePreset(width: size.width, height: size.height))
+        }
+        width = ""
+        height = ""
+    }
+}
+
+/// A miniature screen with a window of the preset's proportions in it, matching the action rows' previews.
+private struct WindowSizePreview: View {
+    let width: Int
+    let height: Int
+    @Environment(\.pocketTint) private var tint
+
+    var body: some View {
+        let screen = CGSize(width: 34, height: 22)
+        let inner = CGSize(width: screen.width - 6, height: screen.height - 6)
+        let scale = min(inner.width / CGFloat(width), inner.height / CGFloat(height))
+        ZStack {
+            RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Color.secondary.opacity(0.6), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(tint)
+                .frame(width: CGFloat(width) * scale, height: CGFloat(height) * scale)
+        }
+        .frame(width: screen.width, height: screen.height)
+        .accessibilityHidden(true)
     }
 }
 

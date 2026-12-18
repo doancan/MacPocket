@@ -84,7 +84,7 @@ All network tools live on one page with tabs.
 | Tool | Description | Needs |
 | --- | --- | --- |
 | Window switcher | Alt+Tab-style switcher with live previews, per-shortcut filters, appearance and release behavior, window actions, CLI control | Accessibility, Screen Recording |
-| Window layout | Snap the focused window to halves, quarters and thirds by shortcut | Accessibility |
+| Window layout | Snap the focused window to halves, quarters and thirds by shortcut; exact sizes (1280 × 800, 1440 × 900, 1920 × 1080 or your own, in points) with their own shortcuts, keeping the top-left corner or centered | Accessibility |
 | Clipboard history | Searchable history with preview. Copied keys and tokens (GitHub, OpenAI, Anthropic, AWS, Slack, JSON Web Tokens, private keys, `.env` secrets) are shown masked, kept only in memory and removed after 2 minutes; one setting turns this off | – |
 | Command bar | Global search over pages and tools | – |
 | Keyboard shortcuts | Settings › Shortcuts lists every shortcut that works everywhere, as registered right now, grouped by the tool that sets it with a way there, and marks keys two MacPocket shortcuts share, a macOS shortcut already uses (`AppleSymbolicHotKeys`) or macOS refused; then the main window's menu shortcuts, from the same table the menus use | – |
