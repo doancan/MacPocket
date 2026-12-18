@@ -21,14 +21,25 @@ final class IdleDisplayOffTests: XCTestCase {
         XCTAssertEqual(IdleDisplayOffSettings.load(from: defaults), saved)
     }
 
-    func testDisplayHoldBlocksTheOptionAndIsReportedOnlyWhenTheOptionIsOn() {
-        // The running session decides; without one, the display choice for the next session does.
-        XCTAssertTrue(settings().isBlockedByDisplayHold(session: session(keepDisplay: true), keepDisplayPreference: false))
-        XCTAssertFalse(settings().isBlockedByDisplayHold(session: session(keepDisplay: false), keepDisplayPreference: true))
-        XCTAssertTrue(settings().isBlockedByDisplayHold(session: nil, keepDisplayPreference: true))
-        XCTAssertTrue(settings().isBlockedByDisplayHold(session: session(keepDisplay: false, active: false), keepDisplayPreference: true))
-        XCTAssertFalse(settings().isBlockedByDisplayHold(session: nil, keepDisplayPreference: false))
-        XCTAssertFalse(settings(enabled: false).isBlockedByDisplayHold(session: session(keepDisplay: true), keepDisplayPreference: true))
+    func testTheStoredPairReadsAsWhatTheDisplayDoes() {
+        // The display hold wins over idle display-off, so both on reads as "stays on".
+        XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: true, idleOff: settings()), .staysOn)
+        XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: true, idleOff: settings(enabled: false)), .staysOn)
+        XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: false, idleOff: settings(minutes: 10)), .turnsOffWhenIdle(minutes: 10))
+        XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: false, idleOff: settings(enabled: false)), .followsSystem)
+        // Minutes outside the menu read as the default, the threshold the policy uses.
+        XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: false, idleOff: settings(minutes: 7)), .turnsOffWhenIdle(minutes: 5))
+    }
+
+    func testEveryChoiceStoresAPairThatReadsBackAsIt() {
+        for choice in AwakeDisplayChoice.all {
+            for current in [settings(), settings(enabled: false, minutes: 30)] {
+                let stored = choice.idleOff(updating: current)
+                XCTAssertEqual(AwakeDisplayChoice(keepsDisplayOn: choice.keepsDisplayOn, idleOff: stored), choice)
+            }
+        }
+        // Leaving idle display-off keeps the last minutes for the next time it is chosen.
+        XCTAssertEqual(AwakeDisplayChoice.staysOn.idleOff(updating: settings(minutes: 15)), settings(enabled: false, minutes: 15))
     }
 
     func testInvalidMinutesFallBackToDefault() {

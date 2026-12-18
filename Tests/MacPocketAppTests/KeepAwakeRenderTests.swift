@@ -32,11 +32,11 @@ final class KeepAwakeRenderTests: XCTestCase {
     }
 }
 
-/// Writes images of the Keep Awake card when "turn the display off when idle" is on while the display is held,
-/// in both appearances. Opt-in (`MACPOCKET_RENDER_DIR`).
+/// Writes images of the Keep Awake card and panel with the display turning off after idle minutes, in both
+/// appearances. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor
 final class IdleDisplayOffRenderTests: XCTestCase {
-    func testDisplayHoldWarningRendersInLightAndDark() async throws {
+    func testDisplayChoiceRendersInLightAndDark() async throws {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         for key in [PocketModel.awakeDisplayKey, IdleDisplayOffSettings.key] {
@@ -48,11 +48,15 @@ final class IdleDisplayOffRenderTests: XCTestCase {
         var idleOff = IdleDisplayOffSettings()
         idleOff.enabled = true
         idleOff.save(to: .standard)
-        UserDefaults.standard.set(true, forKey: PocketModel.awakeDisplayKey)
+        UserDefaults.standard.set(false, forKey: PocketModel.awakeDisplayKey)
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
-        try PageRenderHarness.render(PowerKeepAwakeCard(model: model).padding(), name: "awake-idle-off-blocked", into: directory,
+        try PageRenderHarness.render(PowerKeepAwakeCard(model: model).padding(), name: "awake-display-idle-off", into: directory,
                                      variants: [.init(name: "light", width: 460, height: 900, dark: false),
                                                 .init(name: "dark", width: 460, height: 900, dark: true)])
+        try PageRenderHarness.render(PocketMenuBarView(model: model, history: MenuBarHistory.shared, content: .module(.awake)),
+                                     name: "awake-display-idle-off-panel", into: directory,
+                                     variants: [.init(name: "light", width: 360, height: 420, dark: false),
+                                                .init(name: "dark", width: 360, height: 420, dark: true)])
     }
 }
 

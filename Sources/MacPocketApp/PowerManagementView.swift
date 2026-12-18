@@ -287,9 +287,7 @@ struct PowerOverviewPanel: View {
 struct PowerKeepAwakeCard: View {
     var model: PocketModel
     @State private var changing = false
-    @State private var idleOff = IdleDisplayOffSettings.load(from: .standard)
     @AppStorage(AwakeResume.enabledKey) private var resumeAfterRestart = false
-    @AppStorage(PocketModel.awakeDisplayKey) private var keepDisplayPreference = PocketModel.awakeDisplayDefault
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -316,51 +314,22 @@ struct PowerKeepAwakeCard: View {
                 }
                 .disabled(changing)
             } else {
-                AwakeDurationButtons(model: model)
+                StudioRow(title: "Süre") { AwakeDurationButtons(model: model, spread: false) }
             }
-            AwakeDisplayToggle(model: model)
-            AwakeBatteryGuardPicker()
+            AwakeDisplayPicker(model: model)
+            StudioRow(title: "Pil koruması") { AwakeBatteryGuardPicker().labelsHidden().fixedSize() }
             AwakeResumeToggle()
             Text(resumeAfterRestart
                  ? "Boşta uyku geçici olarak engellenir; süre dolunca sona erer. MacPocket kapanınca durur, yeniden açıldığında süre dolmadıysa sürer. Kalıcı ayar değişmez."
                  : "Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Toggle("Boşta kalınca ekranı kapat, Mac uyanık kalsın", isOn: $idleOff.enabled)
-                .pocketSwitchRow()
-            if idleOff.enabled {
-                Picker("Ekranı kapatma süresi", selection: $idleOff.minutes) {
-                    Text("1 dakika").tag(1)
-                    Text("2 dakika").tag(2)
-                    Text("5 dakika").tag(5)
-                    Text("10 dakika").tag(10)
-                    Text("15 dakika").tag(15)
-                    Text("30 dakika").tag(30)
-                }
-                .pocketMenuPicker()
-                Text("Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if idleOff.isBlockedByDisplayHold(session: model.awakeSession, keepDisplayPreference: keepDisplayPreference) {
-                    displayHoldWarning
-                }
-            }
             if let error = model.awakeError { PocketMessage(error, error: true) }
             Divider()
             AwakeAutomationView(service: model.awakeAutomation)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
-        .onChange(of: idleOff) { _, value in value.save(to: .standard) }
-    }
-
-    /// The display hold wins over idle display-off; say so where the option is, with the one-click way out.
-    private var displayHoldWarning: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            PocketMessage("“Ekranı da açık tut” seçili olduğu için ekran boşta kapanmıyor.", tone: .warning)
-            Button("Ekranı Açık Tutmayı Kapat") { run { await model.setAwakeDisplay(false) } }
-                .disabled(changing)
-        }
     }
 
     private func remaining(until end: Date, now: Date) -> String {

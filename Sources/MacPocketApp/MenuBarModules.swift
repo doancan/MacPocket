@@ -1002,7 +1002,7 @@ private struct AwakeMenuDetail: View {
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let session = model.awakeSession, session.active { active(session) } else { idle }
             VStack(alignment: .leading, spacing: PocketSpacing.xs + 2) {
-                AwakeDisplayToggle(model: model)
+                AwakeDisplayPicker(model: model, explained: false)
                 Divider()
                 AwakeAutomationLine(model: model)
             }
