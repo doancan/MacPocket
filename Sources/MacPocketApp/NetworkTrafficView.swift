@@ -200,9 +200,9 @@ struct NetworkTrafficView: View {
     private var summary: some View {
         HStack(spacing: PocketSpacing.m) {
             TrafficStat(title: "İndirme", value: MenuBarFormatter.rate(traffic.downloadRate, binary: pocketBinaryUnits),
-                        symbol: "arrow.down", tint: .blue)
+                        symbol: "arrow.down", tint: PocketTheme.download)
             TrafficStat(title: "Yükleme", value: MenuBarFormatter.rate(traffic.uploadRate, binary: pocketBinaryUnits),
-                        symbol: "arrow.up", tint: .orange)
+                        symbol: "arrow.up", tint: PocketTheme.upload)
             TrafficStat(title: "Toplam", value: MenuBarFormatter.bytes(Double(traffic.sessionTotal), binary: pocketBinaryUnits),
                         symbol: "sum", tint: .secondary,
                         footnote: String(localized: "\(traffic.startedAt.formatted(date: .omitted, time: .shortened)) itibarıyla"))

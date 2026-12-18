@@ -111,9 +111,9 @@ struct SpeedTestView: View {
         let latest = model.latest
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.m), count: 4), spacing: PocketSpacing.m) {
             PocketMetricTile(title: "İndirme", value: "\(SpeedFormatter.bitRate(latest?.downloadBitsPerSecond))",
-                             detail: "\(Self.bestText(model.history.best(\.downloadBitsPerSecond)))", icon: "arrow.down", color: PocketTheme.disk)
+                             detail: "\(Self.bestText(model.history.best(\.downloadBitsPerSecond)))", icon: "arrow.down", color: PocketTheme.download)
             PocketMetricTile(title: "Yükleme", value: "\(SpeedFormatter.bitRate(latest?.uploadBitsPerSecond))",
-                             detail: "\(Self.bestText(model.history.best(\.uploadBitsPerSecond)))", icon: "arrow.up", color: PocketTheme.accent)
+                             detail: "\(Self.bestText(model.history.best(\.uploadBitsPerSecond)))", icon: "arrow.up", color: PocketTheme.upload)
             PocketMetricTile(title: "Yanıt verme", value: "\(latest?.responsivenessRPM.map { "\(Int($0)) RPM" } ?? "—")",
                              detail: "\(latest?.responsiveness?.title ?? String(localized: "Yük altında dakikadaki gidiş-dönüş"))",
                              icon: "waveform.path.ecg", color: PocketTheme.memory)
