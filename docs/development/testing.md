@@ -36,6 +36,7 @@ Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --fi
 | `MACPOCKET_USB_EJECT_IMAGE_TESTS=1` | Eject tests against isolated HFS+ and APFS disk images (the APFS one covers the container that lives on the physical disk) |
 | `MACPOCKET_LIVE_SECURITY=1` | Reads this Mac's FileVault, System Integrity Protection, Gatekeeper, firewall, update, XProtect, sharing and Time Machine state with the same read-only commands as Security Status |
 | `MACPOCKET_LIVE_HOMEBREW=1` | Reads this Mac's Homebrew with read-only commands (lists, doctor, cleanup and autoremove dry runs); never changes it |
+| `MACPOCKET_LIVE_DOCKER=1` | Reads this Mac's containers and usage through `docker` and checks them against `docker ps --quiet`; with `MACPOCKET_LIVE_DOCKER_CONTAINER=<name>` it also stops, starts and restarts that container and reads its logs, so name a disposable one |
 | `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
 | `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |
 | `MACPOCKET_TEST_POINTER_HID=1` | **Briefly changes** every connected mouse's pointer speed and acceleration, reads the values back and restores them |

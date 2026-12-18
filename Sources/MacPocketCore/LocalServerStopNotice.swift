@@ -1,15 +1,36 @@
 import Foundation
 
-/// A container engine's backend process: stopping it ends every container it runs.
+/// A container engine (its backend process listens for the containers; stopping it ends every container it runs).
 public enum ContainerHost: Sendable, Equatable {
     case dockerDesktop
     case orbStack
+    /// Runs from the command line (`colima start`); it has no app to open.
+    case colima
 
     public var displayName: String {
         switch self {
         case .dockerDesktop: "Docker Desktop"
         case .orbStack: "OrbStack"
+        case .colima: "Colima"
         }
+    }
+
+    /// The app that starts the engine; nil for Colima.
+    public var bundleIdentifier: String? {
+        switch self {
+        case .dockerDesktop: "com.docker.docker"
+        case .orbStack: "dev.kdrag0n.MacVirt"
+        case .colima: nil
+        }
+    }
+
+    /// From the docker CLI's current context name (`docker context show`); nil for `default` and custom contexts.
+    public init?(context: String) {
+        let name = context.lowercased()
+        if name == "desktop-linux" { self = .dockerDesktop }
+        else if name == "orbstack" { self = .orbStack }
+        else if name == "colima" || name.hasPrefix("colima-") { self = .colima }
+        else { return nil }
     }
 
     /// Told from the process name `lsof` reports (spaces come as "\\x20"). The `docker` and `orb` command line tools
