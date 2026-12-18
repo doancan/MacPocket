@@ -62,6 +62,17 @@ final class AwakeAutomationTests: XCTestCase {
         XCTAssertEqual(policy.evaluate(settings, input: input(at: 150), manualSession: false).remainingSeconds, 10)
         XCTAssertEqual(policy.evaluate(settings, input: input(at: 170), manualSession: false).status, .limitReached)
     }
+    func testUnlockedSessionWithoutTheLockKeyReadsAsUnlocked() {
+        // macOS leaves the key out of the session dictionary while the screen is unlocked.
+        XCTAssertEqual(AwakeAutomationInput.screenLocked(session: [:]), false)
+        XCTAssertEqual(AwakeAutomationInput.screenLocked(session: ["kCGSSessionOnConsoleKey": true]), false)
+        XCTAssertEqual(AwakeAutomationInput.screenLocked(session: ["CGSSessionScreenIsLocked": true]), true)
+        XCTAssertEqual(AwakeAutomationInput.screenLocked(session: ["CGSSessionScreenIsLocked": false]), false)
+        XCTAssertNil(AwakeAutomationInput.screenLocked(session: nil))
+        var policy = AwakeAutomationPolicy()
+        let unlocked = AwakeAutomationInput.screenLocked(session: [:])
+        XCTAssertTrue(policy.evaluate(settings(), input: input(locked: unlocked), manualSession: false).shouldHold)
+    }
     func testLimitCannotRearmItselfWhileTheConditionStaysTrue() {
         var policy = AwakeAutomationPolicy()
         let settings = settings()

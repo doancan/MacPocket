@@ -52,6 +52,12 @@ public struct AwakeAutomationInput: Sendable {
         self.locked = locked
         self.uptime = uptime
     }
+    /// Lock state from `CGSessionCopyCurrentDictionary()`. macOS leaves `CGSSessionScreenIsLocked` out of the
+    /// dictionary while the screen is unlocked, so a missing key means unlocked; only an unreadable dictionary
+    /// is unknown.
+    public static func screenLocked(session: [String: Any]?) -> Bool? {
+        session.map { ($0["CGSSessionScreenIsLocked"] as? Bool) ?? false }
+    }
 }
 public enum AwakeAutomationStatus: Sendable, Equatable {
     case disabled, configure, waiting, locked, manualSession, manualPause, limitReached, ready, clockUnavailable
