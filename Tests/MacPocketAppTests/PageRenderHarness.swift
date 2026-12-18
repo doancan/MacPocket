@@ -76,7 +76,10 @@ enum PageRenderHarness {
     static func render<Content: View>(_ content: @autoclosure () -> Content, name: String, into directory: URL,
                                       variants: [Variant] = Variant.standard) throws -> [URL] {
         try variants.map { variant in
+            // The app keeps `Locale.current` aligned with its language (`AppLanguage.alignLocale`); the test runner
+            // does not, so relative dates and other environment-formatted text get the same locale here.
             let host = NSHostingView(rootView: content()
+                .environment(\.locale, pocketLocale)
                 .frame(width: variant.width, height: variant.height, alignment: .topLeading)
                 .background(Color(nsColor: .windowBackgroundColor)))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: variant.width, height: variant.height),
