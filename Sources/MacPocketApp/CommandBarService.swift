@@ -182,7 +182,7 @@ final class CommandBarService: ObservableObject {
         selectedID = nil
     }
 
-    private func builtInEntries() -> [Entry] {
+    func builtInEntries() -> [Entry] {
         let first = ["screenshot", "window-switcher", "clipboard", "screen-grab", "brightness", "quick-actions"]
         let catalog = HubTool.catalog.enumerated().sorted { a, b in
             let left = first.firstIndex(of: a.element.id) ?? (first.count + a.offset)
@@ -193,24 +193,9 @@ final class CommandBarService: ObservableObject {
             Entry(search: .init(id: "tool:\(tool.id)", title: tool.title, subtitle: tool.description,
                                 keywords: tool.searchKeywords, kind: .tool), symbol: tool.icon, target: .tool(tool.id))
         }
-        rows += NetworkTab.allCases.map { tab in
+        rows += PocketSearchTab.all.map { tab in
             Entry(search: .init(id: "tool:\(tab.id)", title: tab.title, subtitle: tab.detail,
-                                keywords: tab.id + " " + tab.searchKeywords + " " + String(localized: "Ağ Yönetimi"), kind: .tool),
-                  symbol: tab.symbol, target: .tool(tab.id))
-        }
-        rows += ApplicationsSection.searchable.map { section in
-            Entry(search: .init(id: "tool:\(section.id)", title: section.title, subtitle: section.detail,
-                                keywords: section.searchKeywords + " " + PocketPage.applications.localizedTitle, kind: .tool),
-                  symbol: section.symbol, target: .tool(section.id))
-        }
-        rows += DiskManagerTab.allCases.map { tab in
-            Entry(search: .init(id: "tool:\(tab.id)", title: tab.localizedTitle, subtitle: tab.detail,
-                                keywords: tab.searchKeywords + " " + PocketPage.diskManager.localizedTitle, kind: .tool),
-                  symbol: tab.symbol, target: .tool(tab.id))
-        }
-        rows += DeveloperTab.allCases.map { tab in
-            Entry(search: .init(id: "tool:\(tab.id)", title: tab.localizedTitle, subtitle: tab.detail,
-                                keywords: tab.searchKeywords + " " + PocketPage.developer.localizedTitle, kind: .tool),
+                                keywords: tab.keywords + " " + tab.page.localizedTitle, kind: .tool),
                   symbol: tab.symbol, target: .tool(tab.id))
         }
         rows += PracticalTool.allCases.map { tool in

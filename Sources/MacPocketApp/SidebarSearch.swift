@@ -30,27 +30,12 @@ struct SidebarSearchIndex {
 
     private init() {
         var items = PocketPage.allCases.map { page in
-            Item(entry: .init(id: "page:" + page.rawValue, title: page.localizedTitle, kind: .tool),
+            Item(entry: .init(id: "page:" + page.rawValue, title: page.localizedTitle, keywords: page.searchKeywords, kind: .tool),
                  symbol: page.icon, destination: .page(page))
         }
-        items += NetworkTab.allCases.map { tab in
-            Item(entry: .init(id: "tool:" + tab.id, title: tab.title, subtitle: String(localized: "Ağ Yönetimi"),
-                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
-                 symbol: tab.symbol, destination: .tool(tab.id))
-        }
-        items += ApplicationsSection.searchable.map { section in
-            Item(entry: .init(id: "tool:" + section.id, title: section.title, subtitle: PocketPage.applications.localizedTitle,
-                              keywords: section.searchKeywords + " " + section.detail, kind: .tool),
-                 symbol: section.symbol, destination: .tool(section.id))
-        }
-        items += DiskManagerTab.allCases.map { tab in
-            Item(entry: .init(id: "tool:" + tab.id, title: tab.localizedTitle, subtitle: PocketPage.diskManager.localizedTitle,
-                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
-                 symbol: tab.symbol, destination: .tool(tab.id))
-        }
-        items += DeveloperTab.allCases.map { tab in
-            Item(entry: .init(id: "tool:" + tab.id, title: tab.localizedTitle, subtitle: PocketPage.developer.localizedTitle,
-                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
+        items += PocketSearchTab.all.map { tab in
+            Item(entry: .init(id: "tool:" + tab.id, title: tab.title, subtitle: tab.page.localizedTitle,
+                              keywords: tab.keywords + " " + tab.detail, kind: .tool),
                  symbol: tab.symbol, destination: .tool(tab.id))
         }
         items += HubTool.catalog.map { tool in
@@ -64,6 +49,62 @@ struct SidebarSearchIndex {
         let shown = ModuleVisibility.visible(items, available: available, owners: \.owners)
         let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return CommandSearch.results(shown.map(\.entry), query: query, limit: 30).compactMap { byID[$0.id] }
+    }
+}
+
+/// The tabs of pages that both searches, the sidebar's and the Command Bar's, offer as results: one list, so the two
+/// find the same tabs by the same words. `id` is the catalog id that opens the tab.
+struct PocketSearchTab {
+    let id: String
+    let title: String
+    let page: PocketPage
+    let detail: String
+    let keywords: String
+    let symbol: String
+
+    @MainActor static var all: [PocketSearchTab] {
+        PerformanceTab.allCases.map { .init(id: $0.rawValue, title: $0.localizedTitle, page: .performance, detail: $0.detail,
+                                            keywords: $0.searchKeywords, symbol: $0.symbol) }
+        + NetworkTab.allCases.map { .init(id: $0.id, title: $0.title, page: .network, detail: $0.detail,
+                                          keywords: $0.id + " " + $0.searchKeywords, symbol: $0.symbol) }
+        + ApplicationsSection.searchable.map { .init(id: $0.id, title: $0.title, page: .applications, detail: $0.detail,
+                                                     keywords: $0.searchKeywords, symbol: $0.symbol) }
+        + DiskManagerTab.allCases.map { .init(id: $0.id, title: $0.localizedTitle, page: .diskManager, detail: $0.detail,
+                                              keywords: $0.searchKeywords, symbol: $0.symbol) }
+        + DeveloperTab.allCases.map { .init(id: $0.id, title: $0.localizedTitle, page: .developer, detail: $0.detail,
+                                            keywords: $0.searchKeywords, symbol: $0.symbol) }
+    }
+}
+
+extension PerformanceTab {
+    /// One line for search results.
+    var detail: String {
+        switch self {
+        case .overview: String(localized: "İşlemci, bellek, disk, ağ ve sistemin tek bakışta durumu")
+        case .cpu: String(localized: "Çekirdek başına yük, frekans ve işlemci geçmişi")
+        case .processes: String(localized: "Çalışan süreçler; en çok işlemci ve bellek kullananları gör, sonlandır")
+        }
+    }
+
+    /// Words people search with, in both languages, including the tools that became these tabs.
+    var searchKeywords: String {
+        switch self {
+        case .overview: "genel general sistem raporları system reports system monitor sistem izleme bellek memory swap takas"
+        case .cpu: "işlem gücü cpu processor işlemci çekirdek core frekans frequency yük load"
+        case .processes: "görev yöneticisi task manager activity monitor etkinlik izleme süreç process işlem sonlandır kill force quit zorla çık"
+        }
+    }
+}
+
+extension PocketPage {
+    /// Words people search with for a page whose title does not say them, in both languages.
+    var searchKeywords: String {
+        switch self {
+        case .power: "pil battery uyku sleep enerji energy uyanık tut keep awake caffeinate şarj charge"
+        case .menuBar: "menü çubuğu menu bar stats bar istatistik"
+        case .benchmark: "benchmark performans testi stress test geekbench coremark"
+        default: ""
+        }
     }
 }
 
