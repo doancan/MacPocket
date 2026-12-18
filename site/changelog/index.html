@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.4<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.5<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-5">1.5.5</a></li>
           <li><a href="#v1-5-4">1.5.4</a></li>
           <li><a href="#v1-5-3">1.5.3</a></li>
           <li><a href="#v1-5-2">1.5.2</a></li>
@@ -154,8 +155,143 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-5">
+          <h2>1.5.5 <span class="badge-latest">Latest</span> <time datetime="2026-12-18">December 18, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li>When the startup disk runs low, Overview suggests moving large developer caches to an external drive and opens Storage Location with the largest ones named.</li>
+            <li>The menu bar’s power panel and Overview say when the fans are set manually, and the panel can return them to the system in one click.</li>
+            <li>A Stats Bar item’s right-click menu pauses or resumes monitoring and opens that item’s options on the Stats Bar page.</li>
+            <li>The Developer page has a Containers tab: Docker, OrbStack and Colima containers by compose project, with ports, CPU, memory, start, stop and logs.</li>
+            <li>Security Status in Tools shows FileVault, the firewall, updates, remote access and Time Machine backups, each with what to do next.</li>
+            <li>Command Bar pastes a clipboard item as plain text with ⌥↩, shows an app in Finder with ⌘↩, and runs a listed result with ⌘1–⌘9.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li>Practical Tools’ JSON formatter says on which line and column the JSON stops being valid.</li>
+            <li>Port Manager shows the container and compose project behind a port Docker or OrbStack holds, and Stop stops only that container.</li>
+            <li>Typing stays quick while Close Protection is on: key presses no longer wait for MacPocket when it is busy.</li>
+            <li>Storage Location shows how much of a long move has been copied and can stop it, removing the partial copy and leaving the setting unchanged.</li>
+            <li>Manual fan speeds keep a steady hold while MacPocket runs in the background with its window closed.</li>
+            <li>Power Center warns when “Keep the display on too” stops the display from turning off when idle, with a button to turn it off.</li>
+            <li>While monitoring is paused, menu bar items that show live readings are dimmed, so frozen numbers no longer look current.</li>
+            <li>Removing the checked apps can be stopped; the apps not reached yet stay installed and checked.</li>
+            <li>Clipboard History prepares copied images in the background, so copying a large screenshot no longer makes MacPocket stutter.</li>
+            <li>Clipboard History’s list and panel stay smooth when the history holds very long copied texts, such as whole log files.</li>
+            <li>Dock Previews use less CPU while the pointer moves: the Dock’s position is no longer read on every mouse move.</li>
+            <li>Power Center shows the fan speeds once, in the fan card, and asks the helper for them only while a manual fan profile is on.</li>
+            <li>Scrolling and mouse buttons stay smooth while MacPocket is busy: the mouse button and wheel settings no longer wait for it.</li>
+            <li>Power Center’s History reads the Mac’s power log several times faster.</li>
+          </ul>
+          <h3 class="kind-changed">Changed</h3>
+          <ul>
+            <li>Clipboard History also limits the memory it uses: past 64 MB of text, or 256 MB of images when not saved to disk, the oldest unpinned items go.</li>
+            <li>The update notice in the sidebar and menu bar panel no longer adds a note about Keep Awake.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li>The right-click menu’s quit command reads “Quit MacPocket” in English and uses the same Turkish wording as the panel.</li>
+            <li>AI Usage keeps showing a Claude account's limits when the usage reply has one entry it cannot read, and lists two limits with the same name separately.</li>
+            <li>AI Usage shows the pace forecast for Antigravity's five-hour and weekly limits, and colours their five-hour limits like other session limits.</li>
+            <li>AI Usage names a limit it does not know yet by the provider's own label instead of calling every such limit "Other limit".</li>
+            <li>AI Usage settings say when notifications are turned off for MacPocket, with a button to System Settings, instead of quota alerts stopping silently.</li>
+            <li>AI Usage reads a quota again right after its limit resets, and drops the alarm colour of a value whose window has already ended.</li>
+            <li>AI Usage retries within a minute after a network failure, for example after waking from sleep, instead of waiting for the full refresh interval.</li>
+            <li>AI Usage no longer leaves an account unread for a whole interval when accounts or settings change while it is reading.</li>
+            <li>AI Usage shows each account's quota as soon as it arrives instead of waiting for the slowest account.</li>
+            <li>AI Usage says when a rate-limited account is tried again, and the Refresh button's tooltip says when a press will next send a request.</li>
+            <li>App Freezer resumes the apps it froze right away when MacPocket crashes or is force-quit, instead of at its next launch.</li>
+            <li>Benchmark no longer adds the startup disk to your disk choice while an external drive is unplugged, so the drive stays the one that is scored.</li>
+            <li>Benchmark history tries a failed load again on the next visit, names what failed, and says where an unreadable history file was moved instead of replacing it.</li>
+            <li>The Stats Bar's Bluetooth module keeps a Logitech device's last level when it misses one reply, instead of showing it as unknown for five minutes.</li>
+            <li>The Stats Bar's Bluetooth module shows two Logitech devices of the same model with their own levels.</li>
+            <li>The Stats Bar's Bluetooth module no longer stops updating until relaunch when a Logitech device stops answering mid-read.</li>
+            <li>Opening the Bluetooth list while a background refresh runs now still reads AirPods and other accessories afresh once that refresh ends.</li>
+            <li>The Stats Bar's Bluetooth module reads AirPods and other accessories' levels in every language's percent format, such as "85 %" in French or German.</li>
+            <li>Clipboard History’s timed clear no longer empties a newer copy that the history did not keep, such as a very large text or image.</li>
+            <li>Clipboard History says when macOS blocks clipboard reading or asks before every read, and links to the setting, instead of silently recording nothing.</li>
+            <li>Clipboard History credits a copy to the app that made it when that app says so, so excluding a menu bar password manager works.</li>
+            <li>Clipboard History skips KeePassXC, Proton Pass, NordPass and LastPass copies, also for people who saved their exclusions before.</li>
+            <li>Clipboard History no longer keeps the short-lived copies that text expanders such as TextExpander, TypeIt4Me and Typinator make.</li>
+            <li>Close Protection no longer quits an app when ⌘Q was let go before the hold finished while MacPocket was busy.</li>
+            <li>Command Bar lists your apps as soon as it opens, also when its app list is being read again, so a quick search finds them.</li>
+            <li>Command Bar pastes a clipboard item into the app you were in even when it takes a moment to come forward, and says why when it can’t.</li>
+            <li>Storage Location moves a cache again after an undo, and offers to trash a folder left on the drive instead of failing with "folder not empty".</li>
+            <li>Storage Location keeps showing a running move, undo or deletion after you switch pages, and shows its result when you come back.</li>
+            <li>Storage Location shows a tool whose setting could not follow the drive, and warns when its record of moved tools cannot be read.</li>
+            <li>Storage Location's undo checks the startup disk's free space before copying archives or models back, instead of filling the disk.</li>
+            <li>Disk Cleaner keeps DerivedData, the Swift caches and the Bun and Deno caches while a build or install that uses them runs.</li>
+            <li>Disk Cleaner keeps Android Studio’s caches while Android Studio is open.</li>
+            <li>Disk Cleaner marks command rows such as Docker prune as deleted for good in Move to Trash mode, and Return no longer confirms them.</li>
+            <li>Disk Cleaner no longer reports command rows as moved to the Trash after they ran.</li>
+            <li>Dock Previews says so when an app refuses to quit or hide, instead of closing as if it had worked.</li>
+            <li>When the Mac runs too hot for manual fan speeds, the fans go back to the system until it cools down and then your fan profile applies again.</li>
+            <li>A manual fan profile applies again as soon as MacPocket opens, instead of later when Power Center or a network scan first runs.</li>
+            <li>Task Manager shows when forgotten process warnings are paused, with Resume, and the pause clears itself when its time is up.</li>
+            <li>Forgotten processes take back the “will be stopped” notification when the automatic stop is called off by a pause, a drop in load or a policy change.</li>
+            <li>Hidden Settings warns before Apply that restarting Finder closes its windows and may stop copies in progress.</li>
+            <li>Homebrew Discover keeps its package descriptions after you switch sections quickly or press Return on the same search.</li>
+            <li>Homebrew's package details show the latest version with its revision, so an up-to-date package no longer looks older than the latest.</li>
+            <li>Homebrew's Refresh reads Configuration and the download cache size again, keeps the newest lists when reads overlap, and stays busy until all of them end.</li>
+            <li>Homebrew no longer shows a cleanup preview or doctor report that was started before an update or another change finished.</li>
+            <li>Hosts File keeps unsaved edits when you switch to another Network tab or page and come back.</li>
+            <li>Hosts File no longer overwrites lines another app added after the page opened; it asks whether to load them or save over them.</li>
+            <li>Keep Awake automation starts when its conditions are met instead of reporting a locked session while you are working.</li>
+            <li>Local Network’s new-device notifications no longer list every device on a network the Mac joins for the first time, such as an office or café.</li>
+            <li>Local Network forgets unnamed devices not seen for 30 days, so changing private Wi-Fi addresses no longer pile up.</li>
+            <li>Leftovers no longer offers to delete shared macOS settings such as Mail’s and Find My’s, or files whose name isn’t an app’s bundle ID.</li>
+            <li>In English, the Stats Bar preview and the simulator appearance menu offer “Light” instead of “On”.</li>
+            <li>While monitoring is paused, the menu bar panel’s process lists say so and offer Resume instead of measuring forever.</li>
+            <li>The Clock panel labels a world clock Tomorrow or Yesterday whenever its date differs from this Mac’s, not only 24 hours apart.</li>
+            <li>Cancelling a Menu Bar Organizer move, or a move macOS interrupts, puts the icon back where it was instead of dropping it halfway.</li>
+            <li>When macOS refuses to show a hidden icon, Menu Bar Organizer says so instead of suggesting a list refresh that cannot help.</li>
+            <li>Menu Bar Organizer no longer lists or counts hidden-group apps that have no menu bar icon.</li>
+            <li>Outage notifications now notice when Wi-Fi stays joined but the internet is down, not only when the link drops.</li>
+            <li>Putting the Mac to sleep and waking it no longer records an outage or sends a connection notification.</li>
+            <li>Port Manager with UDP shown no longer lists the temporary client ports of mDNS and QUIC as services open to the network.</li>
+            <li>Port Manager lists UDP ports when Show UDP too is turned on during an automatic refresh, instead of keeping the old list.</li>
+            <li>Power Center’s sleep history no longer shows a 0% charge on every row of a Mac without a battery.</li>
+            <li>Power Center’s 24-hour sleep and wake counts stay the same whichever filter the history list uses.</li>
+            <li>Power Schedule drops a one-time event from its list once it has happened, and its relative times stay current.</li>
+            <li>Task Manager no longer folds tools shipped inside an app, such as Xcode’s git, into one row when that app isn’t running.</li>
+            <li>Task Manager’s busiest CPU and memory buttons select the process and scroll to it, even when the list is sorted by another column.</li>
+            <li>Quit in Task Manager asks apps to quit, so they can offer to save open documents; Force Quit stays a separate choice.</li>
+            <li>A process stopped in Port Manager no longer leaves its message in Task Manager or the menu bar, and the reverse.</li>
+            <li>Stopping a process no longer adds extra points to the CPU and memory charts while it waits for the process to exit.</li>
+            <li>Quick Actions says Finder is still emptying a large Trash instead of reporting that the action was stopped.</li>
+            <li>Grab from Screen reads text in your other languages too, such as German or French accents, instead of only Turkish and English.</li>
+            <li>Reset All Settings no longer opens the setup assistant again or clears histories, and an imported settings file no longer brings another Mac's histories.</li>
+            <li>Space Map keeps a folder when files inside it changed after the scan, instead of deleting work that was never in the confirmed size.</li>
+            <li>Space Map never offers a copy in the Trash as a duplicate, and keeps a copy outside cache folders by default.</li>
+            <li>Space Map keeps a file’s other copies when the kept copy was edited, moved or deleted after the scan.</li>
+            <li>Space Map says how many items it could not remove and names them with their reasons, instead of repeating up to three bare reasons.</li>
+            <li>Space Map says nothing was removed when the selection changed while the identity prompt was open.</li>
+            <li>Speed Test shows responsiveness for sequential, download-only and upload-only runs instead of “—”.</li>
+            <li>SSH Manager adds a new host above any wildcard block that also matches it, such as Host * !bastion or Host *.internal, so its settings take effect.</li>
+            <li>SSH Manager warns when an earlier wildcard block or the top of the file overrides a host’s setting, because ssh uses the first value it finds.</li>
+            <li>The stress test no longer records frozen temperature, fan and power values as live while monitoring is paused.</li>
+            <li>The System Data widget updates right after a scan or cleanup, its small size shows when the numbers were measured, and its empty state names Disk Cleaner.</li>
+            <li>Log out, restart and shut down are no longer held up by MacPocket: a benchmark or recording stops, other operations get 10 seconds to finish.</li>
+            <li>“Stop and Quit” during a benchmark quits MacPocket without cancelling a logout, restart or shutdown.</li>
+            <li>Network Traffic keeps an app’s rate and total when one of its connections closes, instead of showing “—” and starting its total over.</li>
+            <li>Network Traffic no longer counts traffic between programs on this Mac (localhost), such as an editor’s language server, as download and upload.</li>
+            <li>Removing an app asks for the administrator password for a folder it could only partly delete, instead of saying the folder changed since the scan.</li>
+            <li>Remove Completely always asks first, even after “Don’t ask again” was chosen for removing selected items.</li>
+            <li>Removing an app completely keeps the app when its background services in /Library can’t be removed, so they don’t keep failing without it.</li>
+            <li>A failed app removal no longer shows a green result card saying items were moved to the Trash.</li>
+            <li>Removing an app completely leaves folders matched only by its name, such as the Homebrew command’s cache, and marks them for you to check.</li>
+            <li>Removing one of two copies of an app leaves the settings and data the other copy uses, and names that copy.</li>
+            <li>Weather from Open-Meteo and Tomorrow.io shows sea-level pressure like the other sources, so the value no longer jumps when you change the source.</li>
+            <li>Weather from Open-Meteo uses the place’s own time zone, so hours and days are right even when the saved place has the wrong zone.</li>
+            <li>Weather dims a forecast that could not be refreshed and says when it was updated; after six hours the menu bar drops its condition symbol.</li>
+            <li>Wi-Fi’s channel advice on a 40, 80 or 160 MHz network compares whole channel blocks, so it no longer suggests a channel inside the current, equally busy block.</li>
+            <li>Window Layout keeps a window with a minimum size on screen, against the edge it was sent to, instead of pushing part of it off the display.</li>
+            <li>Window Layout places windows at the right size and position while VoiceOver or another assistive app is on.</li>
+            <li>Window Switcher, Dock Previews and Command Bar resume an app frozen by App Freezer before bringing its window forward, so switching to it is quick.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-4">
-          <h2>1.5.4 <span class="badge-latest">Latest</span> <time datetime="2026-12-18">December 18, 2026</time></h2>
+          <h2>1.5.4 <time datetime="2026-12-18">December 18, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li>Homebrew’s Discover lists the most installed packages of the last 30, 90 or 365 days.</li>
@@ -1478,7 +1614,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.4<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.5<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
