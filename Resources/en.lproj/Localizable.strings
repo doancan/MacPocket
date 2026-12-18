@@ -7924,3 +7924,8 @@
 "Tarama tamamlanamadı; hiçbir şey silinmedi. Biraz sonra yeniden dene." = "The scan couldn’t finish; nothing was deleted. Try again in a moment.";
 "Kaldırılacak güvenli öğe yok." = "There are no safe items to remove.";
 "Hiçbir güvenli öğe kaldırılmadı." = "No safe items were removed.";
+"Kaldırılacak güvenli öğe yoktu." = "There were no safe items to remove.";
+"Geçmiş’te göster" = "Show in History";
+"ve %lld öğe daha" = "and %lld more";
+"Uygulaması açık olduğu için atlandı: %@%@." = "Skipped because its app was open: %1$@%2$@.";
+"Hiçbir öğe temizlenmedi." = "Nothing was cleaned.";

@@ -113,6 +113,8 @@ final class SystemDataAutomationService {
             let result = await autoClean(report: report, state: &state, remember: remember)
             var body = [SystemDataAutoCleanMessage.weekly(result.tally, size: size)].compactMap { $0 }
             if let restart = result.restart { body.append(restart) }
+            state.lastAutoCleanResult = Self.weeklyResult(message: body, failures: result.problems, openAppRows: result.openAppRows,
+                                                          removedAny: !result.tally.isEmpty)
             if let problems = result.problems { body.append(problems) }
             guard !body.isEmpty else { return }
             await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
@@ -123,6 +125,7 @@ final class SystemDataAutomationService {
             // too, rather than reading as "nothing to remove".
             let body = SystemDataAutoCleanMessage.lowSpace(result.tally, freeBytes: free, anyNotRemoved: !result.notRemoved.isEmpty, size: size) + more
             let tail = [result.restart, SystemDataViewModel.problemSummary(result.notRemoved)].compactMap { $0.map { " " + $0 } }.joined()
+            state.lastAutoCleanResult = SystemDataAutoCleanResult(text: body + tail, needsAttention: !result.notRemoved.isEmpty)
             await notify(id: "lowSpaceClean", title: String(localized: "Boş alan azaldı"), body: body + tail)
         }
     }
@@ -131,11 +134,16 @@ final class SystemDataAutomationService {
     /// the history; returns what went (split by whether the space came back), a Docker restart hint when one applies, a line about
     /// any that failed, and every row that was skipped or failed.
     private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async
-        -> (tally: SystemDataAutoCleanTally, restart: String?, problems: String?, notRemoved: [SystemDataRemovalOutcome]) {
+        -> (tally: SystemDataAutoCleanTally, restart: String?, problems: String?, notRemoved: [SystemDataRemovalOutcome], openAppRows: [String]) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
+        let openAppRows = report.items.filter { item in
+            guard SystemDataAutoClean.isSafeCandidate(item),
+                  case .appOpen? = SystemDataAutoClean.block(for: item, runningBundleIDs: running) else { return false }
+            return true
+        }.map(\.title)
         state.lastAutoClean = Date()
-        guard !items.isEmpty else { return (SystemDataAutoCleanTally(), nil, nil, []) }
+        guard !items.isEmpty else { return (SystemDataAutoCleanTally(), nil, nil, [], openAppRows) }
         let mode = RemovalModePreference.load()
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: mode)
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -154,7 +162,23 @@ final class SystemDataAutomationService {
         // Failures are told; a skipped row (an app open, nothing left to remove) waits for the next run and is in
         // the history.
         return (SystemDataAutoCleanTally(removed: done, items: byID, mode: mode), restart,
-                SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }), outcomes.filter { !$0.succeeded })
+                SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }), outcomes.filter { !$0.succeeded }, openAppRows)
+    }
+
+    /// What the Automation tab says about a weekly clean: what went, what failed, and which rows waited for an
+    /// app to close. Nothing removed because apps were open needs a look as much as a failure does.
+    static func weeklyResult(message: [String], failures: String?, openAppRows: [String], removedAny: Bool) -> SystemDataAutoCleanResult {
+        var parts = message
+        if !removedAny, failures == nil, !openAppRows.isEmpty { parts.append(String(localized: "Hiçbir öğe temizlenmedi.")) }
+        if let failures { parts.append(failures) }
+        if !openAppRows.isEmpty {
+            let names = openAppRows.prefix(3).joined(separator: ", ")
+            let more = openAppRows.count > 3 ? " " + String(localized: "ve \(openAppRows.count - 3) öğe daha") : ""
+            parts.append(String(localized: "Uygulaması açık olduğu için atlandı: \(names)\(more)."))
+        }
+        guard !parts.isEmpty else { return SystemDataAutoCleanResult(text: String(localized: "Kaldırılacak güvenli öğe yoktu."), needsAttention: false) }
+        return SystemDataAutoCleanResult(text: parts.joined(separator: " "),
+                                         needsAttention: failures != nil || (!removedAny && !openAppRows.isEmpty))
     }
 
     private func notify(id: String, title: String, body: String, tab: SystemDataViewModel.Tab = .items) async {
@@ -167,6 +191,10 @@ final class SystemDataAutomationService {
         content.body = body
         content.sound = .default
         content.userInfo = ["tab": tab.rawValue]
-        try? await center.add(UNNotificationRequest(identifier: SystemDataRouting.notificationPrefix + id, content: content, trigger: nil))
+        do {
+            try await center.add(UNNotificationRequest(identifier: SystemDataRouting.notificationPrefix + id, content: content, trigger: nil))
+        } catch {
+            Self.logger.error("Could not show the notification: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }

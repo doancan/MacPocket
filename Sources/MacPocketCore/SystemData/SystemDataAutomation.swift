@@ -39,6 +39,18 @@ public struct SystemDataAutomationSettings: DefaultedSettings, Equatable, Sendab
     }
 }
 
+/// The sentence an unattended clean ended with, and whether something in it needs a look (a failure, or nothing
+/// cleaned because apps were open).
+public struct SystemDataAutoCleanResult: Codable, Equatable, Sendable {
+    public var text: String
+    public var needsAttention: Bool
+
+    public init(text: String, needsAttention: Bool) {
+        self.text = text
+        self.needsAttention = needsAttention
+    }
+}
+
 public struct SystemDataAutomationState: DefaultedSettings, Equatable, Sendable {
     public static let key = "MacPocket.systemData.automationState"
 
@@ -57,6 +69,9 @@ public struct SystemDataAutomationState: DefaultedSettings, Equatable, Sendable 
     /// Set once the person was told that a scan which could not finish left the low-space clean undone; kept until
     /// free space is back above the line, so the hourly retries do not repeat it.
     public var lowSpaceIncompleteTold = false
+    /// What the last weekly or low-space clean did. Its notification is not seen when notifications are off,
+    /// so the Automation tab shows it too.
+    public var lastAutoCleanResult: SystemDataAutoCleanResult?
 
     public init() {}
 
