@@ -7,6 +7,136 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.5 — December 18, 2026
+
+### Features
+- Başlangıç diski dolunca Genel Bakış, büyük geliştirici önbelleklerini harici diske taşımayı önerir ve Depolama Yeri’ni açar.
+- Menü çubuğunun güç paneli ve Genel Bakış fanlar elle ayarlıyken bunu söyler; panel fanları tek tıkla sisteme bırakabilir.
+- İstatistik Çubuğu öğesinin sağ tık menüsü izlemeyi duraklatır ya da sürdürür ve o öğenin seçeneklerini İstatistik Çubuğu sayfasında açar.
+- Geliştirici’de Konteynerler sekmesi var: Docker, OrbStack ve Colima konteynerleri compose projesine göre; portlar, CPU, bellek, başlat, durdur ve günlükler.
+- Araçlar’a eklenen Güvenlik Durumu, FileVault’u, güvenlik duvarını, güncellemeleri, uzaktan erişimi ve Time Machine yedeğini ne yapılacağıyla gösterir.
+- Komut Çubuğu, pano öğesini ⌥↩ ile düz metin olarak yapıştırır, uygulamayı ⌘↩ ile Finder’da gösterir ve listedeki sonucu ⌘1–⌘9 ile çalıştırır.
+
+### Improved
+- Pratik Araçlar’ın JSON biçimlendiricisi JSON’un hangi satır ve sütunda geçersiz olduğunu söyler.
+- Port Yöneticisi, Docker ya da OrbStack’in tuttuğu bir portun arkasındaki konteyneri ve compose projesini gösterir; Durdur yalnız o konteyneri durdurur.
+- Kapatma Koruması açıkken yazmak hızlı kalır: tuş basışları MacPocket meşgulken onu beklemez.
+- Depolama Yeri uzun bir taşımada ne kadarının kopyalandığını gösterir ve taşımayı durdurabilir; yarım kopyayı siler, ayarı değiştirmez.
+- Elle ayarlanan fan hızları, MacPocket penceresi kapalıyken arka planda çalışırken de kesintisiz korunur.
+- Güç Merkezi, “Ekranı da açık tut” ekranın boşta kapanmasını engellediğinde uyarır ve bunu kapatan bir düğme sunar.
+- İzleme duraklatıldığında canlı değer gösteren menü çubuğu öğeleri soluk görünür; donmuş sayılar artık güncelmiş gibi durmaz.
+- İşaretli uygulamaları kaldırma durdurulabilir; henüz sıra gelmeyen uygulamalar kurulu ve işaretli kalır.
+- Pano Geçmişi kopyalanan görselleri arka planda hazırlar; büyük bir ekran görüntüsünü kopyalamak MacPocket’i artık takıltmaz.
+- Pano Geçmişi’nin listesi ve paneli, geçmişte bütün günlük dosyaları gibi çok uzun kopyalanmış metinler olduğunda da akıcı kalır.
+- Dock Önizlemeleri imleç hareket ederken daha az işlemci kullanır: Dock’un konumu artık her fare hareketinde okunmaz.
+- Güç Merkezi fan hızlarını yalnızca bir kez, fan kartında gösterir ve yardımcıya yalnızca elle fan profili açıkken sorar.
+- MacPocket meşgulken kaydırma ve fare tuşları akıcı kalır: fare tuşu ve tekerlek ayarları artık onu beklemez.
+- Güç Merkezi’nin Geçmiş bölümü Mac’in güç günlüğünü birkaç kat daha hızlı okur.
+
+### Changed
+- Pano Geçmişi kullandığı belleği de sınırlar: 64 MB metni ya da diske kaydedilmiyorsa 256 MB görseli aşınca en eski sabitlenmemiş öğeler silinir.
+- Kenar çubuğu ve menü çubuğu panelindeki güncelleme bildirimi artık uyanık tutmayla ilgili not göstermiyor.
+
+### Fixed
+- Sağ tık menüsündeki çıkış komutu İngilizcede “Quit MacPocket” yazar ve Türkçede paneldekiyle aynı ifadeyi kullanır.
+- AI Kullanımı, kullanım yanıtında okuyamadığı tek bir kayıt olduğunda Claude hesabının limitlerini göstermeyi sürdürür ve aynı adlı iki limiti ayrı listeler.
+- AI Kullanımı, Antigravity’nin beş saatlik ve haftalık limitleri için hız tahminini gösterir ve beş saatlik limitlerini diğer oturum limitleri gibi renklendirir.
+- AI Kullanımı, henüz tanımadığı bir limiti her birine “Diğer limit” demek yerine sağlayıcının kendi adıyla gösterir.
+- AI Kullanımı ayarları, MacPocket’ın bildirimleri kapalıysa bunu Sistem Ayarları düğmesiyle birlikte söyler; kota uyarıları sessizce durmaz.
+- AI Kullanımı, bir limit sıfırlanınca kotayı hemen yeniden okur ve süresi biten pencerenin değerini alarm rengiyle göstermez.
+- AI Kullanımı, uykudan uyanma gibi bir ağ hatasından sonra tüm yenileme aralığını beklemeden bir dakika içinde yeniden dener.
+- AI Kullanımı, okuma sürerken hesaplar veya ayarlar değişince bir hesabı tüm aralık boyunca okunmamış bırakmaz.
+- AI Kullanımı, her hesabın kotasını en yavaş hesabı beklemeden geldiği anda gösterir.
+- AI Kullanımı, istek sınırına takılan hesabın ne zaman yeniden deneneceğini, Yenile düğmesinin ipucu da sonraki isteğin ne zaman gideceğini söyler.
+- Uygulama Dondurucu, MacPocket çöktüğünde ya da zorla kapatıldığında dondurduğu uygulamaları bir sonraki açılışı beklemeden hemen sürdürür.
+- Performans, harici disk takılı değilken başlangıç diskini disk seçimine eklemez; disk geri takılınca puanlanan yine o disk olur.
+- Performans geçmişi, okunamayınca bir sonraki ziyarette yeniden okunur, neyin başarısız olduğunu söyler ve okunamayan dosyanın nereye taşındığını gösterir.
+- İstatistik Çubuğu’nun Bluetooth modülü, bir Logitech aygıtı tek bir yanıtı kaçırınca onu beş dakika bilinmiyor göstermek yerine son düzeyini korur.
+- İstatistik Çubuğu’nun Bluetooth modülü, aynı modelden iki Logitech aygıtını kendi düzeyleriyle gösterir.
+- İstatistik Çubuğu’nun Bluetooth modülü, bir Logitech aygıtı okuma sırasında yanıt vermeyi bırakınca uygulama yeniden açılana dek güncellenmeyi bırakmaz.
+- Arka planda bir yenileme sürerken Bluetooth listesini açınca, yenileme bitince AirPods ve diğer aksesuarlar yine de yeniden okunur.
+- İstatistik Çubuğu’nun Bluetooth modülü, AirPods ve diğer aksesuarların düzeylerini Fransızca veya Almancadaki “85 %” gibi her dilin yüzde biçiminde okur.
+- Pano Geçmişi’nin zamanlı temizliği, çok büyük bir metin veya görsel gibi geçmişin tutmadığı daha yeni bir kopyayı artık silmez.
+- Pano Geçmişi, macOS panoyu okumayı engellediğinde veya her okumada izin sorduğunda sessizce kaydı bırakmak yerine bunu söyler ve ayara götürür.
+- Pano Geçmişi, kopyayı yapan uygulama bunu bildirdiğinde kopyayı ona yazar; menü çubuğundaki bir parola yöneticisini hariç tutmak artık işe yarar.
+- Pano Geçmişi KeePassXC, Proton Pass, NordPass ve LastPass kopyalarını kaydetmez; hariç tutma listesini önceden kaydedenlerde de.
+- Pano Geçmişi, TextExpander, TypeIt4Me ve Typinator gibi metin genişleticilerin kısa süreli kopyalarını artık tutmaz.
+- Kapatma Koruması, MacPocket meşgulken ⌘Q basılı tutma bitmeden bırakıldığında uygulamayı artık kapatmaz.
+- Komut Çubuğu, uygulama listesi yeniden okunurken de açılır açılmaz uygulamalarını listeler, böylece hızlı bir arama onları bulur.
+- Komut Çubuğu, bir pano öğesini öne gelmesi biraz süren uygulamaya da yapıştırır, yapıştıramadığında da nedenini söyler.
+- Depolama Yeri geri almadan sonra bir önbelleği yeniden taşır; diskte kalan klasör için "klasör boş değil" hatası yerine Çöp'e taşımayı önerir.
+- Depolama Yeri, sayfa değiştirince de süren taşımayı, geri almayı ya da silmeyi göstermeye devam eder ve döndüğünde sonucunu gösterir.
+- Depolama Yeri, ayarı diski izleyemeyen aracı gösterir ve taşınan araçların kaydı okunamadığında uyarır.
+- Depolama Yeri'nin geri alması, arşivleri ya da modelleri geri kopyalamadan önce başlangıç diskindeki boş alanı denetler; diski doldurmaz.
+- Disk Temizleyici, DerivedData’yı, Swift önbelleklerini ve Bun ile Deno önbelleklerini onları kullanan bir derleme ya da kurulum sürerken korur.
+- Disk Temizleyici, Android Studio açıkken Android Studio önbelleklerini korur.
+- Disk Temizleyici, Çöp’e Taşı kipinde Docker temizliği gibi komut satırlarını kalıcı silinecek diye işaretler; Return artık onları onaylamaz.
+- Disk Temizleyici, çalışan komut satırlarını artık Çöp’e taşındı diye bildirmez.
+- Dock Önizlemeleri, bir uygulama kapanmayı ya da gizlenmeyi reddettiğinde işe yaramış gibi kapanmak yerine bunu söyler.
+- Mac elle fan hızı için fazla ısındığında fanlar soğuyana dek sisteme döner, ardından seçtiğin fan profili yeniden uygulanır.
+- Elle seçilen fan profili, Güç Merkezi açılana ya da bir ağ taraması çalışana dek beklemeden MacPocket açılır açılmaz yeniden uygulanır.
+- Görev Yöneticisi, unutulan süreç uyarıları duraklatıldığında bunu Sürdür düğmesiyle gösterir; süre dolunca duraklatma kendiliğinden kalkar.
+- Unutulan süreçler, otomatik durdurma bir duraklatma, yük düşüşü ya da kural değişikliğiyle iptal edilince “durdurulacak” bildirimini geri alır.
+- Gizli Ayarlar, Finder’ı yeniden başlatmanın pencerelerini kapattığını ve süren kopyalamaları kesebileceğini Uygula’dan önce söyler.
+- Homebrew Keşfet, bölümler arasında hızlı geçtiğinde ya da aynı aramada Return'e bastığında paket açıklamalarını korur.
+- Homebrew paket ayrıntıları son sürümü revizyonuyla gösterir; güncel bir paket artık son sürümden eskiymiş gibi görünmez.
+- Homebrew’un Yenile düğmesi Yapılandırma’yı ve indirme önbelleği boyutunu yeniden okur, çakışan okumalarda en yeni listeleri tutar.
+- Homebrew, bir güncelleme ya da başka bir değişiklik bitmeden önce başlatılan temizlik önizlemesini veya doctor raporunu artık göstermez.
+- Hosts Dosyası, başka bir Ağ sekmesine ya da sayfaya geçip döndüğünde kaydedilmemiş değişiklikleri korur.
+- Hosts Dosyası, sayfa açıldıktan sonra başka bir uygulamanın eklediği satırları artık silmez; yüklemek mi üzerine kaydetmek mi istediğini sorar.
+- Uyanık Tut otomasyonu, sen çalışırken oturumu kilitli saymak yerine koşullar sağlandığında başlar.
+- Yerel Ağ’ın yeni cihaz bildirimleri, Mac’in ilk kez katıldığı bir ağdaki (ofis, kafe) tüm cihazları artık listelemez.
+- Yerel Ağ, 30 gündür görülmeyen adsız cihazları unutur; değişen özel Wi-Fi adresleri artık birikmez.
+- Uygulama artıkları, Mail ve Bul gibi paylaşılan macOS ayarlarını ya da adı bir uygulamanın bundle kimliği olmayan dosyaları artık silmeyi önermez.
+- İngilizce arayüzde İstatistik Çubuğu önizlemesi ve simülatör görünüm menüsü “On” yerine “Light” seçeneğini gösterir.
+- İzleme duraklatıldığında menü çubuğu panelindeki süreç listeleri sonsuza dek ölçmek yerine bunu söyler ve Sürdür düğmesini gösterir.
+- Saat panelindeki dünya saati, tarihi bu Mac’inkinden farklıysa yalnızca 24 saat fark olduğunda değil her zaman Yarın ya da Dün yazar.
+- Menü Çubuğu Düzenleyici’de taşımayı iptal etmek ya da macOS’un yarıda kestiği bir taşıma simgeyi yarı yolda bırakmak yerine eski yerine koyar.
+- macOS gizli bir simgeyi göstermeyi reddettiğinde Menü Çubuğu Düzenleyici, işe yaramayacak bir liste yenilemesi önermek yerine bunu söyler.
+- Menü Çubuğu Düzenleyici, menü çubuğu simgesi olmayan gizli gruptaki uygulamaları artık listelemez ve saymaz.
+- Kesinti bildirimleri artık yalnız bağlantı koptuğunda değil, Wi-Fi bağlıyken internet gittiğinde de fark eder.
+- Mac’i uyutup uyandırmak artık kesinti kaydetmez ve bağlantı bildirimi göndermez.
+- Port Yöneticisi, UDP gösterilirken mDNS ve QUIC’in geçici istemci portlarını artık ağa açık hizmet olarak listelemez.
+- Port Yöneticisi, otomatik yenileme sırasında “UDP’yi de göster” açıldığında eski listeyi tutmak yerine UDP portlarını listeler.
+- Güç Merkezi’nin uyku geçmişi, pili olmayan Mac’lerde her satırda %0 şarj göstermez.
+- Güç Merkezi’nin 24 saatlik uyku ve uyanma sayıları, geçmiş listesinde hangi filtre seçili olursa olsun aynı kalır.
+- Güç Zamanlaması, tek seferlik bir olay gerçekleşince onu listeden kaldırır; göreli zamanlar da güncel kalır.
+- Görev Yöneticisi, Xcode’un git aracı gibi bir uygulamanın içindeki araçları o uygulama çalışmıyorken artık tek satırda toplamaz.
+- Görev Yöneticisi’nde en çok CPU ve bellek kullanan süreç düğmeleri, liste başka bir sütuna göre sıralıyken de süreci seçer ve ona kaydırır.
+- Görev Yöneticisi’ndeki Sonlandır uygulamadan çıkmasını ister, böylece açık belgeleri kaydetmeyi önerebilir; Zorla Sonlandır ayrı bir seçenek olarak kalır.
+- Port Yöneticisi’nde durdurulan bir sürecin mesajı artık Görev Yöneticisi’nde veya menü çubuğunda kalmaz; tersi de geçerlidir.
+- Bir süreci durdurmak, çıkmasını beklerken CPU ve bellek grafiklerine artık fazladan nokta eklemez.
+- Hızlı İşlemler, büyük bir Çöp boşaltılırken işlemin durdurulduğunu söylemek yerine Finder’ın boşaltmaya devam ettiğini söyler.
+- Ekrandan Al, yalnız Türkçe ve İngilizceyi değil, Almanca veya Fransızca aksanlar gibi diğer dillerindeki metni de okur.
+- Tüm Ayarları Sıfırla artık kurulum yardımcısını yeniden açmaz ve geçmişleri silmez; içe aktarılan ayar dosyası da başka bir Mac’in geçmişlerini getirmez.
+- Alan Haritası, içindeki dosyalar taramadan sonra değişen bir klasörü korur; onaylanan boyutta hiç görünmeyen çalışmaları silmez.
+- Alan Haritası, Çöp’teki bir kopyayı yinelenen olarak sunmaz ve varsayılan olarak önbellek klasörleri dışındaki kopyayı tutar.
+- Alan Haritası, tutulan kopya taramadan sonra düzenlendiyse, taşındıysa ya da silindiyse dosyanın diğer kopyalarını korur.
+- Alan Haritası, kaldıramadığı öğelerin sayısını söyler ve her birini nedeniyle adlandırır; en çok üç çıplak nedeni tekrarlamaz.
+- Alan Haritası, kimlik istemi açıkken seçim değiştiyse hiçbir şeyin silinmediğini söyler.
+- Hız Testi, sıralı, yalnız indirme ve yalnız yükleme ölçümlerinde “—” yerine yanıt verme değerini gösterir.
+- SSH Yöneticisi yeni bir hostu, ona da uyan Host * !bastion veya Host *.internal gibi joker blokların üstüne ekler; böylece ayarları geçerli olur.
+- SSH Yöneticisi, daha önce gelen bir joker blok ya da dosyanın başı bir hostun ayarını geçersiz kıldığında uyarır; ssh ilk bulduğu değeri kullanır.
+- Stres testi, izleme duraklatılmışken donmuş sıcaklık, fan ve güç değerlerini canlıymış gibi kaydetmez.
+- Sistem Verisi widget’ı tarama ya da temizlikten hemen sonra güncellenir, küçük boyutu ölçüm zamanını gösterir ve boş hâli Disk Temizleyici’yi işaret eder.
+- Oturumu kapatma, yeniden başlatma ve kapatma MacPocket yüzünden beklemez: performans testi ya da kayıt durur, diğer işlemlere 10 saniye verilir.
+- Performans testi sırasında “Durdur ve Çık”, oturum kapatmayı, yeniden başlatmayı ya da kapatmayı iptal etmeden MacPocket’ten çıkar.
+- Ağ Trafiği, bir uygulamanın bağlantılarından biri kapandığında hızını ve toplamını korur; artık “—” göstermez ve toplamı sıfırdan başlatmaz.
+- Ağ Trafiği, bu Mac’teki programların kendi aralarındaki (localhost) trafiği, örneğin bir düzenleyicinin dil sunucusunu, artık indirme ve yükleme saymaz.
+- Uygulama kaldırma, yalnız bir kısmını silebildiği klasör için taramadan sonra değişti demek yerine yönetici parolası ister.
+- Tamamen Kaldır, seçili öğeleri kaldırırken “Bir daha sorma” seçilmiş olsa bile her zaman önce sorar.
+- Tamamen kaldırma, /Library’deki arka plan hizmetleri silinemezse uygulamayı bırakır; hizmetler uygulama olmadan sürekli hata vermez.
+- Başarısız bir uygulama kaldırma artık öğelerin Çöp’e taşındığını söyleyen yeşil bir sonuç kartı göstermez.
+- Uygulamayı tamamen kaldırmak, Homebrew komutunun önbelleği gibi yalnız adıyla eşleşen klasörleri bırakır ve kontrol etmen için işaretler.
+- Bir uygulamanın iki kopyasından birini kaldırmak, diğer kopyanın kullandığı ayar ve verileri bırakır ve o kopyayı gösterir.
+- Open-Meteo ve Tomorrow.io’dan gelen hava durumu, diğer kaynaklar gibi deniz seviyesi basıncını gösterir; kaynak değişince değer artık sıçramaz.
+- Open-Meteo’dan gelen hava durumu yerin kendi saat dilimini kullanır; kayıtlı yerin saat dilimi yanlış olsa bile saatler ve günler doğru çıkar.
+- Hava Durumu yenilenemeyen tahmini soluk gösterir ve ne zaman güncellendiğini yazar; altı saat sonra menü çubuğu hava simgesini kaldırır.
+- Wi-Fi’ın kanal önerisi 40, 80 veya 160 MHz ağlarda kanal bloklarını bütün olarak karşılaştırır; artık aynı yoğun blok içindeki bir kanalı önermez.
+- Pencere Yerleşimi, en küçük boyutu olan bir pencereyi bir kısmını ekranın dışına itmek yerine gönderildiği kenara dayalı olarak ekranda tutar.
+- Pencere Yerleşimi, VoiceOver ya da başka bir yardımcı uygulama açıkken de pencereleri doğru boyut ve konuma yerleştirir.
+- Pencere Geçişi, Dock Önizlemeleri ve Komut Çubuğu, dondurulmuş bir uygulamayı penceresini öne getirmeden önce sürdürür; ona geçmek hızlı olur.
+
 ## 1.5.4 — December 18, 2026
 
 ### Features

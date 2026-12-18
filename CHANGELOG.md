@@ -5,6 +5,136 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.5 — December 18, 2026
+
+### Features
+- When the startup disk runs low, Overview suggests moving large developer caches to an external drive and opens Storage Location with the largest ones named.
+- The menu bar’s power panel and Overview say when the fans are set manually, and the panel can return them to the system in one click.
+- A Stats Bar item’s right-click menu pauses or resumes monitoring and opens that item’s options on the Stats Bar page.
+- The Developer page has a Containers tab: Docker, OrbStack and Colima containers by compose project, with ports, CPU, memory, start, stop and logs.
+- Security Status in Tools shows FileVault, the firewall, updates, remote access and Time Machine backups, each with what to do next.
+- Command Bar pastes a clipboard item as plain text with ⌥↩, shows an app in Finder with ⌘↩, and runs a listed result with ⌘1–⌘9.
+
+### Improved
+- Practical Tools’ JSON formatter says on which line and column the JSON stops being valid.
+- Port Manager shows the container and compose project behind a port Docker or OrbStack holds, and Stop stops only that container.
+- Typing stays quick while Close Protection is on: key presses no longer wait for MacPocket when it is busy.
+- Storage Location shows how much of a long move has been copied and can stop it, removing the partial copy and leaving the setting unchanged.
+- Manual fan speeds keep a steady hold while MacPocket runs in the background with its window closed.
+- Power Center warns when “Keep the display on too” stops the display from turning off when idle, with a button to turn it off.
+- While monitoring is paused, menu bar items that show live readings are dimmed, so frozen numbers no longer look current.
+- Removing the checked apps can be stopped; the apps not reached yet stay installed and checked.
+- Clipboard History prepares copied images in the background, so copying a large screenshot no longer makes MacPocket stutter.
+- Clipboard History’s list and panel stay smooth when the history holds very long copied texts, such as whole log files.
+- Dock Previews use less CPU while the pointer moves: the Dock’s position is no longer read on every mouse move.
+- Power Center shows the fan speeds once, in the fan card, and asks the helper for them only while a manual fan profile is on.
+- Scrolling and mouse buttons stay smooth while MacPocket is busy: the mouse button and wheel settings no longer wait for it.
+- Power Center’s History reads the Mac’s power log several times faster.
+
+### Changed
+- Clipboard History also limits the memory it uses: past 64 MB of text, or 256 MB of images when not saved to disk, the oldest unpinned items go.
+- The update notice in the sidebar and menu bar panel no longer adds a note about Keep Awake.
+
+### Fixed
+- The right-click menu’s quit command reads “Quit MacPocket” in English and uses the same Turkish wording as the panel.
+- AI Usage keeps showing a Claude account's limits when the usage reply has one entry it cannot read, and lists two limits with the same name separately.
+- AI Usage shows the pace forecast for Antigravity's five-hour and weekly limits, and colours their five-hour limits like other session limits.
+- AI Usage names a limit it does not know yet by the provider's own label instead of calling every such limit "Other limit".
+- AI Usage settings say when notifications are turned off for MacPocket, with a button to System Settings, instead of quota alerts stopping silently.
+- AI Usage reads a quota again right after its limit resets, and drops the alarm colour of a value whose window has already ended.
+- AI Usage retries within a minute after a network failure, for example after waking from sleep, instead of waiting for the full refresh interval.
+- AI Usage no longer leaves an account unread for a whole interval when accounts or settings change while it is reading.
+- AI Usage shows each account's quota as soon as it arrives instead of waiting for the slowest account.
+- AI Usage says when a rate-limited account is tried again, and the Refresh button's tooltip says when a press will next send a request.
+- App Freezer resumes the apps it froze right away when MacPocket crashes or is force-quit, instead of at its next launch.
+- Benchmark no longer adds the startup disk to your disk choice while an external drive is unplugged, so the drive stays the one that is scored.
+- Benchmark history tries a failed load again on the next visit, names what failed, and says where an unreadable history file was moved instead of replacing it.
+- The Stats Bar's Bluetooth module keeps a Logitech device's last level when it misses one reply, instead of showing it as unknown for five minutes.
+- The Stats Bar's Bluetooth module shows two Logitech devices of the same model with their own levels.
+- The Stats Bar's Bluetooth module no longer stops updating until relaunch when a Logitech device stops answering mid-read.
+- Opening the Bluetooth list while a background refresh runs now still reads AirPods and other accessories afresh once that refresh ends.
+- The Stats Bar's Bluetooth module reads AirPods and other accessories' levels in every language's percent format, such as "85 %" in French or German.
+- Clipboard History’s timed clear no longer empties a newer copy that the history did not keep, such as a very large text or image.
+- Clipboard History says when macOS blocks clipboard reading or asks before every read, and links to the setting, instead of silently recording nothing.
+- Clipboard History credits a copy to the app that made it when that app says so, so excluding a menu bar password manager works.
+- Clipboard History skips KeePassXC, Proton Pass, NordPass and LastPass copies, also for people who saved their exclusions before.
+- Clipboard History no longer keeps the short-lived copies that text expanders such as TextExpander, TypeIt4Me and Typinator make.
+- Close Protection no longer quits an app when ⌘Q was let go before the hold finished while MacPocket was busy.
+- Command Bar lists your apps as soon as it opens, also when its app list is being read again, so a quick search finds them.
+- Command Bar pastes a clipboard item into the app you were in even when it takes a moment to come forward, and says why when it can’t.
+- Storage Location moves a cache again after an undo, and offers to trash a folder left on the drive instead of failing with "folder not empty".
+- Storage Location keeps showing a running move, undo or deletion after you switch pages, and shows its result when you come back.
+- Storage Location shows a tool whose setting could not follow the drive, and warns when its record of moved tools cannot be read.
+- Storage Location's undo checks the startup disk's free space before copying archives or models back, instead of filling the disk.
+- Disk Cleaner keeps DerivedData, the Swift caches and the Bun and Deno caches while a build or install that uses them runs.
+- Disk Cleaner keeps Android Studio’s caches while Android Studio is open.
+- Disk Cleaner marks command rows such as Docker prune as deleted for good in Move to Trash mode, and Return no longer confirms them.
+- Disk Cleaner no longer reports command rows as moved to the Trash after they ran.
+- Dock Previews says so when an app refuses to quit or hide, instead of closing as if it had worked.
+- When the Mac runs too hot for manual fan speeds, the fans go back to the system until it cools down and then your fan profile applies again.
+- A manual fan profile applies again as soon as MacPocket opens, instead of later when Power Center or a network scan first runs.
+- Task Manager shows when forgotten process warnings are paused, with Resume, and the pause clears itself when its time is up.
+- Forgotten processes take back the “will be stopped” notification when the automatic stop is called off by a pause, a drop in load or a policy change.
+- Hidden Settings warns before Apply that restarting Finder closes its windows and may stop copies in progress.
+- Homebrew Discover keeps its package descriptions after you switch sections quickly or press Return on the same search.
+- Homebrew's package details show the latest version with its revision, so an up-to-date package no longer looks older than the latest.
+- Homebrew's Refresh reads Configuration and the download cache size again, keeps the newest lists when reads overlap, and stays busy until all of them end.
+- Homebrew no longer shows a cleanup preview or doctor report that was started before an update or another change finished.
+- Hosts File keeps unsaved edits when you switch to another Network tab or page and come back.
+- Hosts File no longer overwrites lines another app added after the page opened; it asks whether to load them or save over them.
+- Keep Awake automation starts when its conditions are met instead of reporting a locked session while you are working.
+- Local Network’s new-device notifications no longer list every device on a network the Mac joins for the first time, such as an office or café.
+- Local Network forgets unnamed devices not seen for 30 days, so changing private Wi-Fi addresses no longer pile up.
+- Leftovers no longer offers to delete shared macOS settings such as Mail’s and Find My’s, or files whose name isn’t an app’s bundle ID.
+- In English, the Stats Bar preview and the simulator appearance menu offer “Light” instead of “On”.
+- While monitoring is paused, the menu bar panel’s process lists say so and offer Resume instead of measuring forever.
+- The Clock panel labels a world clock Tomorrow or Yesterday whenever its date differs from this Mac’s, not only 24 hours apart.
+- Cancelling a Menu Bar Organizer move, or a move macOS interrupts, puts the icon back where it was instead of dropping it halfway.
+- When macOS refuses to show a hidden icon, Menu Bar Organizer says so instead of suggesting a list refresh that cannot help.
+- Menu Bar Organizer no longer lists or counts hidden-group apps that have no menu bar icon.
+- Outage notifications now notice when Wi-Fi stays joined but the internet is down, not only when the link drops.
+- Putting the Mac to sleep and waking it no longer records an outage or sends a connection notification.
+- Port Manager with UDP shown no longer lists the temporary client ports of mDNS and QUIC as services open to the network.
+- Port Manager lists UDP ports when Show UDP too is turned on during an automatic refresh, instead of keeping the old list.
+- Power Center’s sleep history no longer shows a 0% charge on every row of a Mac without a battery.
+- Power Center’s 24-hour sleep and wake counts stay the same whichever filter the history list uses.
+- Power Schedule drops a one-time event from its list once it has happened, and its relative times stay current.
+- Task Manager no longer folds tools shipped inside an app, such as Xcode’s git, into one row when that app isn’t running.
+- Task Manager’s busiest CPU and memory buttons select the process and scroll to it, even when the list is sorted by another column.
+- Quit in Task Manager asks apps to quit, so they can offer to save open documents; Force Quit stays a separate choice.
+- A process stopped in Port Manager no longer leaves its message in Task Manager or the menu bar, and the reverse.
+- Stopping a process no longer adds extra points to the CPU and memory charts while it waits for the process to exit.
+- Quick Actions says Finder is still emptying a large Trash instead of reporting that the action was stopped.
+- Grab from Screen reads text in your other languages too, such as German or French accents, instead of only Turkish and English.
+- Reset All Settings no longer opens the setup assistant again or clears histories, and an imported settings file no longer brings another Mac's histories.
+- Space Map keeps a folder when files inside it changed after the scan, instead of deleting work that was never in the confirmed size.
+- Space Map never offers a copy in the Trash as a duplicate, and keeps a copy outside cache folders by default.
+- Space Map keeps a file’s other copies when the kept copy was edited, moved or deleted after the scan.
+- Space Map says how many items it could not remove and names them with their reasons, instead of repeating up to three bare reasons.
+- Space Map says nothing was removed when the selection changed while the identity prompt was open.
+- Speed Test shows responsiveness for sequential, download-only and upload-only runs instead of “—”.
+- SSH Manager adds a new host above any wildcard block that also matches it, such as Host * !bastion or Host *.internal, so its settings take effect.
+- SSH Manager warns when an earlier wildcard block or the top of the file overrides a host’s setting, because ssh uses the first value it finds.
+- The stress test no longer records frozen temperature, fan and power values as live while monitoring is paused.
+- The System Data widget updates right after a scan or cleanup, its small size shows when the numbers were measured, and its empty state names Disk Cleaner.
+- Log out, restart and shut down are no longer held up by MacPocket: a benchmark or recording stops, other operations get 10 seconds to finish.
+- “Stop and Quit” during a benchmark quits MacPocket without cancelling a logout, restart or shutdown.
+- Network Traffic keeps an app’s rate and total when one of its connections closes, instead of showing “—” and starting its total over.
+- Network Traffic no longer counts traffic between programs on this Mac (localhost), such as an editor’s language server, as download and upload.
+- Removing an app asks for the administrator password for a folder it could only partly delete, instead of saying the folder changed since the scan.
+- Remove Completely always asks first, even after “Don’t ask again” was chosen for removing selected items.
+- Removing an app completely keeps the app when its background services in /Library can’t be removed, so they don’t keep failing without it.
+- A failed app removal no longer shows a green result card saying items were moved to the Trash.
+- Removing an app completely leaves folders matched only by its name, such as the Homebrew command’s cache, and marks them for you to check.
+- Removing one of two copies of an app leaves the settings and data the other copy uses, and names that copy.
+- Weather from Open-Meteo and Tomorrow.io shows sea-level pressure like the other sources, so the value no longer jumps when you change the source.
+- Weather from Open-Meteo uses the place’s own time zone, so hours and days are right even when the saved place has the wrong zone.
+- Weather dims a forecast that could not be refreshed and says when it was updated; after six hours the menu bar drops its condition symbol.
+- Wi-Fi’s channel advice on a 40, 80 or 160 MHz network compares whole channel blocks, so it no longer suggests a channel inside the current, equally busy block.
+- Window Layout keeps a window with a minimum size on screen, against the edge it was sent to, instead of pushing part of it off the display.
+- Window Layout places windows at the right size and position while VoiceOver or another assistive app is on.
+- Window Switcher, Dock Previews and Command Bar resume an app frozen by App Freezer before bringing its window forward, so switching to it is quick.
+
 ## 1.5.4 — December 18, 2026
 
 ### Features
