@@ -245,7 +245,7 @@ struct ThresholdEditor: View {
 
     private func format(_ value: Double, _ unit: MenuBarThresholdUnit) -> String {
         switch unit {
-        case .percent: MenuBarFormatter.percentText(MenuBarFormatter.number(value, fractionDigits: 0))
+        case .percent: MenuBarFormatter.percentValue(value, fractionDigits: 0)
         default: MenuBarFormatter.number(value, fractionDigits: 0) + " " + unit.symbol
         }
     }

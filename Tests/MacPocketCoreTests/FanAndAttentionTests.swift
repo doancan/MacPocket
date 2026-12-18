@@ -52,7 +52,7 @@ final class FanSnapshotTests: XCTestCase {
     }
 }
 
-final class FanAndThermalReadingTests: XCTestCase {
+final class FanAndThermalReadingTests: TurkishFormattingTestCase {
     private func snapshot(fans: [FanSnapshot]?, thermal: String = "nominal", diskFree: Int64 = 125 << 30,
                           pressureLevel: Int? = 1,
                           power: PowerSnapshot = PowerSnapshot(source: "AC Power", batteryPresent: false, chargePercent: nil, isCharging: nil, lowPowerMode: false)) -> SystemSnapshot {

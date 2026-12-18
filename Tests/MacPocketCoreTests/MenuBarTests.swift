@@ -333,7 +333,14 @@ final class MenuBarPreferencesTests: XCTestCase {
     }
 }
 
-final class MenuBarFormatterTests: XCTestCase {
+/// Formats every reading in Turkish (tr_TR), whatever region the machine running the tests has.
+class TurkishFormattingTestCase: XCTestCase {
+    override func invokeTest() {
+        MenuBarFormatter.$locale.withValue(Locale(identifier: "tr_TR")) { super.invokeTest() }
+    }
+}
+
+final class MenuBarFormatterTests: TurkishFormattingTestCase {
     private func snapshot(network: NetworkSnapshot? = nil, battery: Bool = false) -> SystemSnapshot {
         var snapshot = SystemSnapshot(
             capturedAt: Date(), hardwareModel: "fixture", logicalCPUCount: 2,
@@ -350,8 +357,36 @@ final class MenuBarFormatterTests: XCTestCase {
         return snapshot
     }
 
+    /// The menu bar used the language's separator while the rest of the app used the region's, so an English app
+    /// on a Turkish-region Mac showed "1.8 MB/s" under "54,77 GB" and "12%" next to "%11".
+    func testReadingsFollowTheRegionLikeTheRestOfTheApp() {
+        for identifier in ["en_TR", "tr_TR", "en_US", "de_DE"] {
+            let locale = Locale(identifier: identifier)
+            MenuBarFormatter.$locale.withValue(locale) {
+                XCTAssertEqual(MenuBarFormatter.percent(12.46, decimals: true),
+                               (0.1246).formatted(.percent.precision(.fractionLength(1)).locale(locale)), identifier)
+                XCTAssertEqual(MenuBarFormatter.percent(11, decimals: false),
+                               (0.11).formatted(.percent.precision(.fractionLength(0)).locale(locale)), identifier)
+                XCTAssertEqual(MenuBarFormatter.rate(1_887_437, binary: true),
+                               (1.8).formatted(.number.precision(.fractionLength(1)).locale(locale)) + " MB/s", identifier)
+            }
+        }
+        MenuBarFormatter.$locale.withValue(Locale(identifier: "en_TR")) {
+            XCTAssertEqual(MenuBarFormatter.percent(11, decimals: false), "%11")
+            XCTAssertEqual(MenuBarFormatter.bytes(1_288_490_189, binary: true), "1,2 GB")
+        }
+        MenuBarFormatter.$locale.withValue(Locale(identifier: "en_US")) {
+            XCTAssertEqual(MenuBarFormatter.percent(27, decimals: false), "27%")
+            XCTAssertEqual(MenuBarFormatter.rate(1_258_291, binary: true), "1.2 MB/s")
+            XCTAssertEqual(MenuBarFormatter.percentValue(250, fractionDigits: 0), "250%", "process CPU is not clamped")
+            XCTAssertEqual(MenuBarFormatter.number(2300, fractionDigits: 0), "2300", "readings are not grouped")
+        }
+    }
+
     func testNumberRoundingToZeroHasNoMinusSign() {
         XCTAssertEqual(MenuBarFormatter.number(-0.3, fractionDigits: 0), "0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.5, fractionDigits: 0), "0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.05, fractionDigits: 1), "0,0")
         XCTAssertEqual(MenuBarFormatter.number(-0.04, fractionDigits: 1), "0,0")
         XCTAssertEqual(MenuBarFormatter.number(-0.6, fractionDigits: 0), "-1")
         XCTAssertEqual(MenuBarFormatter.number(-2.25, fractionDigits: 1), "-2,2")

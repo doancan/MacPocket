@@ -2,7 +2,7 @@ import XCTest
 @testable import MacPocketCore
 
 /// GPU module, network status values, new display styles and the temperature sensor choice.
-final class MenuBarExtrasTests: XCTestCase {
+final class MenuBarExtrasTests: TurkishFormattingTestCase {
     private func snapshot() -> SystemSnapshot {
         var snapshot = SystemSnapshot(
             capturedAt: Date(), hardwareModel: "fixture", logicalCPUCount: 4,
