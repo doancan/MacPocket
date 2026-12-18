@@ -41,6 +41,13 @@ final class ClipboardService: ObservableObject {
     /// Copies made while set are left out of the history. Never saved: quitting, turning history off or stopping the
     /// module ends it.
     @Published private(set) var pause: ClipboardPause?
+    /// Copies collected since the paste stack started; nil when none is running. Never saved.
+    @Published var pasteStack: ClipboardPasteStack? { didSet { pasteStackPanel?.update(pasteStack) } }
+    /// A stack item is on its way into the app; the shortcut waits for it, so a quick second press can't replace the
+    /// clipboard before the first ⌘V lands.
+    var stackPasteInFlight = false
+    /// The floating counter; nil in tests, which drive the stack without showing a panel.
+    var pasteStackPanel: ClipboardPasteStackPanel?
     /// Set while a settings view records a new shortcut, so pressing it doesn't open the panel.
     var recordingShortcut = false { didSet { registerShortcut() } }
     @Published private(set) var shortcutRegistered = false
@@ -94,6 +101,7 @@ final class ClipboardService: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private lazy var hotKey = PocketGlobalHotKey(owner: .clipboard) { [weak self] in self?.togglePanel() }
     private lazy var panel = ClipboardPanelController(service: self)
+    private lazy var pasteStackHotKey = PocketGlobalHotKey(owner: .pasteStack) { [weak self] in self?.pasteStackShortcutPressed() }
 
     private static let pollInterval: TimeInterval = 0.4
     /// nspasteboard.org markers, plus the older transient markers of text expanders that put text on the
@@ -117,6 +125,7 @@ final class ClipboardService: ObservableObject {
         readPasteAccess = pasteAccess ?? { ClipboardPasteAccess(systemBehavior: pasteboard.accessBehavior) }
         settings = ClipboardSettings.load(from: defaults)
         lastChangeCount = pasteboard.changeCount
+        pasteStackPanel = ClipboardPasteStackPanel(service: self)
     }
 
     /// With the module: stops watching the pasteboard and lets go of the decoded images. A history saved to disk is
@@ -153,7 +162,7 @@ final class ClipboardService: ObservableObject {
         if settings.capacity < old.capacity || settings.retentionDays != old.retentionDays || settings.saveToDisk != old.saveToDisk {
             enforceLimits()
         }
-        if settings.shortcut != old.shortcut { registerShortcut() }
+        if settings.shortcut != old.shortcut || settings.pasteStackShortcut != old.pasteStackShortcut { registerShortcut() }
         if settings.clearClipboardAfterMinutes != old.clearClipboardAfterMinutes { scheduleClear() }
     }
 
@@ -178,6 +187,7 @@ final class ClipboardService: ObservableObject {
 
     private func deactivate() {
         resumeHistory()
+        endPasteStack()
         captureGeneration &+= 1
         pollTimer?.invalidate()
         pollTimer = nil
@@ -190,6 +200,7 @@ final class ClipboardService: ObservableObject {
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0); DistributedNotificationCenter.default().removeObserver($0) }
         observers = []
         hotKey.unregister()
+        pasteStackHotKey.unregister()
         shortcutRegistered = false
         panel.close()
         flushSave()
@@ -198,10 +209,12 @@ final class ClipboardService: ObservableObject {
     private func registerShortcut() {
         guard moduleRunning, settings.enabled, !recordingShortcut else {
             hotKey.unregister()
+            pasteStackHotKey.unregister()
             shortcutRegistered = false
             return
         }
         shortcutRegistered = hotKey.register(settings.shortcut)
+        if let stackShortcut = settings.pasteStackShortcut { _ = pasteStackHotKey.register(stackShortcut) } else { pasteStackHotKey.unregister() }
     }
 
     private func observeSleepAndLock() {
@@ -385,7 +398,10 @@ final class ClipboardService: ObservableObject {
     private func record(_ capture: ClipboardCapture, at copy: CopyMoment) {
         let outcome = history.record(capture, at: copy.at, settings: settings)
         deleteImages(outcome.orphanedImages)
-        if case .ignored = outcome.result { return }
+        switch outcome.result {
+        case .ignored: return
+        case .added(let id), .refreshed(let id): pasteStack?.add(id)
+        }
         scheduleSave()
         scheduleClear(for: copy.changeCount)
         scheduleSecretExpiry()
@@ -494,34 +510,78 @@ final class ClipboardService: ObservableObject {
     /// Copies the item and, when allowed, pastes it into the app in front by sending ⌘V. `target` is the app
     /// to paste into when MacPocket itself became active while choosing (a click in the menu bar popover
     /// activates MacPocket); it is brought back to the front before the keystroke is sent. `onProblem` also hears
-    /// why the paste did not happen, for a caller whose window is gone by then (the Command Bar).
+    /// why the paste did not happen, for a caller whose window is gone by then (the Command Bar). `finished` hears
+    /// once whether the item was pasted (or, with pasting off, copied for ⌘V).
     func paste(_ item: ClipboardItem, plain: Bool = false, into target: NSRunningApplication? = nil,
-               onProblem: (@MainActor (String) -> Void)? = nil) {
+               onProblem: (@MainActor (String) -> Void)? = nil, finished: (@MainActor (Bool) -> Void)? = nil) {
         guard copy(item, plain: plain) else {
             if let lastError { onProblem?(lastError) }
+            finished?(false)
             return
         }
-        guard settings.pasteOnSelect else { return }
-        guard AXIsProcessTrusted() else {
+        guard settings.pasteOnSelect else {
+            finished?(true)
+            return
+        }
+        guard accessibilityTrusted() else {
             let message = String(localized: "Kopyalandı. Doğrudan yapıştırmak için MacPocket’e Erişilebilirlik izni ver; şimdilik ⌘V ile yapıştır.")
             report(message)
             onProblem?(message)
+            finished?(false)
             return
         }
         if let target, target.processIdentifier != getpid() {
-            pasteAfterActivating(target, onProblem: onProblem)
+            pasteAfterActivating(target, onProblem: onProblem, finished: finished)
             return
         }
         // Let the panel give focus back before the keystroke arrives.
-        let target = NSWorkspace.shared.frontmostApplication
+        let target = frontmostApplication()
         let pid = target?.processIdentifier
         let launch = target?.launchDate
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            guard self?.moduleRunning == true, let pid, pid != getpid(),
-                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return }
-            Self.sendPasteKeystroke()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.focusReturnDelay)
+            guard let self, self.moduleRunning, let pid, pid != getpid() else {
+                finished?(false)
+                return
+            }
+            finished?(await self.sendPasteKeystroke(to: pid, launchedAt: launch, onProblem: onProblem))
         }
+    }
+
+    /// The modifier keys held right now; a test supplies its own.
+    var heldModifiers: @MainActor () -> CGEventFlags = { CGEventSource.flagsState(.combinedSessionState) }
+    /// System hooks a test replaces, so no test ever sends a keystroke.
+    var accessibilityTrusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
+    var frontmostApplication: @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication }
+    var postPasteKeystroke: @MainActor () -> Void = { ClipboardService.sendPasteKeystroke() }
+    /// How long a shortcut's keys may stay down before the paste is given up (the item stays copied).
+    var modifierReleaseLimit: Duration = .seconds(2)
+    private static let focusReturnDelay: Duration = .milliseconds(80)
+    private static let pasteBlockingModifiers: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+
+    /// Waits until ⌘, ⌃, ⌥ and ⇧ are up: a paste sent while a shortcut's keys are still held (the paste stack's
+    /// ⌃⌥V) would reach the app as ⌃⌥⌘V.
+    func waitForModifierRelease(limit: Duration? = nil) async -> Bool {
+        let deadline = ContinuousClock.now + (limit ?? modifierReleaseLimit)
+        while !heldModifiers().intersection(Self.pasteBlockingModifiers).isEmpty {
+            guard ContinuousClock.now < deadline else { return false }
+            do { try await Task.sleep(for: Self.activationPoll) } catch { return false }
+        }
+        return true
+    }
+
+    /// Sends ⌘V once the keys are up, only to the app that was in front when the paste was chosen. True when sent.
+    private func sendPasteKeystroke(to pid: pid_t, launchedAt launch: Date?, onProblem: (@MainActor (String) -> Void)?) async -> Bool {
+        guard await waitForModifierRelease() else {
+            let message = String(localized: "Kopyalandı; kısayol tuşları bırakılmadığı için yapıştırılamadı. ⌘V ile yapıştır.")
+            report(message)
+            onProblem?(message)
+            return false
+        }
+        guard moduleRunning, frontmostApplication()?.processIdentifier == pid,
+              NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return false }
+        postPasteKeystroke()
+        return true
     }
 
     /// How long the target app may take to come to the front before the paste is given up (the item stays
@@ -529,17 +589,21 @@ final class ClipboardService: ObservableObject {
     private static let activationTimeout: Duration = .seconds(1)
     private static let activationPoll: Duration = .milliseconds(40)
 
-    private func pasteAfterActivating(_ target: NSRunningApplication, onProblem: (@MainActor (String) -> Void)?) {
+    private func pasteAfterActivating(_ target: NSRunningApplication, onProblem: (@MainActor (String) -> Void)?,
+                                      finished: (@MainActor (Bool) -> Void)?) {
         let pid = target.processIdentifier, launch = target.launchDate
         target.activate()
         Task { @MainActor [weak self] in
             let deadline = ContinuousClock.now + Self.activationTimeout
             while ContinuousClock.now < deadline {
-                guard self?.moduleRunning == true, NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return }
-                if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+                guard let self, self.moduleRunning, NSRunningApplication(processIdentifier: pid)?.launchDate == launch else {
+                    finished?(false)
+                    return
+                }
+                if self.frontmostApplication()?.processIdentifier == pid {
                     // The app is in front; give its key window a moment to take focus.
                     try? await Task.sleep(for: Self.activationPoll)
-                    Self.sendPasteKeystroke()
+                    finished?(await self.sendPasteKeystroke(to: pid, launchedAt: launch, onProblem: onProblem))
                     return
                 }
                 try? await Task.sleep(for: Self.activationPoll)
@@ -547,10 +611,11 @@ final class ClipboardService: ObservableObject {
             let message = String(localized: "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır.")
             self?.report(message)
             onProblem?(message)
+            finished?(false)
         }
     }
 
-    private static func sendPasteKeystroke() {
+    static func sendPasteKeystroke() {
         let source = CGEventSource(stateID: .combinedSessionState)
         let virtualKeyV: CGKeyCode = 9
         for keyDown in [true, false] {
@@ -808,7 +873,10 @@ extension ClipboardPasteAccess {
 extension ClipboardService {
     /// Lets a test drive `poll()` on a private pasteboard without the poll timer, the global shortcut and the
     /// sleep observers that `start()` installs.
-    func runWithoutSystemHooksForTesting() { moduleRunning = true }
+    func runWithoutSystemHooksForTesting() {
+        moduleRunning = true
+        pasteStackPanel = nil
+    }
 
     var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0, "pauseTimer": pauseEnd == nil ? 0 : 1] }
 }

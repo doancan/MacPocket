@@ -203,6 +203,24 @@ struct ClipboardSettingsForm: View {
             } header: { Text("Panel") }
 
             Section {
+                LabeledContent("Başlat / sıradakini yapıştır") {
+                    KeyComboRecorder(combo: $service.settings.pasteStackShortcut, allowsClearing: true,
+                                     recording: { service.recordingShortcut = $0 })
+                }
+                LabeledContent("Kısayolsuz başlat") {
+                    Button(service.pasteStack == nil ? "Yığını başlat" : "Yığını bitir") {
+                        service.pasteStack == nil ? service.startPasteStack() : service.endPasteStack()
+                    }
+                    .disabled(!service.settings.enabled)
+                }
+            } header: {
+                Text("Yapıştırma yığını")
+            } footer: {
+                Text("Yığını başlat, sonra sırayla kopyala. Kısayolun ya da yığın panelindeki Yapıştır her basışta sıradaki öğeyi kopyalandığı sırayla yapıştırır; son öğeden sonra yığın biter.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Picker("En fazla", selection: $service.settings.capacity) {
                     ForEach(ClipboardSettings.capacityChoices, id: \.self) { Text("\($0) öğe").tag($0) }
                 }

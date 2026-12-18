@@ -1241,6 +1241,16 @@
 "Metin" = "Text";
 "Panel" = "Panel";
 "Paneli aç" = "Open panel";
+"Yapıştırma yığını" = "Paste stack";
+"Başlat / sıradakini yapıştır" = "Start / paste next";
+"Kısayolsuz başlat" = "Start without the shortcut";
+"Yığını başlat" = "Start Stack";
+"Yığını bitir" = "End Stack";
+"Yığını başlat, sonra sırayla kopyala. Kısayolun ya da yığın panelindeki Yapıştır her basışta sıradaki öğeyi kopyalandığı sırayla yapıştırır; son öğeden sonra yığın biter." = "Start a stack, then copy things one after another. Each press of the shortcut, or Paste on the stack panel, pastes the next item in the order it was copied; the stack ends after the last one.";
+"Sıradaki öğeyi öndeki uygulamaya yapıştır" = "Paste the next item into the app in front";
+"Kopyaladıkların sırayla eklenir" = "Your copies are added in order";
+"Sıradaki %lld / %lld" = "Next %lld of %lld";
+"Yapıştırma yığını: başlat, sıradakini yapıştır" = "Paste stack: start, paste next";
 "Paneli açmak için %@" = "%@ opens the panel";
 "Pano Geçmişi" = "Clipboard History";
 "Pano geçmişi" = "Clipboard history";
@@ -4991,6 +5001,7 @@
 "Bu hızla yaklaşık %lld gün içinde dolar." = "At this pace it fills in about %lld days.";
 "Tüm olayları göster" = "Show all events";
 "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır." = "Copied; the target app did not come to the front, so it was not pasted. Paste with ⌘V.";
+"Kopyalandı; kısayol tuşları bırakılmadığı için yapıştırılamadı. ⌘V ile yapıştır." = "Copied; the shortcut’s keys were still held, so it was not pasted. Paste with ⌘V.";
 
 /* Ağ Yönetimi, Pratik Araçlar in Tools, menu bar placement, uninstall, Sistem Verisi */
 "Araçlarını, uygulamalarını ve pencerelerini tek aramadan aç; pano geçmişini kullan." = "Open your tools, apps and windows from one search; use your clipboard history.";
