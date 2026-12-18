@@ -7409,3 +7409,12 @@
 "Türü Tümü yap ya da bir ad ara." = "Set the kind to All or search for a name.";
 "Açıkken MacPocket, Wi-Fi bağlıyken internetin gidip gitmediğini 30 saniyede bir 1.1.1.1 ve 8.8.8.8 adreslerine kısa bir bağlantı açarak da denetler." = "While on, MacPocket also checks every 30 seconds whether the internet is reachable with Wi-Fi joined, by briefly connecting to 1.1.1.1 and 8.8.8.8.";
 "“%@” taramadan sonra değişti ya da kaldırıldı; içerik kaybolmasın diye kopyaları silinmedi. Yeniden tara." = "“%@” changed or was removed after the scan, so its copies were kept to avoid losing the content. Scan again.";
+"Taşıma durdurulsun mu?" = "Stop the move?";
+"Devam Et" = "Continue";
+"Kopyalanan kısım diskten silinir ve ayar değişmez. Henüz sırası gelmemiş araçlara dokunulmaz; taşımayı sonra yeniden başlatabilirsin." = "The part already copied is removed from the drive and the setting does not change. Tools not reached yet are left alone; you can start the move again later.";
+"Kopyalanan kısmı silip taşımayı durdurur" = "Stops the move and removes the part already copied";
+"yaklaşık %@ / %@" = "about %1$@ of %2$@";
+"Taşıma durduruluyor; yarım kopya siliniyor…" = "Stopping the move; removing the partial copy…";
+"Taşıma durduruldu; bu araca dokunulmadı." = "The move was stopped; this tool was left alone.";
+"klasörde önceden veri vardı" = "the folder already held data";
+"Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (%@). Kendin silebilirsin: %@" = "The move was stopped and the setting was not changed, but the copy on the drive could not be removed (%1$@). You can delete it yourself: %2$@";
