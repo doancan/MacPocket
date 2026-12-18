@@ -154,6 +154,30 @@ public enum BluetoothRefreshSchedule {
     }
 }
 
+/// What a refresh asked for while another one was running wants from the read that follows it: a forced profiler
+/// read (a permission was granted) or an on-demand one (someone opened the list).
+public struct BluetoothPendingRefresh: Equatable, Sendable {
+    public var forceProfile = false
+    public var onDemand = false
+
+    public init(forceProfile: Bool = false, onDemand: Bool = false) {
+        self.forceProfile = forceProfile
+        self.onDemand = onDemand
+    }
+
+    public mutating func add(forceProfile: Bool, onDemand: Bool) {
+        self.forceProfile = self.forceProfile || forceProfile
+        self.onDemand = self.onDemand || onDemand
+    }
+
+    /// The read to run next, if any, and clears it.
+    public mutating func take() -> Self? {
+        guard forceProfile || onDemand else { return nil }
+        defer { self = Self() }
+        return self
+    }
+}
+
 // MARK: - Presentation
 
 extension BluetoothBatteryDevice.Levels {
