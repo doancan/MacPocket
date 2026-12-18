@@ -59,7 +59,7 @@ final class SystemDataAutomationService {
             await tellIncompleteLowSpaceScan(settings: settings)
             return
         }
-        SystemDataSummary(report: report).save(to: defaults, file: SystemDataSummary.fileURL)
+        SystemDataSummary(report: report).publish(to: defaults, file: SystemDataSummary.fileURL)
 
         let remember = defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true
         var history = await store.load()

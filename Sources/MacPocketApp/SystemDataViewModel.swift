@@ -245,7 +245,7 @@ final class SystemDataViewModel {
         scanProgress = nil
         report = finished
         items = finished.items
-        SystemDataSummary(report: finished).save(to: defaults, file: summaryFile)
+        SystemDataSummary(report: finished).publish(to: defaults, file: summaryFile)
         selection.formIntersection(Set(items.map(\.id)))
         if rememberChanges, !Task.isCancelled {
             do {
@@ -429,7 +429,7 @@ final class SystemDataViewModel {
                                   purgeableBytes: capacity?.purgeableBytes ?? current.purgeableBytes,
                                   complete: current.complete, unreadablePlaces: current.unreadablePlaces)
         guard let report else { return }
-        SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
+        SystemDataSummary(report: report).publish(to: defaults, file: summaryFile)
         // What was removed stays gone on the next launch, too. A failed save would bring removed rows back
         // then, so it is logged and shown; a problem of the operation itself takes precedence on screen.
         guard rememberChanges else { return }
