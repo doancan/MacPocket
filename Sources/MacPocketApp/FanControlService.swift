@@ -59,9 +59,23 @@ final class FanControlService: ObservableObject {
             if let data = try? JSONEncoder().encode(profile) { defaults.set(data, forKey: Self.profileKey) }
             curveState = FanCurveState()
             overheatHold = false
+            updateActivity()
             if profile == .system { releasePending = true }
             lastTargets = [:]
             start()
+        }
+    }
+
+    /// App Nap and timer coalescing could stretch the 2 s loop past the helper's heartbeat timeout while the
+    /// window is closed; the helper would then hand the fans back and the next tick take them again. A manual
+    /// profile holds an activity (idle system sleep stays allowed) for as long as it is selected.
+    struct ActivityHold {
+        let begin: @MainActor () -> any NSObjectProtocol
+        let end: @MainActor (any NSObjectProtocol) -> Void
+        static var system: ActivityHold {
+            ActivityHold(begin: { ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                                       reason: "Manual fan speeds need a steady heartbeat") },
+                         end: { ProcessInfo.processInfo.endActivity($0) })
         }
     }
 
@@ -78,6 +92,8 @@ final class FanControlService: ObservableObject {
     private let helperOverride: (any MacPocketHelperXPC)?
     private let connectorOverride: HelperConnector?
     private var connection: NSXPCConnection?
+    private let activityHold: ActivityHold
+    private var activity: (any NSObjectProtocol)?
     private var curveState = FanCurveState()
     private var lastTargets: [Int: Double] = [:]
     private var loop: Task<Void, Never>?
@@ -93,7 +109,9 @@ final class FanControlService: ObservableObject {
          helper: (any MacPocketHelperXPC)? = nil, connector: HelperConnector? = nil,
          registration: any HelperRegistration = SMAppService.daemon(plistName: MacPocketHelperConstants.daemonPlistName),
          openLoginItems: @escaping () -> Void = SMAppService.openSystemSettingsLoginItems,
-         requestTimeout: Duration = .seconds(10), tickInterval: Duration = .seconds(2)) {
+         requestTimeout: Duration = .seconds(10), tickInterval: Duration = .seconds(2),
+         activity: ActivityHold = .system) {
+        activityHold = activity
         self.tickInterval = tickInterval
         self.requestTimeout = requestTimeout
         self.defaults = defaults
@@ -104,6 +122,7 @@ final class FanControlService: ObservableObject {
         connectorOverride = connector
         profile = Self.storedProfile(in: defaults)
         refreshAvailability()
+        updateActivity()
         if profile != .system { start() }
     }
 
@@ -118,6 +137,15 @@ final class FanControlService: ObservableObject {
                                    make: @MainActor () -> FanControlService = { shared }) {
         guard storedProfile(in: defaults) != .system else { return }
         _ = make()
+    }
+
+    private func updateActivity() {
+        if profile != .system {
+            if activity == nil { activity = activityHold.begin() }
+        } else if let activity {
+            activityHold.end(activity)
+            self.activity = nil
+        }
     }
 
     /// Whether the window showing the fan status is visible; a hidden window only needs the loop while a manual
