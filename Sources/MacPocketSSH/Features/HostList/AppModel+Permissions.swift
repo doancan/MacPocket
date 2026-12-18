@@ -2,12 +2,16 @@ import Foundation
 import SSHConfigKit
 
 extension AppModel {
+    /// ssh checks every file the saved config's Include lines read, as strictly as the config itself.
     private var permissionAudit: SSHPermissionAudit {
-        SSHPermissionAudit(sshDirectory: sshDirectory, configFile: store.fileURL, knownHostsFile: knownHosts.fileURL)
+        let included = store.includeResolver.includeFileStates(of: store.savedDocument, rootFile: store.fileURL)
+            .map { URL(filePath: $0.path) }
+        return SSHPermissionAudit(sshDirectory: sshDirectory, configFile: store.fileURL, knownHostsFile: knownHosts.fileURL,
+                                  includedFiles: included)
     }
 
-    /// Re-checks the modes and owners of `~/.ssh`, the config, known_hosts and the keys (a few `lstat`s and key
-    /// headers). Assigns only on change so observers see real changes only.
+    /// Re-checks the modes and owners of `~/.ssh`, the config and its Include files, known_hosts and the keys (a
+    /// few `stat`s and key headers). Assigns only on change so observers see real changes only.
     func refreshPermissions() {
         let issues = permissionAudit.issues()
         if issues != permissionIssues { permissionIssues = issues }
