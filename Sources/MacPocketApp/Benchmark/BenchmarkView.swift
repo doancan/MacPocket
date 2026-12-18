@@ -73,8 +73,27 @@ struct BenchmarkView: View {
     @ViewBuilder private var messages: some View {
         // A run's outcome belongs to Testler; above Stres Testi or Geçmiş it reads as news about that section.
         if benchmark.section == .benchmark { runNotices }
-        if benchmark.section != .stress, let error = benchmark.historyError {
-            CompactNotice(summary: String(localized: "Geçmiş kaydedilemedi"), detail: error, tone: .warning)
+        if benchmark.section != .stress, let problem = benchmark.historyProblem {
+            CompactNotice(summary: problem.summary, detail: problem.detail, tone: .warning)
+        }
+        if benchmark.section == .history, let backup = benchmark.recoveredHistoryBackup {
+            // The history restarted because its file couldn't be read; say so once, and where the old file went.
+            CompactNotice(summary: String(localized: "Geçmiş dosyası okunamadı; yeni bir geçmiş başlatıldı"),
+                          detail: String(localized: "Eski dosya şuraya taşındı: \(backup.path)"), tone: .warning)
+                .overlay(alignment: .trailing) {
+                    HStack(spacing: PocketSpacing.xs) {
+                        Button("Finder’da Göster") { NSWorkspace.shared.activateFileViewerSelecting([backup]) }
+                            .buttonStyle(.link)
+                        Button { benchmark.dismissRecoveredHistoryNotice() } label: {
+                            Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                .frame(width: 20, height: 20).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Kapat")
+                        .accessibilityLabel("Bildirimi kapat")
+                    }
+                    .padding(.trailing, PocketSpacing.s)
+                }
         }
     }
 

@@ -5303,6 +5303,11 @@
 "CoreMark bitince durur" = "Stops when CoreMark finishes";
 "Desen yazıp geri okur" = "Writes a pattern and reads it back";
 "Geçmiş kaydedilemedi" = "Couldn’t save the history";
+"Geçmiş okunamadı" = "Couldn’t read the history";
+"Sonuç silinemedi" = "Couldn’t delete the result";
+"Geçmiş temizlenemedi" = "Couldn’t clear the history";
+"Geçmiş dosyası okunamadı; yeni bir geçmiş başlatıldı" = "The history file couldn’t be read; a new history was started";
+"Eski dosya şuraya taşındı: %@" = "The old file was moved to: %@";
 "Kritik ısı: %@ sonra durdu" = "Critical temperature: stopped after %@";
 "Nasıl ölçülür?" = "How is it measured?";
 "Page.benchmark" = "Benchmark";
