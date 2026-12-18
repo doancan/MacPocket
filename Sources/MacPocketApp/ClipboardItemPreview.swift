@@ -8,7 +8,8 @@ import SwiftUI
 struct ClipboardItemPreview: View {
     let item: ClipboardItem
     @ObservedObject var service: ClipboardService
-    @State private var image: NSImage?
+    /// nil while the image is being read; `.some(nil)` when it could not be read.
+    @State private var image: NSImage??
 
     /// Laying out a megabyte of text in one view stalls the panel; the rest is in the item.
     static let maximumShownCharacters = 100_000
@@ -44,16 +45,24 @@ struct ClipboardItemPreview: View {
                 textPreview(url.absoluteString)
             case .image(let reference):
                 Group {
-                    if let image {
+                    switch image {
+                    case .none:
+                        ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    case .some(.some(let image)):
                         Image(nsImage: image).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .accessibilityLabel(item.title)
-                    } else {
+                    case .some(.none):
                         Text("Görsel okunamadı.").glassLegibleSecondary()
                     }
                 }
-                .task(id: reference.fileName) { image = service.image(for: reference) }
+                .task(id: reference.fileName) {
+                    image = nil
+                    let loaded = await service.previewImage(for: reference)
+                    guard !Task.isCancelled else { return }
+                    image = .some(loaded)
+                }
             case .files(let urls):
                 ScrollView {
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
