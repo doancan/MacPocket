@@ -242,7 +242,8 @@ enum SystemDataCatalog {
               safety: .review, regeneration: .downloadsAgain, locations: ["Library/Android/sdk/system-images"], action: .removeContents),
         .init(id: "android.caches", group: .android, title: String(localized: "Android Studio önbellekleri"),
               detail: String(localized: "Android Studio ve Android araçlarının önbellekleri."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Caches/Google/AndroidStudio*", ".android/cache"], action: .removeContents),
+              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Caches/Google/AndroidStudio*", ".android/cache"], action: .removeContents,
+              busyBundleIDs: [SystemDataScanner.androidStudioBundleID]),
     ]
 
     // MARK: App data

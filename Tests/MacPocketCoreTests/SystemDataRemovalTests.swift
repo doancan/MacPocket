@@ -216,6 +216,44 @@ import Testing
         #expect(commandOnly.question == "Seçilen öğeler kalıcı olarak silinsin mi?")
     }
 
+    /// A build started from a terminal or a script writes into DerivedData while Xcode.app is closed; the row
+    /// waits until the build tool is gone instead of being deleted under it.
+    @Test func aBuildCacheIsKeptWhileACommandLineBuildRuns() async throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let derived = root.appending(path: "DerivedData/App-abc")
+        try write("Build/x.o", in: derived)
+        let row = SystemDataItem(id: "xcode.derivedData.App-abc", group: .xcode, title: "App", detail: "", safety: .review,
+                                 regeneration: .rebuildsLocally, paths: [derived.path], sizeBytes: 1_024, action: .removeFolder)
+        let building = SystemDataRemover(runCommand: { _, _ in (0, "") }, runningProcesses: { $0.intersection(["xcodebuild"]) })
+        let result = await building.remove([row], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(result.first?.status == .skipped)
+        #expect(result.first?.error == SystemDataRemovalError.toolRunning("xcodebuild").localizedDescription)
+        #expect(FileManager.default.fileExists(atPath: derived.path))
+
+        let idle = SystemDataRemover(runCommand: { _, _ in (0, "") }, runningProcesses: { _ in [] })
+        #expect(await idle.remove([row], mode: .deletePermanently, administratorPrompt: nil).first?.status == .removed)
+        #expect(!FileManager.default.fileExists(atPath: derived.path))
+    }
+
+    @Test func packageCachesWaitForTheirOwnToolsOnly() {
+        func row(_ id: String) -> SystemDataItem { item(id, paths: [], action: .removeContents) }
+        #expect(SystemDataBusyTools.processNames(for: row("pkg.npm")).isEmpty, "node runs on every developer Mac")
+        #expect(SystemDataBusyTools.processNames(for: row("pkg.yarn")).isEmpty)
+        #expect(SystemDataBusyTools.processNames(for: row("pkg.bunDeno")) == ["bun", "deno"])
+        #expect(SystemDataBusyTools.processNames(for: row("xcode.compilationCache")).contains("xcodebuild"))
+        #expect(SystemDataBusyTools.processNames(for: row("xcode.derivedDataShared")).contains("swift-build"))
+        #expect(SystemDataBusyTools.processNames(for: row("pkg.cargo")).isEmpty)
+        #expect(SystemDataBusyTools.processNames(for: row("logs.user")).isEmpty)
+    }
+
+    /// Android Studio's caches are emptied under the running IDE otherwise; every other Android Studio row
+    /// already waits for it.
+    @Test func androidStudioCachesWaitForAndroidStudio() throws {
+        let probe = try #require(SystemDataCatalog.probes().first { $0.id == "android.caches" })
+        #expect(probe.busyBundleIDs.contains(SystemDataScanner.androidStudioBundleID))
+    }
+
     /// A row with nothing left to remove freed nothing; calling it removed would put its size in the "freed"
     /// total and the history.
     @Test func aRowWithNothingLeftToRemoveIsReportedAsNotRemoved() async throws {
