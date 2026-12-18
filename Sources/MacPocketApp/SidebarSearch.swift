@@ -50,6 +50,13 @@ struct SidebarSearchIndex {
         let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return CommandSearch.results(shown.map(\.entry), query: query, limit: 30).compactMap { byID[$0.id] }
     }
+
+    /// Where Return in the search field goes: the top result, or nowhere while the field is blank (an empty query
+    /// matches everything, so the "top result" would be an arbitrary page).
+    func submitDestination(for query: String, available: Set<PocketModule> = Set(PocketModule.allCases)) -> SidebarDestination? {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return results(for: query, available: available).first?.destination
+    }
 }
 
 /// The tabs of pages that both searches, the sidebar's and the Command Bar's, offer as results: one list, so the two

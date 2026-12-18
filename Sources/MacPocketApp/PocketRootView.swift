@@ -43,8 +43,8 @@ struct PocketRootView: View {
                 .searchable(text: $sidebarSearch, isPresented: $sidebarSearchFocused, placement: .sidebar, prompt: Text("Sayfa veya araç ara"))
                 // Return opens the top result, so a page is one search and one key away.
                 .onSubmit(of: .search) {
-                    if let first = SidebarSearchIndex.shared.results(for: sidebarSearch, available: modules.available).first {
-                        openSearchResult(first.destination)
+                    if let destination = SidebarSearchIndex.shared.submitDestination(for: sidebarSearch, available: modules.available) {
+                        openSearchResult(destination)
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .pocketSidebarSearch)) { _ in

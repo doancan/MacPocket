@@ -25,6 +25,13 @@ final class SidebarSearchTests: XCTestCase {
         XCTAssertEqual(model.navigation.performanceTab, .processes)
     }
 
+    func testReturnOpensTheTopResultOnlyForARealQuery() {
+        let index = SidebarSearchIndex.shared
+        XCTAssertNil(index.submitDestination(for: ""))
+        XCTAssertNil(index.submitDestination(for: "   "))
+        XCTAssertEqual(index.submitDestination(for: "task manager"), .tool(PerformanceTab.processes.rawValue))
+    }
+
     func testTheCommandBarFindsTheSameTabsAsTheSidebar() {
         let commandBar = Set(CommandBarService.shared.builtInEntries().map(\.search.id).filter { $0.hasPrefix("tool:") })
         let sidebar = Set(SidebarSearchIndex.shared.items.map(\.id).filter { $0.hasPrefix("tool:") })
