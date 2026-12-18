@@ -649,7 +649,7 @@
 "Okunabilen süreçlerin tahmini toplam gücü. Ekran, GPU ve sistem süreçleri dahil değildir; bu Mac sistem geneli güç telemetrisi yayınlamıyor." = "Estimated total power of readable processes. Excludes the display, GPU and system processes; this Mac doesn’t publish system-wide power telemetry.";
 "Okunamıyor" = "Unreadable";
 "Okunuyor…" = "Reading…";
-"Olaylar Sistem Ayarları veya `pmset schedule` ile eklenir." = "Events are added in System Settings or with `pmset schedule`.";
+"Güç Zamanlaması’nı aç" = "Open Power Schedule";
 "Onayla ve Uygula" = "Confirm and Apply";
 "Onayladığında macOS yönetici parolanı soracak. Ayar kalıcıdır; aynı ekrandan geri alabilirsin." = "When you confirm, macOS asks for your administrator password. The setting is permanent; you can revert it from this screen.";
 "Ondalık" = "Decimals";
@@ -717,8 +717,6 @@
 "Power Nap" = "Power Nap";
 "Power Nap sırasında ekran kapalıyken yapılan kısa uyanmalar." = "Brief wakes with the display off during Power Nap.";
 "Power.manufacturer" = "Manufacturer";
-"PowerEvent.powerOn" = "Power on";
-"PowerEvent.shutDown" = "Shut down";
 "Priz" = "Power Adapter";
 "Prizden çalışıyor" = "Running on AC power";
 "Rahat" = "Comfortable";
@@ -879,8 +877,6 @@
 "UPS’e geçtikten bu kadar dakika sonra Mac kapanır." = "The Mac shuts down this many minutes after switching to the UPS.";
 "UPS’in kalan süresi bu dakikanın altına inince Mac kapanır." = "The Mac shuts down when the UPS’s remaining time drops below this many minutes.";
 "UPS’ten çalışıyor" = "On UPS power";
-"Uyan" = "Wake";
-"Uyan veya aç" = "Wake or power on";
 "Uyanma" = "Wake";
 "Uyanma/sn" = "Wakes/s";
 "Uyanık Tutmayı Durdur" = "Stop Keeping Awake";
@@ -932,7 +928,6 @@
 "Uykudayken Mail, iCloud ve yedekleme gibi işler zaman zaman güncellenir." = "Mail, iCloud, backups and similar tasks update periodically during sleep.";
 "Uykudayken ağ bağlantıları canlı tutulur; Find My ve paylaşım hizmetleri çalışır." = "Network connections stay alive during sleep so Find My and sharing services keep working.";
 "Uykuyu engelleyen süreç yok" = "No Processes Preventing Sleep";
-"Uyu" = "Sleep";
 "Uzak oturumlar uyanık tutar" = "Remote sessions keep awake";
 "Uzun uykudan sonra Mac tamamen kapalı duruma geçer (Intel)." = "After a long sleep the Mac powers off completely (Intel).";
 "Uzun uykudan sonra bellek diske yazılır ve daha az enerji harcanır." = "After a long sleep, memory is written to disk to save energy.";
@@ -968,7 +963,6 @@
 "Yeniden Başlat" = "Relaunch";
 "Yeniden Başlat / Relaunch" = "Relaunch / Yeniden Başlat";
 "Yeniden Tara" = "Scan Again";
-"Yeniden başlat" = "Restart";
 "Yeniden başlatma" = "Restart";
 "Yeniden tara" = "Scan again";
 "Yenile" = "Refresh";

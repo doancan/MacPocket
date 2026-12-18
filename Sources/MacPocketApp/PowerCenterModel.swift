@@ -64,8 +64,7 @@ final class PowerCenterModel {
     private(set) var settingsError: String?
     private(set) var settingsLoading = false
 
-    private(set) var schedule: [PMScheduledEvent]?
-    private(set) var scheduleError: String?
+    private(set) var schedule: PowerScheduleSnapshot?
 
     private(set) var energy: ProcessEnergySample?
     private(set) var energyError: String?
@@ -89,6 +88,9 @@ final class PowerCenterModel {
     struct Readers: Sendable {
         var assertions: @Sendable () async throws -> PMAssertionReport
         var thermal: @Sendable () async throws -> PMThermalReport
+        /// The schedule Güç Zamanlaması edits, read from IOKit: no process launch, and the system's own
+        /// invisible wakes are already left out.
+        var schedule: @Sendable () async -> PowerScheduleSnapshot = { PowerScheduleReader.read() }
         static let system = Readers(assertions: { try await PowerCommandReader.assertions() },
                                     thermal: { try await PowerCommandReader.thermal() })
     }
@@ -190,13 +192,9 @@ final class PowerCenterModel {
     }
 
     func loadSchedule() async {
-        do {
-            assign(\.schedule, PMScheduleParser.upcoming(try await PowerCommandReader.schedule(), now: Date()))
-            assign(\.scheduleError, nil)
-        } catch is CancellationError {
-        } catch {
-            scheduleError = error.localizedDescription
-        }
+        let snapshot = await readers.schedule()
+        guard !Task.isCancelled else { return }
+        assign(\.schedule, snapshot)
     }
 
     func loadLog() {
