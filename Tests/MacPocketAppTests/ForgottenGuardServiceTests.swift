@@ -183,6 +183,30 @@ final class ForgottenGuardServiceTests: XCTestCase {
         XCTAssertTrue(relaunched.findings.isEmpty)
     }
 
+    func testPausingDuringTheGraceWithdrawsTheStopNotice() async {
+        world.add(500, parent: 1, path: "/usr/local/bin/worker", cpu: 90)
+        let service = service { $0.policies[.other] = .auto; $0.autoGraceSeconds = 60 }
+        await ticks(service, 5)
+        XCTAssertEqual(notifier.kinds(), [.finding, .grace])
+        let identifier = notifier.posted[1].identifier
+        service.pause(.oneHour)
+        XCTAssertTrue(service.graceDeadlines.isEmpty)
+        XCTAssertTrue(notifier.withdrawn.contains(identifier), "no promise of a stop that won't happen")
+        XCTAssertTrue(world.sent.isEmpty)
+    }
+
+    func testAPolicyChangeDuringTheGraceTurnsTheStopNoticeBackIntoAFinding() async {
+        world.add(500, parent: 1, path: "/usr/local/bin/worker", cpu: 90)
+        let service = service { $0.policies[.other] = .auto; $0.autoGraceSeconds = 60 }
+        await ticks(service, 5)
+        XCTAssertEqual(notifier.kinds(), [.finding, .grace])
+        service.settings.policies[.other] = .notify
+        await ticks(service, 1)
+        XCTAssertEqual(notifier.kinds(), [.finding, .grace, .finding], "the notice no longer says it will be stopped")
+        XCTAssertEqual(notifier.posted.last?.identifier, notifier.posted[1].identifier)
+        XCTAssertTrue(world.sent.isEmpty)
+    }
+
     func testSupervisedWorkIsNeverStoppedAutomatically() async {
         world.add(300, parent: 1, path: "/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal")
         world.add(302, parent: 300, path: "/bin/zsh")
