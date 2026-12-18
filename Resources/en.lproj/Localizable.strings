@@ -7886,3 +7886,4 @@
 "Ses çıkışı" = "Sound output";
 "%lld öğe durdurulduğu için taşınmadı." = "%lld items weren’t moved because the removal was stopped.";
 "Liste onaydan sonra değişti; hiçbir şey silinmedi. Yeniden seçip onayla." = "The list changed after you confirmed; nothing was deleted. Select and confirm again.";
+"Başka bir temizlik bu öğeyi şu an kaldırıyor; bitince sonucu Geçmiş’te görünür." = "Another clean is removing this item right now; its result shows in History when it is done.";

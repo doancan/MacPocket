@@ -148,4 +148,26 @@ import Testing
         let json = try #require(String(data: JSONEncoder().encode(later), encoding: .utf8))
         #expect(!json.contains("\"id\""))
     }
+
+    /// The page and an automatic clean have removers of their own; the same row is never removed twice at once.
+    @Test func aRowAnotherCleanIsRemovingIsSkippedNotRunTwice() async {
+        let runs = Locked(0)
+        let slow: SystemDataRemover.CommandRunner = { _, _ in
+            runs.mutate { $0 += 1 }
+            try? await Task.sleep(for: .milliseconds(300))
+            return (0, "")
+        }
+        let row = command()
+        let gate = SystemDataRemovalGate()
+        let first = SystemDataRemover(runCommand: slow, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
+        let second = SystemDataRemover(runCommand: slow, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
+        async let a = first.remove([row], mode: .deletePermanently, administratorPrompt: nil)
+        try? await Task.sleep(for: .milliseconds(50))
+        async let b = second.remove([row], mode: .deletePermanently, administratorPrompt: nil)
+        let statuses = await [a.first?.status, b.first?.status].compactMap { $0 }
+        #expect(runs.value == 1)
+        #expect(statuses.sorted { $0.rawValue < $1.rawValue } == [.removed, .skipped])
+        // Once it is done the row can be removed again.
+        #expect(await second.remove([row], mode: .deletePermanently, administratorPrompt: nil).first?.status == .removed)
+    }
 }

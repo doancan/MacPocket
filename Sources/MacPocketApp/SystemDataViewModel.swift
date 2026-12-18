@@ -145,7 +145,7 @@ final class SystemDataViewModel {
     static var liveRemover: SystemDataRemover {
         SystemDataRemover(runningAppName: { id in
             NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == id }?.localizedName
-        })
+        }, gate: .shared)
     }
 
     private struct UIState: Codable { var tab: String; var sort: String; var expandedGroups: [String] }
