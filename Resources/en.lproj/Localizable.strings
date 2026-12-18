@@ -7867,3 +7867,5 @@
 "Sıcaklık: %@" = "Temperature: %@";
 "Komut Satırını Kopyala" = "Copy Command Line";
 "%@ sürecinin komut satırı okunamadı; süreç kapanmış olabilir." = "The command line of %@ couldn’t be read; the process may have ended.";
+"Uzun komutlar bitince bildir" = "Notify when long commands finish";
+"Terminalde başlatılıp iki dakikayı geçen derleme, test ve paket kurulumları (xcodebuild, swift build, cargo, npm/pnpm/bun install, brew upgrade, docker build, Gradle) bitince bildirim gelir. Sunucular ve arka plan servisleri izlenmez." = "Builds, tests and package installs started in a terminal that run longer than two minutes (xcodebuild, swift build, cargo, npm/pnpm/bun install, brew upgrade, docker build, Gradle) post a notification when they finish. Servers and background services aren’t watched.";

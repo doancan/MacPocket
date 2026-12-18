@@ -319,6 +319,7 @@ struct PocketMonitoringSettings: View {
     @Bindable var model: PocketModel
     @ObservedObject private var modules = PocketModuleRuntime.shared
     @AppStorage(ProcessCPUScale.key) private var cpuScale = ProcessCPUScale.defaultValue
+    @AppStorage(LongCommandNotifier.enabledKey) private var notifyLongCommands = false
     @AppStorage(PowerHistoryRetention.key) private var historyDays = PowerHistoryRetention.defaultDays
     @AppStorage(ResourceAlertSettings.enabledKey(.lowDisk)) private var alertDisk = false
     @AppStorage(ResourceAlertSettings.enabledKey(.thermal)) private var alertThermal = false
@@ -419,6 +420,16 @@ struct PocketMonitoringSettings: View {
                 }
                     .pocketMenuPicker()
                 Text("Tüm Mac: her süreç %0–100 arasında, tüm çekirdeklere oranla gösterilir. Çekirdek başına: Unix/Linux ve Etkinlik Monitörü gibi; birden çok çekirdeği kullanan süreç %100’ü aşabilir.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Toggle("Uzun komutlar bitince bildir", isOn: $notifyLongCommands)
+                    .onChange(of: notifyLongCommands) { _, enabled in
+                        guard enabled else { return }
+                        Task {
+                            let allowed = await PocketAlertNotifier.requestAuthorization()
+                            notificationsDenied = PocketAlertNotifier.isAvailable && !allowed
+                        }
+                    }
+                Text("Terminalde başlatılıp iki dakikayı geçen derleme, test ve paket kurulumları (xcodebuild, swift build, cargo, npm/pnpm/bun install, brew upgrade, docker build, Gradle) bitince bildirim gelir. Sunucular ve arka plan servisleri izlenmez.")
                     .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Görev Yöneticisi") }
         }
