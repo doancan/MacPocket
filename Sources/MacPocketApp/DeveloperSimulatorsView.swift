@@ -198,7 +198,7 @@ private struct SimulatorDeviceRow: View {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: device.name).font(.body.weight(.medium)).lineLimit(1)
                     if device.isBooted {
-                        PocketStatusBadge(text: "Açık", systemImage: "play.fill", tone: .success)
+                        PocketStatusBadge(text: "Çalışıyor", systemImage: "play.fill", tone: .success)
                     } else if !device.isAvailable {
                         PocketStatusBadge(text: "Kullanılamaz", systemImage: "exclamationmark.triangle", tone: .warning)
                             .help("Bu aygıtın çalışma zamanı artık yüklü değil; açılamaz.")
