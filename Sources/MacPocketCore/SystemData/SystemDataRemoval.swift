@@ -162,6 +162,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case couldNotVerify
     /// `simctl runtime delete` would shut a booted simulator down, so it waits until none is running.
     case simulatorsOpenForRuntime
+    /// Another clean (the page, an automatic clean or a Shortcut) is removing this row right now.
+    case removalInProgress
 
     public var errorDescription: String? {
         switch self {
@@ -177,8 +179,26 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .couldNotVerify: String(localized: "Hâlâ güvenli olduğu doğrulanamadı; silinmedi.")
         case .managedByDeveloper: String(localized: "Bu veriyi Geliştirici sayfası kaldırır; orada aç.")
         case .simulatorsOpenForRuntime: String(localized: "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene.")
+        case .removalInProgress: String(localized: "Başka bir temizlik bu öğeyi şu an kaldırıyor; bitince sonucu Geçmiş’te görünür.")
         }
     }
+}
+
+/// The rows being removed right now. The page, the automatic cleans and Shortcuts share `shared`.
+public actor SystemDataRemovalGate {
+    public static let shared = SystemDataRemovalGate()
+    private var inFlight: Set<String> = []
+
+    public init() {}
+
+    /// The ids no one else is removing, now held by the caller.
+    func claim(_ ids: Set<String>) -> Set<String> {
+        let free = ids.subtracting(inFlight)
+        inFlight.formUnion(free)
+        return free
+    }
+
+    func release(_ ids: Set<String>) { inFlight.subtract(ids) }
 }
 
 public actor SystemDataRemover {
@@ -196,6 +216,7 @@ public actor SystemDataRemover {
     private let isInstallFolder: @Sendable (String) -> Bool
     private let keptOldCopies: @Sendable () -> [String]
     private let now: @Sendable () -> Date
+    private let gate: SystemDataRemovalGate
 
     /// - Parameters:
     ///   - runningAppName: the display name when the app with this bundle identifier is running, otherwise nil.
@@ -209,6 +230,8 @@ public actor SystemDataRemover {
     ///   - isInstallFolder: true for a folder software is installed in; a row reaching one is never removed, also
     ///     when it comes from a report saved before such folders were set apart.
     ///   - keptOldCopies: the old copies the Storage Location keeps right now; a row reaching one is left to it.
+    ///   - gate: the rows being removed right now; the app's removers share `.shared`, so no row is removed twice
+    ///     at once.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
@@ -219,7 +242,8 @@ public actor SystemDataRemover {
                 measurePaths: @escaping @Sendable ([String]) async -> Int64? = SystemDataRemover.liveMeasurePaths,
                 isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
                 keptOldCopies: @escaping @Sendable () -> [String] = DeveloperStorageRecordStore.liveKeptOldCopies,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                now: @escaping @Sendable () -> Date = { Date() },
+                gate: SystemDataRemovalGate = SystemDataRemovalGate()) {
         self.trash = trash
         self.runCommand = runCommand
         self.isRunning = runningAppName
@@ -231,6 +255,7 @@ public actor SystemDataRemover {
         self.isInstallFolder = isInstallFolder
         self.keptOldCopies = keptOldCopies
         self.now = now
+        self.gate = gate
     }
 
     /// Asks `simctl` at this moment; nil when it is missing or does not answer in time.
@@ -293,6 +318,22 @@ public actor SystemDataRemover {
     ///   instead (what tests and unattended runs want).
     public func remove(_ items: [SystemDataItem], mode: RemovalMode, administratorPrompt: String?,
                        progress: @Sendable (SystemDataRemovalOutcome) -> Void = { _ in }) async -> [SystemDataRemovalOutcome] {
+        // The page, the automatic cleans and Shortcuts each have a remover of their own; a row one of them is
+        // removing right now is skipped by the others rather than removed twice and reported as failed.
+        let claimed = await gate.claim(Set(items.map(\.id)))
+        let busy = items.filter { !claimed.contains($0.id) }.map { item in
+            SystemDataRemovalOutcome(itemID: item.id, title: item.title, status: .skipped, sizeBytes: 0,
+                                     error: SystemDataRemovalError.removalInProgress.localizedDescription)
+        }
+        busy.forEach(progress)
+        let removed = await removeClaimed(items.filter { claimed.contains($0.id) }, mode: mode, administratorPrompt: administratorPrompt, progress: progress)
+        await gate.release(claimed)
+        let byID = Dictionary((removed + busy).map { ($0.itemID, $0) }, uniquingKeysWith: { first, _ in first })
+        return items.compactMap { byID[$0.id] }
+    }
+
+    private func removeClaimed(_ items: [SystemDataItem], mode: RemovalMode, administratorPrompt: String?,
+                               progress: @Sendable (SystemDataRemovalOutcome) -> Void) async -> [SystemDataRemovalOutcome] {
         var outcomes: [String: SystemDataRemovalOutcome] = [:]
         func finish(_ item: SystemDataItem, _ status: SystemDataRemovalOutcome.Status, _ reason: String? = nil, freedBytes: Int64? = nil) {
             let outcome = SystemDataRemovalOutcome(itemID: item.id, title: item.title, status: status,
