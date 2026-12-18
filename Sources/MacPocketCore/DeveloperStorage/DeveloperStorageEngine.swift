@@ -210,6 +210,15 @@ public actor DeveloperStorageEngine {
         } catch { throw DeveloperStorageEngineError.freeSpaceUnreadable(error.localizedDescription) }
     }
 
+    /// `path` or its closest parent that exists: the folder a copy back recreates may be gone with its parents.
+    static func nearestExistingFolder(of path: String) -> String {
+        var current = path
+        while !FileManager.default.fileExists(atPath: current), current != "/", !current.isEmpty {
+            current = (current as NSString).deletingLastPathComponent
+        }
+        return current.isEmpty ? "/" : current
+    }
+
     static func ensureRoom(toCopy source: DeveloperStorageFingerprint, available: Int64) throws {
         let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: source)
         guard available >= needed else { throw DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: available) }
@@ -381,7 +390,11 @@ public actor DeveloperStorageEngine {
         for part in entry.tool.oldCopyRemovableSubpaths ?? [""] {
             let suffix = part.isEmpty ? "" : "/" + part
             guard part.isEmpty || FileManager.default.fileExists(atPath: copied + suffix) else { continue }
-            try await mover.copy(from: copied + suffix, to: entry.originalLocation + suffix)
+            let destination = entry.originalLocation + suffix
+            // The copy fills the startup disk: its free space is checked against the drive copy before ditto writes.
+            try await mover.copy(from: copied + suffix, to: destination) { [freeSpace] source in
+                try Self.ensureRoom(toCopy: source, available: Self.readFreeSpace(freeSpace, at: Self.nearestExistingFolder(of: destination)))
+            }
         }
         try update(entry.tool) { $0.oldCopyRemoved = false }
     }
