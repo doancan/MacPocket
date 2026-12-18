@@ -1,4 +1,5 @@
 import AppKit
+@testable import MacPocketApp
 import ScreenCaptureKit
 import SwiftUI
 import XCTest
@@ -29,9 +30,35 @@ enum PageRenderHarness {
         guard let path = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"] else {
             throw XCTSkip("Set MACPOCKET_RENDER_DIR to write page images.")
         }
+        try matchLanguage()
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    private static var language: String?
+
+    /// The test runner carries no translations, so pages would show the Turkish source text with dates, lists and
+    /// numbers in the Mac's language ("Son açılış Dec 15 at 13:23"). The app's table for the language
+    /// `pocketLocale` formats in is installed for the rest of the run, so text and formats agree.
+    /// `MACPOCKET_RENDER_LANGUAGE=tr|en` (or the site images' `MACPOCKET_SITE_LANGUAGE`) picks the language; it is
+    /// installed before `pocketLocale` is first read.
+    private static func matchLanguage() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["MACPOCKET_RENDER_LANGUAGE"] ?? environment["MACPOCKET_SITE_LANGUAGE"]
+        if let language {
+            guard requested == nil || requested == language else {
+                throw XCTSkip("Page images are already drawn in \(language) in this run.")
+            }
+            return
+        }
+        if let requested { _ = try SiteLanguage.install(requested) }
+        let formats = pocketLocale.language.languageCode?.identifier ?? "en"
+        guard requested == nil || requested == formats else {
+            throw XCTSkip("Dates and numbers already follow \(formats) in this run; draw \(requested ?? formats) images in a run of their own.")
+        }
+        if requested == nil { _ = try SiteLanguage.install(formats == "tr" ? "tr" : "en") }
+        language = formats
     }
 
     /// Liquid Glass does not draw into an offscreen bitmap (a blank band), so pages render in the plain style.
@@ -49,7 +76,10 @@ enum PageRenderHarness {
     static func render<Content: View>(_ content: @autoclosure () -> Content, name: String, into directory: URL,
                                       variants: [Variant] = Variant.standard) throws -> [URL] {
         try variants.map { variant in
+            // The app keeps `Locale.current` aligned with its language (`AppLanguage.alignLocale`); the test runner
+            // does not, so relative dates and other environment-formatted text get the same locale here.
             let host = NSHostingView(rootView: content()
+                .environment(\.locale, pocketLocale)
                 .frame(width: variant.width, height: variant.height, alignment: .topLeading)
                 .background(Color(nsColor: .windowBackgroundColor)))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: variant.width, height: variant.height),

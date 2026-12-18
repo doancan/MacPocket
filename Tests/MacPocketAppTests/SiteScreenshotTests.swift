@@ -146,9 +146,13 @@ private struct SiteWindow<Page: View>: View {
 /// carries no translations, so `Bundle.main` is replaced by a throwaway bundle holding the app's table for that
 /// language (`Resources/<language>.lproj`); both SwiftUI and `String(localized:)` then read it.
 enum SiteLanguage {
-    private nonisolated(unsafe) static var original: IMP?
-
     @MainActor static func use(_ language: String, in test: XCTestCase) throws {
+        let restore = try install(language)
+        test.addTeardownBlock { restore() }
+    }
+
+    /// Replaces `Bundle.main` until the returned closure runs, which puts back the bundle that was there before.
+    @MainActor static func install(_ language: String) throws -> () -> Void {
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/\(language).lproj")
         let bundleURL = FileManager.default.temporaryDirectory.appendingPathComponent("site-\(language)-\(UUID().uuidString).bundle")
@@ -160,11 +164,11 @@ enum SiteLanguage {
         let replacement = try XCTUnwrap(Bundle(url: bundleURL))
 
         let method = try XCTUnwrap(class_getClassMethod(Bundle.self, NSSelectorFromString("mainBundle")))
-        if original == nil { original = method_getImplementation(method) }
+        let previous = method_getImplementation(method)
         let block: @convention(block) (AnyObject) -> Bundle = { _ in replacement }
         method_setImplementation(method, imp_implementationWithBlock(block))
-        test.addTeardownBlock {
-            if let original = Self.original { method_setImplementation(method, original) }
+        return {
+            method_setImplementation(method, previous)
             try? FileManager.default.removeItem(at: bundleURL)
         }
     }
