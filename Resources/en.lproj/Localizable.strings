@@ -2743,6 +2743,7 @@
 "Her metin en fazla 2.000 satır olabilir. Daha küçük bir bölüm karşılaştır." = "Each text can contain at most 2,000 lines. Compare a smaller section.";
 "JSON Düzenleyici" = "JSON Formatter";
 "JSON okunamadı. Tırnakları, virgülleri ve parantezleri kontrol et." = "Could not read JSON. Check quotes, commas and brackets.";
+"JSON okunamadı: satır %lld, sütun %lld. Tırnakları, virgülleri ve parantezleri kontrol et." = "Couldn’t read the JSON: line %1$lld, column %2$lld. Check the quotes, commas and brackets.";
 "JSON sözdizimini kontrol et, okunabilir biçime getir veya küçült." = "Check JSON syntax, format it for readability or minify it.";
 "JWT başlığını, içeriğini ve bildirilen zaman aralığını incele." = "Inspect a JWT header, payload and declared time range.";
 "JWT okunamadı. Noktayla ayrılmış üç parçalı bir token ve JSON başlık/içerik kullan." = "Could not read JWT. Use a three-part token separated by dots, with a JSON header and payload.";
