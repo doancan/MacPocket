@@ -17,6 +17,8 @@ public final class AudioRenderGain: Sendable {
 public final class AudioFrameRing: @unchecked Sendable {
     public let capacity: Int
     public let primeFrames: Int
+    /// A backlog past this (about 100 ms) is skipped at once; the drift servo only handles small differences.
+    public let resyncFrames: Int
     public let sampleRate: Double
     private let samples: UnsafeMutablePointer<Float>
     private let writePosition = Atomic<UInt64>(0)
@@ -25,6 +27,7 @@ public final class AudioFrameRing: @unchecked Sendable {
     private let captureCalls = Atomic<UInt64>(0)
     private let outputCalls = Atomic<UInt64>(0)
     private let underrunCount = Atomic<UInt64>(0)
+    private let resyncCount = Atomic<UInt64>(0)
     // Consumer-only state.
     private var primed = false
     private var fraction = 0.0
@@ -35,14 +38,20 @@ public final class AudioFrameRing: @unchecked Sendable {
         self.sampleRate = sampleRate.isFinite && sampleRate > 0 ? min(768_000, max(8_000, sampleRate)) : 48_000
         self.capacity = max(64, min(capacity, 262_144))
         self.primeFrames = max(2, min(primeFrames ?? Int(self.sampleRate * 0.025), self.capacity / 2))
+        resyncFrames = max(self.primeFrames * 4, Int(self.sampleRate * 0.1))
         samples = .allocate(capacity: self.capacity * 2)
         samples.initialize(repeating: 0, count: self.capacity * 2)
     }
     deinit { samples.deinitialize(count: capacity * 2); samples.deallocate() }
 
-    public var counters: (capture: UInt64, output: UInt64, dropped: UInt64, underruns: UInt64) {
+    public var counters: (capture: UInt64, output: UInt64, dropped: UInt64, underruns: UInt64, resyncs: UInt64) {
         (captureCalls.load(ordering: .relaxed), outputCalls.load(ordering: .relaxed),
-         dropped.load(ordering: .relaxed), underrunCount.load(ordering: .relaxed))
+         dropped.load(ordering: .relaxed), underrunCount.load(ordering: .relaxed), resyncCount.load(ordering: .relaxed))
+    }
+
+    /// Frames written and not read yet: the latency the ring adds.
+    public var bufferedFrames: Int {
+        Int(writePosition.load(ordering: .acquiring) &- readPosition.load(ordering: .acquiring))
     }
 
     /// Canonical interleaved stereo, useful for producers already in Float32.
@@ -143,6 +152,15 @@ public final class AudioFrameRing: @unchecked Sendable {
             guard write &- read >= UInt64(primeFrames) else { return }
             primed = true
             fraction = 0
+        }
+        // The servo drains at most 2 ms a second, so a capture burst would keep the sound late (out of sync with
+        // video) for minutes. Skip to just behind the writer and fade back in from silence.
+        if write &- read > UInt64(resyncFrames) {
+            read = write &- UInt64(primeFrames)
+            fraction = 0
+            ratio = 1
+            currentGain = 0
+            resyncCount.wrappingAdd(1, ordering: .relaxed)
         }
         let desired = 1 + min(0.002, max(-0.002, (Double(write &- read) - Double(primeFrames)) / (sampleRate * 4)))
         ratio += (desired - ratio) * 0.02
