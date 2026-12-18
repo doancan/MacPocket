@@ -1916,7 +1916,6 @@
 "Yardımcı servis kaydedilemedi: %@ Bu özellik yalnızca imzalı sürümde çalışır." = "The helper service couldn’t be registered: %@ This feature only works in a signed build.";
 "Fanlar seçili oranda sabit; MacPocket kapanırsa ya da Mac çok ısınırsa sistem denetimine döner." = "Fans are held at the chosen level; they return to system control if MacPocket quits or the Mac gets too hot.";
 "Fanları macOS yönetiyor." = "macOS is managing the fans.";
-"Hız sıcaklığa göre ayarlanır; MacPocket kapanırsa ya da Mac çok ısınırsa sistem denetimine döner." = "Speed follows temperature; fans return to system control if MacPocket quits or the Mac gets too hot.";
 "Manuel" = "Manual";
 "Sabit" = "Fixed";
 "Sistem Ayarları’nı aç" = "Open System Settings";
@@ -7825,3 +7824,13 @@
 "Eksik izinler" = "Missing permissions";
 "Şu an açık bir genel kısayol yok. Bir aracın sayfasında kısayol atayınca Ayarlar › Kısayollar’da listelenir." = "No shortcut works everywhere yet. Set one on a tool’s page and it is listed in Settings › Shortcuts.";
 "Tümü Ayarlar › Kısayollar’da: %lld kısayol." = "All %lld are in Settings › Shortcuts.";
+"Sıcaklığa göre · %@" = "By temperature · %@";
+"Hedef ≈ %lld rpm" = "Target ≈ %lld rpm";
+"Fan %lld ≈ %lld rpm" = "Fan %lld ≈ %lld rpm";
+"Hedef: %@" = "Target: %@";
+"Eğri" = "Curve";
+"FanCurve.quiet" = "Quiet";
+"FanCurve.balanced" = "Balanced";
+"FanCurve.cool" = "Cool";
+"MacPocket kapanırsa ya da Mac çok ısınırsa sistem denetimine döner." = "Fans return to system control if MacPocket quits or the Mac gets too hot.";
+"%lld °C’ye kadar en düşük hızda döner, %lld °C’de tam hıza çıkar." = "Fans stay at their lowest speed up to %lld °C and reach full speed at %lld °C.";
