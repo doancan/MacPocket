@@ -46,6 +46,47 @@ final class NetworkTrafficTests: XCTestCase {
         XCTAssertEqual(rows[0].sessionTotal, 0)
     }
 
+    /// `nettop` counts only a process's open connections, so its counter drops when one closes. The same process
+    /// (same start time) keeps its row total and gets a rate again on the next interval.
+    func testClosedConnectionDoesNotRestartTheSameProcess() {
+        var tracker = NetworkTrafficTracker()
+        let start = Date(timeIntervalSince1970: 0)
+        let stamp = ProcessStamp(pid: 10, startSeconds: 100, startMicroseconds: 5)
+        _ = tracker.update([.init(pid: 10, name: "docker", bytesIn: 1_000, bytesOut: 1_000, stamp: stamp)], at: start)
+        _ = tracker.update([.init(pid: 10, name: "docker", bytesIn: 1_400, bytesOut: 1_000, stamp: stamp)], at: start.addingTimeInterval(2))
+        let dropped = tracker.update([.init(pid: 10, name: "docker", bytesIn: 900, bytesOut: 1_000, stamp: stamp)],
+                                     at: start.addingTimeInterval(4))
+        XCTAssertEqual(dropped[0].downloadRate, 0)
+        XCTAssertEqual(dropped[0].sessionDownload, 400, "The row keeps what it already moved")
+        let next = tracker.update([.init(pid: 10, name: "docker", bytesIn: 2_100, bytesOut: 1_000, stamp: stamp)],
+                                  at: start.addingTimeInterval(6))
+        XCTAssertEqual(next[0].downloadRate, 600)
+        XCTAssertEqual(next[0].sessionDownload, 1_600)
+        XCTAssertEqual(tracker.retiredDownload, 0, "Nothing retires while the process lives")
+    }
+
+    /// `nettop` lists root daemons too; without their start time a closed connection would look like PID reuse.
+    func testOtherUsersProcessesHaveAStartTime() {
+        let launchd = DarwinProcessLineageReader.stamp(of: 1)
+        XCTAssertNotNil(launchd, "launchd runs as root on every Mac")
+        XCTAssertGreaterThan(launchd?.startSeconds ?? 0, 0)
+        XCTAssertNil(DarwinProcessLineageReader.stamp(of: -1))
+    }
+
+    func testReusedPIDWithNewStartTimeStartsOver() {
+        var tracker = NetworkTrafficTracker()
+        let start = Date(timeIntervalSince1970: 0)
+        _ = tracker.update([.init(pid: 10, name: "old", bytesIn: 100, bytesOut: 0,
+                                  stamp: ProcessStamp(pid: 10, startSeconds: 1, startMicroseconds: 0))], at: start)
+        _ = tracker.update([.init(pid: 10, name: "old", bytesIn: 300, bytesOut: 0,
+                                  stamp: ProcessStamp(pid: 10, startSeconds: 1, startMicroseconds: 0))], at: start.addingTimeInterval(2))
+        let rows = tracker.update([.init(pid: 10, name: "new", bytesIn: 5_000, bytesOut: 0,
+                                         stamp: ProcessStamp(pid: 10, startSeconds: 9, startMicroseconds: 0))], at: start.addingTimeInterval(4))
+        XCTAssertEqual(rows[0].downloadRate, 0, "A new process's earlier bytes are not a rate")
+        XCTAssertEqual(rows[0].sessionDownload, 0)
+        XCTAssertEqual(tracker.retiredDownload, 200)
+    }
+
     func testExitedProcessesDropOut() {
         var tracker = NetworkTrafficTracker()
         let start = Date(timeIntervalSince1970: 0)

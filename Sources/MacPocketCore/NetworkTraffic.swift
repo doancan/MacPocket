@@ -7,12 +7,15 @@ public struct NetworkTrafficSample: Equatable, Sendable {
     public let name: String
     public let bytesIn: UInt64
     public let bytesOut: UInt64
+    /// Tells a reused PID apart from the process seen before; nil when it could not be read.
+    public let stamp: ProcessStamp?
 
-    public init(pid: Int32, name: String, bytesIn: UInt64, bytesOut: UInt64) {
+    public init(pid: Int32, name: String, bytesIn: UInt64, bytesOut: UInt64, stamp: ProcessStamp? = nil) {
         self.pid = pid
         self.name = name
         self.bytesIn = bytesIn
         self.bytesOut = bytesOut
+        self.stamp = stamp
     }
 }
 
@@ -114,10 +117,13 @@ public enum NetworkTraffic {
 public struct NetworkTrafficTracker: Sendable {
     private struct Entry: Sendable {
         var name: String
-        var baselineIn: UInt64
-        var baselineOut: UInt64
+        var stamp: ProcessStamp?
         var lastIn: UInt64
         var lastOut: UInt64
+        /// What the process moved while watched. Kept separately from the counters because `nettop` counts only
+        /// open connections: a closed one lowers the counter while the process lives on.
+        var sessionIn: UInt64 = 0
+        var sessionOut: UInt64 = 0
     }
 
     private var entries: [Int32: Entry] = [:]
@@ -130,8 +136,9 @@ public struct NetworkTrafficTracker: Sendable {
 
     public init() {}
 
-    /// A process seen for the first time starts at zero: its earlier traffic happened before we were
-    /// watching. A counter that goes backwards means the PID was reused, so it starts over the same way.
+    /// A process seen for the first time starts at zero: its earlier traffic happened before we were watching. A
+    /// reused PID (another start time) starts over the same way. A counter that goes down for the same process
+    /// means a connection closed: that interval adds nothing and counting continues from the new value.
     public mutating func update(_ samples: [NetworkTrafficSample], at time: Date) -> [NetworkTrafficRow] {
         let interval = lastTime.map { time.timeIntervalSince($0) } ?? 0
         lastTime = time
@@ -140,23 +147,27 @@ public struct NetworkTrafficTracker: Sendable {
         for sample in samples {
             var downloadRate = 0.0, uploadRate = 0.0
             var entry: Entry
-            if var known = entries[sample.pid], sample.bytesIn >= known.lastIn, sample.bytesOut >= known.lastOut {
+            if var known = entries[sample.pid], Self.isSameProcess(known, sample) {
+                let received = sample.bytesIn > known.lastIn ? sample.bytesIn - known.lastIn : 0
+                let sent = sample.bytesOut > known.lastOut ? sample.bytesOut - known.lastOut : 0
                 if interval > 0 {
-                    downloadRate = Double(sample.bytesIn - known.lastIn) / interval
-                    uploadRate = Double(sample.bytesOut - known.lastOut) / interval
+                    downloadRate = Double(received) / interval
+                    uploadRate = Double(sent) / interval
                 }
+                known.sessionIn &+= received
+                known.sessionOut &+= sent
                 known.lastIn = sample.bytesIn
                 known.lastOut = sample.bytesOut
                 known.name = sample.name
+                known.stamp = sample.stamp ?? known.stamp
                 entry = known
             } else {
                 if let reused = entries[sample.pid] { retire(reused) }
-                entry = Entry(name: sample.name, baselineIn: sample.bytesIn, baselineOut: sample.bytesOut,
-                              lastIn: sample.bytesIn, lastOut: sample.bytesOut)
+                entry = Entry(name: sample.name, stamp: sample.stamp, lastIn: sample.bytesIn, lastOut: sample.bytesOut)
             }
             next[sample.pid] = entry
             rows.append(NetworkTrafficRow(pid: sample.pid, name: entry.name, downloadRate: downloadRate, uploadRate: uploadRate,
-                                          sessionDownload: entry.lastIn - entry.baselineIn, sessionUpload: entry.lastOut - entry.baselineOut))
+                                          sessionDownload: entry.sessionIn, sessionUpload: entry.sessionOut))
         }
         for (pid, gone) in entries where next[pid] == nil { retire(gone) }
         entries = next
@@ -166,9 +177,16 @@ public struct NetworkTrafficTracker: Sendable {
         }
     }
 
+    /// The start time decides when both readings have one. Without it, a counter going down is the only hint of
+    /// a reused PID.
+    private static func isSameProcess(_ known: Entry, _ sample: NetworkTrafficSample) -> Bool {
+        if let before = known.stamp, let now = sample.stamp { return before == now }
+        return sample.bytesIn >= known.lastIn && sample.bytesOut >= known.lastOut
+    }
+
     private mutating func retire(_ entry: Entry) {
-        retiredDownload &+= entry.lastIn - entry.baselineIn
-        retiredUpload &+= entry.lastOut - entry.baselineOut
+        retiredDownload &+= entry.sessionIn
+        retiredUpload &+= entry.sessionOut
     }
 
     public mutating func reset() {
