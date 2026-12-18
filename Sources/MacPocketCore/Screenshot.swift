@@ -42,6 +42,12 @@ public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     /// Seconds before the preview card closes by itself; nil keeps it until closed.
     public var overlayAutoClose: Int?
     public var playSound = true
+    /// Moves captures older than `tidyAgeDays` off the Desktop; off until the person turns it on.
+    public var tidyDesktop = false
+    public var tidyAgeDays = 7
+    public var tidyAction = DesktopTidyAction.moveToFolder
+    /// Folder path for `.moveToFolder`; nil is ~/Pictures/Screenshots.
+    public var tidyFolder: String?
     public var shortcuts: [ScreenshotMode: KeyCombo] = [
         .fullscreen: KeyCombo(keyCode: 20, modifiers: [.command, .shift]), // ⇧⌘3
         .area: KeyCombo(keyCode: 21, modifiers: [.command, .shift]), // ⇧⌘4

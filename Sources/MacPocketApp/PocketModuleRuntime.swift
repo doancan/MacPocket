@@ -54,7 +54,8 @@ final class PocketModuleRuntime: ObservableObject {
             }),
             .freezer: .init(start: { AppFreezerService.shared.start() }, stop: { AppFreezerService.shared.stopForModule() }),
             .screenGrab: .init(start: { ScreenGrabService.shared.start() }, stop: { ScreenGrabService.shared.stopForModule() }, canStop: { !ScreenGrabService.shared.busy }),
-            .screenshot: .init(start: { ScreenshotService.shared.start() }, stop: { ScreenshotService.shared.stopForModule() }, canStop: { ScreenshotService.shared.canSuspendModule }),
+            .screenshot: .init(start: { ScreenshotService.shared.start(); DesktopTidyService.shared.start() },
+                          stop: { ScreenshotService.shared.stopForModule(); DesktopTidyService.shared.stopForModule() }, canStop: { ScreenshotService.shared.canSuspendModule }),
             .bluetoothBattery: .init(start: { [weak statusItem] in
                 BluetoothBatteryService.shared.start()
                 statusItem?.follow(.bluetoothBattery, running: true)

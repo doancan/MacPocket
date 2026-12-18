@@ -702,5 +702,40 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld modül açık</string>
 	</dict>
+	<key>%lld eski çekim Çöp Sepeti’ne taşınsın mı?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld eski çekim Çöp Sepeti’ne taşınsın mı?</string>
+	</dict>
+	<key>%lld eski çekim aylık klasörlere taşınsın mı?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld eski çekim aylık klasörlere taşınsın mı?</string>
+	</dict>
+	<key>Masaüstünde %lld eski çekim taşınmayı bekliyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Masaüstünde %lld eski çekim taşınmayı bekliyor.</string>
+	</dict>
+	<key>%lld eski çekim Masaüstü’nden Çöp Sepeti’ne taşındı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld eski çekim Masaüstü’nden Çöp Sepeti’ne taşındı.</string>
+	</dict>
+	<key>%lld eski çekim Masaüstü’nden taşındı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld eski çekim Masaüstü’nden taşındı.</string>
+	</dict>
+	<key>%lld çekim Masaüstü’ne geri kondu.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld çekim Masaüstü’ne geri kondu.</string>
+	</dict>
+	<key>%lld dosya taşınamadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dosya taşınamadı.</string>
+	</dict>
 </dict>
 </plist>

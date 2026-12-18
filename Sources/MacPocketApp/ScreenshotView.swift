@@ -68,6 +68,7 @@ struct ScreenshotView: View {
                         afterCaptureGroup
                         savingGroup
                     }
+                    DesktopTidyGroup(service: service)
                     pinnedCaptures
                     historyCard
                 }
@@ -363,7 +364,7 @@ private struct ScreenshotNotice<Accessory: View>: View {
 
 // MARK: - Settings rows (System Settings style)
 
-private struct SettingsGroup<Content: View>: View {
+struct SettingsGroup<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder var content: () -> Content
 
@@ -384,7 +385,7 @@ private struct SettingsGroup<Content: View>: View {
     }
 }
 
-private struct SettingsRow<Accessory: View>: View {
+struct SettingsRow<Accessory: View>: View {
     let symbol: String
     let color: Color
     let title: LocalizedStringKey
