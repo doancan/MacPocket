@@ -141,6 +141,8 @@ public struct SystemDataRemovalOutcome: Sendable, Equatable, Identifiable {
 
 public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case appRunning(String)
+    /// A command-line tool that writes into the row is running (a build, an install).
+    case toolRunning(String)
     case commandFailed(String)
     case notRemovable
     case usedSinceScan
@@ -162,6 +164,7 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .appRunning(let name): String(localized: "\(name) açık; önce uygulamayı kapat.")
+        case .toolRunning(let name): String(localized: "\(name) çalışıyor; bitince yeniden dene.")
         case .commandFailed(let detail): String(localized: "Komut başarısız oldu: \(detail)")
         case .notRemovable: String(localized: "Bu öğeyi MacPocket kaldırmaz.")
         case .usedSinceScan: String(localized: "Taramadan sonra kullanıldı; silinmedi.")
@@ -183,6 +186,7 @@ public actor SystemDataRemover {
     private let trash: FileTrashService
     private let runCommand: CommandRunner
     private let isRunning: @Sendable (String) -> String?
+    private let runningProcesses: @Sendable (Set<String>) -> Set<String>
     private let bootedSimulators: @Sendable () async -> Int?
     private let freeSpace: @Sendable () -> Int64?
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
@@ -192,6 +196,7 @@ public actor SystemDataRemover {
 
     /// - Parameters:
     ///   - runningAppName: the display name when the app with this bundle identifier is running, otherwise nil.
+    ///   - runningProcesses: which of the given process names are running now (`SystemDataBusyTools`).
     ///   - bootedSimulatorCount: how many simulators are booted right now, nil when that cannot be told.
     ///   - freeSpace: free bytes on the startup disk now, nil when unreadable; measures what a command freed.
     ///   - reprove: decides a Safe row again right before it is removed: true when its rule still holds, false
@@ -202,6 +207,7 @@ public actor SystemDataRemover {
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
+                runningProcesses: @escaping @Sendable (Set<String>) -> Set<String> = { BuildActivity.runningProcessNames(among: $0) },
                 bootedSimulatorCount: @escaping @Sendable () async -> Int? = SystemDataRemover.liveBootedSimulatorCount,
                 freeSpace: @escaping @Sendable () -> Int64? = { (try? VolumeCapacity.read())?.availableBytes },
                 reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = SystemDataReproof.live,
@@ -211,6 +217,7 @@ public actor SystemDataRemover {
         self.trash = trash
         self.runCommand = runCommand
         self.isRunning = runningAppName
+        self.runningProcesses = runningProcesses
         self.bootedSimulators = bootedSimulatorCount
         self.freeSpace = freeSpace
         self.reprove = reprove
@@ -285,6 +292,11 @@ public actor SystemDataRemover {
             guard item.isRemovable, !item.paths.contains(where: isInstallFolder) else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let name = item.busyBundleIDs.lazy.compactMap(isRunning).first {
                 skip(item, SystemDataRemovalError.appRunning(name))
+                continue
+            }
+            let tools = SystemDataBusyTools.processNames(for: item)
+            if !tools.isEmpty, let name = runningProcesses(tools).sorted().first {
+                skip(item, SystemDataRemovalError.toolRunning(name))
                 continue
             }
             if let refusal = await usedSinceScan(item) {

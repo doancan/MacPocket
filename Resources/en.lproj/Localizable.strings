@@ -7609,3 +7609,4 @@
 "“%@” yeniden başlatıldı." = "Restarted “%@”.";
 "“%@” yeniden başlatılsın mı?" = "Restart “%@”?";
 "Kalıcı" = "Permanent";
+"%@ çalışıyor; bitince yeniden dene." = "%@ is running; try again when it finishes.";
