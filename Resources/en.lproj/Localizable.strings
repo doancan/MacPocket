@@ -6560,6 +6560,8 @@
 "%lld öğe atlandı. İlki: %@: %@" = "%1$lld items were skipped. First: %2$@: %3$@";
 "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
 "Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
+"Bu konumda artık taranan disk değil, başka bir disk takılı; silinmedi. Yeniden tara." = "A different drive than the one scanned is now mounted here; nothing was deleted. Scan again.";
+"Klasörün hâlâ taranan diskte olduğu doğrulanamadı; silinmedi. Yeniden tara." = "Could not confirm the folder is still on the drive that was scanned; nothing was deleted. Scan again.";
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
 "Proje dokunulmadan duruyor: kilit dosyası var, git temiz ve gönderilmiş (ya da dalı birleştirilmiş), içinde çalışan bir şey ya da onu açık tutan bir düzenleyici yok." = "The project is left alone: it has a lockfile, git is clean and pushed (or its branch is merged), and nothing runs inside it or has it open in an editor.";
 "Proje taramadan sonra kullanıldı, değişti ya da açık; derleme klasörü silinmedi." = "The project was used, changed or opened since the scan; its build folder was not removed.";

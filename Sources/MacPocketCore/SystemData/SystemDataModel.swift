@@ -185,11 +185,14 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     public let projectPath: String?
     /// The Developer page section that removes this data; nil for rows Disk Temizleyici removes or explains.
     public let managedBy: SystemDataManagingPage?
+    /// The drive (volume UUID) each of `paths` was on when the scan saw it, so a saved report never removes from
+    /// another drive mounted at the same path. Nil in reports saved before drives were recorded.
+    public let volumeIDs: [String]?
 
     public init(id: String, group: SystemDataGroup, title: String, detail: String, safety: SystemDataSafety,
                 regeneration: SystemDataRegeneration, paths: [String], sizeBytes: Int64, lastActivity: Date? = nil,
                 action: SystemDataAction, warning: String? = nil, busyBundleIDs: [String] = [],
-                sizeKnown: Bool = true, projectPath: String? = nil, managedBy: SystemDataManagingPage? = nil) {
+                sizeKnown: Bool = true, projectPath: String? = nil, managedBy: SystemDataManagingPage? = nil, volumeIDs: [String]? = nil) {
         self.id = id
         self.group = group
         self.title = title
@@ -205,6 +208,7 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
         self.sizeKnown = sizeKnown
         self.projectPath = projectPath
         self.managedBy = managedBy
+        self.volumeIDs = volumeIDs
     }
 
     /// A single folder that is only read and costs something to rebuild can be packed into a verified archive
@@ -230,7 +234,16 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     public func resized(to bytes: Int64) -> SystemDataItem {
         SystemDataItem(id: id, group: group, title: title, detail: detail, safety: safety, regeneration: regeneration, paths: paths,
                        sizeBytes: bytes, lastActivity: lastActivity, action: action, warning: warning, busyBundleIDs: busyBundleIDs,
-                       sizeKnown: sizeKnown, projectPath: projectPath, managedBy: managedBy)
+                       sizeKnown: sizeKnown, projectPath: projectPath, managedBy: managedBy, volumeIDs: volumeIDs)
+    }
+
+    /// The same item with the drives its paths are on now; unchanged when a drive cannot be told.
+    func onVolumes(_ volumeID: (String) -> String?) -> SystemDataItem {
+        let ids = paths.compactMap(volumeID)
+        guard !paths.isEmpty, ids.count == paths.count else { return self }
+        return SystemDataItem(id: id, group: group, title: title, detail: detail, safety: safety, regeneration: regeneration, paths: paths,
+                              sizeBytes: sizeBytes, lastActivity: lastActivity, action: action, warning: warning, busyBundleIDs: busyBundleIDs,
+                              sizeKnown: sizeKnown, projectPath: projectPath, managedBy: managedBy, volumeIDs: ids)
     }
 
     public var isRemovable: Bool {

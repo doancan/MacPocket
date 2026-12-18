@@ -39,6 +39,8 @@ public struct SystemDataEnvironment: Sendable {
     /// Old copies of tools moved to the developer disk; Geliştirici › Depolama Yeri removes them, so their rows
     /// are shown, not offered (ADR 0016). The app reads them from the Storage Location records.
     public var keptOldCopies: @Sendable () -> [String] = { [] }
+    /// The drive a path is on; each row records it so a saved report never removes from another drive.
+    public var volumeID: SystemDataVolumeIdentity.Reader = SystemDataVolumeIdentity.live
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -147,7 +149,7 @@ public actor SystemDataScanner {
         let links = HardLinkRegistry()
         let completeness = ScanCompleteness()
         let env = environment
-        let collector = Collector(hidden: hidden, keptPaths: keptPaths, keptOldCopies: env.keptOldCopies(), emit: emit)
+        let collector = Collector(hidden: hidden, keptPaths: keptPaths, keptOldCopies: env.keptOldCopies(), volumeID: env.volumeID, emit: emit)
         let phases = ScanPhaseBox()
         func enter(_ text: String) { _ = phases.advance(); emit(.phase(text)) }
         let ticker = Task {
@@ -230,15 +232,18 @@ public actor SystemDataScanner {
         private let hidden: Set<String>
         private let keptPaths: Set<String>
         private let keptOldCopies: [String]
+        private let volumeID: SystemDataVolumeIdentity.Reader
         private let emit: @Sendable (SystemDataScanEvent) -> Void
         private(set) var items: [SystemDataItem] = []
         private var ids = Set<String>()
         /// Paths of rows the person hid: still explained, so a folder holding them is not offered whole.
         private var hiddenPaths: [String] = []
-        init(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String], emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
+        init(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String], volumeID: @escaping SystemDataVolumeIdentity.Reader,
+             emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
             self.hidden = hidden
             self.keptPaths = keptPaths
             self.keptOldCopies = keptOldCopies
+            self.volumeID = volumeID
             self.emit = emit
         }
         var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
@@ -246,8 +251,9 @@ public actor SystemDataScanner {
             guard let item = item.map({ SystemDataDeveloperManaged.shownOnly($0, keptOldCopies: keptOldCopies) }) else { return }
             if SystemDataScanner.isHidden(item, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
             guard ids.insert(item.id).inserted else { return }
-            items.append(item)
-            emit(.item(item))
+            let tied = item.onVolumes(volumeID)
+            items.append(tied)
+            emit(.item(tied))
         }
     }
 

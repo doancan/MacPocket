@@ -164,6 +164,10 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case simulatorsOpenForRuntime
     /// Another clean (the page, an automatic clean or a Shortcut) is removing this row right now.
     case removalInProgress
+    /// Another drive than the scanned one is mounted where the row's folder was.
+    case driveChanged
+    /// The drive the row's folder is on now cannot be tied to the one the scan saw.
+    case driveNotVerified
 
     public var errorDescription: String? {
         switch self {
@@ -180,6 +184,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .managedByDeveloper: String(localized: "Bu veriyi Geliştirici sayfası kaldırır; orada aç.")
         case .simulatorsOpenForRuntime: String(localized: "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene.")
         case .removalInProgress: String(localized: "Başka bir temizlik bu öğeyi şu an kaldırıyor; bitince sonucu Geçmiş’te görünür.")
+        case .driveChanged: String(localized: "Bu konumda artık taranan disk değil, başka bir disk takılı; silinmedi. Yeniden tara.")
+        case .driveNotVerified: String(localized: "Klasörün hâlâ taranan diskte olduğu doğrulanamadı; silinmedi. Yeniden tara.")
         }
     }
 }
@@ -212,6 +218,7 @@ public actor SystemDataRemover {
     private let bootedSimulators: @Sendable () async -> Int?
     private let freeSpace: @Sendable () -> Int64?
     private let measurePaths: @Sendable ([String]) async -> Int64?
+    private let volumeID: SystemDataVolumeIdentity.Reader
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
     private let isInstallFolder: @Sendable (String) -> Bool
     private let keptOldCopies: @Sendable () -> [String]
@@ -232,6 +239,7 @@ public actor SystemDataRemover {
     ///   - keptOldCopies: the old copies the Storage Location keeps right now; a row reaching one is left to it.
     ///   - gate: the rows being removed right now; the app's removers share `.shared`, so no row is removed twice
     ///     at once.
+    ///   - volumeID: the UUID of the drive a path is on now; a row whose folder moved to another drive is skipped.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
@@ -242,6 +250,7 @@ public actor SystemDataRemover {
                 measurePaths: @escaping @Sendable ([String]) async -> Int64? = SystemDataRemover.liveMeasurePaths,
                 isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
                 keptOldCopies: @escaping @Sendable () -> [String] = DeveloperStorageRecordStore.liveKeptOldCopies,
+                volumeID: @escaping SystemDataVolumeIdentity.Reader = SystemDataVolumeIdentity.live,
                 now: @escaping @Sendable () -> Date = { Date() },
                 gate: SystemDataRemovalGate = SystemDataRemovalGate()) {
         self.trash = trash
@@ -254,6 +263,7 @@ public actor SystemDataRemover {
         self.reprove = reprove
         self.isInstallFolder = isInstallFolder
         self.keptOldCopies = keptOldCopies
+        self.volumeID = volumeID
         self.now = now
         self.gate = gate
     }
@@ -354,6 +364,10 @@ public actor SystemDataRemover {
                 continue
             }
             guard item.isRemovable, !item.paths.contains(where: isInstallFolder) else { skip(item, SystemDataRemovalError.notRemovable); continue }
+            if let refusal = SystemDataVolumeIdentity.refusal(for: item, volumeID: volumeID) {
+                skip(item, refusal)
+                continue
+            }
             if let name = item.busyBundleIDs.lazy.compactMap(isRunning).first {
                 skip(item, SystemDataRemovalError.appRunning(name))
                 continue
