@@ -512,6 +512,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld disk görüntüsü veya kurulum paketi.</string>
 	</dict>
+	<key>Durduruldu; %lld uygulamaya dokunulmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Durduruldu; %lld uygulamaya dokunulmadı.</string>
+	</dict>
 	<key>Ada göre eşleşen ya da başka bir kopyanın kullandığı %lld öğe silinmez.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

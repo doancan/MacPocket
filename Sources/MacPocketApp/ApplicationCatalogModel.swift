@@ -99,6 +99,21 @@ extension ApplicationWorkspaceModel {
 
     /// Deletes every checked app completely and for good (bundle and every leftover found), one after
     /// another. A running app is asked to quit first; one that stays open, a protected app or a failure is
+    /// Runs `uninstallChecked` in a task the page can stop between apps.
+    func startUninstallChecked() {
+        guard batchTask == nil else { return }
+        batchStopRequested = false
+        batchTask = Task { [weak self] in
+            guard let self else { return false }
+            defer { self.batchTask = nil }
+            return await self.uninstallChecked()
+        }
+    }
+    /// The app being removed is finished, never cut in half; the ones after it stay installed and ticked.
+    func stopUninstallChecked() { batchStopRequested = true }
+
+    /// Deletes every checked app completely and for good (bundle and every leftover found), one after
+    /// another. A running app is asked to quit first; one that stays open, a protected app or a failure is
     /// reported and the rest continue. A second call while one runs is refused.
     @discardableResult
     func uninstallChecked() async -> Bool {
@@ -111,9 +126,9 @@ extension ApplicationWorkspaceModel {
         batchProgress = ""
         defer { batchProgress = nil }
         var failures: [String] = []
-        var removed = 0
+        var removed = 0, untouched = 0
         for (index, application) in targets.enumerated() {
-            if Task.isCancelled { break }
+            if batchStopRequested { untouched = targets.count - index; break }
             batchProgress = String(localized: "\(index + 1)/\(targets.count) · \(application.name) kaldırılıyor…")
             if let reason = application.protectionReason {
                 failures.append(UninstallError.protectedApplication(name: application.name, reason: reason).localizedDescription)
@@ -136,6 +151,7 @@ extension ApplicationWorkspaceModel {
                 failures.append(error.localizedDescription)
             }
         }
+        if untouched > 0 { failures.append(String(localized: "Durduruldu; \(untouched) uygulamaya dokunulmadı.")) }
         resultMessage = String(localized: "\(removed) uygulama ve ilişkili dosyaları kalıcı olarak silindi.")
         failure = failures.isEmpty ? nil : failures.prefix(3).joined(separator: "\n")
             + (failures.count > 3 ? "\n" + String(localized: "ve \(failures.count - 3) öğe daha.") : "")

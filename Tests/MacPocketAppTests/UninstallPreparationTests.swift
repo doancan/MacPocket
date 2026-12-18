@@ -395,4 +395,40 @@ private actor UninstallTrashFixture {
         XCTAssertTrue(removed, workspace.failure ?? "")
         XCTAssertEqual(paths, [cache.request.url.path])
     }
+
+    /// Uninstalling never uses the Trash, so a removal where everything failed must not say anything went there.
+    func testFailedRemovalDoesNotReportItemsMovedToTheTrash() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, _, _ in
+            requests.map { FileTrashResult(source: $0.url, trashURL: nil, error: "refused", mode: mode) }
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [plan.application.id])
+        XCTAssertFalse(removed)
+        XCTAssertNotNil(workspace.failure)
+        XCTAssertFalse(workspace.resultMessage?.contains(RemovalMode.moveToTrash.completed(0)) == true, workspace.resultMessage ?? "")
+    }
+
+    /// Stopping the checked-apps removal finishes the app in progress and leaves the rest ticked and untouched.
+    func testStoppedCheckedRemovalLeavesTheRemainingAppsUntouched() async throws {
+        let first = try await fixture(), second = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [first.application.url.deletingLastPathComponent(), second.application.url.deletingLastPathComponent()]
+        workspace.applications = [first.application, second.application]
+        workspace.checked = [first.application.id, second.application.id]
+        workspace.startUninstallChecked()
+        for _ in 0..<1_000 where workspace.batchProgress?.hasPrefix("1/2") != true { await Task.yield() }
+        XCTAssertEqual(workspace.batchProgress?.hasPrefix("1/2"), true, "the batch never started its first app")
+        workspace.stopUninstallChecked()
+        _ = await workspace.batchTask?.value
+        let paths = await trash.paths()
+        XCTAssertFalse(paths.contains { $0.hasPrefix(second.application.url.deletingLastPathComponent().path) }, "an app after the stop was removed")
+        XCTAssertTrue(workspace.checked.contains(second.application.id))
+        XCTAssertTrue(paths.contains { $0.hasPrefix(first.application.url.deletingLastPathComponent().path) }, "the app in progress was cut short")
+        XCTAssertFalse(workspace.checked.contains(first.application.id))
+        XCTAssertEqual(workspace.failure, String(localized: "Durduruldu; \(1) uygulamaya dokunulmadı."))
+    }
 }

@@ -62,7 +62,7 @@ struct ApplicationsView: View {
         .sheet(isPresented: $showInstallers) { InstallerFilesSheet(model: model) }
         .pocketConfirmation(Text(batchTitle), isPresented: $confirmBatch, skip: .removeApplications) {
             Button("Vazgeç", role: .cancel) {}
-            Button("Kalıcı Olarak Sil", role: .destructive) { Task { await model.uninstallChecked() } }
+            Button("Kalıcı Olarak Sil", role: .destructive) { model.startUninstallChecked() }
         } message: {
             Text(batchMessage)
         }
@@ -103,6 +103,10 @@ struct ApplicationsView: View {
     @ViewBuilder
     private var headingActions: some View {
         HStack(spacing: PocketSpacing.s) {
+            if model.batchProgress != nil {
+                Button("Durdur") { model.stopUninstallChecked() }
+                    .help("Sıradaki uygulamaya geçmeden durur; kalan uygulamalar kurulu kalır")
+            }
             if model.showsManager {
                 Button { model.showsManager = false } label: { Label("Özet", systemImage: "chevron.left") }
                     .help("Özet ekranına dön")
@@ -143,8 +147,12 @@ struct ApplicationsView: View {
             }
             .frame(maxHeight: 160)
         } label: {
-            Label("Son işlem tamamlandı", systemImage: PocketTone.success.symbol)
-                .foregroundStyle(PocketTone.success.color)
+            // A run that reported a failure is not shown as a success, whatever it managed to remove.
+            if model.failure == nil {
+                Label("Son işlem tamamlandı", systemImage: PocketTone.success.symbol).foregroundStyle(PocketTone.success.color)
+            } else {
+                Label("Son işlem hatalarla bitti", systemImage: PocketTone.warning.symbol).foregroundStyle(PocketTone.warning.color)
+            }
         }
         .font(.callout)
         .pocketCard(padding: PocketSpacing.m)
@@ -171,7 +179,7 @@ struct ApplicationsView: View {
                 case .installed:
                     ApplicationUninstaller(model: model, working: working, searchFocused: $searchFocused,
                                            review: openPlan, confirmRemoval: {
-                                               if PocketConfirmation.removeApplications.isSkipped { Task { await model.uninstallChecked() } }
+                                               if PocketConfirmation.removeApplications.isSkipped { model.startUninstallChecked() }
                                                else { confirmBatch = true }
                                            })
                 case .updates: updateList.padding(PocketSpacing.l)

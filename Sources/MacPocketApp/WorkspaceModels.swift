@@ -90,6 +90,9 @@ final class ApplicationWorkspaceModel {
     @ObservationIgnored let footprintCache = ApplicationFootprintCache()
     @ObservationIgnored var measureTask: Task<Void, Never>?
     @ObservationIgnored var installerTask: Task<Void, Never>?
+    @ObservationIgnored var batchTask: Task<Bool, Never>?
+    /// Set by Stop; the checked-apps removal looks at it only before it starts the next app.
+    @ObservationIgnored var batchStopRequested = false
     @ObservationIgnored private var additionalRoots: [URL] = []
     /// Application folders outside the standard ones that the inventory was pointed at (tests, `scan(roots:)`).
     @ObservationIgnored var extraUninstallRoots: [URL] = []
@@ -344,9 +347,10 @@ final class ApplicationWorkspaceModel {
         if !results.isEmpty || !packageResult.isEmpty {
             let deleted = results.filter { $0.succeeded && $0.mode == .deletePermanently }.count
             let trashed = results.filter { $0.succeeded && $0.mode == .moveToTrash }.count
+            // Uninstalling deletes for good; the Trash line only appears when something really went there.
             var lines: [String] = []
-            if deleted > 0 { lines.append(RemovalMode.deletePermanently.completed(deleted)) }
-            if trashed > 0 || deleted == 0 { lines.append(RemovalMode.moveToTrash.completed(trashed)) }
+            if deleted > 0 || trashed == 0 { lines.append(RemovalMode.deletePermanently.completed(deleted)) }
+            if trashed > 0 { lines.append(RemovalMode.moveToTrash.completed(trashed)) }
             if !packageResult.isEmpty { lines.append("Homebrew: \(packageResult)") }
             resultMessage = lines.joined(separator: "\n")
         }
