@@ -94,6 +94,9 @@ enum CatalogTarget: Equatable {
         "screenshot": .tool(.screenshot),
         // The former Bluetooth Pilleri tool lives in the Stats Bar's Bluetooth module.
         "bluetooth-battery": .menuBar(.bluetooth),
+        // Stats Bar modules that release notes name on their own.
+        "weather": .menuBar(.weather),
+        "ai-usage": .menuBar(.aiUsage),
         "displays": .tool(.displays),
         "menu-bar-organizer": .tool(.menuBarOrganizer),
         // The former Kablo Etki Haritası is the inspector of USB ve Thunderbolt.
