@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import MacPocketCore
 import MacPocketTestSupport
@@ -283,5 +284,37 @@ final class ClipboardArchiveTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data([1, 2, 3]), "same name means same image; not rewritten")
         archive.deleteImages(["0123456789abcdef.png"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+}
+
+final class ClipboardImageEncoderTests: XCTestCase {
+    private func bitmap(width: Int, height: Int) throws -> NSBitmapImageRep {
+        try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                       samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                       bytesPerRow: 0, bitsPerPixel: 0))
+    }
+
+    func testPNGIsKeptByteForByte() throws {
+        let png = try XCTUnwrap(bitmap(width: 30, height: 20).representation(using: .png, properties: [:]))
+        let encoded = try XCTUnwrap(ClipboardImageEncoder.encode(png))
+        XCTAssertEqual(encoded.png, png)
+        XCTAssertEqual(encoded.pixelWidth, 30)
+        XCTAssertEqual(encoded.pixelHeight, 20)
+        XCTAssertEqual(encoded.reference.byteCount, png.count)
+    }
+
+    func testOtherFormatsBecomePNGWithAStableArchiveName() throws {
+        let tiff = try XCTUnwrap(bitmap(width: 8, height: 6).tiffRepresentation)
+        let first = try XCTUnwrap(ClipboardImageEncoder.encode(tiff))
+        XCTAssertEqual(first.png.prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
+        XCTAssertEqual(first.pixelWidth, 8)
+        XCTAssertEqual(first.fileName, ClipboardImageEncoder.encode(tiff)?.fileName, "The same image gets the same name")
+        let archive = ClipboardArchive(directory: URL(fileURLWithPath: "/tmp/unused"))
+        XCTAssertEqual(archive.imageURL(first.fileName).lastPathComponent, first.fileName, "The archive accepts the name")
+    }
+
+    func testBytesThatAreNoImageGiveNil() {
+        XCTAssertNil(ClipboardImageEncoder.encode(Data("not an image".utf8)))
+        XCTAssertNil(ClipboardImageEncoder.encode(Data()))
     }
 }

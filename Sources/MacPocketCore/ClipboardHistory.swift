@@ -350,6 +350,11 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
         return orphanedImages(after: removed)
     }
 
+    /// Whether an item still shows the image stored under `fileName`.
+    public func references(imageNamed fileName: String) -> Bool {
+        items.contains { if case let .image(image) = $0.content { image.fileName == fileName } else { false } }
+    }
+
     /// The PNG files in `fileNames` (an Images/ listing) that no item references. Other files are never returned.
     public func unreferencedImageFiles(in fileNames: [String]) -> [String] {
         let referenced = Set(items.compactMap { if case let .image(image) = $0.content { image.fileName } else { nil } })
