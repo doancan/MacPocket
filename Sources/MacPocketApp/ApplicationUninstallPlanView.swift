@@ -171,10 +171,10 @@ struct UninstallPlanView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if bulkSelection {
-                    // Name matches and data another copy uses are ticked one by one, never in a group.
-                    let bulk = items.filter(\.isInCompleteRemoval)
-                    Button(!bulk.isEmpty && bulk.allSatisfy { selected.contains($0.id) } ? String(localized: "Seçimi Kaldır") : String(localized: "Tümünü Seç")) {
+                // Name matches and data another copy uses are ticked one by one, never in a group.
+                let bulk = items.filter(\.isInCompleteRemoval)
+                if bulkSelection, !bulk.isEmpty {
+                    Button(bulk.allSatisfy { selected.contains($0.id) } ? String(localized: "Seçimi Kaldır") : String(localized: "Tümünü Seç")) {
                         let ids = Set(bulk.map(\.id))
                         if ids.isSubset(of: selected) { selected.subtract(ids) } else { selected.formUnion(ids) }
                     }.font(.caption).buttonStyle(.borderless).disabled(working)
