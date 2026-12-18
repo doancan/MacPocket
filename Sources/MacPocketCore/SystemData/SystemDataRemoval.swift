@@ -337,6 +337,10 @@ public actor SystemDataRemover {
             case .run(let command): commandItems.append((item, command))
             case .manual: skip(item, SystemDataRemovalError.notRemovable)
             case .removeFolder, .removeContents, .removeContentsOlderThan, .removeContentsKeepingNested, .removeIfUntouched:
+                if let folder = Self.unlistableFolder(of: item) {
+                    finish(item, .failed, FileServiceError.unreadable.localizedDescription + " " + folder)
+                    continue
+                }
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
         }
@@ -524,6 +528,24 @@ public actor SystemDataRemover {
             }
         }
         return requests
+    }
+
+    /// A folder whose contents a row removes but that cannot be listed right now (permission taken away since
+    /// the scan, a drive error). A folder that is gone is not one: that is "nothing to remove".
+    static func unlistableFolder(of item: SystemDataItem) -> String? {
+        switch item.action {
+        case .removeContents, .removeContentsOlderThan, .removeContentsKeepingNested: break
+        default: return nil
+        }
+        return item.paths.first { path in
+            do {
+                _ = try FileManager.default.contentsOfDirectory(atPath: path)
+                return false
+            } catch {
+                let code = ((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code
+                return code != Int(ENOENT) && (error as NSError).code != CocoaError.fileReadNoSuchFile.rawValue
+            }
+        }
     }
 
     /// The `name` entries inside the folder's child folders, which `.removeContentsKeepingNested` keeps: the
