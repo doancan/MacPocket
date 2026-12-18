@@ -18,6 +18,27 @@ final class ApplicationLeftoversModel: ObservableObject {
     private var operation: Task<Void, Never>?
     private var sizingTask: Task<Void, Never>?
 
+    /// A leftover is a guess from "no installed app claims it": Application Support or Preferences can hold the only
+    /// copy of someone's data (an app on an unmounted disk, a command-line tool). It goes to the Trash, where it can
+    /// be put back.
+    static let removalMode = RemovalMode.moveToTrash
+
+    typealias Remove = @Sendable ([FileTrashRequest], RemovalMode) async -> [FileTrashResult]
+    private let installedIDs: @Sendable () async throws -> Set<String>
+    private let scanner: @Sendable (Set<String>) async throws -> [ApplicationLeftover]
+    private let isRegistered: @MainActor (String) -> Bool
+    private let remove: Remove
+
+    init(installedIDs: @escaping @Sendable () async throws -> Set<String> = { Set(try await ApplicationInventory().scan().map(\.bundleID)) },
+         scanner: @escaping @Sendable (Set<String>) async throws -> [ApplicationLeftover] = { try await ApplicationLeftoverScanner().scan(installedIDs: $0) },
+         isRegistered: @escaping @MainActor (String) -> Bool = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil },
+         remove: @escaping Remove = { await FileTrashService().remove($0, mode: $1) }) {
+        self.installedIDs = installedIDs
+        self.scanner = scanner
+        self.isRegistered = isRegistered
+        self.remove = remove
+    }
+
     var totalBytes: Int64 { rows.reduce(0) { $0 + (sizes[$1.id] ?? 0) } }
 
     /// Measures each candidate in the background; a new scan cancels the previous measurement.
@@ -54,7 +75,7 @@ final class ApplicationLeftoversModel: ObservableObject {
         operation = Task {
             defer { busy = false; operation = nil }
             do {
-                let installed = try await ApplicationInventory().scan()
+                let installed = try await installedIDs()
                 try Task.checkCancellation()
                 // An empty inventory would make every item look orphaned; refuse to build a list.
                 guard !installed.isEmpty else {
@@ -63,8 +84,8 @@ final class ApplicationLeftoversModel: ObservableObject {
                     failure = String(localized: "Uygulama envanteri okunamadı; güvenlik için kalıntı listesi oluşturulmadı.")
                     return
                 }
-                let candidates = try await ApplicationLeftoverScanner().scan(installedIDs: Set(installed.map(\.bundleID)))
-                rows = candidates.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleID) == nil }
+                let candidates = try await scanner(installed)
+                rows = candidates.filter { !isRegistered($0.bundleID) }
                 scanned = true
                 sizes = [:]
                 measure()
@@ -94,25 +115,24 @@ final class ApplicationLeftoversModel: ObservableObject {
             defer { busy = false; operation = nil }
             let installedIDs: Set<String>
             do {
-                let inventory = try await ApplicationInventory().scan()
+                let inventory = try await self.installedIDs()
                 try Task.checkCancellation()
                 guard !inventory.isEmpty else {
                     failure = String(localized: "Uygulama envanteri okunamadı; güvenlik için hiçbir öğe taşınmadı.")
                     return
                 }
-                installedIDs = Set(inventory.map(\.bundleID))
+                installedIDs = inventory
             } catch {
                 if error is CancellationError { message = String(localized: "İşlem iptal edildi.") } else { failure = error.localizedDescription }
                 return
             }
             let stillUnregistered = selected.filter { candidate in
                 !installedIDs.contains(where: { candidate.bundleID == $0 || candidate.bundleID.hasPrefix($0 + ".") })
-                    && NSWorkspace.shared.urlForApplication(withBundleIdentifier: candidate.bundleID) == nil
+                    && !isRegistered(candidate.bundleID)
             }
-            // Applications deletes for good, like uninstalling: the space comes back at once.
-            let mode = RemovalMode.deletePermanently
+            let mode = Self.removalMode
             progress = mode.inProgress(stillUnregistered.count)
-            let results = await FileTrashService().remove(stillUnregistered.map(\.request), mode: mode)
+            let results = await remove(stillUnregistered.map(\.request), mode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
             rows.removeAll { moved.contains($0.id) }
             selection = []
@@ -120,8 +140,7 @@ final class ApplicationLeftoversModel: ObservableObject {
             message = skipped > 0
                 ? mode.completed(moved.count) + " " + String(localized: "\(skipped) öğe artık kurulu bir uygulamayla eşleştiği için atlandı.")
                 : mode.completed(moved.count)
-            let errors = results.compactMap(\.error)
-            failure = errors.isEmpty ? nil : errors.prefix(3).joined(separator: "\n")
+            failure = FileTrashResult.failureSummary(FileTrashResult.failures(in: results))
         }
     }
 }
@@ -166,9 +185,9 @@ struct ApplicationLeftoversSection: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
         .onDisappear { model.cancel() }
-        .pocketConfirmation(Text("Seçili adaylar kalıcı olarak silinsin mi?"), isPresented: $confirm, skip: .deleteLeftovers) {
+        .pocketConfirmation(Text("Seçili adaylar Çöp’e taşınsın mı?"), isPresented: $confirm, skip: .deleteLeftovers) {
             Button("Vazgeç", role: .cancel) {}
-            Button("Kalıcı Olarak Sil", role: .destructive) { model.trash() }
+            Button("Çöp’e Taşı", role: .destructive) { model.trash() }
         } message: {
             Text(confirmationMessage)
         }
@@ -184,7 +203,7 @@ struct ApplicationLeftoversSection: View {
     }
 
     private var recoveryNote: String {
-        String(localized: "Kalıcı silme geri alınamaz.")
+        String(localized: "Gerekirse Çöp Kutusu’ndan geri koyabilirsin.")
     }
 
     private var infoPopover: some View {
@@ -193,7 +212,7 @@ struct ApplicationLeftoversSection: View {
             Label("Taşınmış veya başka diskteki uygulamaların verileri de aday olarak görünebilir.", systemImage: "externaldrive.badge.questionmark")
             Label("“Üretici uygulaması kurulu” işaretli öğeler aynı üreticinin başka bir uygulaması tarafından kullanılıyor olabilir.", systemImage: "building.2")
             Label("Kullanıcı Library içindeki yedi konumun her birinde en fazla 10.000 doğrudan öğe incelenir; erişilemeyen klasörler atlanır.", systemImage: "folder.badge.questionmark")
-            Label("Silmeden önce envanter yeniden doğrulanır. Silinen öğeler geri alınamaz.", systemImage: "trash")
+            Label("Taşımadan önce envanter yeniden doğrulanır. Öğeler Çöp Kutusu’na gider; Çöp Kutusu boşaltılana kadar geri koyabilirsin.", systemImage: "trash")
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
@@ -253,7 +272,7 @@ struct ApplicationLeftoversSection: View {
                 }
                 .disabled(model.selection.isEmpty)
                 .help("Seçili öğeleri Finder’da göster")
-                Button("Kalıcı Olarak Sil", role: .destructive) {
+                Button("Çöp’e Taşı", role: .destructive) {
                     if PocketConfirmation.deleteLeftovers.isSkipped { model.trash() } else { confirm = true }
                 }
                     .keyboardShortcut(.delete, modifiers: .command)

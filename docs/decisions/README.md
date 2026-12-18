@@ -16,7 +16,7 @@ old one and update the old record's status.
 | [0005](0005-benchmarks-coremark-and-standard-methods.md) | Benchmarks: vendored CoreMark and standard methods | Accepted |
 | [0006](0006-separate-development-build-identity.md) | A separate identity for the development build | Accepted |
 | [0007](0007-release-helper-requires-a-signing-team.md) | The release helper refuses to serve without a signing team | Accepted |
-| [0008](0008-uninstall-deletes-permanently.md) | Uninstalling deletes permanently | Accepted |
+| [0008](0008-uninstall-deletes-permanently.md) | Uninstalling deletes permanently | Accepted; leftovers superseded by 0031 |
 | [0009](0009-require-a-signed-update-feed.md) | Require a signed update feed | Accepted |
 | [0010](0010-forgotten-processes.md) | A guard for forgotten processes | Accepted |
 | [0011](0011-app-commands-from-the-menu-bar.md) | App commands from the menu bar | Accepted |
@@ -39,6 +39,7 @@ old one and update the old record's status.
 | [0028](0028-unattended-homebrew-updates.md) | Unattended Homebrew updates | Accepted |
 | [0029](0029-stats-bar-icon-slot-and-symbol-size.md) | Stats Bar icon slot and symbol size | Accepted |
 | [0030](0030-updates-install-on-request-with-macpocket-ui.md) | Updates install on request, with MacPocket's own update UI | Accepted |
+| [0031](0031-application-leftovers-go-to-the-trash.md) | Application leftovers go to the Trash | Accepted |
 
 ## Template
 

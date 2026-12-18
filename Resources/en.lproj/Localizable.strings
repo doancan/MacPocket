@@ -5775,12 +5775,13 @@
 "%@ ve paket kaydı Homebrew tarafından kaldırılır. Uygulamanın kendisi Çöp’e gitmeyebilir; geri almak için yeniden kurman gerekir. Seçili ilişkili dosyalar %@." = "Homebrew removes %1$@ and its package record. The app itself may not go to the Trash; you would have to reinstall it to get it back. Selected related files are %2$@.";
 "Kalıcı Olarak Sil…" = "Delete Permanently…";
 "Kalıcı silme geri alınamaz." = "Permanent deletion cannot be undone.";
+"Gerekirse Çöp Kutusu’ndan geri koyabilirsin." = "You can put them back from the Trash if needed.";
 "Seçilen uygulamalar (%@) ve bulunan tüm ilişkili dosyaları, kullanıcı verileri dahil, kalıcı olarak silinir. Çalışan uygulamalara önce çıkış isteği gönderilir; kapanmayanlar atlanır. Bu işlem geri alınamaz." = "The selected apps (%@) and every related file found for them, user data included, are deleted permanently. Running apps are asked to quit first; any that stay open are skipped. This can’t be undone.";
 "Seçilenleri Kalıcı Sil…" = "Delete Selected Permanently…";
-"Seçili adaylar kalıcı olarak silinsin mi?" = "Delete the selected candidates permanently?";
+"Seçili adaylar Çöp’e taşınsın mı?" = "Move the selected candidates to the Trash?";
 "Seçili dosyalar kalıcı olarak silinsin mi?" = "Delete the selected files permanently?";
 "Seçili uygulamaları ve ilişkili dosyalarını kalıcı olarak sil (⌘⌫)" = "Delete the selected apps and their related files permanently (⌘⌫)";
-"Silmeden önce envanter yeniden doğrulanır. Silinen öğeler geri alınamaz." = "The inventory is checked again before deleting. Deleted items can’t be recovered.";
+"Taşımadan önce envanter yeniden doğrulanır. Öğeler Çöp Kutusu’na gider; Çöp Kutusu boşaltılana kadar geri koyabilirsin." = "The inventory is checked again before moving. Items go to the Trash; you can put them back until the Trash is emptied.";
 "Sistem dosyaları bulundu; silmek için yönetici parolası istenecek." = "System files were found; an administrator password will be requested to delete them.";
 "Sistem dosyaları için yönetici parolası istenecek." = "An administrator password will be requested for the system files.";
 "Tümünü Kalıcı Sil…" = "Delete All Permanently…";
