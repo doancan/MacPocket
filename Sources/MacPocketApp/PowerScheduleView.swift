@@ -70,6 +70,14 @@ final class PowerScheduleModel: ObservableObject {
         } else { offEnabled = false }
     }
 
+    /// A one-time event leaves the list once it fires: reload a moment after the next one is due, so the page
+    /// never offers to cancel an event that already happened. Unsaved repeating edits are kept.
+    func reloadWhenNextEventPasses() async {
+        guard let next = snapshot.scheduled.map(\.date).min() else { return }
+        do { try await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow) + 1)) } catch { return }
+        reload()
+    }
+
     @discardableResult
     func applyRepeating() -> Task<Void, Never>? {
         guard canSave else { return nil }
@@ -143,6 +151,7 @@ struct PowerScheduleView: View {
             }
         }
         .pocketPage()
+        .task(id: model.snapshot.scheduled.map(\.date).min()) { await model.reloadWhenNextEventPasses() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !model.hasChanges && !model.busy { model.reload(adoptRepeating: true) }
         }
@@ -235,7 +244,11 @@ struct PowerScheduleView: View {
                                 Text(event.date.formatted(date: .complete, time: .shortened)).font(.callout).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(event.date.formatted(.relative(presentation: .named).locale(pocketLocale))).font(.callout).foregroundStyle(.secondary)
+                            // The relative time moves on every minute; formatting reads the clock each redraw.
+                            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                                Text(event.date.formatted(.relative(presentation: .named).locale(pocketLocale)))
+                                    .font(.callout).foregroundStyle(.secondary)
+                            }
                             if !event.owner.isEmpty {
                                 PocketStatusBadge(text: event.owner, tone: .neutral)
                             }
