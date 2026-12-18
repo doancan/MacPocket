@@ -91,7 +91,7 @@ public enum SystemDataRemovalPlanner {
             return (item.paths.map { remove($0, glob: true) } + skipsProtected, item.paths.contains(where: needsAdmin))
         case .removeContentsKeepingNested(let name):
             // No shell line says this without reaching the kept folders, so the plan says it in words.
-            return (item.paths.map { String(localized: "\($0) içindekileri sil; alt klasörlerdeki “\(name)” klasörleri kalır") },
+            return (item.paths.map { String(localized: "\($0) içindekileri sil; alt klasörlerdeki “\(name)” klasörleri ve son 24 saatte değişen oturumlar kalır") },
                     item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
             return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
@@ -451,17 +451,22 @@ public actor SystemDataRemover {
                 // keeps it too.
                 let protected = SystemDataProtection.protectedChildren(of: path, flags: flags)
                 let kept = keptNestedEntries(of: path, name: keptName)
+                let inUseSince = now.timeIntervalSince1970 - recentSessionSeconds
                 for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() {
                     let child = url.appending(path: name)
                     if protected.contains(child.path) { continue }
                     guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
-                    guard kept.contains(where: { $0.hasPrefix(child.path + "/") }) else {
+                    let inUse = newestModification(of: child.path, identity: identity) >= inUseSince
+                    guard inUse || kept.contains(where: { $0.hasPrefix(child.path + "/") }) else {
                         requests.append(FileTrashRequest(url: child, identity: identity, root: url))
                         continue
                     }
+                    // A recent session or a kept folder inside: only the other entries one level down go.
+                    guard identity.isDirectory else { continue }
                     for inner in ((try? FileManager.default.contentsOfDirectory(atPath: child.path)) ?? []).sorted() where !isKept(inner, keptName) {
                         let entry = child.appending(path: inner)
                         guard let entryIdentity = try? FileIdentity.read(entry), !entryIdentity.isSymbolicLink else { continue }
+                        if newestModification(of: entry.path, identity: entryIdentity) >= inUseSince { continue }
                         requests.append(FileTrashRequest(url: entry, identity: entryIdentity, root: child))
                     }
                 }
@@ -493,6 +498,29 @@ public actor SystemDataRemover {
             guard lstatIdentity(folder)?.isDirectory == true else { return [] }
             let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
             return entries.filter { isKept($0, name) }.map { folder + "/" + $0 }
+        })
+    }
+
+    /// A coding CLI appends to its transcript and closes it, so a session open in a terminal right now shows only
+    /// as a recent change. `.removeContentsKeepingNested` leaves entries changed within this window.
+    static let recentSessionSeconds: TimeInterval = 24 * 3_600
+
+    /// The entries `.removeContentsKeepingNested` leaves because they changed recently: a recent child that is not a
+    /// folder, and the recent entries one level inside a recent folder. The scan leaves them out of the size.
+    static func recentEntries(of path: String, now: Date) -> Set<String> {
+        let since = now.timeIntervalSince1970 - recentSessionSeconds
+        func isRecent(_ entry: String) -> (recent: Bool, folder: Bool) {
+            guard let identity = lstatIdentity(entry), !identity.isSymbolicLink else { return (false, false) }
+            return (identity.newestModification(at: entry) >= since, identity.isDirectory)
+        }
+        let children = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        return Set(children.flatMap { name -> [String] in
+            let child = path + "/" + name
+            let state = isRecent(child)
+            guard state.recent else { return [] }
+            guard state.folder else { return [child] }
+            let inner = (try? FileManager.default.contentsOfDirectory(atPath: child)) ?? []
+            return inner.map { child + "/" + $0 }.filter { isRecent($0).recent }
         })
     }
 
