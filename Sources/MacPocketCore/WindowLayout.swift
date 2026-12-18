@@ -120,6 +120,10 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
     public var sizePresets: [WindowSizePreset] = WindowSizePreset.defaults
     /// A size preset centres the window on its screen instead of keeping its top-left corner.
     public var centersSizedWindows = false
+    /// When the displays change, windows go back to where they were last seen with these displays.
+    public var restoresArrangement = false
+    /// Apps whose windows are never saved or moved back.
+    public var arrangementExcludedBundleIDs: [String] = []
 
     public static let gapRange: ClosedRange<Double> = 0...24
     public static let storageKey = "MacPocket.windowLayout.settings"
@@ -149,7 +153,9 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         }.map(\.id))
     }
 
-    private enum CodingKeys: String, CodingKey { case enabled, gap, cycleOnRepeat, shortcuts, disabled, sizePresets, centersSizedWindows }
+    private enum CodingKeys: String, CodingKey { case enabled, gap, cycleOnRepeat, shortcuts, disabled, sizePresets, centersSizedWindows, restoresArrangement
+        case arrangementExcludedBundleIDs
+    }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -164,6 +170,8 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         for name in disabled { if let action = WindowLayoutAction(rawValue: name) { shortcuts[action] = .some(nil) } }
         sizePresets = (try? container.decodeIfPresent([WindowSizePreset].self, forKey: .sizePresets)) ?? WindowSizePreset.defaults
         centersSizedWindows = (try? container.decodeIfPresent(Bool.self, forKey: .centersSizedWindows)) ?? false
+        restoresArrangement = (try? container.decodeIfPresent(Bool.self, forKey: .restoresArrangement)) ?? false
+        arrangementExcludedBundleIDs = (try? container.decodeIfPresent([String].self, forKey: .arrangementExcludedBundleIDs)) ?? []
     }
 
     /// Custom shortcuts and switched-off actions are stored separately: JSON has no Optional-of-Optional.
@@ -181,6 +189,8 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
         try container.encode(disabled.sorted(), forKey: .disabled)
         try container.encode(sizePresets, forKey: .sizePresets)
         try container.encode(centersSizedWindows, forKey: .centersSizedWindows)
+        try container.encode(restoresArrangement, forKey: .restoresArrangement)
+        try container.encode(arrangementExcludedBundleIDs, forKey: .arrangementExcludedBundleIDs)
     }
 
     public static func load(from defaults: UserDefaults) -> WindowLayoutSettings {

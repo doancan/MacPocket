@@ -131,6 +131,7 @@ public enum SettingsTransfer {
         SystemDataAutomationState.key, SystemDataSummary.key, "MacPocket.areaMap.lastSizes", "MacPocket.maintenance.lastRun",
         AwakeResume.recordKey, "MacPocket.network.outageLog", "MacPocket.lan.known",
         "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
+        WindowArrangementStore.storageKey,
     ]
 
     public static func isTransferable(_ key: String) -> Bool {

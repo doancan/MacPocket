@@ -11,7 +11,7 @@ struct WindowLayoutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "Pencere Yerleşimi",
-                              subtitle: "Öndeki pencereyi kısayollarla ekranın yarısına, çeyreğine, üçte birine veya başka bir ekrana yerleştir.",
+                              subtitle: "Öndeki pencereyi kısayollarla ekranın yarısına, çeyreğine, üçte birine veya başka bir ekrana yerleştir; ekranlar değişince pencereleri yerine koy.",
                               icon: "rectangle.split.2x1") {
                 Toggle("Pencere yerleşimi", isOn: $service.settings.enabled)
                     .pocketSwitch()
@@ -50,6 +50,7 @@ struct WindowLayoutView: View {
                         trusted = AXIsProcessTrusted()
                         service.resize(to: id)
                     })
+                    WindowArrangementCard(layout: service, arrangements: WindowArrangementService.shared, trusted: trusted)
                 }
                 .padding(.bottom, PocketSpacing.l)
             }
