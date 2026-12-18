@@ -307,4 +307,50 @@ private actor UninstallTrashFixture {
         XCTAssertTrue(FileManager.default.fileExists(atPath: plan.application.url.path))
         for candidate in plan.candidates { XCTAssertTrue(FileManager.default.fileExists(atPath: candidate.request.url.path)) }
     }
+
+    /// A system item that can't be removed (password declined, root refused) must keep the app: deleting the bundle
+    /// would leave a root daemon pointing at a program that no longer exists.
+    private func planWithSystemDaemon(rootOwnedBundle: Bool = false) async throws -> UninstallPlan {
+        let plan = try await fixture()
+        let system = plan.home.appendingPathComponent("SystemLibrary")
+        let daemon = system.appendingPathComponent("LaunchDaemons/org.example.UninstallFixture.plist")
+        try FileManager.default.createDirectory(at: daemon.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let plist: [String: Any] = ["Label": "org.example.UninstallFixture", "ProgramArguments": [plan.application.url.path + "/Contents/MacOS/Example"]]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: daemon)
+        return try UninstallPlanner.plan(plan.application, home: plan.home, systemLibrary: system)
+    }
+
+    func testCompleteRemovalKeepsTheAppWhenASystemItemCannotBeRemoved() async throws {
+        let plan = try await planWithSystemDaemon(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        XCTAssertTrue(plan.requiresAdministrator)
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, prompt, _ in
+            let system = requests.filter { $0.url.path.contains("/SystemLibrary/") }
+            if prompt != nil, !system.isEmpty {
+                return requests.map { FileTrashResult(source: $0.url, trashURL: nil, error: FileRemovalError.administratorDeclined.localizedDescription, mode: mode) }
+            }
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [], everything: true)
+        let paths = await trash.paths()
+        XCTAssertFalse(removed)
+        XCTAssertFalse(paths.contains(plan.application.url.path), "the app was deleted although its daemon stayed")
+        XCTAssertTrue(workspace.failure?.contains(String(localized: "Uygulama silinmedi çünkü sistem öğeleri kaldırılamadı.")) == true, workspace.failure ?? "")
+    }
+
+    /// A root-owned app goes with the administrator step, but only after its system items are known to be gone.
+    func testRootOwnedAppIsKeptWhenItsDaemonSurvivesTheAdministratorStep() async throws {
+        let plan = try await planWithSystemDaemon(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, _, _ in
+            let refused = requests.filter { $0.url.path.contains("/SystemLibrary/") }
+            let results = await trash.record(requests.filter { !$0.url.path.contains("/SystemLibrary/") })
+            return results + refused.map { FileTrashResult(source: $0.url, trashURL: nil, error: "Operation not permitted", mode: mode) }
+        })
+        workspace.ownsBundle = { _ in false }
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [], everything: true)
+        let paths = await trash.paths()
+        XCTAssertFalse(removed)
+        XCTAssertFalse(paths.contains(plan.application.url.path), "the app was deleted although its daemon stayed")
+    }
 }
