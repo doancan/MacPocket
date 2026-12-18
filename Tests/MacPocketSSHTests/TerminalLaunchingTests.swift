@@ -78,14 +78,19 @@ struct TerminalLaunchingTests {
     @Test func dangerousAliasStaysOneArgument() async throws {
         let tmp = try TempDir()
         let launcher = RecordingLauncher()
-        let alias = #"$(touch${IFS}/tmp/pwned);`id`!\'"#
-        let app = makeTestModel(tmp, config: "Host \(alias)\n", launcher: launcher)
+        // ssh reads `\'` in the file as a quote character, so the alias it matches ends in a bare `'`, which the
+        // launch script must still keep inside one single-quoted argument.
+        let written = #"$(touch${IFS}/tmp/pwned);`id`!\'"#
+        let alias = #"$(touch${IFS}/tmp/pwned);`id`!'"#
+        let app = makeTestModel(tmp, config: "Host \(written)\n", launcher: launcher)
         #expect(app.connectableAliases == [alias])
         await app.connect(alias: alias)
         let request = try #require(launcher.requests.first)
         #expect(request.sshArguments == ["--", alias])
         #expect(LaunchScript.content(sshArguments: request.sshArguments).hasSuffix(
             "exec /usr/bin/ssh '--' " + LaunchScript.singleQuoted(alias) + "\n"))
+        // Spelled out, so a fault in singleQuoted itself can't pass unnoticed.
+        #expect(LaunchScript.singleQuoted(alias) == #"'$(touch${IFS}/tmp/pwned);`id`!'\'''"#)
     }
 
     @Test func connectorFallsBackToTerminal() async {

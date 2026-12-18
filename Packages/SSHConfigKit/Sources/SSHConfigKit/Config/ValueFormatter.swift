@@ -14,13 +14,12 @@ public enum ValueFormatter {
     }
 
     public static func encode(key: String, value: String) -> String {
-        guard singleValueKeys.contains(key.asciiLowercased),
-              value.unicodeScalars.contains(where: LineTokenizer.isSpace) else { return value }
-
-        let scalars = Array(value.unicodeScalars)
-        let isProperlyQuoted = scalars.count >= 2 && scalars.first == "\"" && scalars.last == "\""
-
-        guard !isProperlyQuoted else { return value }
-        return "\"" + value + "\""
+        guard singleValueKeys.contains(key.asciiLowercased) else { return value }
+        // A value the person quoted themselves is kept when ssh reads it as one argument.
+        if let first = value.unicodeScalars.first, first == "\"" || first == "'", value.unicodeScalars.count >= 2,
+           value.unicodeScalars.last == first, LineTokenizer.arguments(of: value).count == 1 {
+            return value
+        }
+        return LineTokenizer.quotedIfNeeded(value)
     }
 }

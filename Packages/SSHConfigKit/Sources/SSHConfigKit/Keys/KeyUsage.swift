@@ -2,10 +2,11 @@ import Foundation
 
 /// Which hosts use a key: IdentityFile values resolved the way they name files at connect time.
 public enum KeyUsage {
-    /// `~/…` and `%d/…` → home; a relative path → home-relative (ssh is started from the home
-    /// directory). nil for other `%` tokens or `~user` forms, which cannot be resolved here.
+    /// `~/…`, `%d/…` and `${HOME}` → home; a relative path → home-relative (ssh is started from the home
+    /// directory). nil for other `%` tokens, other `${…}` variables or `~user` forms, which cannot be resolved
+    /// here.
     public static func resolve(_ value: String, home: URL) -> URL? {
-        var path = value
+        guard var path = expandingVariables(value, home: home) else { return nil }
         if path == "~" || path.hasPrefix("~/") {
             path = home.path + path.dropFirst(1)
         } else if path.hasPrefix("%d/") {
@@ -14,6 +15,19 @@ public enum KeyUsage {
         guard !path.contains("%"), !path.hasPrefix("~") else { return nil }
         let url = path.hasPrefix("/") ? URL(filePath: path) : home.appending(path: path)
         return url.standardizedFileURL
+    }
+
+    /// ssh expands `${NAME}` from its environment; only HOME is known here.
+    private static func expandingVariables(_ value: String, home: URL) -> String? {
+        var result = ""
+        var rest = Substring(value)
+        while let start = rest.range(of: "${") {
+            guard let close = rest[start.upperBound...].firstIndex(of: "}"),
+                  rest[start.upperBound..<close] == "HOME" else { return nil }
+            result += rest[..<start.lowerBound] + home.path
+            rest = rest[rest.index(after: close)...]
+        }
+        return result + rest
     }
 
     public static func canonicalPath(_ url: URL) -> String {

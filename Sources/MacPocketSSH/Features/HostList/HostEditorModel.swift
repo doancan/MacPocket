@@ -128,16 +128,10 @@ final class HostEditorModel {
         item = newItem
     }
 
-    /// `~/…` and absolute paths are checked; relative paths and `%` tokens are not.
+    /// Checked with the same rules as the sidebar's lint (`KeyUsage.resolve`); values that cannot be resolved
+    /// here (`%h`, unknown `${…}` variables) count as present.
     nonisolated static func identityFileExists(_ value: String, home: URL) -> Bool {
-        let path: String
-        if value.hasPrefix("~/") {
-            path = home.appending(path: String(value.dropFirst(2))).path
-        } else if value.hasPrefix("/") {
-            path = value
-        } else {
-            return true
-        }
-        return FileManager.default.fileExists(atPath: path)
+        guard let url = KeyUsage.resolve(value, home: home) else { return true }
+        return FileManager.default.fileExists(atPath: url.path)
     }
 }

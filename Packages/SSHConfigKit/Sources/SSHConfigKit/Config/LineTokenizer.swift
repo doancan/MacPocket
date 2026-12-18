@@ -49,14 +49,10 @@ enum LineTokenizer {
 
         var valueEnd = i
         var j = i
-        var inQuote = false
         while j < end {
-            if !inQuote && isSpace(s[j]) { j += 1; continue }
-            if !inQuote && s[j] == "#" { break }
-            while j < end && (inQuote || !isSpace(s[j])) {
-                if s[j] == "\"" { inQuote.toggle() }
-                j += 1
-            }
+            if isSpace(s[j]) { j += 1; continue }
+            if s[j] == "#" { break }
+            j = word(s, from: j, end: end).next
             valueEnd = j
         }
 
@@ -69,31 +65,49 @@ enum LineTokenizer {
         ))
     }
 
-    /// Splits a value into arguments; double quotes group and are removed.
+    /// Splits a value into arguments the way OpenSSH's `argv_split` does: single or double quotes group and are
+    /// removed, and a backslash escapes a quote, a backslash or (outside quotes) a space.
     static func arguments(of value: String) -> [String] {
+        let s = Array(value.unicodeScalars)
         var args: [String] = []
-        var current = String.UnicodeScalarView()
-        var inQuote = false
-        var hasToken = false
-        for c in value.unicodeScalars {
-            if c == "\"" {
-                inQuote.toggle()
-                hasToken = true
-                continue
-            }
-            if !inQuote && isSpace(c) {
-                if hasToken {
-                    args.append(String(current))
-                    current = String.UnicodeScalarView()
-                    hasToken = false
-                }
-                continue
-            }
-            current.append(c)
-            hasToken = true
+        var i = 0
+        while i < s.count {
+            if isSpace(s[i]) { i += 1; continue }
+            let next = word(s, from: i, end: s.count)
+            args.append(String(next.text))
+            i = next.next
         }
-        if hasToken { args.append(String(current)) }
         return args
+    }
+
+    /// One argument starting at `start`: its text without quotes and escapes, and the index after it. An
+    /// unterminated quote runs to the end, as ssh reads it (ssh then rejects the line).
+    private static func word(_ s: [Unicode.Scalar], from start: Int, end: Int) -> (text: String.UnicodeScalarView, next: Int) {
+        var text = String.UnicodeScalarView()
+        var quote: Unicode.Scalar?
+        var i = start
+        while i < end {
+            let c = s[i]
+            if c == "\\", i + 1 < end, isEscapable(s[i + 1], inQuote: quote != nil) {
+                text.append(s[i + 1])
+                i += 2
+                continue
+            }
+            if quote == nil && isSpace(c) { break }
+            if quote == nil && (c == "\"" || c == "'") {
+                quote = c
+            } else if c == quote {
+                quote = nil
+            } else {
+                text.append(c)
+            }
+            i += 1
+        }
+        return (text, i)
+    }
+
+    private static func isEscapable(_ c: Unicode.Scalar, inQuote: Bool) -> Bool {
+        c == "'" || c == "\"" || c == "\\" || (!inQuote && c == " ")
     }
 
     /// Rebuilds a line with a new value while keeping indent, separator, comment and line ending.
@@ -110,22 +124,34 @@ enum LineTokenizer {
         return parts.indent + parts.key + separator + newValue + trailing
     }
 
-    /// True when `value`, written after a key, would be cut short by a comment: an unquoted `#`
-    /// that starts a word (ssh and `classify` drop everything from there on).
+    /// True when `value`, written after a key, would be cut short by a comment: a `#` that starts a word
+    /// outside quotes (ssh and `classify` drop everything from there on).
     static func startsComment(_ value: String) -> Bool {
-        var inQuote = false
-        var atWordStart = true
-        for c in value.unicodeScalars {
-            if !inQuote && c == "#" && atWordStart { return true }
-            if c == "\"" { inQuote.toggle() }
-            atWordStart = !inQuote && isSpace(c)
+        let s = Array(value.unicodeScalars)
+        var i = 0
+        while i < s.count {
+            if isSpace(s[i]) { i += 1; continue }
+            if s[i] == "#" { return true }
+            i = word(s, from: i, end: s.count).next
         }
         return false
     }
 
-    /// Wraps an argument containing whitespace in double quotes, so `arguments(of:)` reads it back as one.
+    /// Wraps an argument in double quotes when ssh would otherwise split or reinterpret it (whitespace, a quote,
+    /// a backslash, or a leading `#`), escaping inner double quotes and backslashes, so `arguments(of:)` and ssh
+    /// read it back as one.
     static func quotedIfNeeded(_ argument: String) -> String {
-        argument.unicodeScalars.contains(where: isSpace) ? "\"" + argument + "\"" : argument
+        let needsQuotes = argument.hasPrefix("#") || argument.unicodeScalars.contains {
+            isSpace($0) || $0 == "\"" || $0 == "'" || $0 == "\\"
+        }
+        guard needsQuotes else { return argument }
+        var quoted = String.UnicodeScalarView(["\""])
+        for c in argument.unicodeScalars {
+            if c == "\"" || c == "\\" { quoted.append("\\") }
+            quoted.append(c)
+        }
+        quoted.append("\"")
+        return String(quoted)
     }
 
     static func isSpace(_ c: Unicode.Scalar) -> Bool { c == " " || c == "\t" }

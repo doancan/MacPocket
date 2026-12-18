@@ -83,8 +83,13 @@ struct ConfigDocumentReadTests {
         #expect(ValueFormatter.encode(key: "identityfile", value: "~/a b") == "\"~/a b\"")
         #expect(ValueFormatter.encode(key: "IdentityFile", value: "~/ab") == "~/ab")
         #expect(ValueFormatter.encode(key: "LocalForward", value: "8080 h:80") == "8080 h:80")
-        // Broken quote handling
-        #expect(ValueFormatter.encode(key: "IdentityFile", value: "\"a b") == "\"\"a b\"")
+        // An apostrophe opens a quote for ssh ("invalid quotes" when unbalanced): such a value is quoted.
+        #expect(ValueFormatter.encode(key: "IdentityFile", value: "~/.ssh/bob's") == #""~/.ssh/bob's""#)
+        #expect(ValueFormatter.display(key: "IdentityFile", rawValue: #"~/Library/Mobile\ Documents/id_key"#) == "~/Library/Mobile Documents/id_key")
+        #expect(ValueFormatter.display(key: "IdentityFile", rawValue: "'~/.ssh/k #1'") == "~/.ssh/k #1")
+        // An unbalanced quote is escaped, so ssh reads the value as typed
+        #expect(ValueFormatter.encode(key: "IdentityFile", value: "\"a b") == #""\"a b""#)
+        #expect(LineTokenizer.arguments(of: ValueFormatter.encode(key: "IdentityFile", value: "\"a b")) == ["\"a b"])
         #expect(ValueFormatter.encode(key: "IdentityFile", value: "\"~/a b\"") == "\"~/a b\"")
         #expect(ValueFormatter.encode(key: "IdentityFile", value: "") == "")
     }

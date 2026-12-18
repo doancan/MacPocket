@@ -158,7 +158,10 @@ struct HostEditorModelTests {
         #expect(HostEditorModel.identityFileExists("~/.ssh/id_ok", home: tmp.url))
         #expect(!HostEditorModel.identityFileExists("~/.ssh/nope", home: tmp.url))
         #expect(HostEditorModel.identityFileExists(tmp.url.appending(path: ".ssh/id_ok").path, home: tmp.url))
-        #expect(HostEditorModel.identityFileExists("relative/key", home: tmp.url))   // not checked
+        // The same rules as the sidebar's lint: relative to home, `${HOME}` expanded, `%` tokens not checked.
+        #expect(!HostEditorModel.identityFileExists("relative/key", home: tmp.url))
+        #expect(HostEditorModel.identityFileExists("${HOME}/.ssh/id_ok", home: tmp.url))
+        #expect(HostEditorModel.identityFileExists("~/.ssh/id_%h", home: tmp.url))
     }
 
     @Test func renameCallsOnItemChangeExactlyOnce() throws {
