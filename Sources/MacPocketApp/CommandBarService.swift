@@ -57,7 +57,6 @@ final class CommandBarService: ObservableObject {
     private var applications: [InstalledApplication] = []
     private var applicationsReadAt = Date.distantPast
     private var refreshTask: Task<Void, Never>?
-    private var pasteTask: Task<Void, Never>?
     private var refreshGeneration = UUID()
     private var previousApplication: NSRunningApplication?
     private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.toggle() }
@@ -157,8 +156,6 @@ final class CommandBarService: ObservableObject {
     }
 
     func close() {
-        pasteTask?.cancel()
-        pasteTask = nil
         refreshGeneration = UUID()
         refreshTask?.cancel()
         refreshTask = nil
@@ -303,11 +300,10 @@ final class CommandBarService: ObservableObject {
             Task { do { try await windowCatalog.focus(id) } catch { PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") } }
         case .clipboard(let id):
             guard PocketModule.clipboard.isAvailable(), let item = ClipboardService.shared.history.items.first(where: { $0.id == id }) else { return }
-            guard ClipboardService.shared.copy(item) else {
-                if let error = ClipboardService.shared.lastError { PocketToast.show(error, symbol: "exclamationmark.triangle") }
-                return
+            // The clipboard's own paste: it waits for the previous app to come forward and says why when it can't.
+            ClipboardService.shared.paste(item, into: previousApplication) { problem in
+                PocketToast.show(problem, symbol: "exclamationmark.triangle")
             }
-            if ClipboardService.shared.settings.pasteOnSelect { pasteIntoPreviousApplication(requiredModule: .clipboard) }
         case .parameter(let command): executeParameter(command)
         }
     }
@@ -336,28 +332,6 @@ final class CommandBarService: ObservableObject {
             service.setLevel(Double(percent) / 100, for: display.id)
             if let actual = service.displays.first(where: { $0.id == display.id }) {
                 PocketToast.show(String(localized: "\(actual.name): \(pocketPercent(actual.level * 100)) parlaklık"), symbol: "sun.max")
-            }
-        }
-    }
-
-    private func pasteIntoPreviousApplication(requiredModule: PocketModule) {
-        guard AXIsProcessTrusted(), let target = previousApplication, !target.isTerminated, target.processIdentifier != getpid() else {
-            PocketToast.show(String(localized: "Panoya kopyalandı"), symbol: "doc.on.clipboard")
-            return
-        }
-        let pid = target.processIdentifier
-        let launch = target.launchDate
-        pasteTask?.cancel()
-        pasteTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(100))
-            // Do not send a keystroke if the person switched apps while the panel was closing.
-            guard !Task.isCancelled, self?.moduleRunning == true, requiredModule.isAvailable(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  NSRunningApplication(processIdentifier: pid)?.launchDate == launch else { return }
-            for down in [true, false] {
-                let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: down)
-                event?.flags = .maskCommand
-                event?.setIntegerValueField(.eventSourceUserData, value: PocketSyntheticKey.marker)
-                event?.post(tap: .cghidEventTap)
             }
         }
     }

@@ -298,16 +298,23 @@ final class ClipboardService: ObservableObject {
 
     /// Copies the item and, when allowed, pastes it into the app in front by sending ⌘V. `target` is the app
     /// to paste into when MacPocket itself became active while choosing (a click in the menu bar popover
-    /// activates MacPocket); it is brought back to the front before the keystroke is sent.
-    func paste(_ item: ClipboardItem, plain: Bool = false, into target: NSRunningApplication? = nil) {
-        guard copy(item, plain: plain) else { return }
+    /// activates MacPocket); it is brought back to the front before the keystroke is sent. `onProblem` also hears
+    /// why the paste did not happen, for a caller whose window is gone by then (the Command Bar).
+    func paste(_ item: ClipboardItem, plain: Bool = false, into target: NSRunningApplication? = nil,
+               onProblem: (@MainActor (String) -> Void)? = nil) {
+        guard copy(item, plain: plain) else {
+            if let lastError { onProblem?(lastError) }
+            return
+        }
         guard settings.pasteOnSelect else { return }
         guard AXIsProcessTrusted() else {
-            report(String(localized: "Kopyalandı. Doğrudan yapıştırmak için MacPocket’e Erişilebilirlik izni ver; şimdilik ⌘V ile yapıştır."))
+            let message = String(localized: "Kopyalandı. Doğrudan yapıştırmak için MacPocket’e Erişilebilirlik izni ver; şimdilik ⌘V ile yapıştır.")
+            report(message)
+            onProblem?(message)
             return
         }
         if let target, target.processIdentifier != getpid() {
-            pasteAfterActivating(target)
+            pasteAfterActivating(target, onProblem: onProblem)
             return
         }
         // Let the panel give focus back before the keystroke arrives.
@@ -327,7 +334,7 @@ final class ClipboardService: ObservableObject {
     private static let activationTimeout: Duration = .seconds(1)
     private static let activationPoll: Duration = .milliseconds(40)
 
-    private func pasteAfterActivating(_ target: NSRunningApplication) {
+    private func pasteAfterActivating(_ target: NSRunningApplication, onProblem: (@MainActor (String) -> Void)?) {
         let pid = target.processIdentifier, launch = target.launchDate
         target.activate()
         Task { @MainActor [weak self] in
@@ -342,7 +349,9 @@ final class ClipboardService: ObservableObject {
                 }
                 try? await Task.sleep(for: Self.activationPoll)
             }
-            self?.report(String(localized: "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır."))
+            let message = String(localized: "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır.")
+            self?.report(message)
+            onProblem?(message)
         }
     }
 
