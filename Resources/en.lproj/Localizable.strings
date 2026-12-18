@@ -1680,6 +1680,12 @@
 "Kayıt kaydedildi: %@" = "Recording saved: %@";
 "Kayıt klasörü" = "Recording folder";
 "Mikrofonu kaydet" = "Record the microphone";
+"Mikrofon izni kapalı. Mikrofon iznini aç ya da mikrofon kaydını kapat." = "Microphone access is off. Turn on microphone access or stop recording the microphone.";
+"Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor." = "The chosen microphone isn’t connected; recording the system’s microphone.";
+"Mikrofon izni kapalı; açana kadar mikrofonla kayıt başlamaz." = "Microphone access is off; a recording with the microphone won’t start until you turn it on.";
+"Mikrofon İznini Aç…" = "Open Microphone Permission…";
+"Sistem mikrofonu" = "System microphone";
+"Bağlı olmayan mikrofon" = "Microphone not connected";
 "Sistem sesini kaydet" = "Record system audio";
 "İmleci göster" = "Show the pointer";
 "İmlecin bulunduğu ekranı sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
