@@ -96,6 +96,20 @@ public enum DisplayArrangement {
         guard let shift = origins[newMain] else { return origins }
         return origins.mapValues { (x: $0.x - shift.x, y: $0.y - shift.y) }
     }
+
+    /// Which display each non-main display mirrors (nil: none), to turn mirroring on or off and to undo it.
+    public struct MirrorPlan: Equatable, Sendable {
+        public let apply: [UInt32: UInt32?]
+        public let revert: [UInt32: UInt32?]
+    }
+
+    /// Turning mirroring on points every other display at `main`; off mirrors nothing. Undo gives each display
+    /// back its own previous source from `current`, so a display that was extended stays extended.
+    public static func mirroring(_ on: Bool, main: UInt32, current: [UInt32: UInt32?]) -> MirrorPlan {
+        let others = current.keys.filter { $0 != main }
+        return MirrorPlan(apply: Dictionary(uniqueKeysWithValues: others.map { ($0, on ? main : nil) }),
+                          revert: Dictionary(uniqueKeysWithValues: others.map { ($0, current[$0] ?? nil) }))
+    }
 }
 
 /// "Keep this setting?" countdown after a mode change: reverts unless confirmed in time.
