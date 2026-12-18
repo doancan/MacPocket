@@ -321,6 +321,23 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertEqual(service.settings.accounts.count, 1, "Editing a name must never delete an account")
         service.stop()
     }
+    func testRenamingAnAccountDoesNotRewriteTheQuotaCache() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = root.appending(path: "accounts.json")
+        var entry = account("Work")
+        let service = AIUsageService(defaults: defaults, cacheURL: cache) { _, _ in UsageFixtureProvider(20) }
+        XCTAssertTrue(service.add(entry))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: cache.path), "A new account's source is stored")
+        try FileManager.default.removeItem(at: cache)
+        entry.name = "Work laptop"
+        service.update(entry)
+        var settings = service.settings
+        settings.warning += 1
+        service.setSettings(settings)
+        XCTAssertEqual(service.settings.accounts.first?.name, "Work laptop")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cache.path), "Names and thresholds are not in the cache")
+    }
     func testCacheDoesNotReuseDataAfterProfileCredentialBindingChanges() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

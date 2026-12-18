@@ -57,6 +57,8 @@ public final class AIUsageService: ObservableObject {
     private var inFlightID: UUID?
     private var polling: Task<Void, Never>?
     private var defaultsObserver: AnyCancellable?
+    /// The stored settings as last read, so a write to any other key (a window frame, a slider) skips the decode.
+    private var storedSettings: Data?
 
     public init(defaults: UserDefaults = .standard,
                 cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
@@ -79,9 +81,10 @@ public final class AIUsageService: ObservableObject {
         let sourceIDs = Dictionary(uniqueKeysWithValues: loaded.accounts.map { ($0.id, $0.source.cacheIdentity) })
         boards = cache?.boards.filter { cache?.sources[$0.key] == sourceIDs[$0.key] && sourceIDs[$0.key] != nil } ?? [:]
         alertStates = cache?.alerts.filter { cache?.sources[$0.key] == sourceIDs[$0.key] && sourceIDs[$0.key] != nil } ?? [:]
+        storedSettings = defaults.data(forKey: AIUsageSettings.key)
         defaultsObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
             .receive(on: RunLoop.main).sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.reloadSettings() }
+                MainActor.assumeIsolated { self?.reloadSettingsIfStoredChanged() }
             }
     }
 
@@ -151,6 +154,7 @@ public final class AIUsageService: ObservableObject {
         let old = settings
         settings = value
         settings.save(to: defaults)
+        storedSettings = defaults.data(forKey: AIUsageSettings.key)
         reconcile(old: old)
     }
 
@@ -190,7 +194,10 @@ public final class AIUsageService: ObservableObject {
         if case .zaiKey(let reference, _) = source { secrets.delete(reference) }
     }
 
-    private func reloadSettings() {
+    private func reloadSettingsIfStoredChanged() {
+        let stored = defaults.data(forKey: AIUsageSettings.key)
+        guard stored != storedSettings else { return }
+        storedSettings = stored
         let value = AIUsageSettings.load(from: defaults)
         guard value != settings else { return }
         let old = settings
@@ -213,7 +220,11 @@ public final class AIUsageService: ObservableObject {
         }
         let requestsChanged = accountsChanged || old.refreshMinutes != settings.refreshMinutes
             || old.renewsExpiredSessions != settings.renewsExpiredSessions
-        persist()
+        // The cache holds readings per account source; names, thresholds and display settings are not in it.
+        if old.accounts.map(\.source.cacheIdentity) != settings.accounts.map(\.source.cacheIdentity)
+            || old.accounts.map(\.id) != settings.accounts.map(\.id) {
+            persist()
+        }
         if requestsChanged {
             providers = [:]
             restart()

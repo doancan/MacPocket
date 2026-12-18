@@ -32,6 +32,8 @@ struct AIUsageSettingsView: View {
     /// Notifications were turned off for MacPocket in System Settings, so the quota alerts cannot be shown.
     @State private var notificationsDenied = false
     @FocusState private var editingName: AIUsageAccount.ID?
+    /// Names being typed, saved when the field is submitted or loses focus rather than on every keystroke.
+    @State private var nameDrafts: [AIUsageAccount.ID: String] = [:]
     @Environment(\.openWindow) private var openWindow
 
     init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false,
@@ -94,6 +96,11 @@ struct AIUsageSettingsView: View {
                 case .overview: AIUsageDashboardView(service: service, onAdd: { adding = true }, onCustomize: { customizing = true },
                                                      onRemove: { removing = $0 })
                 case .accounts: Form { accountSection }.formStyle(.grouped)
+                    // Leaving a name field (or the page) saves what was typed in it.
+                    .onChange(of: editingName) { previous, _ in
+                        if let previous { commitName(of: previous) }
+                    }
+                    .onDisappear { for id in Array(nameDrafts.keys) { commitName(of: id) } }
                 case .settings: Form { quotaSettings }.formStyle(.grouped)
                     .task(id: service.settings.alertsEnabled) { await checkNotificationPermission() }
                     // Coming back from System Settings shows the change at once.
@@ -245,6 +252,14 @@ struct AIUsageSettingsView: View {
         notificationsDenied = service.settings.alertsEnabled ? await PocketAlertNotifier.authorizationDenied() : false
     }
 
+    /// Saves a typed name; an empty one is dropped and the stored name shows again.
+    private func commitName(of id: AIUsageAccount.ID) {
+        guard let draft = nameDrafts.removeValue(forKey: id),
+              var account = service.settings.accounts.first(where: { $0.id == id }), account.name != draft else { return }
+        account.name = draft
+        service.update(account)
+    }
+
     private func takeCustomizeRequest() {
         guard !embedded, AIUsageIntegration.customizeRequested else { return }
         AIUsageIntegration.customizeRequested = false
@@ -272,10 +287,9 @@ struct AIUsageSettingsView: View {
                 AIUsageProviderIcon(provider: account.provider, size: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     TextField("Hesap adı", text: Binding(get: {
-                        service.settings.accounts.first { $0.id == account.id }?.name ?? account.name
-                    }, set: { value in var a = account
-                    a.name = value
-                    service.update(a) }))
+                        nameDrafts[account.id] ?? service.settings.accounts.first { $0.id == account.id }?.name ?? account.name
+                    }, set: { nameDrafts[account.id] = $0 }))
+                    .onSubmit { commitName(of: account.id) }
                     .font(.headline).textFieldStyle(.plain).labelsHidden().multilineTextAlignment(.leading)
                     .focused($editingName, equals: account.id)
                     // An inline name reads as a label until focused; the ring shows it is being edited.
