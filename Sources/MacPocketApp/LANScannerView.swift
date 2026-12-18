@@ -183,7 +183,8 @@ final class LANScannerModel {
             results = scanned
             let found = scanned.flatMap(\.devices)
             var store = known
-            let added = store.update(with: found)
+            var added = Set<String>()
+            for result in scanned { added.formUnion(store.update(with: result.devices, network: LANKnownDevices.networkKey(result))) }
             known = store
             save()
             if !notify { fresh = added } else { fresh.formUnion(added) }

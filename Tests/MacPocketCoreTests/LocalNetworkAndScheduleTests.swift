@@ -106,15 +106,80 @@ final class LocalNetworkTests: XCTestCase {
     func testKnownDevicesBaselineNewcomersAndNames() {
         var known = LANKnownDevices()
         let first = [LANDevice(ip: "192.168.0.2", mac: "AA:AA:AA:AA:AA:01"), LANDevice(ip: "192.168.0.3", mac: "AA:AA:AA:AA:AA:02")]
-        XCTAssertTrue(known.update(with: first).isEmpty, "The first scan is the baseline")
+        XCTAssertTrue(known.update(with: first, network: "home").isEmpty, "The first scan is the baseline")
         let second = first + [LANDevice(ip: "192.168.0.9", mac: "AA:AA:AA:AA:AA:09"), LANDevice(ip: "192.168.0.10")]
-        XCTAssertEqual(known.update(with: second), ["AA:AA:AA:AA:AA:09"])
+        XCTAssertEqual(known.update(with: second, network: "home"), ["AA:AA:AA:AA:AA:09"])
         known.rename("AA:AA:AA:AA:AA:01", to: "  Salon TV ")
         XCTAssertEqual(known.name(for: "AA:AA:AA:AA:AA:01"), "Salon TV")
         known.rename("AA:AA:AA:AA:AA:01", to: "   ")
         XCTAssertNil(known.name(for: "AA:AA:AA:AA:AA:01"))
         known.forget("AA:AA:AA:AA:AA:09")
         XCTAssertNil(known.records["AA:AA:AA:AA:AA:09"])
+    }
+}
+
+final class LANKnownDevicesNetworkTests: XCTestCase {
+    private let day: TimeInterval = 86_400
+    private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    private func devices(_ macs: [String]) -> [LANDevice] {
+        macs.enumerated().map { LANDevice(ip: "10.0.0.\($0.offset + 2)", mac: $0.element) }
+    }
+
+    /// Taking the Mac to an office or a café: everything there is new to MacPocket, but none of it joined.
+    func testFirstScanOfAnotherNetworkIsItsBaseline() {
+        var known = LANKnownDevices()
+        _ = known.update(with: devices(["AA:00:00:00:00:01"]), network: "home", at: t0)
+        XCTAssertTrue(known.update(with: devices(["BB:00:00:00:00:01", "BB:00:00:00:00:02"]), network: "office", at: t0).isEmpty)
+        XCTAssertEqual(known.update(with: devices(["BB:00:00:00:00:01", "BB:00:00:00:00:03"]), network: "office", at: t0 + 60),
+                       ["BB:00:00:00:00:03"])
+        XCTAssertTrue(known.update(with: devices(["AA:00:00:00:00:01"]), network: "home", at: t0 + 120).isEmpty)
+    }
+
+    func testDeviceSeenElsewhereIsNewOnThisNetwork() {
+        var known = LANKnownDevices()
+        _ = known.update(with: devices(["AA:00:00:00:00:01"]), network: "home", at: t0)
+        _ = known.update(with: devices(["BB:00:00:00:00:01"]), network: "office", at: t0)
+        XCTAssertEqual(known.update(with: devices(["AA:00:00:00:00:01", "BB:00:00:00:00:01"]), network: "home", at: t0 + 60),
+                       ["BB:00:00:00:00:01"])
+    }
+
+    /// Records saved before networks were told apart: one quiet scan per network, then normal.
+    func testRecordsFromBeforeNetworksAreNotAnnouncedAgain() throws {
+        let legacy = Data(#"{"records":{"AA:00:00:00:00:01":{"firstSeen":0,"lastSeen":0,"customName":"TV"}}}"#.utf8)
+        var known = try JSONDecoder().decode(LANKnownDevices.self, from: legacy)
+        XCTAssertEqual(known.name(for: "AA:00:00:00:00:01"), "TV")
+        XCTAssertTrue(known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:02"]), network: "home", at: t0).isEmpty)
+        XCTAssertEqual(known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:03"]), network: "home", at: t0 + 60),
+                       ["AA:00:00:00:00:03"])
+    }
+
+    /// Phones with private Wi-Fi addresses leave a new record each time the address changes.
+    func testUnnamedDevicesNotSeenForThirtyDaysAreForgotten() {
+        var known = LANKnownDevices()
+        _ = known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:02"]), network: "home", at: t0)
+        known.rename("AA:00:00:00:00:02", to: "Printer")
+        _ = known.update(with: devices([]), network: "home", at: t0 + 31 * day)
+        XCTAssertNil(known.records["AA:00:00:00:00:01"])
+        XCTAssertNotNil(known.records["AA:00:00:00:00:02"], "a named device stays")
+        _ = known.update(with: devices(["CC:00:00:00:00:01"]), network: "home", at: t0 + 31 * day + 10)
+        XCTAssertNotNil(known.records["CC:00:00:00:00:01"])
+    }
+
+    func testRoundTripsThroughStorage() throws {
+        var known = LANKnownDevices()
+        _ = known.update(with: devices(["AA:00:00:00:00:01"]), network: "home", at: t0)
+        let decoded = try JSONDecoder().decode(LANKnownDevices.self, from: JSONEncoder().encode(known))
+        XCTAssertEqual(decoded, known)
+    }
+
+    func testNetworkKeyPrefersTheRoutersHardwareAddress() {
+        let network = LANNetworkInfo(interface: "en0", address: "10.0.0.5", subnet: LANSubnet(address: 0x0A00_0005, mask: 0xFFFF_FF00),
+                                     gateway: "10.0.0.1")
+        var router = LANDevice(ip: "10.0.0.1", mac: "AA:BB:CC:00:00:01")
+        router.isGateway = true
+        XCTAssertEqual(LANKnownDevices.networkKey(LANScanResult(network: network, devices: [router], date: t0)), "router:AA:BB:CC:00:00:01")
+        XCTAssertEqual(LANKnownDevices.networkKey(LANScanResult(network: network, devices: [], date: t0)), "subnet:10.0.0.0/24")
     }
 }
 

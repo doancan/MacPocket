@@ -51,7 +51,7 @@ All network tools live on one page with tabs.
 | Overview | The tab Network opens on. Measures modem, internet and DNS separately and states where the problem is, by itself on the first visit of a session, when the last result is older than 5 minutes and on another network; shows the link (Wi-Fi network, channel, signal and rate, or Ethernet), local and public IP address (public only when asked for), router, DNS servers, live download and upload with a short history, quick links to the other tools, and optional outage notifications and history | – |
 | Network traffic | Per-app upload and download, helper processes grouped under their app | – |
 | Wi-Fi analysis | Signal, noise, BSSID, channel congestion, channel suggestion | Location (macOS requirement for SSIDs) |
-| Local network | Device discovery with manufacturer lookup from offline databases | Local Network; Helper for MAC discovery |
+| Local network | Device discovery with manufacturer lookup from offline databases; new-device notifications count each network separately (its first scan is the baseline) and unnamed devices unseen for 30 days are forgotten | Local Network; Helper for MAC discovery |
 | Speed test | Download and upload measurement | – |
 | Port manager | Listening ports and owning processes, with each process's project folder and the server it runs (Vite, Next.js, Rails, Ollama and others). Page servers get an Open button; a server reachable from the network shows its address on the network and a QR code. Stopping checks that the PID still belongs to the same process and says what stops with it (a container engine's containers, a loaded model) | – |
 | Hosts file | Edit `/etc/hosts` | Administrator approval on save |

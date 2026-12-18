@@ -229,31 +229,61 @@ public struct LANDevice: Equatable, Sendable, Identifiable {
     public var sortKey: UInt32 { IPv4.parse(ip) ?? .max }
 }
 
-/// Devices the user has seen before, keyed by MAC address, with optional names they gave them.
+/// Devices the user has seen before, keyed by MAC address, with optional names they gave them. "New" is per
+/// network: the first scan of each network is its baseline, so joining another network announces nothing.
 public struct LANKnownDevices: Codable, Equatable, Sendable {
     public struct Record: Codable, Equatable, Sendable {
         public var firstSeen: Date
         public var lastSeen: Date
         public var customName: String?
+        /// The networks (`networkKey`) the device was seen on; nil for records saved before networks were told
+        /// apart.
+        public var networks: Set<String>?
     }
 
+    /// Unnamed devices not seen for this long are forgotten: private Wi-Fi addresses change, and each change
+    /// would otherwise leave a record forever.
+    public static let forgetUnnamedAfter: TimeInterval = 30 * 86_400
+
     public var records: [String: Record] = [:]
+    /// Networks whose baseline scan has been made.
+    public private(set) var networks: Set<String> = []
+
     public init(records: [String: Record] = [:]) { self.records = records }
 
-    /// Records the devices of a scan and returns the MAC addresses seen for the first time. The very first
-    /// scan marks nothing as new: everything on the network then is the baseline.
+    private enum CodingKeys: String, CodingKey { case records, networks }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        records = try container.decodeIfPresent([String: Record].self, forKey: .records) ?? [:]
+        networks = try container.decodeIfPresent(Set<String>.self, forKey: .networks) ?? []
+    }
+
+    /// Identifies a network across scans: the router's hardware address when the scan found it, else the subnet.
+    public static func networkKey(_ result: LANScanResult) -> String {
+        if let router = result.devices.first(where: \.isGateway)?.mac { return "router:" + router }
+        return "subnet:" + result.network.subnet.description
+    }
+
+    /// Records one network's scan and returns the MAC addresses new on that network. The first scan of a network
+    /// marks nothing as new: everything on it then is the baseline. Devices known from before networks were told
+    /// apart are not announced again.
     @discardableResult
-    public mutating func update(with devices: [LANDevice], at date: Date = Date()) -> Set<String> {
-        let baseline = records.isEmpty
+    public mutating func update(with devices: [LANDevice], network: String, at date: Date = Date()) -> Set<String> {
+        let baseline = networks.insert(network).inserted
         var fresh = Set<String>()
         for mac in devices.compactMap(\.mac) {
-            if records[mac] == nil {
-                records[mac] = Record(firstSeen: date, lastSeen: date)
+            guard var record = records[mac] else {
+                records[mac] = Record(firstSeen: date, lastSeen: date, networks: [network])
                 if !baseline { fresh.insert(mac) }
-            } else {
-                records[mac]?.lastSeen = date
+                continue
             }
+            if let seen = record.networks, !seen.contains(network), !baseline { fresh.insert(mac) }
+            record.lastSeen = date
+            record.networks = (record.networks ?? []).union([network])
+            records[mac] = record
         }
+        records = records.filter { $0.value.customName != nil || date.timeIntervalSince($0.value.lastSeen) < Self.forgetUnnamedAfter }
         return fresh
     }
 
