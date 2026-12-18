@@ -130,12 +130,17 @@ public struct DarwinProcessLineageReader: ProcessLineageReading {
 
     public init() {}
 
+    /// The app macOS holds responsible for `pid` (itself for an app), or nil when unknown.
+    public static func responsiblePID(of pid: pid_t) -> pid_t? {
+        responsibleFor.map { $0(pid) }.flatMap { $0 > 0 ? $0 : nil }
+    }
+
     public func lineages() -> [ProcessLineage] {
         // Without a table the family is empty and only the app itself stops.
         guard let pids = try? ProcessMonitor.listPIDs() else { return [] }
         return pids.compactMap { pid in
             guard let info = ProcessMonitor.readBSD(pid: pid) else { return nil }
-            let responsible = Self.responsibleFor.map { $0(pid) }.flatMap { $0 > 0 ? $0 : nil }
+            let responsible = Self.responsiblePID(of: pid)
             return ProcessLineage(stamp: Self.stamp(pid: pid, info: info), parentPID: pid_t(bitPattern: info.pbi_ppid),
                                   responsiblePID: responsible, executablePath: ProcessMonitor.executablePath(pid: pid))
         }
