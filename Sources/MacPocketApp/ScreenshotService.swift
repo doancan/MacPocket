@@ -27,7 +27,11 @@ final class ScreenshotService: ObservableObject {
     @Published private(set) var conflictingApp: String?
     @Published private(set) var message: String?
     @Published private(set) var busy = false
+    /// The last capture while it exists only in memory (saving to a folder is off).
     @Published private(set) var latestCapture: ScreenshotCapture?
+    /// The last capture once it is saved: kept as its file and read again for "Son Çekimi Sabitle", so a 5K or
+    /// scrolling capture is not held in memory after its preview closes.
+    @Published private(set) var latestSaved: ScreenshotHistoryEntry?
     var recordingShortcut = false { didSet { registerShortcuts() } }
     let pins = ScreenshotPins()
 
@@ -58,6 +62,7 @@ final class ScreenshotService: ObservableObject {
         cancelCapture()
         pins.closeAll()
         latestCapture = nil
+        latestSaved = nil
         ScreenshotQuickAccess.shared.closeAll()
         ScreenshotEditor.closeAll()
         hotKeys.values.forEach { $0.unregister() }
@@ -267,7 +272,13 @@ final class ScreenshotService: ObservableObject {
         try Task.checkCancellation()
         guard moduleRunning else { return }
         if let png { NSPasteboard.general.clearContents(); NSPasteboard.general.setData(png, forType: .png) }
-        latestCapture = capture
+        if let url = capture.fileURL {
+            latestCapture = nil
+            latestSaved = history.entries.first { $0.path == url.path }
+        } else {
+            latestCapture = capture
+            latestSaved = nil
+        }
         if settings.playSound { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
         if settings.showOverlay { ScreenshotQuickAccess.shared.show(capture) }
     }
@@ -283,6 +294,23 @@ final class ScreenshotService: ObservableObject {
         let url = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
         if !Task.isCancelled { noteSaved(url, image: capture.image, mode: capture.mode) }
         return url
+    }
+
+    /// Pins the last capture, reading it from its file when it was saved.
+    func pinLatest() async {
+        if let latestCapture {
+            pin(latestCapture)
+            return
+        }
+        guard let entry = latestSaved, moduleRunning, !busy else { return }
+        do {
+            let capture = try await ScreenshotAsyncOutput.load(entry)
+            guard moduleRunning else { return }
+            pin(capture)
+        } catch is CancellationError {
+        } catch {
+            message = String(localized: "Son çekim sabitlenemedi: \(error.localizedDescription)")
+        }
     }
 
     @discardableResult func pin(_ capture: ScreenshotCapture) -> Bool {

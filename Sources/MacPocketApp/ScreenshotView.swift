@@ -202,8 +202,8 @@ struct ScreenshotView: View {
             PocketSectionHeader("Ekranda Sabitlenenler", icon: "pin")
             Text("Önizlemedeki Sabitle düğmesinden veya geçmişteki menüden görüntüyü sabitle. Sabit görüntüler bu oturumda bellekte tutulur; modül kapanınca kapanır.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let capture = service.latestCapture {
-                Button("Son Çekimi Sabitle") { service.pin(capture) }.disabled(service.busy)
+            if service.latestCapture != nil || service.latestSaved != nil {
+                Button("Son Çekimi Sabitle") { Task { await service.pinLatest() } }.disabled(service.busy)
             }
             ForEach(pins.items) { model in
                 HStack {
