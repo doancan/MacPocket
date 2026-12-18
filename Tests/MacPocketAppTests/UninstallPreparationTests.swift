@@ -356,4 +356,12 @@ private actor UninstallTrashFixture {
         XCTAssertFalse(removed)
         XCTAssertFalse(paths.contains(plan.application.url.path), "the app was deleted although its daemon stayed")
     }
+
+    /// "Bir daha sorma" belongs to the hand-picked removal only: a complete removal and a forced quit always ask.
+    func testCompleteRemovalAlwaysAsksEvenWhenTheRemovalConfirmationIsSkipped() {
+        XCTAssertEqual(UninstallPlanView.confirmation(force: false, everything: true, skipped: true), .alert)
+        XCTAssertEqual(UninstallPlanView.confirmation(force: true, everything: false, skipped: true), .alert)
+        XCTAssertEqual(UninstallPlanView.confirmation(force: false, everything: false, skipped: false), .skippable)
+        XCTAssertEqual(UninstallPlanView.confirmation(force: false, everything: false, skipped: true), .none)
+    }
 }
