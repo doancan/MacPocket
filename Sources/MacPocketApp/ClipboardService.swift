@@ -429,7 +429,6 @@ final class ClipboardService: ObservableObject {
         thumbnailCache.object(forKey: reference.fileName as NSString)
     }
 
-    /// A row-sized thumbnail. The file read and the decode happen off the main thread; nil when the image is gone.
     /// Longest side of the panel's full preview: the panel is 580 × 460 pt, so 2x of its width is enough.
     nonisolated static let previewPixelSize = ImageThumbnail.maxPixelSize(displayPoints: 580, scale: 2)
 
@@ -446,6 +445,7 @@ final class ClipboardService: ObservableObject {
         return NSImage(cgImage: decoded, size: .zero)
     }
 
+    /// A row-sized thumbnail. The file read and the decode happen off the main thread; nil when the image is gone.
     func thumbnail(for reference: ClipboardImageReference) async -> NSImage? {
         if let cached = cachedThumbnail(for: reference) { return cached }
         let name = reference.fileName
