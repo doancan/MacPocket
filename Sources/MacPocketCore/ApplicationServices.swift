@@ -73,11 +73,15 @@ public enum UninstallError: Error, LocalizedError, Equatable {
     case alreadyInProgress
     /// Homebrew is installed but its list of apps could not be read, so a cask's app cannot be told apart.
     case homebrewUnreadable(String)
+    /// The person cancelled the password Homebrew asked for, so the cask was not removed.
+    case administratorPasswordDeclined
 
     public var errorDescription: String? {
         switch self {
         case .homebrewUnreadable(let detail):
             String(localized: "Homebrew’un kurduğu uygulamalar okunamadı, bu yüzden hiçbir şey silinmedi. Biraz sonra yeniden dene. (\(detail))")
+        case .administratorPasswordDeclined:
+            String(localized: "Yönetici parolası verilmediği için Homebrew uygulamayı kaldırmadı; hiçbir şey silinmedi.")
         case .protectedApplication(let name, let reason): String(localized: "\(name) kaldırılamaz. \(reason.localizedDescription)")
         case .applicationRunning(let name):
             String(localized: "\(name) veya yardımcı süreçleri çalışıyor. Dosyalar kaldırılmadan önce kapatılmaları gerekiyor.")
@@ -484,10 +488,28 @@ public actor HomebrewApplications {
         guard applications.contains(where: { $0.token == token && !$0.pinned }) else { throw HomebrewError.notInstalled }
         return try await exclusively("brew upgrade --cask \(token)") { try await command(["upgrade", "--cask", token], timeout: 600) }
     }
-    public func uninstall(_ token: String) async throws -> String {
+    /// - Parameter environment: what a person-started removal adds so sudo steps of the cask's uninstall
+    ///   (`pkgutil`, `launchctl`) can ask for the password in MacPocket (`HomebrewAskpass`).
+    /// - Parameter onOutput: brew's output as it comes, so a password prompt can tell a rejected password
+    ///   ("Sorry, try again") from a second step that asks.
+    public func uninstall(_ token: String, environment: [String: String] = [:],
+                          onOutput: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
         guard Self.validToken(token) else { throw HomebrewError.invalidToken }
         guard try await installed().contains(where: { $0.token == token }) else { throw HomebrewError.notInstalled }
-        return try await exclusively("brew uninstall --cask \(token)") { try await command(["uninstall", "--cask", token], timeout: 600) }
+        guard let executable = HomebrewLocator.locate() else { throw HomebrewError.unavailable }
+        return try await exclusively("brew uninstall --cask \(token)") {
+            try await Self.streamed(executable, ["uninstall", "--cask", token], timeout: 600,
+                                    environment: Self.commandEnvironment(adding: environment), onOutput: onOutput)
+        }
+    }
+
+    /// Runs a changing brew command with its output handed over line by line; a non-zero exit is a failure
+    /// carrying that output.
+    static func streamed(_ executable: String, _ arguments: [String], timeout: TimeInterval, environment: [String: String],
+                         onOutput: @escaping @Sendable (String) -> Void) async throws -> String {
+        let result = try await BoundedProcess.stream(executable, arguments, timeout: timeout, environment: environment, onOutput: onOutput)
+        guard result.status == 0 else { throw HomebrewError.failed(result.output) }
+        return result.output
     }
 
     /// Holds the gate the Developer page's Homebrew tab shares, so two changes never run at once.
@@ -551,16 +573,23 @@ public actor HomebrewApplications {
         return object
     }
 
+    /// brew's environment: a fixed base, plus only the password-helper variables a person-started step adds.
+    static func commandEnvironment(adding extra: [String: String] = [:]) -> [String: String] {
+        let base = ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+                    "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
+                    "TMPDIR": FileManager.default.temporaryDirectory.path,
+                    "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8",
+                    "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_ENV_HINTS": "1"]
+        let allowed: Set<String> = [HomebrewAskpass.helperVariable, HomebrewAskpass.runVariable]
+        return base.merging(extra.filter { allowed.contains($0.key) }) { current, _ in current }
+    }
+
     private func command(_ arguments: [String], timeout: TimeInterval) async throws -> String {
         guard let executable = HomebrewLocator.locate() else { throw HomebrewError.unavailable }
         // stderr stays separate so JSON on stdout parses; a long upgrade is never killed for being chatty,
         // and cancellation interrupts brew first so it can stop its own child processes.
         let runner = SystemDiagnosticCommandRunner(executable: executable, arguments: arguments, timeout: timeout, outputLimit: 4_194_304,
-            environment: ["PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-                          "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
-                          "TMPDIR": FileManager.default.temporaryDirectory.path,
-                          "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8",
-                          "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_ENV_HINTS": "1"],
+            environment: Self.commandEnvironment(),
             separateErrorOutput: true, stopOnOutputLimit: false, interruptGracePeriod: 10)
         let result = try await withTaskCancellationHandler {
             try await BlockingWork.run { try runner.execute() }

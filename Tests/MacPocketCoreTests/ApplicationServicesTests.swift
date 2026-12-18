@@ -227,6 +227,28 @@ final class ApplicationServicesTests: XCTestCase {
         XCTAssertEqual(HomebrewApplications.cask(managing: "/Users/me/Applications/Foo.app", in: [cask], resolve: { $0 })?.token, "foo")
     }
 
+    func testARemovalCanHandBrewThePasswordHelperButNothingElse() {
+        let environment = HomebrewApplications.commandEnvironment(adding: HomebrewAskpass.environment(helper: "/Applications/MacPocket.app/x", run: "r")
+                                                                 .merging(["PATH": "/tmp/evil", "DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]) { a, _ in a })
+        XCTAssertEqual(environment[HomebrewAskpass.helperVariable], "/Applications/MacPocket.app/x")
+        XCTAssertEqual(environment[HomebrewAskpass.runVariable], "r")
+        XCTAssertEqual(environment["PATH"], "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+        XCTAssertNil(environment["DYLD_INSERT_LIBRARIES"])
+        XCTAssertNil(HomebrewApplications.commandEnvironment()[HomebrewAskpass.helperVariable])
+    }
+
+    func testARemovalHandsOverWhatSudoSaysAsItRuns() async throws {
+        let lines = HomebrewLinesForTest()
+        let script = "echo Password: >&2; echo 'Sorry, try again.' >&2; echo done"
+        let output = try await HomebrewApplications.streamed("/bin/sh", ["-c", script], timeout: 10, environment: [:], onOutput: lines.append)
+        XCTAssertTrue(lines.text.contains("Sorry, try again."), lines.text)
+        XCTAssertTrue(output.contains("done"))
+        do {
+            _ = try await HomebrewApplications.streamed("/bin/sh", ["-c", "echo nope >&2; exit 1"], timeout: 10, environment: [:], onOutput: { _ in })
+            XCTFail("a failing command must throw")
+        } catch HomebrewError.failed(let text) { XCTAssertTrue(text.contains("nope"), text) }
+    }
+
     func testInvalidUpdateTokensAreRejectedBeforeLaunchingHomebrew() async {
         for token in ["--help", "../other", "app;touch x", "a b", "$(id)"] {
             do { _ = try await HomebrewApplications().upgrade(token); XCTFail("Accepted invalid token") }
@@ -299,4 +321,11 @@ final class ApplicationServicesTests: XCTestCase {
         XCTAssertEqual(data.count, 2)
         for candidate in data { XCTAssertEqual(candidate.usedByOtherCopy?.path, twin.path) }
     }
+}
+
+private final class HomebrewLinesForTest: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = ""
+    var text: String { lock.withLock { stored } }
+    func append(_ chunk: String) { lock.withLock { stored += chunk } }
 }
