@@ -284,6 +284,9 @@ public struct LANKnownDevices: Codable, Equatable, Sendable {
             records[mac] = record
         }
         records = records.filter { $0.value.customName != nil || date.timeIntervalSince($0.value.lastSeen) < Self.forgetUnnamedAfter }
+        // A network none of the remaining records was seen on starts from a new baseline when it is back; keeping its
+        // key would announce every device there as new after a long time away.
+        networks = networks.filter { known in known == network || records.values.contains { $0.networks?.contains(known) == true } }
         return fresh
     }
 

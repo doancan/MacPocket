@@ -154,6 +154,18 @@ final class LANKnownDevicesNetworkTests: XCTestCase {
                        ["AA:00:00:00:00:03"])
     }
 
+    /// Back home after more than thirty days: the devices there were forgotten, and finding them again is a new
+    /// baseline, not a flood of announcements.
+    func testReturningToANetworkAfterItsRecordsAgedOutAnnouncesNothing() {
+        var known = LANKnownDevices()
+        _ = known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:02"]), network: "home", at: t0)
+        _ = known.update(with: devices(["BB:00:00:00:00:01"]), network: "office", at: t0 + 40 * day)
+        XCTAssertNil(known.records["AA:00:00:00:00:01"])
+        XCTAssertTrue(known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:02"]), network: "home", at: t0 + 41 * day).isEmpty)
+        XCTAssertEqual(known.update(with: devices(["AA:00:00:00:00:01", "AA:00:00:00:00:09"]), network: "home", at: t0 + 41 * day + 60),
+                       ["AA:00:00:00:00:09"])
+    }
+
     /// Phones with private Wi-Fi addresses leave a new record each time the address changes.
     func testUnnamedDevicesNotSeenForThirtyDaysAreForgotten() {
         var known = LANKnownDevices()
