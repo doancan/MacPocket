@@ -1,7 +1,7 @@
 ## en
 
 ### Features
-- The menu bar panel can show a Sound tab to switch the output, mute the microphone and set the volume of three apps.
+- The menu bar panel can show an Audio tab to switch the output, mute the microphone and set the volume of three apps.
 
 ## tr
 
