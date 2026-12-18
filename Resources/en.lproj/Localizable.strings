@@ -4220,6 +4220,7 @@
 "Konum ve Kaynaklar" = "Location and Sources";
 "Konumunu seç" = "Choose Your Location";
 "Saatlik Tahmin" = "Hourly Forecast";
+"%@ güncellendi" = "Updated %@";
 "Son başarılı güncelleme" = "Last successful update";
 "Sıcaklık: %@ Celsius" = "Temperature: %@ Celsius";
 "Şehir veya ilçe ekleyerek hava durumunu menü çubuğundan takip et." = "Add a city or district to follow the weather from your menu bar.";
