@@ -550,6 +550,9 @@ final class FakeMenuBarScan: @unchecked Sendable {
         await organizer.refresh()
         XCTAssertEqual(icons(organizer), [visible.id], "a stalled app's icon stays listed")
         XCTAssertEqual(organizer.unansweredApps, ["org.example.Visible"])
+        scan.unanswered = [1_000, 1_001, 1_002]
+        await organizer.refresh()
+        XCTAssertEqual(organizer.unansweredApps, ["org.example.Visible"], "apps that never showed an icon are not named")
         scan.unanswered = []
         await organizer.refresh()
         XCTAssertTrue(icons(organizer).isEmpty, "an app that answers with no icon has no row")

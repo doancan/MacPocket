@@ -47,7 +47,7 @@ struct MenuBarRunningApplication: Sendable {
     /// Counts changes to `itemError`, so a scan clears only a message that was there before it started.
     private var itemErrorChanges = 0
     @Published private(set) var scanning = false
-    /// Apps whose items the last scan could not read in time; their rows are the ones read before.
+    /// Apps with icons that the last scan could not read in time; their rows are the ones read before.
     @Published private(set) var unansweredApps: [String] = []
     /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
     @Published private(set) var scanned = false
@@ -565,7 +565,8 @@ struct MenuBarRunningApplication: Sendable {
             freshItemIDs = Set(result.items.map(\.id))
             items = Self.merge(scanned: result.items, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
                                blocked: blocked, unanswered: result.unanswered, stillRunning: environment.stillRunning)
-            unansweredApps = apps.filter { result.unanswered.contains($0.pid) }.map(\.name)
+            // Only apps that showed icons are named: most running apps never have one, and some never answer.
+            unansweredApps = apps.filter { result.unanswered.contains($0.pid) && hadItems.contains($0.pid) }.map(\.name)
                 .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             scanned = true
             // A message set while this scan ran (a refused reveal) is about the bar now; the scan can't answer it.
