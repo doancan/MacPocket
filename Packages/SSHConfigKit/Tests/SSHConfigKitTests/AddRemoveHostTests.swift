@@ -19,6 +19,28 @@ struct AddRemoveHostTests {
         #expect(doc.hostEntry(at: header)?.alias == "new")
     }
 
+    /// `Host * !bastion` matches every new host too; ssh uses the first value it finds, so the new block must
+    /// come first (checked with `ssh -G`).
+    @Test func addInsertsBeforeAWildcardWithNegations() throws {
+        var doc = ConfigDocument(parsing: "Host * !bastion\n  User deploy\n")
+        let header = try doc.addHost(draft)
+        #expect(doc.render() == "Host new\n  HostName n.example\n\nHost * !bastion\n  User deploy\n")
+        #expect(doc.hostEntry(at: header)?.alias == "new")
+    }
+
+    @Test func addInsertsBeforeTheFirstPatternThatMatchesTheNewHost() throws {
+        var doc = ConfigDocument(parsing: "Host a\n  User u\n\nHost *.internal\n  User x\n\nHost b\n  User v\n")
+        let header = try doc.addHost(HostDraft(patterns: ["db.internal"], directives: [DraftDirective(key: "User", value: "alice")]))
+        #expect(doc.render() == "Host a\n  User u\n\nHost db.internal\n  User alice\n\nHost *.internal\n  User x\n\nHost b\n  User v\n")
+        #expect(doc.hostEntry(at: header)?.alias == "db.internal")
+    }
+
+    @Test func aPatternThatDoesNotMatchTheNewHostIsPassed() throws {
+        var doc = ConfigDocument(parsing: "Host *.internal\n  User x\n")
+        try doc.addHost(draft)
+        #expect(doc.render() == "Host *.internal\n  User x\n\nHost new\n  HostName n.example\n")
+    }
+
     @Test func addAppendsWhenThereIsNoCatchAll() throws {
         var doc = ConfigDocument(parsing: "Host a\n\tUser u")
         let header = try doc.addHost(draft)

@@ -29,6 +29,19 @@ enum Messages {
         case .unencryptedKey(let path): String(localized: "SSH.issue.lint.unencryptedKey %@", defaultValue: "Parolasız özel anahtar: \(path)")
         case .keyPermissionsTooOpen(let path): String(localized: "SSH.issue.lint.keyPermissions %@", defaultValue: "Anahtarı başkaları da okuyabiliyor; ssh bu anahtarı reddeder: \(path)")
         case .keyInSyncedFolder(let path): String(localized: "SSH.issue.lint.keySynced %@", defaultValue: "Özel anahtar bulut senkron klasöründe; kopyaları başka cihazlara ve buluta gider: \(path)")
+        case .shadowed(let key, let source): shadowedText(key: key, source: source)
+        }
+    }
+
+    private static func shadowedText(key: String, source: OptionSource) -> String {
+        switch source {
+        case .otherHost(let patterns):
+            let header = "Host " + patterns.joined(separator: " ")
+            return String(localized: "SSH.issue.lint.shadowedHost %@ %@", defaultValue: "ssh bu bloğun \(key) değerini kullanmaz: daha önce gelen “\(header)” bloğu bu hosta da uyar ve ssh ilk bulduğu değeri kullanır. Bu bloğu onun üstüne taşı.")
+        case .global:
+            return String(localized: "SSH.issue.lint.shadowedGlobal %@", defaultValue: "ssh bu bloğun \(key) değerini kullanmaz: dosyanın başında, ilk Host satırından önce aynı ayar var.")
+        case .thisBlock, .include:
+            return String(localized: "SSH.issue.lint.shadowed %@", defaultValue: "ssh bu bloğun \(key) değerini kullanmaz; daha önce bulduğu değeri kullanır.")
         }
     }
 

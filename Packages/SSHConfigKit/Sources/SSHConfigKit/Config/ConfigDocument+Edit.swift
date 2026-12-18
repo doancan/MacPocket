@@ -135,10 +135,12 @@ extension ConfigDocument {
         lines.replaceSubrange(header..<end, with: block)
     }
 
-    /// `Host *` or `Match all`: ssh uses the first value it finds, so new hosts must come before these.
-    private func isCatchAll(_ index: Int) -> Bool {
+    /// A block that applies to a new host named `names`: a `Host` line whose patterns match one of them (`Host *`,
+    /// `Host * !bastion`, `Host *.internal`) or `Match all`. ssh uses the first value it finds, so a new host must
+    /// come before these.
+    private func applies(_ index: Int, to names: [String]) -> Bool {
         switch lines[index].kind {
-        case .hostStart(let patterns): patterns == ["*"]
+        case .hostStart(let patterns): names.contains { ConfigResolver.hostLineMatches(patterns, alias: $0) }
         case .matchStart(let criteria): criteria.asciiLowercased == "all"
         default: false
         }
@@ -153,7 +155,8 @@ extension ConfigDocument {
         var hostLines = [ConfigLine(raw: "Host " + draft.patterns.joined(separator: " ") + lineEndingSuffix)]
         hostLines += draft.directives.map { makeDirectiveLine(indent: indent, key: $0.key, value: $0.value) }
 
-        if let catchAll = headerIndices.first(where: isCatchAll) {
+        let names = draft.patterns.filter { !$0.hasPrefix("!") }
+        if let catchAll = headerIndices.first(where: { applies($0, to: names) }) {
             var position = catchAll
             while position > 0 && lines[position - 1].kind == .comment { position -= 1 }
             let lead = (position > 0 && lines[position - 1].kind != .blank) ? [blank] : []

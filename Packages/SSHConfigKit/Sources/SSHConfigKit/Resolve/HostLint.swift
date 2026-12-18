@@ -13,6 +13,9 @@ public enum HostIssue: Equatable, Sendable {
     case keyPermissionsTooOpen(String)
     /// The private key sits in a folder a cloud service syncs (iCloud Drive, Dropbox, …), so it leaves this Mac.
     case keyInSyncedFolder(String)
+    /// An earlier pattern block (`Host *`, `Host *.internal`) or the top of the file sets this option for the
+    /// host too; ssh uses that first value, so this block's value is ignored.
+    case shadowed(key: String, by: OptionSource)
 }
 
 /// Problems a person would want to see next to a host. File access is injected so tests never
@@ -72,6 +75,29 @@ public struct HostLint: Sendable {
             }
         }
         return first
+    }
+
+    /// Options of `entry` whose value ssh never uses because an earlier pattern block or the top of the file
+    /// already set them. `resolved` is `ConfigResolver.resolve` for the entry's alias with the entry as target.
+    /// Options that may be given several times add up and are never shadowed; an earlier block naming the same
+    /// alias is the duplicate-alias issue instead.
+    public static func shadowedIssues(for entry: HostEntry, resolved: ResolvedConfig) -> [HostIssue] {
+        var result: [HostIssue] = []
+        var seen: Set<String> = []
+        for directive in entry.directives {
+            let key = directive.key.asciiLowercased
+            guard !ConfigResolver.multiValueKeys.contains(key), seen.insert(key).inserted,
+                  let source = resolved.first(key)?.source else { continue }
+            switch source {
+            case .global:
+                result.append(.shadowed(key: directive.key, by: source))
+            case .otherHost(let patterns) where patterns.contains(where: { $0.contains("*") || $0.contains("?") || $0.hasPrefix("!") }):
+                result.append(.shadowed(key: directive.key, by: source))
+            default:
+                continue
+            }
+        }
+        return result
     }
 
     /// `entry` must be a root-file block. `duplicates` are the ASCII-folded counts, `exactDuplicates` the

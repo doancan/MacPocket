@@ -11,6 +11,24 @@ struct HostLintTests {
                  encryption: { unencrypted.contains($0.path) ? .unencrypted : .encrypted })
     }
 
+    /// A block above that matches the host and sets the same option wins: ssh uses the first value it finds.
+    @Test func valuesAnEarlierPatternBlockOverridesAreReported() {
+        let doc = ConfigDocument(parsing: "User global\nHost * !bastion\n  User deploy\n  Port 2200\nHost web\n  User alice\n  Port 22\n  HostName w.example\n")
+        let web = doc.hosts[1]
+        let resolved = ConfigResolver.resolve(alias: "web", document: doc, targetHeader: web.headerLine, includes: { _ in [] })
+        #expect(HostLint.shadowedIssues(for: web, resolved: resolved) == [
+            .shadowed(key: "User", by: .global),
+            .shadowed(key: "Port", by: .otherHost(patterns: ["*", "!bastion"])),
+        ])
+    }
+
+    @Test func aBlockAboveItsWildcardsHasNothingShadowed() {
+        let doc = ConfigDocument(parsing: "Host web\n  User alice\n  IdentityFile ~/.ssh/a\nHost *\n  User deploy\n  IdentityFile ~/.ssh/b\nHost web\n  Port 22\n")
+        let web = doc.hosts[0]
+        let resolved = ConfigResolver.resolve(alias: "web", document: doc, targetHeader: web.headerLine, includes: { _ in [] })
+        #expect(HostLint.shadowedIssues(for: web, resolved: resolved).isEmpty)
+    }
+
     @Test func missingIdentityFilesAreReportedButUnresolvableOnesAreNot() {
         let doc = ConfigDocument(parsing: "Host a\n  IdentityFile ~/.ssh/gone\n  IdentityFile ~/.ssh/here\n  IdentityFile ~/.ssh/id_%h\n")
         let issues = lint(existing: ["/h/.ssh/here"]).issues(for: doc.hosts[0], duplicates: [:], exactDuplicates: [:], firstBlocks: [:])
