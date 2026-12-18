@@ -114,7 +114,7 @@ final class MenuBarExtrasTests: TurkishFormattingTestCase {
         var optedIn = decoded
         optedIn.showPublicIP = true
         XCTAssertTrue(try JSONDecoder().decode(MenuBarModuleSettings.self, from: JSONEncoder().encode(optedIn)).showPublicIP)
-        XCTAssertEqual(MenuBarPreferences.completeOrder([.network, .cpu]).last, .launcher)
+        XCTAssertEqual(MenuBarPreferences.completeOrder([.network, .cpu]).suffix(2), [.launcher, .sound], "New modules join existing orders at the end")
         XCTAssertTrue(MenuBarPreferences.completeOrder([.network, .cpu]).contains(.gpu), "Existing orders gain the GPU module")
     }
 
