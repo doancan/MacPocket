@@ -145,7 +145,9 @@ public struct QuitGuard: Sendable {
         case keyDown(GuardedShortcut, isRepeat: Bool, at: TimeInterval)
         /// The key or ⌘ was released.
         case released(at: TimeInterval)
-        case tick(at: TimeInterval)
+        /// `stillHeld`: the guarded key and ⌘ are down right now. A release the tap never saw (it was off, or the
+        /// main thread was busy) must cancel the hold, not let it run out and quit.
+        case tick(at: TimeInterval, stillHeld: Bool)
     }
 
     public enum Effect: Equatable, Sendable {
@@ -166,6 +168,8 @@ public struct QuitGuard: Sendable {
     public init() {}
 
     public var isHolding: Bool { holding != nil }
+    /// The shortcut being held, while a hold runs.
+    public var heldShortcut: GuardedShortcut? { holding?.shortcut }
 
     public mutating func handle(_ event: Event, mode: (GuardedShortcut) -> QuitGuardMode,
                                 holdDuration: Double, doublePressInterval: Double) -> [Effect] {
@@ -192,8 +196,12 @@ public struct QuitGuard: Sendable {
             guard holding != nil else { return [] }
             holding = nil
             return [.hideHint]
-        case let .tick(time):
+        case let .tick(time, stillHeld):
             if let current = holding {
+                guard stillHeld else {
+                    holding = nil
+                    return [.hideHint]
+                }
                 let progress = (time - current.since) / holdDuration
                 if progress >= 1 {
                     holding = nil
