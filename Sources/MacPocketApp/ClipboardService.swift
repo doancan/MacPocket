@@ -41,6 +41,10 @@ final class ClipboardService: ObservableObject {
     /// Copies made while set are left out of the history. Never saved: quitting, turning history off or stopping the
     /// module ends it.
     @Published private(set) var pause: ClipboardPause?
+    /// Copies collected since the paste stack started; nil when none is running. Never saved.
+    @Published var pasteStack: ClipboardPasteStack? { didSet { pasteStackPanel?.update(pasteStack) } }
+    /// The floating counter; nil in tests, which drive the stack without showing a panel.
+    var pasteStackPanel: ClipboardPasteStackPanel?
     /// Set while a settings view records a new shortcut, so pressing it doesn't open the panel.
     var recordingShortcut = false { didSet { registerShortcut() } }
     @Published private(set) var shortcutRegistered = false
@@ -94,6 +98,7 @@ final class ClipboardService: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private lazy var hotKey = PocketGlobalHotKey(owner: .clipboard) { [weak self] in self?.togglePanel() }
     private lazy var panel = ClipboardPanelController(service: self)
+    private lazy var pasteStackHotKey = PocketGlobalHotKey(owner: .pasteStack) { [weak self] in self?.pasteStackShortcutPressed() }
 
     private static let pollInterval: TimeInterval = 0.4
     /// nspasteboard.org markers, plus the older transient markers of text expanders that put text on the
@@ -117,6 +122,7 @@ final class ClipboardService: ObservableObject {
         readPasteAccess = pasteAccess ?? { ClipboardPasteAccess(systemBehavior: pasteboard.accessBehavior) }
         settings = ClipboardSettings.load(from: defaults)
         lastChangeCount = pasteboard.changeCount
+        pasteStackPanel = ClipboardPasteStackPanel(service: self)
     }
 
     /// With the module: stops watching the pasteboard and lets go of the decoded images. A history saved to disk is
@@ -153,7 +159,7 @@ final class ClipboardService: ObservableObject {
         if settings.capacity < old.capacity || settings.retentionDays != old.retentionDays || settings.saveToDisk != old.saveToDisk {
             enforceLimits()
         }
-        if settings.shortcut != old.shortcut { registerShortcut() }
+        if settings.shortcut != old.shortcut || settings.pasteStackShortcut != old.pasteStackShortcut { registerShortcut() }
         if settings.clearClipboardAfterMinutes != old.clearClipboardAfterMinutes { scheduleClear() }
     }
 
@@ -178,6 +184,7 @@ final class ClipboardService: ObservableObject {
 
     private func deactivate() {
         resumeHistory()
+        endPasteStack()
         captureGeneration &+= 1
         pollTimer?.invalidate()
         pollTimer = nil
@@ -190,6 +197,7 @@ final class ClipboardService: ObservableObject {
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0); DistributedNotificationCenter.default().removeObserver($0) }
         observers = []
         hotKey.unregister()
+        pasteStackHotKey.unregister()
         shortcutRegistered = false
         panel.close()
         flushSave()
@@ -198,10 +206,12 @@ final class ClipboardService: ObservableObject {
     private func registerShortcut() {
         guard moduleRunning, settings.enabled, !recordingShortcut else {
             hotKey.unregister()
+            pasteStackHotKey.unregister()
             shortcutRegistered = false
             return
         }
         shortcutRegistered = hotKey.register(settings.shortcut)
+        if let stackShortcut = settings.pasteStackShortcut { _ = pasteStackHotKey.register(stackShortcut) } else { pasteStackHotKey.unregister() }
     }
 
     private func observeSleepAndLock() {
@@ -385,7 +395,10 @@ final class ClipboardService: ObservableObject {
     private func record(_ capture: ClipboardCapture, at copy: CopyMoment) {
         let outcome = history.record(capture, at: copy.at, settings: settings)
         deleteImages(outcome.orphanedImages)
-        if case .ignored = outcome.result { return }
+        switch outcome.result {
+        case .ignored: return
+        case .added(let id), .refreshed(let id): pasteStack?.add(id)
+        }
         scheduleSave()
         scheduleClear(for: copy.changeCount)
         scheduleSecretExpiry()
@@ -808,7 +821,10 @@ extension ClipboardPasteAccess {
 extension ClipboardService {
     /// Lets a test drive `poll()` on a private pasteboard without the poll timer, the global shortcut and the
     /// sleep observers that `start()` installs.
-    func runWithoutSystemHooksForTesting() { moduleRunning = true }
+    func runWithoutSystemHooksForTesting() {
+        moduleRunning = true
+        pasteStackPanel = nil
+    }
 
     var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0, "pauseTimer": pauseEnd == nil ? 0 : 1] }
 }

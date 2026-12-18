@@ -207,6 +207,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var shortcut = KeyCombo(keyCode: 9, modifiers: [.command, .shift]) // ⇧⌘V
     /// Choosing an item pastes it into the app in front; otherwise it is only copied.
     public var pasteOnSelect = true
+    /// Starts a paste stack, then pastes its next item; off until one is chosen.
+    public var pasteStackShortcut: KeyCombo?
     /// Copied credentials (tokens, keys, `.env` secrets) stay only in memory for `ClipboardSecret.lifetime` and are
     /// shown masked.
     public var keepsSecretsBriefly = true
@@ -236,7 +238,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case enabled, capacity, retentionDays, keepImages, maximumImageBytes, saveToDisk, excludedBundleIDs, cleanCopiedLinks
         case extraTrackingParameters, clearClipboardAfterMinutes, clearClipboardOnSleepOrLock, shortcut, pasteOnSelect
-        case defaultExclusionsVersion, keepsSecretsBriefly
+        case defaultExclusionsVersion, keepsSecretsBriefly, pasteStackShortcut
     }
 
     /// Missing fields keep their defaults, so stored settings survive future additions.
@@ -268,6 +270,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         self.shortcut = shortcut.isValidGlobalShortcut ? shortcut : defaults.shortcut
         pasteOnSelect = value(.pasteOnSelect, defaults.pasteOnSelect)
         keepsSecretsBriefly = value(.keepsSecretsBriefly, defaults.keepsSecretsBriefly)
+        let stackShortcut = (try? container.decodeIfPresent(KeyCombo.self, forKey: .pasteStackShortcut)) ?? nil
+        pasteStackShortcut = stackShortcut.flatMap { $0.isValidGlobalShortcut ? $0 : nil }
     }
 
     /// Writes nil optionals as explicit nulls: synthesized encoding omits them, and a missing `retentionDays`
@@ -289,6 +293,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         try container.encode(pasteOnSelect, forKey: .pasteOnSelect)
         try container.encode(defaultExclusionsVersion, forKey: .defaultExclusionsVersion)
         try container.encode(keepsSecretsBriefly, forKey: .keepsSecretsBriefly)
+        try container.encode(pasteStackShortcut, forKey: .pasteStackShortcut)
     }
 
     public static let storageKey = "MacPocket.clipboard.settings"

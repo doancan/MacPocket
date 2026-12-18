@@ -52,6 +52,8 @@ final class PocketShortcutRegistry {
 
 extension PocketShortcutOwner {
     static let clipboard = Self(id: "clipboard", title: String(localized: "Pano Geçmişi’ni aç"), destination: .tool(.clipboard))
+    static let pasteStack = Self(id: "clipboard.paste-stack", title: String(localized: "Yapıştırma yığını: başlat, sıradakini yapıştır"),
+                                 destination: .tool(.clipboard), order: 1)
     static let commandBar = Self(id: "command-bar", title: String(localized: "Komut Çubuğu’nu aç"), destination: .tool(.commandBar))
     static let shelf = Self(id: "shelf", title: String(localized: "Dosya Rafı’nı aç"), destination: .tool(.shelf))
     static let recorder = Self(id: "recorder", title: String(localized: "Ekran kaydını başlat veya durdur"), destination: .tool(.recorder))
