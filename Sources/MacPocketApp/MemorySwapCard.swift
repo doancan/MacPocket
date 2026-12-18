@@ -4,12 +4,8 @@ import SwiftUI
 /// Memory and swap as one card: on the left a donut of Activity Monitor's components and a tank filled to the swap in use; on the right the figures. Nothing moves.
 struct MemorySwapCard: View {
     let system: SystemSnapshot?
-    let cleaner: MemoryCleaner
-    /// Takes a fresh reading (after refreshing the monitor) of the cached and free memory.
-    let read: MemoryCleaner.Reading
     /// Opens the Görev Yöneticisi tab sorted by memory.
     let openProcessesByMemory: () -> Void
-    @State private var confirmCleaning = false
     /// The card's own width: the donut sits beside the figures from this width up and above them below it.
     @State private var width: CGFloat = 900
     private static let sideBySideWidth: CGFloat = 640
@@ -52,58 +48,26 @@ struct MemorySwapCard: View {
         }
     }
 
-    // MARK: - Cleaning
+    // MARK: - Advice
 
-    /// Advanced cleaning, kept honest: macOS manages memory itself, so the only thing that can be cleared is the file
-    /// cache (`purge`, through the existing Bakım task). The advice follows the kernel's pressure.
-    private func cleaning(_ system: SystemSnapshot) -> some View {
+    /// What to do about memory, kept honest: macOS manages memory itself, so the advice follows the kernel's pressure
+    /// and the one action that helps is closing what holds the memory.
+    private func advice(_ system: SystemSnapshot) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             Divider()
-            Text("Bellek temizleme").font(.subheadline.weight(.semibold))
-            Text(adviceText(MemoryCleaningAdvice(pressureLevel: system.memoryPressureLevel), cached: system.cachedFilesBytes))
+            Text(adviceText(MemoryAdvice(pressureLevel: system.memoryPressureLevel)))
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: PocketSpacing.m) {
-                Button { confirmCleaning = true } label: { Label("Önbelleği Boşalt…", systemImage: "wind") }
-                    .disabled(cleaner.isRunning)
-                    .help("Önbellekteki dosyaların tuttuğu belleği serbest bırakır (yönetici parolası ister)")
-                Button { openProcessesByMemory() } label: { Label("Belleğe Göre Süreçler", systemImage: "list.number") }
-                    .help("Görev Yöneticisi’ni belleğe göre sıralı aç")
-                if cleaner.isRunning { ProgressView().controlSize(.small) }
-            }
-            result
-        }
-        .confirmationDialog("Önbellek boşaltılsın mı?", isPresented: $confirmCleaning) {
-            Button("Boşalt") { Task { await cleaner.clean(read: read) } }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text("Yönetici parolası istenir. Önbellekteki dosyalar gerektiğinde diskten yeniden okunur, bu yüzden uygulamalar bir süre yavaş açılabilir. Uygulama, wired ve sıkıştırılmış belleğe dokunulmaz.")
+            Button { openProcessesByMemory() } label: { Label("Belleğe Göre Süreçler", systemImage: "list.number") }
+                .help("Görev Yöneticisi’ni belleğe göre sıralı aç")
         }
     }
 
-    private func adviceText(_ advice: MemoryCleaningAdvice, cached: UInt64?) -> LocalizedStringKey {
+    private func adviceText(_ advice: MemoryAdvice) -> LocalizedStringKey {
         switch advice {
-        case .notNeeded: "Bellek baskısı normal: macOS belleği kendisi yönetir, temizlemen gerekmez. Önbelleği boşaltmak yalnızca geçici bir rahatlama sağlar."
-        case .closeApplications: "Bellek baskısı yükseldi. Önbelleği boşaltmak bunu çözmez, belleği uygulamalar tutuyor: belleğe göre sıralı listeden en çok kullananları kapat."
-        case .unknown: "Önbelleği boşaltmak geçicidir; sıkıştırılmış belleği ve swap’ı yalnızca uygulamaları kapatmak azaltır."
-        }
-    }
-
-    @ViewBuilder private var result: some View {
-        switch cleaner.state {
-        case .idle, .running: EmptyView()
-        case let .finished(report):
-            if let report {
-                if report.cachedFreedBytes > 0 {
-                    PocketMessage("\(pocketBytes(report.cachedFreedBytes)) önbellek boşaltıldı; boş bellek \(pocketBytes(report.freeGainedBytes)) arttı.", tone: .success)
-                } else {
-                    PocketMessage("Boşaltılacak önemli bir önbellek yoktu.", tone: .neutral)
-                }
-            } else {
-                PocketMessage("Önbellek boşaltıldı; etkisi ölçülemedi.", tone: .neutral)
-            }
-        case let .notRun(reason): PocketMessage(reason, tone: .neutral)
-        case let .failed(message): PocketMessage(message, tone: .warning)
+        case .notNeeded: "Bellek baskısı normal: macOS belleği kendisi yönetir, bir şey yapman gerekmez."
+        case .closeApplications: "Bellek baskısı yükseldi; belleği uygulamalar tutuyor. Belleğe göre sıralı listeden en çok kullananları kapat."
+        case .unknown: "Sıkıştırılmış belleği ve swap’ı yalnızca uygulamaları kapatmak azaltır."
         }
     }
 
@@ -136,12 +100,28 @@ struct MemorySwapCard: View {
                 }
             }
             .font(.callout)
-            cleaning(system)
+            advice(system)
             Text("Bellek değerleri Activity Monitor’ün “Kullanılan Bellek” hesabıyla aynı bileşenlerden oluşur.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What the person is told about memory: the kernel's pressure decides the advice, because macOS manages memory
+/// itself and only closing applications gives memory back for good.
+enum MemoryAdvice: Equatable {
+    /// Pressure is normal: nothing to do.
+    case notNeeded
+    /// Pressure is raised: applications hold the memory.
+    case closeApplications
+    /// No pressure reading.
+    case unknown
+
+    init(pressureLevel: Int?) {
+        guard let pressureLevel else { self = .unknown; return }
+        self = pressureLevel <= 1 ? .notNeeded : .closeApplications
     }
 }
 
