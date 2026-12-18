@@ -7783,3 +7783,14 @@
 "root gibi başka bir hesaba ait. macOS, CPU ve bellek kullanımını okumaya ve sonlandırmaya izin vermez." = "Belongs to another account, such as root. macOS doesn't let MacPocket read its processor and memory use or end it.";
 "Oturumun çalışması için gereken bir macOS süreci; MacPocket sonlandırmaz." = "A macOS process your session needs; MacPocket doesn't end it.";
 "Uygulama, senin arka plan sürecin ya da sisteme veya başka bir hesaba ait süreç." = "An app, one of your background processes, or a process of the system or another account.";
+"%@ artık eşleşmiş değil. Sistem Ayarları › Bluetooth’tan yeniden eşleştir." = "%@ is no longer paired. Pair it again in System Settings › Bluetooth.";
+"%@ aygıtına bağlan" = "Connect to %@";
+"%@ bağlanamadı. Açık ve yakında olduğundan, başka bir aygıta bağlı olmadığından emin ol." = "%@ couldn’t connect. Make sure it’s on, nearby and not connected to another device.";
+"%@ bağlantısı kesilemedi. Yenileyip tekrar dene." = "%@ couldn’t be disconnected. Refresh and try again.";
+"%@ bağlantısı kesiliyor" = "Disconnecting %@";
+"%@ bağlantısını kes" = "Disconnect %@";
+"Bağlan" = "Connect";
+"Bağlantıyı Kes" = "Disconnect";
+"Eşleşmiş, bağlı değil" = "Paired, not connected";
+"MacPocket’in Bluetooth izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Bluetooth’tan izin ver." = "MacPocket doesn’t have Bluetooth access. Allow it in System Settings › Privacy & Security › Bluetooth.";
+"%@ aygıtına bağlanılıyor" = "Connecting to %@";

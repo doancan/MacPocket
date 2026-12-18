@@ -216,7 +216,8 @@ public enum ConnectionDiagnostics {
 }
 
 /// Resumes a continuation exactly once, from whichever of several racing callbacks gets there first.
-private final class ResumeOnce<Value: Sendable>: @unchecked Sendable {
+/// `@unchecked Sendable`: the only mutable state, `continuation`, is read and cleared under `lock`.
+final class ResumeOnce<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Value, Never>?
 

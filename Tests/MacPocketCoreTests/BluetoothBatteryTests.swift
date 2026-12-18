@@ -35,6 +35,15 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertFalse(BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: Data("{}".utf8)))
     }
 
+    func testParsesPairedDevicesThatAreNotConnected() {
+        let paired = BluetoothBatteryParser.pairedDevices(fromSystemProfiler: profiler)
+        XCTAssertEqual(paired, [BluetoothPairedDevice(address: BluetoothBatteryParser.normalize("34:FD:6A:38:09:F9"), name: "Office", kind: .other)])
+        let speaker = #"{"SPBluetoothDataType":[{"device_not_connected":[{"Mutfak":{"device_address":"AA-BB-CC-DD-EE-FF","device_minorType":"Headphones"}},{"Adsız":{}}]}]}"#
+        XCTAssertEqual(BluetoothBatteryParser.pairedDevices(fromSystemProfiler: Data(speaker.utf8)).map(\.kind), [.headphones],
+                       "an entry without an address is skipped")
+        XCTAssertTrue(BluetoothBatteryParser.pairedDevices(fromSystemProfiler: Data("{}".utf8)).isEmpty)
+    }
+
     func testRegistryLevelsAreMatchedByNormalizedAddress() {
         XCTAssertEqual(BluetoothBatteryParser.normalize("64-a5-c3-f1-7b-96"), "64:A5:C3:F1:7B:96")
         let merged = BluetoothBatteryParser.merge(BluetoothBatteryParser.connectedDevices(fromSystemProfiler: profiler), registry: [

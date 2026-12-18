@@ -33,6 +33,8 @@
 	<string>26.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>MacPocket, hızlı işlemler için Finder ve System Events’i, SSH bağlantılarını açmak için seçtiğiniz terminali kontrol eder.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>MacPocket, Bluetooth Pilleri’nde tıkladığında eşleşmiş bir aygıta bağlanır ya da bağlantısını keser; başka bir şey yapmaz.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>MacPocket, ses mikserinde seçtiğin uygulamaların sesini yakalayıp ayarladığın seviyede yeniden çalar; ses kaydedilmez ve bu Mac’ten çıkmaz.</string>
 	<key>NSBonjourServices</key>
