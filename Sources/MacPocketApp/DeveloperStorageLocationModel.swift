@@ -236,7 +236,8 @@ final class DeveloperStorageLocationModel {
     // MARK: Selection and plan
 
     func isSelectable(_ row: ToolRow) -> Bool {
-        volume != nil && row.tool.setting != .guided && row.entry == nil && skipReason(for: row.tool) == nil
+        // Without a readable record a move could not be recorded, and so could not be followed or undone.
+        service.recordError == nil && volume != nil && row.tool.setting != .guided && row.entry == nil && skipReason(for: row.tool) == nil
     }
 
     /// Why a tool cannot be selected now, as the planner would say for this tool with the current selection.
