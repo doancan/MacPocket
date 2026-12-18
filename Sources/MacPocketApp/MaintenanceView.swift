@@ -35,7 +35,7 @@ final class MaintenanceModel: ObservableObject {
     private static let selectionKey = "MacPocket.maintenance.selection"
 
     init(defaults: UserDefaults = .standard,
-         run: @escaping Runner = { batch, progress in await MaintenanceRunner.run(batch, progress: progress) }) {
+         run: @escaping Runner = { batch, progress in await MaintenanceRunner.run(batch, administrator: MaintenanceAdministrator.live, progress: progress) }) {
         self.defaults = defaults
         runBatch = run
         let available = Set(tasks.filter { $0.support == .ready }.map(\.id))
@@ -288,4 +288,33 @@ private struct MaintenanceTaskRow: View {
                 .font(.caption).foregroundStyle(PocketTone.warning.color).textSelection(.enabled)
         }
     }
+}
+/// Bakım's administrator steps ask for the password the way Homebrew changes do (ADR 0022): `sudo -A` with the
+/// app's helper, so the prompt names MacPocket and Durdur reaches the root steps.
+enum MaintenanceAdministrator {
+    static let live: MaintenanceRunner.AdministratorExecute = { command in
+        let log = MaintenanceOutputLog()
+        let begun = await MainActor.run {
+            HomebrewPasswordPrompter.shared?.begin(title: String(localized: "Bakım"), output: { log.text })
+        }
+        guard let begun else { return try await MaintenanceRunner.noAdministrator(command) }
+        do {
+            let output = try await MaintenanceRunner.sudo(environment: begun.environment, onOutput: log.append)(command)
+            await MainActor.run { _ = HomebrewPasswordPrompter.shared?.end(begun.run) }
+            return output
+        } catch {
+            // Cancel in the prompt is the person's decision, not a failure of the steps.
+            let declined = await MainActor.run { HomebrewPasswordPrompter.shared?.end(begun.run) ?? false }
+            if declined, !(error is CancellationError) { throw MaintenanceAdministratorError.cancelled }
+            throw error
+        }
+    }
+}
+
+/// What the administrator batch printed so far; the password prompt reads it for sudo's "Sorry, try again".
+final class MaintenanceOutputLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = ""
+    var text: String { lock.withLock { stored } }
+    func append(_ chunk: String) { lock.withLock { stored += chunk } }
 }

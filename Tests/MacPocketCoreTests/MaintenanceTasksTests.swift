@@ -55,7 +55,9 @@ final class MaintenanceTasksTests: XCTestCase {
         XCTAssertEqual(recorder.calls.filter { $0.path == "/usr/bin/killall" }.map(\.arguments), [["Dock"], ["Finder"], ["SystemUIServer"]])
         XCTAssertFalse(recorder.calls.contains { $0.path == "/usr/sbin/purge" }, "Administrator tasks never run unprivileged")
         XCTAssertEqual(recorder.scripts.count, 1, "One password prompt for every administrator task")
-        XCTAssertTrue(recorder.scripts[0].contains("( /usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder ) >/dev/null 2>&1; echo MACPOCKET-STATUS:flushDNS:$?"))
+        XCTAssertTrue(recorder.scripts[0].contains("{ /usr/bin/dscacheutil -flushcache >>$o 2>&1 & c=$!; wait $c; s=$?; [ $s -eq 0 ]; rc=$?; c=none; }"), recorder.scripts[0])
+        XCTAssertTrue(recorder.scripts[0].contains("[ $rc -eq 0 ] && { /usr/bin/killall -HUP mDNSResponder >>$o 2>&1 &"), recorder.scripts[0])
+        XCTAssertTrue(recorder.scripts[0].contains("echo MACPOCKET-STATUS:flushDNS:$rc"), recorder.scripts[0])
         guard case .ran = outcome(results, .flushDNS) else { return XCTFail("DNS ran as root") }
         XCTAssertEqual(outcome(results, .spotlight), .failed("Çıkış kodu 1."))
         guard case let .ran(_, note) = outcome(results, .verifyDisk) else { return XCTFail() }
@@ -103,7 +105,7 @@ final class MaintenanceTasksTests: XCTestCase {
     func testAdministratorCommandAcceptsTheSameExitCodesAsTheUserRunner() throws {
         let task = try XCTUnwrap(catalog(only: [.restartInterface]).first)
         let command = try MaintenanceRunner.administratorCommand(for: [task])
-        XCTAssertTrue(command.contains("{ /usr/bin/killall Finder; s=$?; [ $s -eq 0 ] || [ $s -eq 1 ]; }"), command)
+        XCTAssertTrue(command.contains("{ /usr/bin/killall Finder >>$o 2>&1 & c=$!; wait $c; s=$?; [ $s -eq 0 ] || [ $s -eq 1 ]; rc=$?; c=none; }"), command)
     }
 
     /// Finder can be quit (Hidden Settings offers it); `killall` then exits 1, and there is nothing to restart.
@@ -187,5 +189,96 @@ final class MaintenanceTasksTests: XCTestCase {
             BoundedProcess.Result(status: 1, output: "error: the volume was found corrupt", errorOutput: "")
         })
         guard case .failed? = outcome(failed, .verifyDisk) else { return XCTFail("a non-zero exit is a failure, with no note") }
+    }
+
+    /// Durdur during a long task is a stop, not a failure: the last-run label must not say "failed".
+    func testStoppingARunningTaskIsRecordedAsStoppedNotFailed() async {
+        let tasks = catalog(only: [.verifyDisk])
+        let task = Task {
+            await MaintenanceRunner.run(tasks, execute: { _, _, _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw BoundedProcess.Failure.cancelled
+            })
+        }
+        let results = await task.value
+        XCTAssertEqual(outcome(results, .verifyDisk), .skipped("Durduruldu."))
+    }
+
+    func testStoppingWhileThePasswordPromptIsOpenIsRecordedAsStopped() async {
+        let tasks = catalog(only: [.flushDNS])
+        let task = Task {
+            await MaintenanceRunner.run(tasks, administrator: { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw CancellationError()
+            })
+        }
+        let results = await task.value
+        XCTAssertEqual(outcome(results, .flushDNS), .skipped("Durduruldu."))
+    }
+
+    /// A failed administrator task says what went wrong, not only its exit code.
+    func testAFailedAdministratorTaskShowsItsLastOutputLine() async throws {
+        let command = try MaintenanceRunner.administratorCommand(for: catalog(only: [.flushDNS]))
+        XCTAssertFalse(command.contains("\""))
+        XCTAssertFalse(command.contains("\\"))
+        let results = await MaintenanceRunner.run(catalog(only: [.flushDNS]), administrator: { _ in
+            "MACPOCKET-OUTPUT:flushDNS:killall: permission denied\nMACPOCKET-STATUS:flushDNS:1\n"
+        })
+        XCTAssertEqual(outcome(results, .flushDNS), .failed("killall: permission denied"))
+    }
+
+    /// The real shell line: each task's last output line comes back tagged, before its status.
+    func testTheAdministratorCommandReportsTheLastOutputLineOfAFailingTask() async throws {
+        let failing = MaintenanceTask(id: .purgeMemory, group: .system, title: "", detail: "", symbol: "",
+                                      steps: [.init("/bin/ls", ["/nonexistent-macpocket-folder"])], requiresAdministrator: true,
+                                      recommended: false, caution: nil, timeout: 5, support: .ready)
+        let command = try MaintenanceRunner.administratorCommand(for: [failing])
+        let result = try await BoundedProcess.run("/bin/sh", ["-c", command], timeout: 10)
+        XCTAssertEqual(MaintenanceRunner.parseAdministratorStatuses(result.output), [.purgeMemory: 1], result.output)
+        XCTAssertTrue(MaintenanceRunner.parseAdministratorOutput(result.output)[.purgeMemory]?.contains("No such file") == true, result.output)
+    }
+
+    /// Stop reaches the root steps: sudo passes the signal to the shell, whose trap ends the running step. A
+    /// stand-in for sudo runs the line as this user.
+    func testStoppingTheAdministratorBatchEndsTheRunningStep() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "fake-sudo-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fakeSudo = folder.appending(path: "sudo")
+        try Data("#!/bin/sh\nshift\nexec \"$@\"\n".utf8).write(to: fakeSudo)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeSudo.path)
+        let marker = "31.\(Int.random(in: 1000...9999))"
+        let long = MaintenanceTask(id: .purgeMemory, group: .system, title: "", detail: "", symbol: "",
+                                   steps: [.init("/bin/sleep", [marker])], requiresAdministrator: true,
+                                   recommended: false, caution: nil, timeout: 60, support: .ready)
+        let run = Task { await MaintenanceRunner.run([long], administrator: MaintenanceRunner.sudo(environment: [:], sudoPath: fakeSudo.path)) }
+        try await Task.sleep(for: .seconds(1))
+        let runningCount = try await pgrep(marker)
+        XCTAssertEqual(runningCount, 1, "the step is running")
+        let started = ContinuousClock.now
+        run.cancel()
+        let results = await run.value
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5), "the stop does not wait for the step")
+        XCTAssertEqual(outcome(results, .purgeMemory), .skipped("Durduruldu."))
+        try await Task.sleep(for: .milliseconds(300))
+        let leftCount = try await pgrep(marker)
+        XCTAssertEqual(leftCount, 0, "the step itself was ended")
+    }
+
+    /// A refused or missing password leaves no step report; sudo's own last line says why.
+    func testARefusedPasswordShowsSudosReason() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "fake-sudo-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fakeSudo = folder.appending(path: "sudo")
+        try Data("#!/bin/sh\necho 'sudo: 3 incorrect password attempts' >&2\nexit 1\n".utf8).write(to: fakeSudo)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeSudo.path)
+        let results = await MaintenanceRunner.run(catalog(only: [.flushDNS]), administrator: MaintenanceRunner.sudo(environment: [:], sudoPath: fakeSudo.path))
+        XCTAssertEqual(outcome(results, .flushDNS), .failed("sudo: 3 incorrect password attempts"))
+    }
+
+    private func pgrep(_ marker: String) async throws -> Int {
+        let result = try await BoundedProcess.run("/usr/bin/pgrep", ["-f", "^/bin/sleep \(marker)$"], timeout: 5)
+        return result.output.split(whereSeparator: \.isNewline).count
     }
 }

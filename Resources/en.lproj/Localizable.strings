@@ -7941,3 +7941,4 @@
 "ve %lld öğe daha" = "and %lld more";
 "Uygulaması açık olduğu için atlandı: %@%@." = "Skipped because its app was open: %1$@%2$@.";
 "Hiçbir öğe temizlenmedi." = "Nothing was cleaned.";
+"Bu yapı yönetici parolası soramıyor; bu adımlar çalıştırılmadı." = "This build can’t ask for the administrator password; these steps didn’t run.";
