@@ -36,6 +36,8 @@ public struct SystemSnapshot: Codable, Sendable {
     public var appMemoryBytes: UInt64? = nil
     /// Swap currently in use on disk (vm.swapusage).
     public var swapUsedBytes: UInt64? = nil
+    /// Memory written to swap per second over about the last minute; nil until the monitor has sampled long enough.
+    public var swapOutBytesPerSecond: Double? = nil
     /// Total swap file capacity (vm.swapusage).
     public var swapTotalBytes: UInt64? = nil
     /// Activity Monitor's "Cached Files": file-backed (external) plus purgeable pages.
@@ -134,6 +136,7 @@ public actor SystemMonitor {
     private var previousCPU: [SystemCPUTicks]?
     private var network = NetworkSampler()
     private var diskIO = DiskIOSampler()
+    private var swapActivity = SwapActivity()
     private let fanSensor = FanSensor()
     private let temperatureSensor = TemperatureSensor()
     /// Temperatures move over seconds, while reading them costs one IOHID event per sensor (about 50 on Apple
@@ -169,6 +172,7 @@ public actor SystemMonitor {
             thermalState: Self.thermalDescription(), volumes: volumes(), power: Self.power()
         )
         snapshot.swapTotalBytes = swap?.total
+        snapshot.swapOutBytesPerSecond = swapActivity.record(swappedOutBytes: memory.swappedOut, at: snapshot.capturedAt)
         snapshot.cachedFilesBytes = memory.cached
         snapshot.memoryPressureLevel = pressure.level
         snapshot.memoryPressurePercent = pressure.percent
@@ -225,7 +229,7 @@ public actor SystemMonitor {
     }
 
     private static func memory(host: host_t) throws
-        -> (free: UInt64, wired: UInt64, compressed: UInt64, app: UInt64, cached: UInt64) {
+        -> (free: UInt64, wired: UInt64, compressed: UInt64, app: UInt64, cached: UInt64, swappedOut: UInt64) {
         var size: vm_size_t = 0
         let pageResult = host_page_size(host, &size)
         guard pageResult == KERN_SUCCESS else { throw SystemMonitorError.kernelCall("host_page_size", pageResult) }
@@ -243,7 +247,8 @@ public actor SystemMonitor {
         return (UInt64(stats.free_count) * pageSize, UInt64(stats.wire_count) * pageSize,
                 UInt64(stats.compressor_page_count) * pageSize,
                 (internalPages > purgeablePages ? internalPages - purgeablePages : 0) * pageSize,
-                (UInt64(stats.external_page_count) + purgeablePages) * pageSize)
+                (UInt64(stats.external_page_count) + purgeablePages) * pageSize,
+                stats.swapouts &* pageSize)
     }
 
     private static func swapUsage() -> (used: UInt64, total: UInt64)? {

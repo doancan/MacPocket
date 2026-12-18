@@ -24,6 +24,9 @@ public enum StatusScale {
     public static let diskUsedPercent = Limits(warning: 90, critical: 95)
     /// Swap in use, in bytes: a little swap is normal, gigabytes mean the Mac is short of memory.
     public static let swapBytes = Limits(warning: Double(2 << 30), critical: Double(8 << 30))
+    /// Memory written to swap, bytes per second over the last minute. Swap in use rarely shrinks until its owners
+    /// quit, so the health verdict looks at swapping going on now: 1 MB/s for a minute means real paging.
+    public static let swapOutBytesPerSecond = Limits(warning: Double(1 << 20), critical: Double(10 << 20))
     /// Hottest sensor, °C. Apple silicon runs warm under load; these mark heat worth a look, not normal work.
     public static let temperatureCelsius = Limits(warning: 80, critical: 95)
     /// Battery charge, percent.
