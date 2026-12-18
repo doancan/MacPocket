@@ -98,6 +98,9 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var actionReconciliationID = UUID()
     @ObservationIgnored private var thumbnailAttemptedIDs = Set<String>()
     var thumbnailSessionID: UUID { thumbnailGeneration }
+    /// A frozen (stopped) app cannot answer Accessibility: each call would wait out its timeout and the raise
+    /// could fail. It is resumed before its window is touched.
+    @ObservationIgnored private let resumeFrozen: @MainActor (pid_t) -> Void
 
     init(windows: [SwitchableWindow] = [], catalog: any WindowCatalogServing = WindowCatalog(),
          focusObservation: any WindowFocusObserving = WindowFocusObservation(),
@@ -106,7 +109,9 @@ final class WindowSwitcherModel {
          thumbnailCacheBudget: Int = 64 * 1024 * 1024, defaults: UserDefaults = .standard,
          cursorFollower: any WindowCursorFollowing = WindowCursorFollower(),
          badgeReader: any DockApplicationBadgeReading = DockApplicationBadgeReader(),
-         permitsCapture: @escaping @MainActor () -> Bool = { WindowPreviewProvider.permitted }) {
+         permitsCapture: @escaping @MainActor () -> Bool = { WindowPreviewProvider.permitted },
+         resumeFrozen: @escaping @MainActor (pid_t) -> Void = { AppFreezerService.shared.thaw($0) }) {
+        self.resumeFrozen = resumeFrozen
         self.cursorFollower = cursorFollower
         self.badgeReader = badgeReader
         self.defaults = defaults
@@ -320,6 +325,7 @@ final class WindowSwitcherModel {
         focusGeneration = generation
         let policy = cursorPolicy ?? SwitcherCursorPolicy.load(defaults)
         let origin = policy == .never ? nil : cursorFollower.captureOrigin()
+        resumeOwner(of: target)
         do {
             try await catalog.focus(target)
             guard !Task.isCancelled,focusGeneration == generation else { return false }
@@ -343,6 +349,10 @@ final class WindowSwitcherModel {
         }
     }
 
+    private func resumeOwner(of id: String) {
+        if let owner = windows.first(where: { $0.id == id })?.processID { resumeFrozen(owner) }
+    }
+
     func action(_ action: WindowAction, id: String? = nil) async {
         guard !actionBusy, let target = id ?? selected?.id else { return }
         cancelActionReconciliation()
@@ -350,6 +360,7 @@ final class WindowSwitcherModel {
         actionBusy = true
         failure = nil
         defer { actionBusy = false }
+        resumeOwner(of: target)
         do {
             try await catalog.perform(action, on: target)
             failure = nil

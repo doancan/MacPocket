@@ -504,6 +504,8 @@ final class DockPreviewService: ObservableObject {
         let generation = session
         let catalog = catalog
         actionBusyID = window.id
+        // A frozen app cannot answer the Accessibility calls every action makes.
+        AppFreezerService.shared.thaw(window.processID)
         actionTask = Task { [weak self] in
             guard let self else { return }
             do {
