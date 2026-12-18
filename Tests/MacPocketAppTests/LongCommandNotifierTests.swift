@@ -1,3 +1,4 @@
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
@@ -22,7 +23,7 @@ final class LongCommandNotifierTests: XCTestCase {
 
         var posted: [String] = []
         let watcher = ProcessFinishWatcher(allowed: { true }, post: { title, _, _ in posted.append(title) })
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "LongCommandNotifierTests-\(UUID().uuidString)"))
+        let defaults = temporaryDefaults()
         defaults.set(true, forKey: LongCommandNotifier.enabledKey)
         let notifier = LongCommandNotifier(defaults: defaults, watcher: watcher, authorized: { true })
 
@@ -81,7 +82,7 @@ final class LongCommandNotifierTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
 
         let watcher = ProcessFinishWatcher(allowed: { true }, post: { _, _, _ in })
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "LongCommandNotifierTests-\(UUID().uuidString)"))
+        let defaults = temporaryDefaults()
         defaults.set(true, forKey: LongCommandNotifier.enabledKey)
         await LongCommandNotifier(defaults: defaults, watcher: watcher, authorized: { true }).pass()
         let snapshot = try await ProcessMonitor().snapshot()
