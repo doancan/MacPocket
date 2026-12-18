@@ -203,12 +203,13 @@ final class QuickActionService: ObservableObject {
         return Outcome(text: combined.summary, tone: combined.succeeded ? .success : .warning)
     }
 
-    /// Unmounting waits for apps that hold the disk (Spotlight, Time Machine), so it goes through FileManager's
-    /// asynchronous call and never blocks the main thread.
+    /// Reads the volumes off the main thread.
     static func loadEjectableVolumes() async -> [MountedVolume] {
         await Task.detached(priority: .userInitiated) { ejectableVolumes() }.value
     }
 
+    /// Unmounting waits for apps that hold the disk (Spotlight, Time Machine), so it goes through FileManager's
+    /// asynchronous call and never blocks the main thread.
     static func ejectOnSystem(_ volumes: [MountedVolume]) async -> VolumeEjectionReport {
         await VolumeEjection.eject(volumes, eject: { url in
             do {
