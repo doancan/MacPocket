@@ -60,6 +60,7 @@ public enum ProcessMonitorError: Error, LocalizedError, Equatable, Sendable {
     case identityUnavailable(Int32)
     case notRunning(Int32)
     case signalFailed(pid: Int32, code: Int32)
+    case quitRequestFailed(Int32)
 
     public var errorDescription: String? {
         switch self {
@@ -79,7 +80,22 @@ public enum ProcessMonitorError: Error, LocalizedError, Equatable, Sendable {
             return String(localized: "Süreç artık çalışmıyor (PID \(pid)).")
         case .signalFailed(let pid, let code):
             return String(localized: "Sonlandırma isteği gönderilemedi (PID \(pid), hata \(code)).")
+        case .quitRequestFailed(let pid):
+            return String(localized: "Uygulamaya çıkış isteği gönderilemedi (PID \(pid)).")
         }
+    }
+}
+
+/// How a termination the person asked for reaches the process.
+public enum ProcessTerminationRoute: Equatable, Sendable {
+    /// Ask the application to quit, as the Dock's Quit does: it can offer to save its documents first.
+    case quitRequest
+    case signal(Int32)
+
+    /// Force always sends SIGKILL; otherwise an application is asked to quit and any other process gets SIGTERM.
+    public static func choose(force: Bool, isApplication: Bool) -> ProcessTerminationRoute {
+        if force { return .signal(SIGKILL) }
+        return isApplication ? .quitRequest : .signal(SIGTERM)
     }
 }
 
@@ -232,6 +248,30 @@ public actor ProcessMonitor {
     /// Revalidates the selected process identity, ownership and executable.
     public func terminate(entry: ProcessEntry, force: Bool = false) throws {
         let pid = entry.pid
+        try validateTermination(of: entry)
+        guard kill(pid, force ? SIGKILL : SIGTERM) == 0 else {
+            throw ProcessMonitorError.signalFailed(pid: pid, code: errno)
+        }
+        // A process may ignore SIGTERM; keep it observed so "force" stays possible until the
+        // next snapshot shows it gone. SIGKILL cannot be ignored.
+        if force {
+            observed.removeValue(forKey: pid)
+            previousCPU.removeValue(forKey: pid)
+        }
+    }
+
+    /// Asks an application to quit the way the Dock's Quit does, after the same checks as `terminate(entry:)`.
+    /// The application can then ask to save its documents, which SIGTERM never lets it do. `quit` delivers the
+    /// request (AppKit's `NSRunningApplication.terminate()` in the app) and returns false when it could not be sent.
+    public func requestQuit(entry: ProcessEntry, quit: @Sendable (Int32) async -> Bool) async throws {
+        try validateTermination(of: entry)
+        guard await quit(entry.pid) else { throw ProcessMonitorError.quitRequestFailed(entry.pid) }
+    }
+
+    /// The checks every termination path runs right before it acts: the selection is still the same process,
+    /// owned by this user, and not one the session depends on.
+    private func validateTermination(of entry: ProcessEntry) throws {
+        let pid = entry.pid
         guard pid > 1 && !protectedPIDs.contains(pid) else {
             throw ProcessMonitorError.protectedProcess(pid)
         }
@@ -263,15 +303,6 @@ public actor ProcessMonitor {
         }
         guard Self.identity(pid: pid, info: current, executablePath: executable) == entry.identity else {
             throw ProcessMonitorError.identityChanged(pid)
-        }
-        guard kill(pid, force ? SIGKILL : SIGTERM) == 0 else {
-            throw ProcessMonitorError.signalFailed(pid: pid, code: errno)
-        }
-        // A process may ignore SIGTERM; keep it observed so "force" stays possible until the
-        // next snapshot shows it gone. SIGKILL cannot be ignored.
-        if force {
-            observed.removeValue(forKey: pid)
-            previousCPU.removeValue(forKey: pid)
         }
     }
 

@@ -730,8 +730,16 @@ final class PocketModel {
         guard terminatingPID == nil else { return }
         terminatingPID = entry.pid
         defer { terminatingPID = nil }
+        let route = ProcessTerminationRoute.choose(force: force, isApplication: appPIDs.contains(entry.pid))
         do {
-            try await processMonitor.terminate(entry: entry, force: force)
+            switch route {
+            case .quitRequest:
+                try await processMonitor.requestQuit(entry: entry) { pid in
+                    await MainActor.run { NSRunningApplication(processIdentifier: pid)?.terminate() ?? false }
+                }
+            case .signal:
+                try await processMonitor.terminate(entry: entry, force: force)
+            }
             signalStatus = String(localized: "PID \(entry.pid): istek gönderildi; çıkış bekleniyor.")
             for _ in 0..<8 {
                 try await Task.sleep(for: .milliseconds(250))
@@ -741,7 +749,9 @@ final class PocketModel {
                     return
                 }
             }
-            signalStatus = String(localized: "PID \(entry.pid) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
+            signalStatus = route == .quitRequest
+                ? String(localized: "\(entry.name) hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir.")
+                : String(localized: "PID \(entry.pid) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
         } catch { signalStatus = error.localizedDescription }
     }
 }
