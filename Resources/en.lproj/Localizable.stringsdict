@@ -1789,6 +1789,22 @@
 			<string>%lld devices</string>
 		</dict>
 	</dict>
+	<key>%lld birleşmiş dal</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld merged branch</string>
+			<key>other</key>
+			<string>%lld merged branches</string>
+		</dict>
+	</dict>
 	<key>%lld birleşmiş worktree</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

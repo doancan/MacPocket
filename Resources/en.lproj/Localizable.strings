@@ -6567,6 +6567,7 @@
 "Git projesi bulunamadı" = "No Git Projects Found";
 "Kaldırma komutunu kopyala: %@" = "Copy Remove Command: %@";
 "Kaydedilmiş bir stash var; yalnız bu Mac’te duruyor." = "There is a saved stash; it exists only on this Mac.";
+"Değişiklikleri %@ içinde (squash ya da rebase ile birleşmiş); silinirse iş kaybolmaz: %@" = "Its changes are in %@ (merged by squash or rebase); deleting it loses no work: %@";
 "Okunuyor" = "Reading";
 "Proje, yol veya dal ara…" = "Search project, path or branch…";
 "Projeler aranıyor…" = "Looking for projects…";

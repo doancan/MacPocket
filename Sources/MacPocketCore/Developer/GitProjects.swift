@@ -31,6 +31,9 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
     public let untrackedFiles: Int
     /// Local branches whose tip is on no remote branch: their newest commits exist only on this Mac.
     public let unpushedBranches: [String]
+    /// Local branches whose tip is on no remote branch but whose changes the default branch already holds, merged by
+    /// squash or rebase: deleting them loses no work.
+    public let mergedBranches: [String]
     /// False when the repository has no remote at all: nothing in it exists anywhere else.
     public let hasRemote: Bool
     public let hasStash: Bool
@@ -53,7 +56,7 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
     public var needsAttention: Bool { !isClean || !isPushed || !mergedWorktrees.isEmpty }
 
     public init(path: String, branch: String?, upstream: String?, ahead: Int, behind: Int, changedFiles: Int, untrackedFiles: Int,
-                unpushedBranches: [String], hasRemote: Bool, hasStash: Bool, defaultBranch: String?, worktrees: [GitWorktree],
+                unpushedBranches: [String], mergedBranches: [String] = [], hasRemote: Bool, hasStash: Bool, defaultBranch: String?, worktrees: [GitWorktree],
                 mergedWorktrees: [GitWorktree], lastActivity: Date?) {
         self.path = path
         self.branch = branch
@@ -63,6 +66,7 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
         self.changedFiles = changedFiles
         self.untrackedFiles = untrackedFiles
         self.unpushedBranches = unpushedBranches
+        self.mergedBranches = mergedBranches
         self.hasRemote = hasRemote
         self.hasStash = hasStash
         self.defaultBranch = defaultBranch
@@ -158,18 +162,43 @@ public enum GitOutputParser {
         Set(output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
     }
 
-    /// Puts the pieces together. `merged` holds the branches already merged into `defaultBranch` and behind it (a branch
-    /// just created at its tip has no work in it yet, merged or not); `commitsOnNoRemote`
-    /// the commits of local branches no remote-tracking branch reaches, or nil when the repository has no remote.
-    public static func repository(path: String, status: Status, refs: [Ref], worktrees: [GitWorktree], merged: Set<String>,
-                                  commitsOnNoRemote: Set<String>?, defaultBranch: String?, indexChanged: Date?) -> GitRepositoryStatus {
-        let heads = refs.filter { $0.name.hasPrefix("refs/heads/") }
-        // A branch is unpushed when its tip is on no remote branch, whatever its upstream says: a branch whose remote
-        // branch was deleted, or one merged only into a local main, can still hold the only copy of a commit.
-        let unpushed = heads.compactMap { ref -> String? in
-            guard let commitsOnNoRemote, commitsOnNoRemote.contains(ref.objectName) else { return nil }
+    /// Branches whose tip is on no remote branch, whatever their upstream says: a branch whose remote branch was
+    /// deleted, or one merged only into a local main, can still hold the only copy of a commit.
+    public static func branchesOnNoRemote(refs: [Ref], commitsOnNoRemote: Set<String>?) -> [String] {
+        refs.compactMap { ref -> String? in
+            guard ref.name.hasPrefix("refs/heads/"), let commitsOnNoRemote, commitsOnNoRemote.contains(ref.objectName) else { return nil }
             return String(ref.name.dropFirst("refs/heads/".count))
         }.sorted()
+    }
+
+    /// `git cherry` marks with `-` each commit whose change the other branch already has; all of them means a rebase
+    /// or cherry-pick merge. No commit at all proves nothing.
+    public static func everyCommitIsApplied(_ cherryOutput: String) -> Bool {
+        let lines = cherryOutput.split(whereSeparator: \.isNewline).filter { !$0.isEmpty }
+        return !lines.isEmpty && lines.allSatisfy { $0.hasPrefix("- ") }
+    }
+
+    /// The file changes of `git diff --raw --no-abbrev`: mode, blob before and after, and path per line, sorted. The
+    /// same lines mean byte-for-byte the same change.
+    public static func rawChanges(_ output: String) -> [String] {
+        output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix(":") }.map { String($0) }.sorted()
+    }
+
+    /// Each commit's changes from `git log --raw --no-abbrev --format=%x00`, in the form `rawChanges` gives.
+    public static func commitRawChanges(_ output: String) -> [[String]] {
+        output.split(separator: "\u{0}").map { rawChanges(String($0)) }.filter { !$0.isEmpty }
+    }
+
+    /// Puts the pieces together. `merged` holds the branches already merged into `defaultBranch` and behind it (a branch
+    /// just created at its tip has no work in it yet, merged or not); `commitsOnNoRemote`
+    /// the commits of local branches no remote-tracking branch reaches, or nil when the repository has no remote;
+    /// `appliedToDefault` the branches among those whose changes the default branch holds (squash or rebase merges).
+    public static func repository(path: String, status: Status, refs: [Ref], worktrees: [GitWorktree], merged: Set<String>,
+                                  commitsOnNoRemote: Set<String>?, appliedToDefault: Set<String> = [], defaultBranch: String?,
+                                  indexChanged: Date?) -> GitRepositoryStatus {
+        let heads = refs.filter { $0.name.hasPrefix("refs/heads/") }
+        let onNoRemote = branchesOnNoRemote(refs: refs, commitsOnNoRemote: commitsOnNoRemote)
+        let unpushed = onNoRemote.filter { !appliedToDefault.contains($0) }
         // `origin/release/1.x` → `release/1.x`; a local default is already a branch name.
         let defaultName = defaultBranch.map { name in
             refs.contains { $0.name == "refs/heads/" + name } ? name : name.split(separator: "/", maxSplits: 1).dropFirst().first.map(String.init) ?? name
@@ -181,6 +210,7 @@ public enum GitOutputParser {
         let lastCommit = heads.first { $0.name == "refs/heads/" + (status.branch ?? "") }?.committed
         return GitRepositoryStatus(path: path, branch: status.branch, upstream: status.upstream, ahead: status.ahead, behind: status.behind,
                                    changedFiles: status.changedFiles, untrackedFiles: status.untrackedFiles, unpushedBranches: unpushed,
+                                   mergedBranches: onNoRemote.filter { appliedToDefault.contains($0) },
                                    hasRemote: commitsOnNoRemote != nil,
                                    hasStash: refs.contains { $0.name == "refs/stash" }, defaultBranch: defaultBranch,
                                    worktrees: worktrees, mergedWorktrees: mergedWorktrees,

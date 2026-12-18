@@ -236,6 +236,11 @@ private struct ProjectRow: View {
                     PocketStatusBadge(text: "\(status.unpushedBranches.count) push bekleyen dal", systemImage: "arrow.up.circle", tone: .warning)
                         .help(status.unpushedBranches.joined(separator: ", "))
                 }
+                // Merged branches are only ever found against a known default branch.
+                if let base = status.defaultBranch, !status.mergedBranches.isEmpty {
+                    PocketStatusBadge(text: "\(status.mergedBranches.count) birleşmiş dal", systemImage: "arrow.triangle.merge", tone: .neutral)
+                        .help(String(localized: "Değişiklikleri \(base) içinde (squash ya da rebase ile birleşmiş); silinirse iş kaybolmaz: \(status.mergedBranches.joined(separator: ", "))"))
+                }
                 if status.hasStash {
                     PocketStatusBadge(text: "Stash", systemImage: "tray.full", tone: .neutral)
                         .help("Kaydedilmiş bir stash var; yalnız bu Mac’te duruyor.")

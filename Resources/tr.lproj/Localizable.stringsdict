@@ -557,6 +557,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld aygıt</string>
 	</dict>
+	<key>%lld birleşmiş dal</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld birleşmiş dal</string>
+	</dict>
 	<key>%lld birleşmiş worktree</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
