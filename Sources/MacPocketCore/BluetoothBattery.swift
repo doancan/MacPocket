@@ -94,6 +94,16 @@ public enum BluetoothBatteryParser {
         return devices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// Whether `system_profiler` says Bluetooth is turned off (`controller_state` "attrib_off"); false when it does
+    /// not say, so an unknown state never claims Bluetooth is off.
+    public static func isTurnedOff(fromSystemProfiler data: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let controllers = root["SPBluetoothDataType"] as? [[String: Any]], !controllers.isEmpty else { return false }
+        return controllers.allSatisfy {
+            ($0["controller_properties"] as? [String: Any])?["controller_state"] as? String == "attrib_off"
+        }
+    }
+
     /// Fills in levels read over HID++ by product name ("MX Master"): Logitech's Bluetooth HID interface
     /// doesn't carry the Bluetooth address. Devices the profiler didn't list are added.
     public static func merge(_ devices: [BluetoothBatteryDevice], logitech: [LogitechReading]) -> [BluetoothBatteryDevice] {

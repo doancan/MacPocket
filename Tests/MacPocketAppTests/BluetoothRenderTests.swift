@@ -49,6 +49,18 @@ final class BluetoothRenderTests: XCTestCase {
             try PageRenderHarness.render(PocketMenuBarView(model: model, history: MenuBarHistory.shared, content: .module(.bluetooth)),
                                          name: "bluetooth", into: directory, variants: [panel])
         }
+        // Bluetooth turned off: both empty lists say so and offer Bluetooth settings.
+        service.showForRendering([], logitechNeedsPermission: false, updatedAt: nil, turnedOff: true)
+        for dark in [false, true] {
+            try PageRenderHarness.render(ScrollView {
+                MenuBarModuleInspector(model: model, module: .bluetooth, provider: provider, surface: MenuBarSurface(dark: dark),
+                                       store: store).padding()
+            }, name: "bluetooth-turned-off-inspector", into: directory,
+               variants: [.init(name: dark ? "dark" : "light", width: 620, height: 900, dark: dark)])
+            try PageRenderHarness.render(PocketMenuBarView(model: model, history: MenuBarHistory.shared, content: .module(.bluetooth)),
+                                         name: "bluetooth-turned-off-panel", into: directory,
+                                         variants: [.init(name: dark ? "dark" : "light", width: 368, height: 320, dark: dark)])
+        }
         try PageRenderHarness.render(BluetoothModuleOffCard(model: model).padding(), name: "bluetooth-off", into: directory,
                                      variants: [.init(name: "card", width: 560, height: 200, dark: false)])
         // The menu bar item of a charging accessory in every style, with and without the bolt.
