@@ -12,7 +12,8 @@ services are not created, or are stopped and give back their memory. Links and A
 Settings › Modules with the module highlighted. Presets switch many at once and can be undone in one step: Her Şey
 (everything), Temel (monitoring, clipboard and files, windows and Dock) and Geliştirici (Temel plus developer,
 network and AI). Overview, System monitor, Power, Disk, Applications, the Stats Bar and Settings are always on
-([ADR 0021](../decisions/0021-modules-that-are-off-disappear-and-stop-loading.md)).
+([ADR 0021](../decisions/0021-modules-that-are-off-disappear-and-stop-loading.md)). Settings › General › About shows what
+MacPocket itself uses: its memory footprint, its processor use averaged since launch and how many modules are on.
 
 | Category | Modules |
 | --- | --- |

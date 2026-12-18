@@ -7733,3 +7733,5 @@
 "Mac zaten uyanık tutulmuyor." = "The Mac is not being kept awake.";
 "Uyanık tutma durdurulamadı." = "Keeping the Mac awake could not be stopped.";
 "Uyanık tutma durduruldu." = "The Mac is no longer kept awake.";
+"MacPocket’in kullanımı" = "MacPocket’s own use";
+"Bellek, Etkinlik Monitörü’nün Bellek sütunuyla aynı ölçüdür. İşlemci, MacPocket açıldığından beri tek çekirdeğe göre ortalamadır." = "Memory is the same measure as Activity Monitor’s Memory column. Processor is the average since MacPocket opened, as a share of one core.";
