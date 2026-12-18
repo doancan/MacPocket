@@ -86,6 +86,8 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         let replaced = lock.withLock { replacedOutputs[name] }
         if lock.withLock({ heldReadNames.contains(name) }) {
             await withCheckedContinuation { continuation in lock.withLock { heldReads.append(continuation) } }
+            // A process stopped while it ran gives no answer.
+            if Task.isCancelled { throw .cancelled }
         }
         let output: String = if let replaced { replaced } else { switch arguments.first {
         case "info": arguments.contains("--installed") ? Self.info : Self.lookup
@@ -196,6 +198,27 @@ final class HomebrewModelTests: XCTestCase {
         try await waitFor({ model.cacheSize == .known(2) }, "Refresh measures again")
     }
 
+    /// A dry run or doctor report started before a change describes Homebrew as it was: it is not shown after it.
+    func testAPreviewOrDoctorReportStartedBeforeAChangeIsNotShownAfterIt() async throws {
+        let model = makeModel()
+        await model.load()
+        try await waitUntilIdle(model)
+        brew.holdReads("cleanup")
+        brew.holdReads("doctor")
+        let preview = Task { await model.previewCleanup() }
+        let doctor = Task { await model.runDoctor() }
+        try await waitFor({ brew.heldReadCount == 2 }, "the dry run and the doctor are reading")
+        model.upgradeAll()
+        brew.stopHoldingReads()
+        await preview.value
+        await doctor.value
+        try await waitUntilIdle(model)
+        XCTAssertNil(model.cleanupPreview, "the cleanup list is from before the upgrade")
+        XCTAssertNil(model.doctorReport, "the doctor's report is from before the upgrade")
+        XCTAssertFalse(model.previewing)
+        XCTAssertFalse(model.doctorRunning)
+    }
+
     func testLoadsOncePerSession() async {
         let model = makeModel()
         await model.loadIfNeeded()
@@ -250,6 +273,42 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(model.section, .installed)
         XCTAssertEqual(model.kind, .cask)
         XCTAssertEqual(model.installedSearch, "example-editor")
+    }
+
+    /// Leaving Discover while the descriptions are read stops that read; coming back reads them, although the
+    /// popular list itself is still fresh.
+    func testDescriptionsCutShortByLeavingDiscoverAreReadOnReturn() async throws {
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: temporaryDefaults(), busy: { _ in },
+                                  popularLoader: HomebrewPopularLoader(source: FixedAnalytics(), cache: nil))
+        await model.load()
+        brew.holdReads("info")
+        let visit = Task { await model.loadPopular() }
+        try await waitFor({ brew.heldReadCount == 2 }, "both kinds are described")
+        visit.cancel()
+        brew.stopHoldingReads()
+        await visit.value
+        XCTAssertNil(model.discoverRows.first { $0.name == "wget" }?.summary, "the stopped read gave nothing")
+
+        await model.loadPopular()
+        XCTAssertEqual(model.discoverRows.first { $0.name == "wget" }?.summary, "Internet file retriever")
+    }
+
+    /// Pressing Return on a search that already ran must not stop the description read it started.
+    func testRepeatingASearchKeepsItsDescriptions() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.holdReads("info")
+        model.discoverQuery = "node"
+        let first = Task { await model.search("node") }
+        try await waitFor({ brew.heldReadCount == 1 }, "node@22 is described")
+        let again = Task { await model.search("node") }
+        await Task.yield()
+        brew.stopHoldingReads()
+        await first.value
+        await again.value
+        XCTAssertFalse(model.discoverDetails.isEmpty, "the rows keep their descriptions")
     }
 
     private func popularModel(_ source: SwitchingAnalytics, cache: HomebrewPopularCache? = nil) -> HomebrewModel {
