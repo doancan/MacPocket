@@ -4,7 +4,8 @@ import SwiftUI
 import SystemConfiguration
 
 /// Genel Bakış: a dashboard of twelve equal tiles, eight live readings first and then four with small controls.
-/// Twelve divides evenly into 2, 3 and 4 columns, so every row is full at any window width.
+/// Twelve divides evenly into 2, 3 and 4 columns; when a module's tile is absent, the last tile spans the free
+/// columns, so no row ends in a hole (`OverviewGrid`).
 struct OverviewView: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     var model: PocketModel
@@ -14,6 +15,8 @@ struct OverviewView: View {
     var computerName: String = OverviewView.computerName
     /// Replaces the live health report; for images and previews only.
     var healthReport: HealthReport?
+    /// Replaces the modules that are on, for the tiles; for images and previews only.
+    var availableModules: Set<PocketModule>?
     /// Which cores are performance and efficiency cores. Injectable so images for the public site match their made-up readings.
     var cpuTopology: CPUTopology = .current
     @State private var width: CGFloat = 0
@@ -57,23 +60,17 @@ struct OverviewView: View {
                     DeveloperStorageSuggestionCard(service: .shared, model: model,
                                                    open: { navigation.open(DeveloperTab.storageLocation) })
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
-                          spacing: PocketSpacing.l) {
-                    CPUTile(model: model, navigation: navigation, hostTopology: cpuTopology)
-                    GPUTile(model: model, navigation: navigation)
-                    MemoryTile(model: model, navigation: navigation)
-                    DiskTile(model: model, navigation: navigation)
-                    NetworkTile(model: model, navigation: navigation)
-                    ConnectionTile(model: model, navigation: navigation)
-                    PowerTile(model: model, navigation: navigation)
-                    SystemTile(model: model, navigation: navigation)
-                    KeepAwakeTile(model: model, navigation: navigation)
-                    if modules.available.contains(.clipboard) {
-                        ClipboardTile(navigation: navigation)
+                let tiles = visibleTiles
+                VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                    ForEach(Array(OverviewGrid.rows(count: tiles.count, columns: columnCount).enumerated()), id: \.offset) { _, row in
+                        HStack(alignment: .top, spacing: PocketSpacing.l) {
+                            // Identified by the tile, so a tile keeps its state when another one comes or goes.
+                            ForEach(row.map { (tile: tiles[$0.index], span: $0.span) }, id: \.tile) { cell in
+                                tile(cell.tile).frame(width: OverviewGrid.width(span: cell.span, columns: columnCount, total: width,
+                                                                                spacing: PocketSpacing.l))
+                            }
+                        }
                     }
-                    ApplicationsTile(applications: applications, navigation: navigation,
-                                     openUpdates: { applications.section = .updates; navigation.select(.applications) })
-                    QuickSettingsTile(navigation: navigation)
                 }
             }
             .padding(PocketSpacing.page)
@@ -87,6 +84,30 @@ struct OverviewView: View {
             }
         }
         .task { if !applications.loaded { await applications.load() } }
+    }
+
+    private var visibleTiles: [OverviewTile] {
+        let available = availableModules ?? modules.available
+        return OverviewTile.allCases.filter { $0 != .clipboard || available.contains(.clipboard) }
+    }
+
+    @ViewBuilder private func tile(_ tile: OverviewTile) -> some View {
+        switch tile {
+        case .cpu: CPUTile(model: model, navigation: navigation, hostTopology: cpuTopology)
+        case .gpu: GPUTile(model: model, navigation: navigation)
+        case .memory: MemoryTile(model: model, navigation: navigation)
+        case .disk: DiskTile(model: model, navigation: navigation)
+        case .network: NetworkTile(model: model, navigation: navigation)
+        case .connection: ConnectionTile(model: model, navigation: navigation)
+        case .power: PowerTile(model: model, navigation: navigation)
+        case .system: SystemTile(model: model, navigation: navigation)
+        case .keepAwake: KeepAwakeTile(model: model, navigation: navigation)
+        case .clipboard: ClipboardTile(navigation: navigation)
+        case .applications:
+            ApplicationsTile(applications: applications, navigation: navigation,
+                             openUpdates: { applications.section = .updates; navigation.select(.applications) })
+        case .quickSettings: QuickSettingsTile(navigation: navigation)
+        }
     }
 
 }
