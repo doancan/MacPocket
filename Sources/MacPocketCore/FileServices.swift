@@ -26,6 +26,19 @@ public struct FileIdentity: Codable, Equatable, Sendable {
                     mode: info.st_mode, links: info.st_nlink)
     }
     public var isSymbolicLink: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFLNK) }
+
+    /// Newest modification, in seconds since 1970, of the item at `path` (which has this identity) or anything
+    /// inside it. A folder's own date changes only with its direct children, so a change deeper inside shows
+    /// only here.
+    func newestModification(at path: String) -> TimeInterval {
+        var newest = Double(modifiedSeconds)
+        guard isDirectory else { return newest }
+        TreeWalker.walk(path) { entry in
+            if entry.kind == .file || entry.kind == .directory { newest = max(newest, Double(entry.modified)) }
+            return .proceed
+        }
+        return newest
+    }
     public var isDirectory: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFDIR) }
     public var isRegularFile: Bool { mode & UInt16(S_IFMT) == UInt16(S_IFREG) }
     var objectKey: String { "\(device):\(inode)" }
@@ -57,11 +70,15 @@ public struct FileTrashRequest: Sendable {
     public let identity: FileIdentity
     public let root: URL
     public let applicationBundle: Bool
-    public init(url: URL, identity: FileIdentity, root: URL, applicationBundle: Bool = false) {
+    /// When the person saw the item's contents (the scan's start). A folder with anything newer inside is
+    /// refused: those files were never part of what was confirmed. Nil checks the item's own identity only.
+    public let unchangedSince: Date?
+    public init(url: URL, identity: FileIdentity, root: URL, applicationBundle: Bool = false, unchangedSince: Date? = nil) {
         self.url = url
         self.identity = identity
         self.root = root
         self.applicationBundle = applicationBundle
+        self.unchangedSince = unchangedSince
     }
 
     public func validate() throws {
@@ -93,6 +110,9 @@ public struct FileTrashRequest: Sendable {
             }
         }
         guard try FileIdentity.read(url) == identity else { throw FileServiceError.changed }
+        if let unchangedSince, identity.isDirectory, identity.newestModification(at: url.path) > unchangedSince.timeIntervalSince1970 {
+            throw FileServiceError.changed
+        }
     }
 }
 
@@ -161,7 +181,8 @@ public actor FileTrashService {
                     // part of it, which changes its folder's dates. The retry checks against what this attempt left.
                     let left = (try? FileIdentity.read(request.url)) ?? request.identity
                     needsAdministrator.append(FileTrashRequest(url: request.url, identity: left, root: request.root,
-                                                               applicationBundle: request.applicationBundle))
+                                                               applicationBundle: request.applicationBundle,
+                                                               unchangedSince: request.unchangedSince))
                 } else {
                     results.append(.init(source: request.url, trashURL: nil, error: error.localizedDescription, mode: mode,
                                          permissionDenied: denied))

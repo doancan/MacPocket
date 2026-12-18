@@ -358,6 +358,25 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertNil(run.model.failure)
     }
 
+    /// A folder's own dates change only with its direct children, so its identity alone does not show work
+    /// saved deeper inside after the scan; those files were never in the confirmed size and must not go.
+    func testAFolderWithFilesAddedDeepInsideAfterTheScanIsKept() async throws {
+        let root = try standardFixture()
+        let deep = root.appendingPathComponent("b/sub/deep")
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        let model = await scanned(root)
+        let folder = root.appendingPathComponent("b")
+        model.toggle(folder.path)
+        // File dates have whole-second precision in the check; step past the scan's second.
+        try await Task.sleep(for: .milliseconds(1_100))
+        let fresh = try write(deep.appendingPathComponent("new.bin"), megabytes: 0.1)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path), "work saved after the scan stays")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertNotNil(model.failure)
+    }
+
     func testRemovalIsRefusedWhenTheFileChangedAfterTheScan() async throws {
         let root = try standardFixture()
         let model = await scanned(root)

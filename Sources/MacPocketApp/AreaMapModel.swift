@@ -625,7 +625,9 @@ final class AreaMapModel {
             return
         }
         let entries = selectedEntries
-        let requests = entries.map { FileTrashRequest(url: URL(fileURLWithPath: $0.path), identity: $0.identity, root: root) }
+        // A folder with anything newer inside than the scan's start is refused: the confirmed size never held it.
+        let requests = entries.map { FileTrashRequest(url: URL(fileURLWithPath: $0.path), identity: $0.identity, root: root,
+                                                      unchangedSince: scannedAt) }
         guard !requests.isEmpty else { return }
         let askFirst = RemovalAuthentication.isRequired(defaults: defaults)
         // Busy while the prompt is up, so a second removal cannot ask again.
