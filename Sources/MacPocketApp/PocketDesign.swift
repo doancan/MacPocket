@@ -237,9 +237,23 @@ struct PocketPageHeading<Accessory: View, Summary: View>: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 Text(title).font(.system(.title, design: .default, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
-                Text(subtitle).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                subtitleText
+
             }
+        }
+    }
+}
+
+extension PocketPageHeading {
+    /// Above a tab bar the subtitle always takes two lines, so the tabs never move when a tab with a longer or
+    /// shorter subtitle is chosen; a longer one ends in an ellipsis, with the whole text in the tooltip. Pages
+    /// without tabs let it wrap.
+    @ViewBuilder fileprivate var subtitleText: some View {
+        let text = Text(subtitle).font(.callout).foregroundStyle(.secondary)
+        if sections != nil {
+            text.lineLimit(2, reservesSpace: true).truncationMode(.tail).help(Text(subtitle))
+        } else {
+            text.fixedSize(horizontal: false, vertical: true)
         }
     }
 }
