@@ -1,3 +1,4 @@
+import MacPocketTestSupport
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
@@ -32,7 +33,7 @@ final class WeatherUnitsRenderTests: XCTestCase {
                                        current: WeatherConditions(temperature: 31, apparent: 34, humidity: 58, pressure: 1_013, windSpeed: 6,
                                                                   conditions: "Clear", icon: .init(icon: "clear-day", name: "Clear")),
                                        hourly: hours, forecast: days, attributions: [], fetchedAt: start, serverTimeZone: "UTC")
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "weather-units-render-\(UUID().uuidString)"))
+        let defaults = temporaryDefaults()
         let service = WeatherService(defaults: defaults, credentials: NoKeys(), now: { start }, client: { _, _, _, _ in snapshot })
         service.unitChoice = .imperial
         service.select(location)
@@ -49,7 +50,7 @@ final class WeatherUnitsRenderTests: XCTestCase {
     }
 
     func testTheChoiceIsKeptAndAMissingOneIsAutomatic() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "weather-units-\(UUID().uuidString)"))
+        let defaults = temporaryDefaults()
         XCTAssertEqual(WeatherService(defaults: defaults, credentials: NoKeys()).unitChoice, .automatic)
         WeatherService(defaults: defaults, credentials: NoKeys()).unitChoice = .imperial
         XCTAssertEqual(WeatherService(defaults: defaults, credentials: NoKeys()).unitChoice, .imperial)
