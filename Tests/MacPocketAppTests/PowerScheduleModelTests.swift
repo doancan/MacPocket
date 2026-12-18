@@ -38,6 +38,17 @@ final class PowerScheduleModelTests: XCTestCase {
 
     private let stored = PowerScheduleSnapshot(powerOn: RepeatingPowerEvent(kind: .wakeOrPowerOn, minutes: 8 * 60, days: .weekdays))
 
+    func testAPassedOneTimeEventLeavesTheListWithoutLosingEdits() async {
+        let soon = ScheduledPowerEvent(kind: .wake, date: Date().addingTimeInterval(0.3), owner: "")
+        let backend = FakeBackend(PowerScheduleSnapshot(powerOn: stored.powerOn, scheduled: [soon]))
+        let model = PowerScheduleModel(backend: backend)
+        model.onTime = PowerScheduleModel.date(minutes: 7 * 60)
+        backend.snapshot = stored // pmset no longer lists the event once it has fired
+        await model.reloadWhenNextEventPasses()
+        XCTAssertTrue(model.snapshot.scheduled.isEmpty)
+        XCTAssertEqual(PowerScheduleModel.minutes(model.onTime), 7 * 60, "the edit survives")
+    }
+
     func testAddingAOneTimeEventKeepsUnsavedRepeatingEdits() async {
         let backend = FakeBackend(stored)
         let model = PowerScheduleModel(backend: backend)
