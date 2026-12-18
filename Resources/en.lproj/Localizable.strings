@@ -1438,6 +1438,7 @@
 "Tüm hızlı işlemler…" = "All quick actions…";
 "macOS izin vermedi. Sistem Ayarları › Gizlilik ve Güvenlik › Otomasyon’da MacPocket’e izin ver." = "macOS refused. Allow MacPocket in System Settings › Privacy & Security › Automation.";
 "Çöp boşaltıldı." = "Trash emptied.";
+"Finder Çöp’ü boşaltmaya devam ediyor." = "Finder is still emptying the Trash.";
 "Çöp’teki öğeler kalıcı olarak silinir; geri alınamaz." = "Items in the Trash are deleted permanently; this can’t be undone.";
 "Çöp’ü boşalt" = "Empty Trash";
 "Çıkarılacak disk yok." = "No disks to eject.";
