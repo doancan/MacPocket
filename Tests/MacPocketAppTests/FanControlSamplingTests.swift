@@ -212,6 +212,31 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         await stop(service, helper: helper)
     }
 
+    func testManualProfileHoldsAnActivityUntilTheFansGoBackToTheSystem() async {
+        let helper = FanHelperFixture()
+        var begun = 0, ended = 0
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper,
+                                        activity: .init(begin: { begun += 1; return NSObject() }, end: { _ in ended += 1 }))
+        XCTAssertEqual(begun, 0)
+        service.profile = .fixed(percent: 50)
+        service.profile = .fixed(percent: 60)
+        XCTAssertEqual(begun, 1)
+        XCTAssertEqual(ended, 0)
+        await stop(service, helper: helper)
+        XCTAssertEqual(ended, 1)
+    }
+
+    func testSavedManualProfileHoldsTheActivityFromLaunch() async {
+        let defaults = temporaryDefaults()
+        defaults.set(try? JSONEncoder().encode(FanProfile.fixed(percent: 50)), forKey: "MacPocket.fan.profile")
+        let helper = FanHelperFixture()
+        var begun = 0
+        let service = FanControlService(defaults: defaults, temperatures: FanTemperatureFixture(), helper: helper,
+                                        activity: .init(begin: { begun += 1; return NSObject() }, end: { _ in }))
+        XCTAssertEqual(begun, 1)
+        await stop(service, helper: helper)
+    }
+
     func testHiddenWindowStopsReadingFanStatusUnderTheSystemProfile() async {
         let (service, _, helper) = fixture()
         service.isWindowVisible = { false }
