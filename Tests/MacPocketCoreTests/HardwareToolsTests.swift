@@ -212,6 +212,43 @@ final class WiFiAnalysisTests: XCTestCase {
         XCTAssertEqual(WiFiAnalysis.radios([net(6, -50), net(6, -50)]).count, 2, "Without BSSIDs nothing is merged")
     }
 
+    /// Joined at 80 MHz on 36 (block 36–48): a loud neighbour on 36 interferes with 40, 44 and 48 just as much,
+    /// so moving within the block helps nothing.
+    func testWideChannelAdviceNeverStaysInTheSameBlock() throws {
+        let own = net(36, -45, band: .ghz5, width: 80, bssid: "16:27:f5:db:d0:31")
+        let scan = [own, net(36, -50, band: .ghz5)]
+        let advice = try XCTUnwrap(WiFiAnalysis.advice(networks: scan, current: own))
+        XCTAssertFalse([40, 44, 48].contains(advice.recommended))
+        XCTAssertTrue(advice.shouldSwitch)
+        XCTAssertEqual(advice.recommended, 149)
+    }
+
+    /// The primary channel is quiet but the block's secondary channels are not.
+    func testWideChannelAdviceSeesNeighboursOnSecondaryChannels() throws {
+        let own = net(36, -45, band: .ghz5, width: 80, bssid: "16:27:f5:db:d0:31")
+        let scan = [own, net(44, -50, band: .ghz5), net(48, -55, band: .ghz5)]
+        let advice = try XCTUnwrap(WiFiAnalysis.advice(networks: scan, current: own))
+        XCTAssertTrue(advice.shouldSwitch)
+        XCTAssertEqual(advice.recommended, 149)
+    }
+
+    func testWideChannelAdviceStaysWhenEveryBlockIsAsBusy() throws {
+        let own = net(36, -45, band: .ghz5, width: 80, bssid: "16:27:f5:db:d0:31")
+        let scan = [own, net(40, -50, band: .ghz5), net(153, -50, band: .ghz5)]
+        let advice = try XCTUnwrap(WiFiAnalysis.advice(networks: scan, current: own))
+        XCTAssertFalse(advice.shouldSwitch)
+        XCTAssertEqual(advice.recommended, 36)
+    }
+
+    /// At 160 MHz every 5 GHz block includes radar (DFS) channels: nothing to suggest.
+    func testNoBlockWithoutRadarChannelsMeansNoSwitch() throws {
+        let own = net(36, -45, band: .ghz5, width: 160, bssid: "16:27:f5:db:d0:31")
+        let scan = [own, net(36, -40, band: .ghz5)]
+        let advice = try XCTUnwrap(WiFiAnalysis.advice(networks: scan, current: own))
+        XCTAssertFalse(advice.shouldSwitch)
+        XCTAssertEqual(advice.recommended, 36)
+    }
+
     func testAdviceStaysWhenAlreadyQuiet() throws {
         let own = net(36, -41, band: .ghz5, width: 80)
         // Without a BSSID, the network on our channel closest to our RSSI is taken as our own.
