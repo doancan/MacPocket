@@ -1138,6 +1138,10 @@ private struct BluetoothMenuDetail: View {
                 HStack(spacing: PocketSpacing.s + 2) {
                     PocketIconTile(symbol: "dot.radiowaves.left.and.right", tint: module.tint, size: PocketIconSize.item)
                     Text(emptyText(hiddenCount: hiddenCount)).font(.callout).foregroundStyle(.secondary)
+                    if service.turnedOff && service.devices.isEmpty {
+                        Spacer(minLength: PocketSpacing.s)
+                        Button("Bluetooth Ayarları…") { service.openBluetoothSettings() }.controlSize(.small)
+                    }
                 }
             }
             ForEach(listed) { device in BluetoothMenuRow(device: device, settings: service.settings) }
@@ -1155,6 +1159,7 @@ private struct BluetoothMenuDetail: View {
 
     private func emptyText(hiddenCount: Int) -> LocalizedStringKey {
         if service.loading && service.devices.isEmpty { return "Bluetooth aygıtları okunuyor…" }
+        if service.turnedOff && service.devices.isEmpty { return "Bluetooth kapalı" }
         return hiddenCount > 0 ? "Bütün Bluetooth aygıtları gizli" : "Bağlı Bluetooth aygıtı yok"
     }
 }

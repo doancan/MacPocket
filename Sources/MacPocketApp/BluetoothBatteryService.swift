@@ -19,6 +19,8 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     @Published private(set) var devices: [BluetoothBatteryDevice] = []
     @Published private(set) var loading = false
     @Published private(set) var updatedAt: Date?
+    /// Bluetooth is turned off, as of the last profiler run: an empty list then means that, not "nothing connected".
+    @Published private(set) var turnedOff = false
     /// A Logitech device is connected but its battery needs Input Monitoring.
     @Published private(set) var logitechNeedsPermission = false
     /// The only stored copy of the alert, its threshold and the hidden accessories; the Stats Bar edits it.
@@ -162,9 +164,15 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         }
         guard moduleRunning, generation == refreshGeneration else { return false }
         profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
+        turnedOff = BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: data)
         profiledAt = Date()
         knownAddresses = addresses
         return true
+    }
+
+    func openBluetoothSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") else { return }
+        NSWorkspace.shared.open(url)
     }
 
     /// Shows macOS's prompt. While the permission is missing every refresh asks again
@@ -239,8 +247,10 @@ extension BluetoothBatteryService {
     var moduleDiagnosticResources: [String: Int] { ["timer": timer?.isValid == true ? 1 : 0] }
 
     /// Render tests: shows made-up accessories without reading this Mac.
-    func showForRendering(_ devices: [BluetoothBatteryDevice], logitechNeedsPermission: Bool, updatedAt: Date?) {
+    func showForRendering(_ devices: [BluetoothBatteryDevice], logitechNeedsPermission: Bool, updatedAt: Date?,
+                          turnedOff: Bool = false) {
         self.devices = devices
+        self.turnedOff = turnedOff
         self.logitechNeedsPermission = logitechNeedsPermission
         self.updatedAt = updatedAt
     }

@@ -25,6 +25,16 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertTrue(BluetoothBatteryParser.connectedDevices(fromSystemProfiler: Data("{}".utf8)).isEmpty)
     }
 
+    func testReadsWhetherBluetoothIsTurnedOff() {
+        func profiler(_ state: String) -> Data {
+            Data(#"{"SPBluetoothDataType":[{"controller_properties":{"controller_state":"\#(state)"}}]}"#.utf8)
+        }
+        XCTAssertTrue(BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: profiler("attrib_off")))
+        XCTAssertFalse(BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: profiler("attrib_on")))
+        XCTAssertFalse(BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: self.profiler), "no state reported: not off")
+        XCTAssertFalse(BluetoothBatteryParser.isTurnedOff(fromSystemProfiler: Data("{}".utf8)))
+    }
+
     func testRegistryLevelsAreMatchedByNormalizedAddress() {
         XCTAssertEqual(BluetoothBatteryParser.normalize("64-a5-c3-f1-7b-96"), "64:A5:C3:F1:7B:96")
         let merged = BluetoothBatteryParser.merge(BluetoothBatteryParser.connectedDevices(fromSystemProfiler: profiler), registry: [

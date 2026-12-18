@@ -84,12 +84,23 @@ struct BluetoothDevicesCard: View {
         StudioCard(title: "Aygıtlar", icon: "dot.radiowaves.left.and.right",
                    footer: "Gizlenen aygıt menü çubuğunda gösterilmez; en düşük pil ve bildirimler onu saymaz. Listede kalır.") {
             let rows = rows
+            // Remembered devices stay listed while Bluetooth is off, so the note does not wait for an empty list.
+            if service.turnedOff && service.devices.isEmpty {
+                HStack(spacing: PocketSpacing.s) {
+                    Text("Bluetooth kapalı. Açınca bağlı aygıtlar burada görünür.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: PocketSpacing.s)
+                    Button("Bluetooth Ayarları…") { service.openBluetoothSettings() }
+                }
+            }
             if rows.isEmpty {
                 if service.loading {
                     HStack(spacing: PocketSpacing.s) {
                         ProgressView().controlSize(.small)
                         Text("Aygıtlar okunuyor…").foregroundStyle(.secondary)
                     }
+                } else if service.turnedOff {
+                    EmptyView()
                 } else {
                     Text("Bağlı Bluetooth aygıtı yok. Klavye, fare ya da kulaklık bağlanınca burada görünür.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
