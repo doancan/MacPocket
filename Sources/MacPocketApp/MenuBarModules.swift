@@ -1347,15 +1347,7 @@ private struct ClockMenuDetail: View {
 
     /// "Bugün", "Yarın" or "Dün" relative to this Mac's calendar day.
     private func dayText(_ date: Date, zone identifier: String) -> String {
-        var calendar = Calendar.current
-        calendar.timeZone = zone(identifier)
-        var local = Calendar.current
-        local.timeZone = .current
-        let remote = calendar.dateComponents([.year, .month, .day], from: date)
-        let here = local.dateComponents([.year, .month, .day], from: date)
-        guard let remoteDay = calendar.date(from: remote), let hereDay = local.date(from: here) else { return "" }
-        let difference = Calendar(identifier: .gregorian).dateComponents([.day], from: hereDay, to: remoteDay).day ?? 0
-        switch difference {
+        switch CalendarDayOffset.days(at: date, in: zone(identifier), relativeTo: .current) {
         case 0: return String(localized: "Bugün")
         case 1: return String(localized: "Yarın")
         case -1: return String(localized: "Dün")
