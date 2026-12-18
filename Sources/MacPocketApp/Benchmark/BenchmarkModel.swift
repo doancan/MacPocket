@@ -383,7 +383,9 @@ final class BenchmarkModel {
         let (samples, continuation) = AsyncStream.makeStream(of: StressSample.self)
         let consumer = Task {
             for await sample in samples {
-                let system = monitoring.system
+                // While monitoring is paused the snapshot is frozen; its sensors would draw flat lines and a
+                // peak that never changed.
+                let system = monitoring.liveSystem()
                 stressSamples.append(StressLiveSample(workload: sample,
                                                       hottestCelsius: system?.temperatures.flatMap(TemperatureSummary.hottest)?.celsius,
                                                       fanRPM: system?.fans?.map(\.rpm).max(),
