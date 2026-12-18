@@ -2891,6 +2891,7 @@
 "Pano" = "Clipboard";
 "Pano geçmişini ara" = "Search clipboard history";
 "Parlaklık 40 veya uyanık tut 30 dk yazarak doğrudan komut çalıştırabilirsin. Parlaklık, imlecin bulunduğu harici ekrana uygulanır." = "Type brightness 40 or keep awake 30 min to run a command directly. Brightness applies to the external display under the pointer.";
+"⌘1–⌘9 listedeki sonucu çalıştırır. Pano öğesinde ⌥↩ düz metin yapıştırır, uygulamada ⌘↩ onu Finder’da gösterir." = "⌘1–⌘9 run that result in the list. ⌥↩ pastes a clipboard item as plain text, and ⌘↩ shows an app in Finder.";
 "Parlaklığı %@ yap" = "Set brightness to %@";
 "Son Kullanılanları Temizle" = "Clear Recent Commands";
 "Sonuç bulunamadı" = "No results";

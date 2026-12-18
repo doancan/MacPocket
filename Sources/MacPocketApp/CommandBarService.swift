@@ -267,12 +267,22 @@ final class CommandBarService: ObservableObject {
         updateResults(reset: false)
     }
 
-    func executeSelected() {
+    /// How ↩ runs a row: ⌥↩ pastes a clipboard row as plain text, ⌘↩ shows an app in Finder. Other rows run
+    /// as usual.
+    enum Way: Equatable { case standard, plainText, reveal }
+
+    func executeSelected(_ way: Way = .standard) {
         guard let row = results.first(where: { $0.id == selectedID }) else { return }
-        execute(row)
+        execute(row, way: way)
     }
 
-    func execute(_ row: Entry) {
+    /// ⌘1–⌘9: the nth result as listed.
+    func execute(resultAt index: Int) {
+        guard results.indices.contains(index) else { return }
+        execute(results[index])
+    }
+
+    func execute(_ row: Entry, way: Way = .standard) {
         guard moduleRunning else { return }
         if row.canRemember, row.id != "parameter" {
             recent = Array(([row.id] + recent.filter { $0 != row.id }).prefix(30))
@@ -292,6 +302,8 @@ final class CommandBarService: ObservableObject {
                 if let outcome { PocketToast.show(outcome.text, symbol: "info.circle") }
             }
             if asks { openTool("quick-actions") }
+        case .application(let url) where way == .reveal:
+            NSWorkspace.shared.activateFileViewerSelecting([url])
         case .application(let url):
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
                 if let error { Task { @MainActor in PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") } }
@@ -301,7 +313,7 @@ final class CommandBarService: ObservableObject {
         case .clipboard(let id):
             guard PocketModule.clipboard.isAvailable(), let item = ClipboardService.shared.history.items.first(where: { $0.id == id }) else { return }
             // The clipboard's own paste: it waits for the previous app to come forward and says why when it can't.
-            ClipboardService.shared.paste(item, into: previousApplication) { problem in
+            ClipboardService.shared.paste(item, plain: way == .plainText, into: previousApplication) { problem in
                 PocketToast.show(problem, symbol: "exclamationmark.triangle")
             }
         case .parameter(let command): executeParameter(command)
