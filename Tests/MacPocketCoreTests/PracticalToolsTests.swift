@@ -110,8 +110,9 @@ final class PracticalToolsTests: XCTestCase {
     }
 
     func testADecimalCommaReads() throws {
-        XCTAssertEqual(try PracticalTools.timestamp("1793871000,5", milliseconds: false).timeIntervalSince1970, 1_793_871_000.5)
-        XCTAssertEqual(try PracticalTools.timestamp(" 1,5 ", milliseconds: true).timeIntervalSince1970, 0.0015, accuracy: 1e-9)
+        XCTAssertEqual(try PracticalTools.timestamp("1793871000,5", milliseconds: false).timeIntervalSince1970, 1_793_871_000.5, accuracy: 1e-6,
+                       "Date keeps time from 2001, so the fraction comes back within a microsecond")
+        XCTAssertEqual(try PracticalTools.timestamp(" 1,5 ", milliseconds: true).timeIntervalSince1970, 0.0015, accuracy: 1e-6)
         for invalid in ["1,000,000", "1.5,2"] { XCTAssertThrowsError(try PracticalTools.timestamp(invalid, milliseconds: false), invalid) }
     }
 
