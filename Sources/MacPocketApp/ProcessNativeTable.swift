@@ -35,6 +35,7 @@ struct ProcessNativeTable: NSViewRepresentable {
         let scroll = NSScrollView()
         let table = RowSelectingTableView()
         table.menuForRow = { [weak coordinator = context.coordinator] row in coordinator?.menu(forRow: row) }
+        table.deleteRequest = { [weak coordinator = context.coordinator] row, force in coordinator?.requestTermination(row: row, force: force) }
         table.delegate = context.coordinator
         table.dataSource = context.coordinator
         table.style = .inset
@@ -134,9 +135,24 @@ struct ProcessNativeTable: NSViewRepresentable {
     }
 
     /// A right click selects the row under the pointer and builds the menu for that row, so the menu never acts
-    /// on the previously selected one.
+    /// on the previously selected one. Delete (or ⌘⌫, or ⌦) asks to end the selected process, ⌥ with it to force it;
+    /// both go through the same confirmation as the buttons.
     final class RowSelectingTableView: NSTableView {
         var menuForRow: ((Int) -> NSMenu?)?
+        var deleteRequest: ((_ row: Int, _ force: Bool) -> Void)?
+
+        override func keyDown(with event: NSEvent) {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard Self.deleteKeys.contains(event.keyCode), modifiers.isSubset(of: [.command, .option]),
+                  selectedRow >= 0, let deleteRequest else {
+                super.keyDown(with: event)
+                return
+            }
+            deleteRequest(selectedRow, modifiers.contains(.option))
+        }
+
+        /// Delete (backspace) and forward delete.
+        static let deleteKeys: Set<UInt16> = [51, 117]
 
         override func menu(for event: NSEvent) -> NSMenu? {
             let row = row(at: convert(event.locationInWindow, from: nil))
@@ -166,13 +182,28 @@ struct ProcessNativeTable: NSViewRepresentable {
 
         // MARK: Context menu
 
+        /// Asks to end the row's process; a process MacPocket can't end gets the system beep instead of a dialog.
+        func requestTermination(row: Int, force: Bool) {
+            guard parent.entries.indices.contains(row) else { return }
+            let entry = parent.entries[row]
+            guard parent.canSignal(entry) else { NSSound.beep(); return }
+            parent.requestTermination(entry, force)
+        }
+
         func menu(forRow row: Int) -> NSMenu? {
             guard parent.entries.indices.contains(row) else { return nil }
             let entry = parent.entries[row]
             let menu = NSMenu()
             let signal = parent.canSignal(entry)
-            menu.addItem(item(String(localized: "Sonlandır"), #selector(terminate(_:)), entry, enabled: signal))
-            menu.addItem(item(String(localized: "Zorla Sonlandır"), #selector(forceTerminate(_:)), entry, enabled: signal))
+            // The keys shown are the table's own (see `RowSelectingTableView.keyDown`).
+            let end = item(String(localized: "Sonlandır"), #selector(terminate(_:)), entry, enabled: signal)
+            end.keyEquivalent = "\u{8}"
+            end.keyEquivalentModifierMask = []
+            menu.addItem(end)
+            let force = item(String(localized: "Zorla Sonlandır"), #selector(forceTerminate(_:)), entry, enabled: signal)
+            force.keyEquivalent = "\u{8}"
+            force.keyEquivalentModifierMask = [.option]
+            menu.addItem(force)
             menu.addItem(.separator())
             // The watch re-checks the identity with a read macOS refuses for another account's process.
             let watch = item(String(localized: "Bitince Bildir"), #selector(toggleFinishWatch(_:)), entry,
@@ -187,6 +218,9 @@ struct ProcessNativeTable: NSViewRepresentable {
                 menu.addItem(item(String(localized: "Klasörü Finder’da Göster"), #selector(revealFolder(_:)), entry, enabled: true))
             }
             menu.addItem(item(String(localized: "PID’yi Kopyala"), #selector(copyPID(_:)), entry, enabled: true))
+            if !entry.command.isEmpty {
+                menu.addItem(item(String(localized: "Yolu Kopyala"), #selector(copyPath(_:)), entry, enabled: true))
+            }
             return menu
         }
 
@@ -215,6 +249,11 @@ struct ProcessNativeTable: NSViewRepresentable {
             guard let entry = entry(of: item) else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(String(entry.pid), forType: .string)
+        }
+        @objc private func copyPath(_ item: NSMenuItem) {
+            guard let entry = entry(of: item), !entry.command.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(entry.command, forType: .string)
         }
 
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
