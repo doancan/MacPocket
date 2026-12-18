@@ -5,7 +5,7 @@ import CoreImage
 import ImageIO
 
 public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
-    case json, base64, url, jwt, hash, uuid, password, timestamp, diff, qr, caseConverter
+    case json, base64, url, jwt, hash, uuid, password, timestamp, diff, qr, caseConverter, regex
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -20,6 +20,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .diff: String(localized: "Metin Karşılaştırma")
         case .qr: String(localized: "QR Oluşturucu")
         case .caseConverter: String(localized: "Harf Biçimleri (Case Converter)")
+        case .regex: String(localized: "Regex Test Aracı")
         }
     }
     public var detail: String {
@@ -35,6 +36,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .diff: String(localized: "İki metindeki eklenen, silinen ve aynı kalan satırları gör.")
         case .qr: String(localized: "Metin, bağlantı veya Wi-Fi bilgisi için QR oluştur ve PNG olarak kaydet.")
         case .caseConverter: String(localized: "Türkçe/İngilizce harf kurallarıyla 14 biçimi karşılaştır; kod adlarını ve çok satırlı metinleri dönüştür.")
+        case .regex: String(localized: "Bir düzenli ifadenin metinde neyi eşlediğini ve grupları yazarken gör; çok uzun süren desenler durdurulur.")
         }
     }
     public var symbol: String {
@@ -50,6 +52,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .diff: "text.badge.plus"
         case .qr: "qrcode"
         case .caseConverter: "textformat.abc"
+        case .regex: "text.magnifyingglass"
         }
     }
     public var group: PracticalToolGroup {
@@ -58,7 +61,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .jwt, .hash, .password: .security
         case .uuid, .qr: .generators
         case .timestamp: .date
-        case .diff, .caseConverter: .text
+        case .diff, .caseConverter, .regex: .text
         }
     }
 }
