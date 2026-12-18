@@ -115,7 +115,9 @@ QR / Wi-Fi QR with PNG export.
 Tracks session and weekly quotas for Claude, Codex/ChatGPT, Grok, Antigravity and GLM (Z.ai
 coding plan) accounts, with several accounts per provider, menu bar indicators, a floating
 panel, threshold alerts and an optional notice when a critical limit resets. Each limit
-shows the time until it resets and whether the average pace so far lasts until then. Every limit a provider
+shows the time until it resets and whether the average pace so far lasts until then. Quotas are read again
+right after a limit resets and within a minute or two of a network failure; each account's reading shows as soon as
+it arrives. Every limit a provider
 reports (session, weekly, weekly per model, each Antigravity model group) and every account can be kept off the
 menu bar item, off the panels (popover, floating panel, overview) or both, by right-clicking it or from Customize
 Limits; new limits show everywhere, and hidden ones stay listed under Hidden Limits on the page. Each account's

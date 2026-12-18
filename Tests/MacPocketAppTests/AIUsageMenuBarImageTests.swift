@@ -150,6 +150,16 @@ final class AIUsageMenuBarImageTests: XCTestCase {
         XCTAssertEqual(level(85), .critical)
         XCTAssertEqual(AIUsageMenuBarImage.level(nil, settings: settings), .normal)
     }
+
+    func testALimitWhoseResetPassedIsNotColouredAsUsedUp() {
+        var settings = MenuBarModuleSettings.defaults(for: .aiUsage)
+        settings.colorMode = .thresholds
+        let reset = now.addingTimeInterval(60)
+        let limit = UsageLimit(id: "session", label: "session", percentUsed: 98, resetsAt: reset, severity: .critical)
+        XCTAssertEqual(AIUsageMenuBarImage.level(limit, settings: settings, now: now), .critical)
+        XCTAssertEqual(AIUsageMenuBarImage.level(limit, settings: settings, now: reset.addingTimeInterval(1)), .normal,
+                       "The old window's value waits for the next reading without its alarm colour")
+    }
 }
 
 /// WCAG 2.x relative luminance and contrast.

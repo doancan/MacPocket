@@ -47,7 +47,10 @@ public final class AIUsageService: ObservableObject {
     private let secrets: any AIUsageSecrets
     private var lastDiscovery: Date?
     private var providers: [UUID: any UsageProvider] = [:]
+    /// When each account's last reading was applied; a reading thrown away by a restart does not count.
     private var attempts: [UUID: Date] = [:]
+    /// Network failures in a row per account, which shorten the wait before the next try.
+    private var networkFailures: [UUID: Int] = [:]
     private var alertStates: [UUID: NotificationState] = [:]
     private var generation = UUID()
     private var inFlight: Task<Void, Never>?
@@ -200,6 +203,7 @@ public final class AIUsageService: ObservableObject {
         for previous in old.accounts where current[previous.id]?.source != previous.source {
             boards[previous.id] = nil
             attempts[previous.id] = nil
+            networkFailures[previous.id] = nil
             alertStates[previous.id] = nil
         }
         let previous = Dictionary(uniqueKeysWithValues: old.accounts.map { ($0.id, $0) })
@@ -207,11 +211,17 @@ public final class AIUsageService: ObservableObject {
             guard let before = previous[account.id] else { return true }
             return before.source != account.source || before.enabled != account.enabled
         }
-        let requestsChanged = accountsChanged || old.warning != settings.warning
-            || old.critical != settings.critical || old.refreshMinutes != settings.refreshMinutes
+        let requestsChanged = accountsChanged || old.refreshMinutes != settings.refreshMinutes
             || old.renewsExpiredSessions != settings.renewsExpiredSessions
         persist()
-        if requestsChanged { providers = [:]; restart() }
+        if requestsChanged {
+            providers = [:]
+            restart()
+        } else if old.warning != settings.warning || old.critical != settings.critical {
+            // The providers grade limits with the thresholds; the next reading uses the new ones, and the one in
+            // flight still lands, since the colours and alerts read the thresholds from the settings.
+            providers = [:]
+        }
     }
 
     private func restart() {
@@ -252,12 +262,30 @@ public final class AIUsageService: ObservableObject {
         return provider
     }
 
+    /// The first retry after a network failure; each further failure doubles it, up to the refresh interval.
+    static let networkRetryDelay: TimeInterval = 30
+    /// Time after a limit's reset before it is read again, so the provider reports the new window.
+    static let resetGrace: TimeInterval = 30
+
     public func nextRefresh(for account: AIUsageAccount, manual: Bool = false, now: Date = .now) -> Date {
         let source = provider(for: account)
         let board = boards[account.id] ?? UsageBoard()
         let minimum = UsageRefresher.nextRequestDate(board, provider: source, now: now, manual: manual)
         guard !manual, let attempt = attempts[account.id] else { return minimum }
-        return max(minimum, attempt.addingTimeInterval(Double(settings.refreshMinutes * 60)))
+        let interval = Double(settings.refreshMinutes * 60)
+        var next = attempt.addingTimeInterval(interval)
+        if let failures = networkFailures[account.id], failures > 0 {
+            let backoff = Self.networkRetryDelay * pow(2, Double(min(failures - 1, 10)))
+            next = attempt.addingTimeInterval(min(interval, backoff))
+        }
+        // A limit that resets before the next regular reading is read again right after its reset, so the bar
+        // doesn't show the old window's value as current. Only resets after the last reading count: a reset that
+        // already passed is read once, not on every tick.
+        let snapshot = board.snapshot(for: account.provider.providerID)
+        if let reset = snapshot?.limits.compactMap(\.resetsAt).filter({ $0 > attempt }).min() {
+            next = min(next, reset.addingTimeInterval(Self.resetGrace))
+        }
+        return max(minimum, next)
     }
 
     public func refresh(manual: Bool = false, only id: UUID? = nil, now: Date = .now) async {
@@ -269,27 +297,38 @@ public final class AIUsageService: ObservableObject {
         let currentGeneration = generation, token = UUID()
         inFlightID = token
         refreshing = Set(due.map(\.id))
-        for account in due { attempts[account.id] = now }
         let task = Task { @MainActor [weak self] in
-            let results = await withTaskGroup(of: (UUID, UsageBoard).self, returning: [(UUID, UsageBoard)].self) { group in
+            // Each account's reading shows as soon as it arrives, so a slow one holds back only itself.
+            await withTaskGroup(of: (AIUsageAccount, UsageBoard).self) { group in
                 for (account, board, provider) in requests {
                     group.addTask {
-                        let updated = await UsageRefresher.refresh(board, providers: [provider], now: now, manual: manual)
-                        return (account.id, updated)
+                        (account, await UsageRefresher.refresh(board, providers: [provider], now: now, manual: manual))
                     }
                 }
-                var results: [(UUID, UsageBoard)] = []
-                for await result in group { results.append(result) }
-                return results
+                for await (account, board) in group {
+                    self?.apply(board, to: account, now: now, generation: currentGeneration)
+                }
             }
             guard let self, !Task.isCancelled, self.active, self.generation == currentGeneration else { return }
-            for (id, board) in results { self.boards[id] = board }
-            self.evaluateAlerts(results.map(\.0), now: now)
             self.persist()
             if self.inFlightID == token { self.inFlight = nil; self.inFlightID = nil; self.refreshing = [] }
         }
         inFlight = task
         await task.value
+    }
+
+    private func apply(_ board: UsageBoard, to account: AIUsageAccount, now: Date, generation expected: UUID) {
+        guard !Task.isCancelled, active, generation == expected else { return }
+        boards[account.id] = board
+        attempts[account.id] = now
+        if case .stale(let reason)? = board.snapshot(for: account.provider.providerID)?.status,
+           AIUsageText.isNetworkProblem(reason) {
+            networkFailures[account.id, default: 0] += 1
+        } else {
+            networkFailures[account.id] = nil
+        }
+        refreshing.remove(account.id)
+        evaluateAlerts([account.id], now: now)
     }
 
     private func evaluateAlerts(_ ids: [UUID], now: Date) {

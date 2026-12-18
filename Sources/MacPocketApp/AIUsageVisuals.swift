@@ -259,8 +259,10 @@ enum AIUsageMenuBarImage {
     }
 
     /// The quota's alarm level by the share used, whichever way the quota is shown.
-    static func level(_ limit: UsageLimit?, settings: MenuBarModuleSettings) -> MenuBarLevel {
+    /// A limit whose reset has passed shows the old window's value until the next reading, so it gets no alarm colour.
+    static func level(_ limit: UsageLimit?, settings: MenuBarModuleSettings, now: Date = .now) -> MenuBarLevel {
         guard settings.colorMode == .thresholds, let used = limit?.percentUsed else { return .normal }
+        if let reset = limit?.resetsAt, reset <= now { return .normal }
         let defaults = AIUsageSettings()
         if used >= (settings.criticalThreshold ?? defaults.critical) { return .critical }
         return used >= (settings.warningThreshold ?? defaults.warning) ? .warning : .normal
