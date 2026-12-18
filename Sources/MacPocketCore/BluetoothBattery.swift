@@ -41,6 +41,11 @@ public struct BluetoothBatteryDevice: Identifiable, Equatable, Sendable {
     }
 }
 
+/// A Logitech device's battery read over HID++, by product name.
+public typealias LogitechReading = (name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)
+/// A Logitech device found in one pass; `reading` is nil when it did not answer in time.
+public typealias LogitechProbe = (name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading?)
+
 public enum BluetoothBatteryParser {
     /// "64-a5-c3-f1-7b-96" and "64:A5:C3:F1:7B:96" → "64:A5:C3:F1:7B:96".
     public static func normalize(_ address: String) -> String {
@@ -86,33 +91,53 @@ public enum BluetoothBatteryParser {
 
     /// Fills in levels read over HID++ by product name ("MX Master"): Logitech's Bluetooth HID interface
     /// doesn't carry the Bluetooth address. Devices the profiler didn't list are added.
-    public static func merge(_ devices: [BluetoothBatteryDevice], logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)])
-        -> [BluetoothBatteryDevice] {
+    public static func merge(_ devices: [BluetoothBatteryDevice], logitech: [LogitechReading]) -> [BluetoothBatteryDevice] {
         var result = devices
-        for entry in logitech {
-            if let index = matchIndex(of: entry.name, in: result) {
+        for (entry, index) in zip(logitech, matches(of: logitech.map(\.name), in: devices)) {
+            if let index {
                 result[index].levels.main = entry.reading.percent
                 result[index].charging = entry.reading.charging
             } else {
-                result.append(BluetoothBatteryDevice(address: "logitech:" + entry.name, name: entry.name, kind: entry.kind,
+                // Two unlisted devices of the same model still need IDs of their own.
+                let base = "logitech:" + entry.name
+                var address = base, count = 1
+                while result.contains(where: { $0.address == address }) { count += 1; address = base + "#\(count)" }
+                result.append(BluetoothBatteryDevice(address: address, name: entry.name, kind: entry.kind,
                                                      levels: .init(main: entry.reading.percent), charging: entry.reading.charging))
             }
         }
         return result
     }
 
-    /// The device a HID++ product name belongs to: the same name, else one name containing the other.
-    static func matchIndex(of name: String, in devices: [BluetoothBatteryDevice]) -> Int? {
-        let wanted = name.lowercased()
-        return devices.firstIndex { $0.name.lowercased() == wanted }
-            ?? devices.firstIndex { $0.name.lowercased().contains(wanted) || wanted.contains($0.name.lowercased()) }
+    /// The device each HID++ product name belongs to, one device per name: the same name, else one name containing
+    /// the other. Two mice of the same model take the two listed devices in order.
+    static func matches(of names: [String], in devices: [BluetoothBatteryDevice]) -> [Int?] {
+        var claimed = Set<Int>()
+        return names.map { name in
+            let wanted = name.lowercased()
+            let free = devices.indices.filter { !claimed.contains($0) }
+            let index = free.first { devices[$0].name.lowercased() == wanted }
+                ?? free.first { devices[$0].name.lowercased().contains(wanted) || wanted.contains(devices[$0].name.lowercased()) }
+            if let index { claimed.insert(index) }
+            return index
+        }
     }
 
     /// HID++ names no profiled device matches; until the profiler lists them they get a "logitech:" ID.
-    public static func unmatchedLogitechNames(in devices: [BluetoothBatteryDevice],
-                                              logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)])
-        -> Set<String> {
-        Set(logitech.map(\.name).filter { matchIndex(of: $0, in: devices) == nil })
+    public static func unmatchedLogitechNames(in devices: [BluetoothBatteryDevice], logitech: [LogitechReading]) -> Set<String> {
+        Set(zip(logitech, matches(of: logitech.map(\.name), in: devices)).filter { $0.1 == nil }.map(\.0.name))
+    }
+
+    /// This pass's readings, where a device that is still connected but missed its reply keeps its last reading
+    /// instead of showing no level until the next read. Devices of the same name keep theirs in order.
+    public static func keepingLastReadings(_ probes: [LogitechProbe], previous: [LogitechReading]) -> [LogitechReading] {
+        var earlier = Dictionary(grouping: previous, by: \.name)
+        return probes.compactMap { probe in
+            let last = earlier[probe.name]?.first
+            if last != nil { earlier[probe.name]?.removeFirst() }
+            guard let reading = probe.reading ?? last?.reading else { return nil }
+            return (probe.name, probe.kind, reading)
+        }
     }
 
     /// The profiler's devices with the registry's levels filled in (the registry wins for the main level: it
@@ -230,6 +255,32 @@ public enum HIDPPBattery {
     static func answers(_ reply: [UInt8], featureIndex: UInt8, function: UInt8) -> Bool {
         reply.count >= 7 && (reply[0] == longReportID || reply[0] == 0x10) && reply[1] == directDevice
             && reply[2] == featureIndex && reply[3] == (function << 4) | softwareID
+    }
+
+    /// What the device said to a request: a value, or that it can't give one (feature unsupported, error frame).
+    public enum Answer<Value: Equatable & Sendable>: Equatable, Sendable {
+        case value(Value)
+        case refused
+    }
+
+    /// An HID++ 2.0 error frame for our request to `featureIndex`/`function`: [ID, device, 0xFF, index, function, code].
+    static func isError(_ reply: [UInt8], featureIndex: UInt8, function: UInt8) -> Bool {
+        reply.count >= 6 && (reply[0] == longReportID || reply[0] == 0x10) && reply[1] == directDevice && reply[2] == 0xFF
+            && reply[3] == featureIndex && reply[4] == (function << 4) | softwareID
+    }
+
+    /// The answer to a GetFeature request; nil when `reply` answers something else.
+    public static func featureAnswer(from reply: [UInt8]) -> Answer<UInt8>? {
+        if isError(reply, featureIndex: 0, function: 0) { return .refused }
+        guard answers(reply, featureIndex: 0, function: 0) else { return nil }
+        return reply[4] == 0 ? .refused : .value(reply[4])
+    }
+
+    /// The answer to a level request of `feature` at `index`; nil when `reply` answers something else.
+    public static func levelAnswer(from reply: [UInt8], feature: Feature, index: UInt8) -> Answer<Reading>? {
+        if isError(reply, featureIndex: index, function: feature.levelFunction) { return .refused }
+        guard answers(reply, featureIndex: index, function: feature.levelFunction) else { return nil }
+        return reading(from: reply, feature: feature, index: index).map { .value($0) } ?? .refused
     }
 
     /// The feature's index from a GetFeature reply; nil when unsupported (index 0) or not our reply.
