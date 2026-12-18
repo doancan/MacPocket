@@ -144,18 +144,47 @@ extension SystemDataScanner {
 
     // MARK: Previews
 
+    static let previewsFolder = "Library/Developer/Xcode/UserData/Previews"
+    /// simctl's preview device set: what `simctl --set previews delete all` removes.
+    static let previewDeviceSetName = "Simulator Devices"
+    /// Preview simulators write their Shortcuts data under this percent-encoded copy of the device set's name. It
+    /// holds no devices, so simctl never removes it.
+    static let misnamedPreviewDataName = "Simulator%20Devices"
+
     /// The SwiftUI preview simulators, removed through simctl's own preview device set so CoreSimulator keeps
-    /// its bookkeeping. Xcode must be closed: it is the only thing that runs them.
+    /// its bookkeeping. Xcode must be closed: it is the only thing that runs them. Only the device set is
+    /// measured, since that is all simctl removes; the misnamed data folder beside it is a row of its own.
     static func previewItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                              completeness: ScanCompleteness) async -> [SystemDataItem] {
-        let folder = env.home.appending(path: "Library/Developer/Xcode/UserData/Previews", directoryHint: .isDirectory)
-        guard SystemDataCatalog.isUnlinked(folder, home: env.home), let path = existingCanonicalPath(folder) else { return [] }
-        let probe = SystemDataProbe(
-            id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
-            detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur."),
-            safety: .safe, regeneration: .rebuildsLocally, locations: [],
-            action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "--set", "previews", "delete", "all"])), busyBundleIDs: [xcodeBundleID])
-        return await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+        let folder = env.home.appending(path: previewsFolder, directoryHint: .isDirectory)
+        guard SystemDataCatalog.isUnlinked(folder, home: env.home) else { return [] }
+        func realFolder(_ name: String) -> String? {
+            let url = folder.appending(path: name, directoryHint: .isDirectory)
+            guard SystemDataCatalog.isUnlinked(url, home: env.home), let path = existingCanonicalPath(url),
+                  SystemDataProjectFinder.isRealDirectory(path) else { return nil }
+            return path
+        }
+        var items: [SystemDataItem] = []
+        if let deviceSet = realFolder(previewDeviceSetName) {
+            let probe = SystemDataProbe(
+                id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
+                detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur."),
+                safety: .safe, regeneration: .rebuildsLocally, locations: [],
+                action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "--set", "previews", "delete", "all"])), busyBundleIDs: [xcodeBundleID])
+            if let item = await measure(probe, paths: [deviceSet], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+                items.append(item)
+            }
+        }
+        if let misnamed = realFolder(misnamedPreviewDataName) {
+            let probe = SystemDataProbe(
+                id: "xcode.previews.misnamedData", group: .xcode, title: String(localized: "SwiftUI önizleme Kestirmeler verisi"),
+                detail: String(localized: "Önizleme simülatörlerinin Kestirmeler verisini yazdığı “\(misnamedPreviewDataName)” klasörü. Aygıt içermez, bu yüzden simctl silmez; önizleme açılınca yeniden oluşur."),
+                safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+            if let item = await measure(probe, paths: [misnamed], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+                items.append(item)
+            }
+        }
+        return items
     }
 
     // MARK: Compilation cache
