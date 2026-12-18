@@ -475,7 +475,7 @@ struct ForgottenGrouping {
 
     private static func residentBytes(of members: [ProcessEntry]) -> UInt64? {
         let sampled = members.filter(\.memorySampleAvailable)
-        return sampled.isEmpty ? nil : sampled.reduce(0) { $0 &+ $1.residentBytes }
+        return sampled.isEmpty ? nil : sampled.reduce(0) { $0 &+ $1.memoryBytes }
     }
 
     private static func cpu(of members: [ProcessEntry]) -> Double? {

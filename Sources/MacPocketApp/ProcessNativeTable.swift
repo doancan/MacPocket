@@ -11,7 +11,7 @@ struct ProcessNativeTable: NSViewRepresentable {
     let showUser: Bool
     let showThreads: Bool
     let showGrowth: Bool
-    /// The change of resident memory since the list was first shown, per row PID.
+    /// The change of memory since the list was first shown, per row PID.
     let growth: [Int32: Int64]
     /// The icon of an application's process; other processes get a generic one.
     let icon: (ProcessEntry) -> NSImage?
@@ -58,7 +58,7 @@ struct ProcessNativeTable: NSViewRepresentable {
         let entriesChanged = previous != entries
         // Growth is recomputed apart from the entries (a reset changes it with the same entries).
         let growthChanged = coordinator.parent.growth != growth
-        coordinator.largestResident = entries.map(\.residentBytes).max() ?? 0
+        coordinator.largestMemory = entries.map(\.memoryBytes).max() ?? 0
         coordinator.cpuScale = ProcessCPUScale.load(from: .standard)
         coordinator.pruneIcons()
         // The same number of rows (the common case between samples, even when a CPU sort reorders them): refresh the
@@ -72,7 +72,7 @@ struct ProcessNativeTable: NSViewRepresentable {
             ("name", String(localized: "Süreç"), 220), ("pid", "PID", 52),
         ] + (showUser ? [("user", String(localized: "Kullanıcı"), 80)] : []) + [
             ("state", String(localized: "Durum"), 76), ("cpu", String(localized: "CPU %"), 86),
-            ("memory", String(localized: "Bellek · RSS"), 104),
+            ("memory", String(localized: "Bellek"), 104),
         ] + (showGrowth ? [("growth", String(localized: "Büyüme"), 80)] : []) + (showThreads ? [("threads", String(localized: "İş parç."), 56)] : [])
         let descriptor = NSSortDescriptor(key: sortKey, ascending: sortAscending)
         if table.sortDescriptors.first?.key != sortKey || table.sortDescriptors.first?.ascending != sortAscending {
@@ -91,8 +91,8 @@ struct ProcessNativeTable: NSViewRepresentable {
                 column.resizingMask = key == "name" ? [.autoresizingMask, .userResizingMask] : .userResizingMask
                 if ["pid", "cpu", "memory", "growth", "threads"].contains(key) { column.headerCell.alignment = .right }
                 column.headerToolTip = switch key {
-                case "memory": String(localized: "Yerleşik bellek (RSS)")
-                case "growth": String(localized: "Listenin ilk gösterildiği andan beri yerleşik bellekteki değişim. Sıkıştırılan veya diske atılan sayfalar da değeri düşürür; bu bir sızıntı kanıtı değil, eğilim göstergesidir.")
+                case "memory": String(localized: "Sürecin fiziksel bellek ayak izi: sıkıştırılan ve diske atılan sayfaları da sayar, paylaşılan sistem kitaplıklarını saymaz. Okunamadığında yerleşik bellek (RSS) gösterilir.")
+                case "growth": String(localized: "Listenin ilk gösterildiği andan beri bellek ayak izindeki değişim; bu bir sızıntı kanıtı değil, eğilim göstergesidir.")
                 default: nil
                 }
                 if key != "threads" {
@@ -142,8 +142,8 @@ struct ProcessNativeTable: NSViewRepresentable {
         var updating = false
         /// The last `revealRequest` the table scrolled for.
         var revealedRequest = 0
-        /// The biggest resident size in the list: a memory bar is full for it.
-        var largestResident: UInt64 = 0
+        /// The biggest memory size in the list: a memory bar is full for it.
+        var largestMemory: UInt64 = 0
         var cpuScale = ProcessCPUScale.wholeMac
         /// Icons of application processes only, so a process that becomes an application later gets its icon.
         private var icons: [String: NSImage] = [:]
@@ -224,9 +224,10 @@ struct ProcessNativeTable: NSViewRepresentable {
                     ? min(1, cpuScale.value(entry.cpuPercent, logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount) / 100) : 0
                 cell.barColor = .systemBlue
             case "memory":
-                label.stringValue = entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : "—"
-                cell.barFraction = entry.memorySampleAvailable && largestResident > 0
-                    ? Double(entry.residentBytes) / Double(largestResident) : 0
+                label.stringValue = entry.memorySampleAvailable ? pocketBytes(entry.memoryBytes) : "—"
+                cell.toolTip = entry.memoryIsResidentSize ? String(localized: "Ayak izi okunamadı; yerleşik bellek (RSS) gösteriliyor.") : nil
+                cell.barFraction = entry.memorySampleAvailable && largestMemory > 0
+                    ? Double(entry.memoryBytes) / Double(largestMemory) : 0
                 cell.barColor = .systemPurple
             case "growth":
                 let delta = parent.growth[entry.pid]

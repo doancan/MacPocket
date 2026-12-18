@@ -34,6 +34,36 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(entry.name, executable.lastPathComponent)
     }
 
+    /// The list showed RSS, which leaves out compressed and swapped pages and so disagrees with the memory macOS
+    /// charges to the process (`phys_footprint`, what the Memory card follows).
+    func testTheListShowsThePhysicalFootprint() async throws {
+        let block = UnsafeMutableRawPointer.allocate(byteCount: 64 << 20, alignment: 16)
+        defer { block.deallocate() }
+        memset(block, 1, 64 << 20)
+        let snapshot = try await ProcessMonitor().snapshot()
+        let entry = try XCTUnwrap(snapshot.processes.first { $0.pid == getpid() })
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        XCTAssertEqual(result, KERN_SUCCESS)
+        XCTAssertNotNil(entry.footprintBytes)
+        XCTAssertFalse(entry.memoryIsResidentSize)
+        let expected = Double(info.phys_footprint)
+        XCTAssertEqual(Double(entry.memoryBytes), expected, accuracy: expected * 0.1)
+    }
+
+    func testARowWithoutAFootprintFallsBackToTheResidentSizeAndSaysSo() {
+        let identity = ProcessIdentity(pid: 42, startSeconds: 1, startMicroseconds: 0, effectiveUserID: 501, realUserID: 501,
+                                       executablePath: "/bin/sleep")
+        let entry = ProcessEntry(pid: 42, name: "sleep", user: "me", state: "running", cpuPercent: 0, cpuSampleAvailable: true,
+                                 residentBytes: 1_000, memorySampleAvailable: true, threadCount: 1, parentPID: 1,
+                                 command: "/bin/sleep", identity: identity, canTerminate: true)
+        XCTAssertEqual(entry.memoryBytes, 1_000)
+        XCTAssertTrue(entry.memoryIsResidentSize)
+    }
+
     func testCPUSamplingUsesIntervalsAndPermitsMultipleCores() {
         XCTAssertEqual(ProcessMonitor.cpuPercentage(
             previousCounter: 100, currentCounter: 600,
