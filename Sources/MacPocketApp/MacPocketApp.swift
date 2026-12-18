@@ -237,7 +237,34 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        switch PocketActivity.blocker {
+        // Read now: the Apple event is only current while this call runs.
+        let request = QuitRequest(quitReason: Self.currentQuitReason())
+        switch TerminationBlockers.plan(running: PocketActivity.running, request: request) {
+        case .proceed:
+            return remainingQuitChecks(sender, request: request)
+        case .ask(let blocker):
+            return askToQuit(during: blocker, sender)
+        case .finishThenQuit(let stopping, let limit):
+            // A logout, restart or shutdown is never refused: nobody may be at the screen to answer an alert.
+            stopForSystemQuit(stopping)
+            replyLater(waitingAtMost: limit, until: { PocketActivity.running.isEmpty }) { [self] in
+                remainingQuitChecks(sender, request: .system)
+            }
+            return .terminateLater
+        }
+    }
+
+    /// The reason a logout, restart or shutdown puts in the quit Apple event; nil for ⌘Q and the menu.
+    private static func currentQuitReason() -> FourCharCode? {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventClass == kCoreEventClass, event.eventID == kAEQuitApplication else { return nil }
+        guard let reason = event.attributeDescriptor(forKeyword: kAEQuitReason)
+                ?? event.paramDescriptor(forKeyword: kAEQuitReason) else { return nil }
+        return reason.descriptorType == typeType ? reason.typeCodeValue : reason.enumCodeValue
+    }
+
+    private func askToQuit(during blocker: BusyActivity, _ sender: NSApplication) -> NSApplication.TerminateReply {
+        switch blocker {
         case .benchmark:
             let alert = NSAlert()
             alert.messageText = BusyActivity.benchmark.quitAlert.title
@@ -245,10 +272,20 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Durdur ve Çık"))
             alert.addButton(withTitle: String(localized: "Vazgeç"))
             guard alert.runModal() == .alertFirstButtonReturn else { return cancelTermination() }
-            BenchmarkModel.shared.stopAllForTermination()
+            BenchmarkModel.shared.stopAll()
+            // The disk test removes its file on the way out; CoreMark can't be interrupted and may still run when
+            // the wait ends, which only costs its result.
+            replyLater(waitingAtMost: TerminationBlockers.systemQuitWait,
+                       until: { !PocketActivity.running.contains(.benchmark) }) { [self] in
+                // Another operation may have been running beside the test: it is asked about as on any quit.
+                if let next = TerminationBlockers.first(of: PocketActivity.running.subtracting([.benchmark])) {
+                    return askToQuit(during: next, sender)
+                }
+                return remainingQuitChecks(sender, request: .person)
+            }
             return .terminateLater
         case .screenRecording:
-            // Quitting (or logging out) must stay possible while recording; it just shouldn't happen by surprise.
+            // Quitting must stay possible while recording; it just shouldn't happen by surprise.
             let alert = NSAlert()
             alert.messageText = BusyActivity.screenRecording.quitAlert.title
             alert.informativeText = BusyActivity.screenRecording.quitAlert.message
@@ -256,18 +293,49 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Yine de Çık"))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertSecondButtonReturn else { return cancelTermination() }
-        case let blocker?:
+            return remainingQuitChecks(sender, request: .person)
+        case .uninstall, .homebrew, .diskCleanup, .developerStorageMove:
             let alert = NSAlert()
             alert.messageText = blocker.quitAlert.title
             alert.informativeText = blocker.quitAlert.message
             alert.addButton(withTitle: String(localized: "Bekle"))
             alert.runModal()
             return cancelTermination()
-        case nil:
-            break
         }
+    }
+
+    /// Stops what a logout can interrupt without asking. Recordings are finished so their files are kept.
+    private func stopForSystemQuit(_ activities: Set<BusyActivity>) {
+        if activities.contains(.benchmark) { BenchmarkModel.shared.stopAll() }
+        guard activities.contains(.screenRecording) else { return }
+        if PocketModuleRuntime.shared.isRunning(.recorder) {
+            Task { await ScreenRecorderService.shared.stop() }
+        }
+        for udid in SimulatorRecordings.shared.active.keys {
+            Task { _ = await SimulatorRecordings.shared.stop(udid) }
+        }
+    }
+
+    /// Waits until `isDone` or the limit, then answers the pending quit with what `decide` returns.
+    private func replyLater(waitingAtMost limit: Duration, until isDone: @escaping @MainActor () -> Bool,
+                            then decide: @escaping @MainActor () -> NSApplication.TerminateReply) {
+        Task { @MainActor in
+            _ = await TerminationBlockers.wait(atMost: limit, until: isDone)
+            switch decide() {
+            case .terminateNow: NSApp.reply(toApplicationShouldTerminate: true)
+            case .terminateCancel: NSApp.reply(toApplicationShouldTerminate: false)
+            // SSH answers itself once it has saved.
+            case .terminateLater: break
+            @unknown default: NSApp.reply(toApplicationShouldTerminate: false)
+            }
+        }
+    }
+
+    /// The checks after operations: keep-awake and unsaved SSH changes. A logout doesn't ask about keep-awake,
+    /// which ends with the session anyway.
+    private func remainingQuitChecks(_ sender: NSApplication, request: QuitRequest) -> NSApplication.TerminateReply {
         let defaults = UserDefaults.standard
-        if PocketApplicationState.shared.model.awakeSession?.active == true, !UpdateService.restartingFromCue,
+        if request == .person, PocketApplicationState.shared.model.awakeSession?.active == true, !UpdateService.restartingFromCue,
            defaults.object(forKey: PocketPreferenceKey.confirmQuitWhileAwake) as? Bool ?? true {
             let alert = NSAlert()
             alert.messageText = String(localized: "Mac’i uyanık tutma etkin")

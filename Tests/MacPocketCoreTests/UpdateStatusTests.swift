@@ -170,6 +170,57 @@ final class UpdateStatusTests: XCTestCase {
         XCTAssertEqual(TerminationBlockers.first(of: [.screenRecording, .diskCleanup]), .diskCleanup)
     }
 
+    func testTheQuitReasonTellsTheSystemFromThePerson() {
+        XCTAssertEqual(QuitRequest(quitReason: nil), .person, "⌘Q, the menu and an update restart carry no reason")
+        for reason: FourCharCode in [0x6C6F_676F /* logo */, 0x726C_676F /* rlgo */, 0x7265_7374 /* rest */,
+                                     0x7368_7574 /* shut */, 0x7272_7374 /* rrst */, 0x7273_646E /* rsdn */, 0x7175_6961 /* quia */] {
+            XCTAssertEqual(QuitRequest(quitReason: reason), .system, String(format: "%08X", reason))
+        }
+        XCTAssertEqual(QuitRequest(quitReason: 0x7365_6C66), .person, "an unknown reason is treated as the person's quit")
+    }
+
+    func testAPersonsQuitAsksAboutTheFirstOperation() {
+        XCTAssertEqual(TerminationBlockers.plan(running: [], request: .person), .proceed)
+        XCTAssertEqual(TerminationBlockers.plan(running: [.homebrew, .benchmark], request: .person), .ask(.benchmark))
+        XCTAssertEqual(TerminationBlockers.plan(running: [.developerStorageMove], request: .person), .ask(.developerStorageMove))
+    }
+
+    func testALogoutStopsWhatCanStopAndWaitsBoundedForTheRest() {
+        XCTAssertEqual(TerminationBlockers.plan(running: [], request: .system), .proceed)
+        XCTAssertEqual(TerminationBlockers.plan(running: [.benchmark, .homebrew], request: .system),
+                       .finishThenQuit(stopping: [.benchmark], within: TerminationBlockers.systemQuitWait))
+        XCTAssertEqual(TerminationBlockers.plan(running: [.screenRecording], request: .system),
+                       .finishThenQuit(stopping: [.screenRecording], within: TerminationBlockers.systemQuitWait))
+        XCTAssertEqual(TerminationBlockers.plan(running: [.uninstall, .diskCleanup, .developerStorageMove], request: .system),
+                       .finishThenQuit(stopping: [], within: TerminationBlockers.systemQuitWait))
+    }
+
+    func testALogoutIsNeverRefused() {
+        let all = BusyActivity.allCases
+        for mask in 1..<(1 << all.count) {
+            let running = Set(all.indices.filter { mask & (1 << $0) != 0 }.map { all[$0] })
+            guard case .finishThenQuit(_, let within) = TerminationBlockers.plan(running: running, request: .system) else {
+                return XCTFail("\(running) refuses or asks during a logout")
+            }
+            XCTAssertLessThanOrEqual(within, .seconds(10), "loginwindow must not give up on MacPocket first")
+        }
+    }
+
+    @MainActor
+    func testWaitingForOperationsEndsWhenTheyDoOrAtTheLimit() async {
+        var checks = 0
+        let ended = await TerminationBlockers.wait(atMost: .seconds(5), checkingEvery: .milliseconds(1)) {
+            checks += 1
+            return checks == 3
+        }
+        XCTAssertTrue(ended)
+        XCTAssertEqual(checks, 3)
+        let start = ContinuousClock.now
+        let gaveUp = await TerminationBlockers.wait(atMost: .milliseconds(50), checkingEvery: .milliseconds(5)) { false }
+        XCTAssertFalse(gaveUp)
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(2))
+    }
+
     func testOverlappingOperationsKeepTheGuardUntilTheLastOneEnds() {
         var tracker = BusyActivityTracker()
         tracker.begin(.homebrew)

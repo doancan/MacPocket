@@ -224,10 +224,72 @@ public enum BusyActivity: CaseIterable, Sendable {
     case benchmark, uninstall, homebrew, diskCleanup, developerStorageMove, screenRecording
 }
 
+/// Who asked MacPocket to quit, read from the quit Apple event's `kAEQuitReason`.
+public enum QuitRequest: Equatable, Sendable {
+    /// ⌘Q, the menu or an update restart: the person is at the screen and can answer.
+    case person
+    /// Log out, restart or shut down: nobody may be there to answer, and refusing cancels it.
+    case system
+
+    /// kAEQuitAll, kAELogOut, kAEReallyLogOut, kAERestart, kAEShutDown, kAEShowRestartDialog, kAEShowShutdownDialog.
+    private static let systemReasons: Set<FourCharCode> = [
+        0x7175_6961, 0x6C6F_676F, 0x726C_676F, 0x7265_7374, 0x7368_7574, 0x7272_7374, 0x7273_646E,
+    ]
+
+    public init(quitReason: FourCharCode?) {
+        self = quitReason.map(Self.systemReasons.contains) == true ? .system : .person
+    }
+}
+
+/// What the quit guard does with the operations still running.
+public enum QuitPlan: Equatable, Sendable {
+    case proceed
+    /// The person's quit: the alert for this operation decides.
+    case ask(BusyActivity)
+    /// A logout, restart or shutdown: stop the work that can stop, wait at most `within` for every operation to
+    /// end, then quit whatever is still running.
+    case finishThenQuit(stopping: Set<BusyActivity>, within: Duration)
+}
+
 public enum TerminationBlockers {
+    /// How long a logout, restart or shutdown waits for operations: as long as a stopped command gets to exit
+    /// (`BoundedProcessStream.defaultInterruptGrace`), and well inside the time the system gives an app to quit.
+    public static let systemQuitWait: Duration = .seconds(10)
+
     /// The activity the quit guard and the update cue name when several run at once.
     public static func first(of running: Set<BusyActivity>) -> BusyActivity? {
         BusyActivity.allCases.first(where: running.contains)
+    }
+
+    public static func plan(running: Set<BusyActivity>, request: QuitRequest) -> QuitPlan {
+        guard let first = first(of: running) else { return .proceed }
+        switch request {
+        case .person: return .ask(first)
+        case .system: return .finishThenQuit(stopping: running.filter(stopsForSystemQuit), within: systemQuitWait)
+        }
+    }
+
+    /// Work that can stop at any point without leaving anything half-changed. The rest is given the wait to
+    /// finish; whatever is still running then ends with MacPocket: a Homebrew command gets SIGINT (ADR 0028), a
+    /// storage move keeps the original data until its switch and records the switch so it is settled later, and
+    /// an uninstall or cleanup stops partway, with what it already removed gone and the rest left in place.
+    private static func stopsForSystemQuit(_ activity: BusyActivity) -> Bool {
+        switch activity {
+        case .benchmark, .screenRecording: true
+        case .uninstall, .homebrew, .diskCleanup, .developerStorageMove: false
+        }
+    }
+
+    /// Checks `isDone` until it is true or `limit` has passed; true when it became true.
+    @MainActor
+    public static func wait(atMost limit: Duration, checkingEvery interval: Duration = .milliseconds(200),
+                            until isDone: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + limit
+        while !isDone() {
+            guard ContinuousClock.now < deadline else { return false }
+            do { try await Task.sleep(for: interval) } catch { return isDone() }
+        }
+        return true
     }
 }
 
