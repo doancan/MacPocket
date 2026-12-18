@@ -7626,3 +7626,4 @@
 "Depolama Yeri’ni Aç" = "Open Storage Location";
 "Öneriyi kapat" = "Close suggestion";
 "Başlangıç diskinde %@ boş kaldı. En çok yer açacak olanlar: %@. Seçip harici diske taşıyabilirsin." = "Only %1$@ left on the startup disk. These would free the most room: %2$@. Select them to move them to the external drive.";
+"⌘Tab yeniden macOS’un uygulama değiştiricisini açıyor. Pencere Geçişi ayarlarında Yeniden Dene ile geri alabilirsin." = "⌘Tab opens the macOS app switcher again. Press Try Again in Window Switcher settings to take it back.";

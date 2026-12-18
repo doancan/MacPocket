@@ -40,6 +40,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var nativeKeyTimer: Timer?
     private var nativeFailureSignature: String?
     private var nativeFailureMessage: String?
+    /// Takes ⌘Tab back by itself after a stall lost it, a few times an hour.
+    private var nativeRecovery = SwitcherNativeKeyRecovery()
     @Published private(set) var recordingShortcut = false
     private var subscriptions = Set<AnyCancellable>()
     private var monitor: Any?
@@ -508,6 +510,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     var canRetryNativeKeys: Bool { nativeFailureMessage != nil }
     func retryNativeKeys() {
+        nativeRecovery.reset()
         nativeFailureSignature = nil
         nativeFailureMessage = nil
         registeredSignature = ""
@@ -528,12 +531,18 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private func checkNativeKeys() {
         guard moduleRunning else { return }
         guard let lease = nativeKeyLease,!lease.pulse() else { return }
-        // Do not restart an unexpectedly dead guardian repeatedly. A preference
-        // transition permits another acquisition; ordinary Option shortcuts remain registered.
-        nativeFailureSignature = registeredSignature
-        nativeFailureMessage = SwitcherNativeKeyError.unavailable.localizedDescription
-        registeredSignature = ""
         if activeShortcut.map(Self.usesNativeCommandTab) == true { dismiss(animated: false) }
+        // The guardian gave ⌘Tab back to macOS because the heartbeat stopped (a stall, a debugger pause). The stall
+        // is over by now, so take it again, but only a few times an hour: a guardian that keeps dying is not
+        // restarted in a loop. A preference transition or Yeniden Dene permits another acquisition; ordinary
+        // Option shortcuts remain registered.
+        if !nativeRecovery.retryAfterLoss(at: ProcessInfo.processInfo.systemUptime) {
+            nativeFailureSignature = registeredSignature
+            nativeFailureMessage = SwitcherNativeKeyError.unavailable.localizedDescription
+            PocketToast.show(String(localized: "⌘Tab yeniden macOS’un uygulama değiştiricisini açıyor. Pencere Geçişi ayarlarında Yeniden Dene ile geri alabilirsin."),
+                             symbol: "command", duration: .seconds(6))
+        }
+        registeredSignature = ""
         configure()
     }
 
