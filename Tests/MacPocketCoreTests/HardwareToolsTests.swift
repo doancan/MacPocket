@@ -29,6 +29,17 @@ final class USBDeviceTests: XCTestCase {
         XCTAssertEqual(disk.speedTitle, "USB 2 · 480 Mb/s")
     }
 
+    func testStorageThatIsUSB2ByDesignIsNotCalledSlow() {
+        let stick = USBDevice(id: 1, parentID: nil, properties: ["UsbLinkSpeed": 480_000_000, "bcdUSB": 0x0200], interfaceClasses: [8])
+        XCTAssertFalse(stick.isSlowStorage, "a USB 2 device runs at USB 2 on any cable or port")
+        let olderStick = USBDevice(id: 2, parentID: nil, properties: ["UsbLinkSpeed": 480_000_000, "bcdUSB": 0x0110], interfaceClasses: [8])
+        XCTAssertFalse(olderStick.isSlowStorage)
+        let fastDisk = USBDevice(id: 3, parentID: nil, properties: ["UsbLinkSpeed": 480_000_000, "bcdUSB": 0x0300], interfaceClasses: [8])
+        XCTAssertTrue(fastDisk.isSlowStorage, "a USB 3 device at USB 2 speed is held back by its cable or port")
+        let ambiguous = USBDevice(id: 4, parentID: nil, properties: ["UsbLinkSpeed": 480_000_000, "bcdUSB": 0x0210], interfaceClasses: [8])
+        XCTAssertTrue(ambiguous.isSlowStorage, "0x0210 is also what USB 3 devices report on their USB 2 side")
+    }
+
     func testTreeOrdersChildrenUnderParents() {
         func device(_ id: UInt64, _ parent: UInt64?, _ name: String) -> USBDevice {
             USBDevice(id: id, parentID: parent, name: name, vendor: nil, vendorID: 0, productID: 0, linkSpeed: nil,
