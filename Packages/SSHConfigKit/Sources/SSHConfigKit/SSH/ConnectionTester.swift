@@ -99,13 +99,21 @@ public enum ConnectionClassifier {
 
 public struct ConnectionTester: Sendable {
     /// `-T` suppresses "Pseudo-terminal will not be allocated"; `ControlPath=none`
-    /// keeps an existing multiplexed connection from masking the result.
+    /// keeps an existing multiplexed connection from masking the result. The rest turns off what only a real
+    /// session wants: a host's RemoteCommand makes ssh refuse the test's `exit`, a forward can clash with a
+    /// session already holding its port, and a LocalCommand would run on every test.
     public static let options = [
         "-T",
         "-o", "BatchMode=yes",
         "-o", "ConnectTimeout=5",
         "-o", "StrictHostKeyChecking=yes",
         "-o", "ControlPath=none",
+        "-o", "RemoteCommand=none",
+        "-o", "ClearAllForwardings=yes",
+        "-o", "PermitLocalCommand=no",
+        "-o", "ForwardAgent=no",
+        "-o", "ForwardX11=no",
+        "-o", "RequestTTY=no",
     ]
 
     private let commandBuilder: SSHCommandBuilder

@@ -65,7 +65,19 @@ struct ConnectionTesterTests {
         #expect(result == ConnectionTestResult(status: .reachable, detail: ""))
         #expect(try #require(fake.calls.first) == ["-F", "/x/custom", "-T",
             "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=yes",
-            "-o", "ControlPath=none", "--", "web", "exit"])
+            "-o", "ControlPath=none",
+            "-o", "RemoteCommand=none", "-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no",
+            "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "RequestTTY=no", "--", "web", "exit"])
+    }
+
+    /// A host's RemoteCommand, forwards and LocalCommand belong to a real session: with them, ssh refuses the
+    /// test's `exit` ("Cannot execute command-line and remote command"), a forward clashes with an open session,
+    /// or a local command runs on every test.
+    @Test func theTestTurnsOffWhatOnlyARealSessionNeeds() {
+        let options = ConnectionTester.options
+        for option in ["RemoteCommand=none", "ClearAllForwardings=yes", "PermitLocalCommand=no", "ForwardAgent=no", "ForwardX11=no", "RequestTTY=no"] {
+            #expect(options.contains(option), "\(option)")
+        }
     }
 
     @Test func runnerErrorBecomesOther() async {
