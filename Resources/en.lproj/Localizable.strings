@@ -3560,6 +3560,7 @@
 "Aylık" = "Monthly";
 "Bağlantı sorunu; son değerler gösteriliyor." = "Connection issue; showing the last readings.";
 "Bildirim izni verilmedi. Sistem Ayarları’ndan MacPocket bildirimlerini açabilirsin." = "Notifications are not allowed. Enable MacPocket notifications in System Settings.";
+"MacPocket’ın bildirim izni kapalı; kota uyarıları gösterilemiyor." = "Notifications are off for MacPocket, so quota alerts can’t be shown.";
 "Bildirimler her hesap ve kota dönemi için ayrı takip edilir." = "Notifications are tracked separately for each account and quota period.";
 "Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and Antigravity accounts with separate quotas.";
 "Birden çok Claude, Codex, Grok, Antigravity ve GLM hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok, Antigravity and GLM accounts with separate quotas.";

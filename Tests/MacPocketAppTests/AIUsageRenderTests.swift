@@ -51,6 +51,8 @@ final class AIUsageRenderTests: XCTestCase {
                                          into: directory, variants: variants(680, page == .overview ? 1_500 : 900))
         }
         try renderStates(into: directory, now: now, variants: variants(680, 1_300))
+        try PageRenderHarness.render(Form { Section { AIUsageNotificationsDeniedRow() } }.formStyle(.grouped)
+            .environment(\.locale, Locale(identifier: "tr_TR")), name: "notifications-denied", into: directory, variants: variants(680, 120))
         try PageRenderHarness.render(AIUsageAddAccountSheet(service: service, provider: .glm), name: "add-glm", into: directory,
                                      variants: variants(600, 520))
         try PageRenderHarness.render(AIUsageFloatingView(service: service), name: "floating-vertical", into: directory,

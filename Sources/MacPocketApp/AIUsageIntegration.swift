@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import OSLog
 import MacPocketAIUsage
 import MacPocketCore
 import SwiftUI
@@ -11,6 +12,7 @@ import MacPocketShared
 @MainActor
 final class AIUsageIntegration: NSObject {
     static let shared = AIUsageIntegration()
+    nonisolated private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "AIUsage")
     let service = AIUsageService.shared
     private var floating: AIUsageFloatingPanel?
     #if DEBUG
@@ -127,7 +129,10 @@ final class AIUsageIntegration: NSObject {
                 kind = "reset"
             }
             let request = UNNotificationRequest(identifier: "MacPocket.aiUsage.\(notice.accountID).\(notice.limit.id).\(kind)", content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request) { _ in }
+            UNUserNotificationCenter.current().add(request) { error in
+                guard let error else { return }
+                Self.logger.error("Quota notification was not delivered (code \((error as NSError).code, privacy: .public))")
+            }
         }
     }
     func copyDiagnostics() {

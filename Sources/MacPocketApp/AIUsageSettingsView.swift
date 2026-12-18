@@ -29,6 +29,8 @@ struct AIUsageSettingsView: View {
     @State private var customizing = false
     @State private var removing: AIUsageAccount?
     @State private var error: String?
+    /// Notifications were turned off for MacPocket in System Settings, so the quota alerts cannot be shown.
+    @State private var notificationsDenied = false
     @FocusState private var editingName: AIUsageAccount.ID?
     @Environment(\.openWindow) private var openWindow
 
@@ -93,6 +95,11 @@ struct AIUsageSettingsView: View {
                                                      onRemove: { removing = $0 })
                 case .accounts: Form { accountSection }.formStyle(.grouped)
                 case .settings: Form { quotaSettings }.formStyle(.grouped)
+                    .task(id: service.settings.alertsEnabled) { await checkNotificationPermission() }
+                    // Coming back from System Settings shows the change at once.
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        Task { await checkNotificationPermission() }
+                    }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
@@ -201,6 +208,9 @@ struct AIUsageSettingsView: View {
                     }
                 }
             ))
+            if service.settings.alertsEnabled && notificationsDenied {
+                AIUsageNotificationsDeniedRow()
+            }
             Stepper(value: setting(\.warning), in: 1...98, step: 1) {
                 let percent = AIUsageService.percent(service.settings.warning)
                 Text("Uyarı: kullanılan \(percent)")
@@ -229,6 +239,10 @@ struct AIUsageSettingsView: View {
                 .help("Tanılama özeti oturum anahtarı içermez.")
             if let error = error ?? service.storageError { Text(error).foregroundStyle(.orange).font(.callout) }
         } header: { Text("Oturum ve Tanılama") }
+    }
+
+    private func checkNotificationPermission() async {
+        notificationsDenied = service.settings.alertsEnabled ? await PocketAlertNotifier.authorizationDenied() : false
     }
 
     private func takeCustomizeRequest() {
@@ -519,5 +533,20 @@ private struct AIUsageCustomizeSheet: View {
             }.padding(.horizontal, 24).padding(.vertical, 14)
         }
         .frame(width: 520, height: 560)
+    }
+}
+
+/// Quota alerts are on but macOS does not let MacPocket show notifications.
+struct AIUsageNotificationsDeniedRow: View {
+    var body: some View {
+        HStack {
+            AIUsageNoticeLabel(text: String(localized: "MacPocket’ın bildirim izni kapalı; kota uyarıları gösterilemiyor."),
+                               symbol: "bell.slash")
+            Button("Bildirim Ayarlarını Aç…") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
     }
 }
