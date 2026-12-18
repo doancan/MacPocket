@@ -149,6 +149,12 @@ enum SiteLanguage {
     private nonisolated(unsafe) static var original: IMP?
 
     @MainActor static func use(_ language: String, in test: XCTestCase) throws {
+        let restore = try install(language)
+        test.addTeardownBlock { restore() }
+    }
+
+    /// Replaces `Bundle.main` until the returned closure runs.
+    @MainActor static func install(_ language: String) throws -> () -> Void {
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/\(language).lproj")
         let bundleURL = FileManager.default.temporaryDirectory.appendingPathComponent("site-\(language)-\(UUID().uuidString).bundle")
@@ -163,7 +169,7 @@ enum SiteLanguage {
         if original == nil { original = method_getImplementation(method) }
         let block: @convention(block) (AnyObject) -> Bundle = { _ in replacement }
         method_setImplementation(method, imp_implementationWithBlock(block))
-        test.addTeardownBlock {
+        return {
             if let original = Self.original { method_setImplementation(method, original) }
             try? FileManager.default.removeItem(at: bundleURL)
         }
