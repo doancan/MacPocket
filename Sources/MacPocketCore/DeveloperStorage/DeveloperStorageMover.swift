@@ -124,12 +124,13 @@ public struct DeveloperStorageMover: Sendable {
         return try !FileManager.default.contentsOfDirectory(atPath: path).filter { $0 != ".DS_Store" }.isEmpty
     }
 
-    /// Creates the folder a switched tool starts filling.
-    public func createFolder(_ destination: String, within volumeRoot: String? = nil) throws {
+    /// Creates the folder a switched tool starts filling. With `keepingContents`, a folder already there (a
+    /// rebuildable cache's own, kept by an undo) is used as it is; otherwise it must be empty.
+    public func createFolder(_ destination: String, within volumeRoot: String? = nil, keepingContents: Bool = false) throws {
         var created: [String] = []
         do {
             if let volumeRoot { created = try Self.makeFolders(to: destination, within: volumeRoot) }
-            created += try prepare(destination)
+            if !keepingContents { created += try prepare(destination) }
             try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
         } catch {
             Self.removeEmptyFolders(created)

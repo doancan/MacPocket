@@ -188,6 +188,30 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(DeveloperStoragePlanner.skipReason(for: .xcodeArchives, in: input) == nil)
     }
 
+    /// A drive folder left by an undo or an earlier failed move: copied data would not fit into it, so the tool is
+    /// not offered and the page says where the folder is. A rebuildable cache simply starts using it again.
+    @Test func aFolderLeftOnTheDriveIsSaidBeforeTheMove() {
+        var input = DeveloperStoragePlanner.MoveInput(selection: [.xcodeArchives: nil, .xcodeDerivedData: nil], sizes: [:],
+                                                      context: DeveloperStorageContext(home: home), volume: volume())
+        input.occupiedDestinations = [.xcodeArchives, .xcodeDerivedData]
+        let path = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: volume().url.path)
+        #expect(DeveloperStoragePlanner.skipReason(for: .xcodeArchives, in: input) == .driveFolderExists(path))
+        #expect(DeveloperStoragePlanner.skipReason(for: .xcodeDerivedData, in: input) == nil)
+        #expect(DeveloperStorageSkipReason.driveFolderExists(path).explanation.contains(path))
+    }
+
+    @Test func onlyAFolderWithSomethingInItOccupiesTheDestination() throws {
+        let mount = FileManager.default.temporaryDirectory.appending(path: "occupied-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: mount) }
+        let archives = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: mount)
+        let models = DeveloperStorageVolumes.destination(for: .ollamaModels, mountPath: mount)
+        try FileManager.default.createDirectory(atPath: archives, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: URL(fileURLWithPath: archives + "/a.xcarchive"))
+        try FileManager.default.createDirectory(atPath: models, withIntermediateDirectories: true)
+        try Data().write(to: URL(fileURLWithPath: models + "/.DS_Store"))
+        #expect(DeveloperStorageVolumes.occupiedDestinations(mountPath: mount, tools: [.xcodeArchives, .ollamaModels, .npmCache]) == [.xcodeArchives])
+    }
+
     @Test func xcodeRunningBlocksItsData() throws {
         #expect(throws: DeveloperStorageMoveProblem.nothingToMove) {
             try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil], running: ["Xcode"]))

@@ -45,6 +45,7 @@ final class DeveloperStorageService {
         case moving(DeveloperStorageTool?)
         case undoing
         case deleting(DeveloperStorageTool)
+        case trashingDriveFolder(DeveloperStorageTool)
     }
 
     struct OperationResult: Equatable {
@@ -219,6 +220,19 @@ final class DeveloperStorageService {
             do {
                 try await engine.deleteOldCopy(of: tool, mounted: volumes)
                 return [DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: .done)]
+            } catch {
+                return [DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: .failed(error.localizedDescription))]
+            }
+        }
+    }
+
+    /// Moves the folder an undo or a stopped move left on the drive to the Trash, so the tool can be moved again.
+    @discardableResult
+    func startTrashingDriveFolder(of tool: DeveloperStorageTool, on volume: SystemDataExternalVolumes.Volume) -> Bool {
+        run(.trashingDriveFolder(tool), success: String(localized: "Diskteki eski klasör Çöp Sepeti’ne taşındı; araç yeniden taşınabilir.")) { engine, _ in
+            do {
+                try await engine.trashDriveFolder(of: tool, on: volume)
+                return []
             } catch {
                 return [DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: .failed(error.localizedDescription))]
             }

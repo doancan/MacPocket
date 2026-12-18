@@ -460,7 +460,7 @@ import Testing
     }
 
     private func fixture(ditto: DeveloperStorageMover.CommandRunner? = nil, mounted: Flag = Flag(true),
-                         running: RunningSet = RunningSet(),
+                         running: RunningSet = RunningSet(), trash: FileTrashService = FileTrashService(),
                          freeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = { _ in 1_000_000_000_000 }) throws -> Fixture {
         let root = try temporaryRoot()
         let home = root.appending(path: "home").path
@@ -481,7 +481,7 @@ import Testing
         let volumePath = volumeRoot.path
         let history = DeveloperStorageHistoryStore(url: root.appending(path: "support/developer-storage-history.json"))
         let engine = DeveloperStorageEngine(store: store, history: history, settings: settings,
-                                            mover: ditto.map { DeveloperStorageMover(run: $0) } ?? DeveloperStorageMover(),
+                                            mover: ditto.map { DeveloperStorageMover(run: $0) } ?? DeveloperStorageMover(), trash: trash,
                                             volumeUUID: { path in
                                                 guard path == volumePath || path.hasPrefix(volumePath + "/") else { return "INTERNAL" }
                                                 return mounted.value ? "VOL-UUID" : nil
@@ -941,6 +941,62 @@ import Testing
         #expect(try String(contentsOf: archives.appending(path: "a/b/two.txt"), encoding: .utf8) == "owt")
     }
 
+    /// Undo keeps the drive folder; a rebuildable cache moved again starts using it instead of refusing it.
+    @Test func aCacheMovedAgainAfterUndoUsesItsDriveFolder() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeDerivedData]), to: fixture.volume).failures.isEmpty)
+        let drive = DeveloperStorageVolumes.destination(for: .xcodeDerivedData, mountPath: fixture.volume.url.path)
+        try Data("built".utf8).write(to: URL(fileURLWithPath: drive + "/App.build"))
+        #expect(await fixture.engine.undo([.xcodeDerivedData], copyBack: false, mounted: [fixture.volume]).failures.isEmpty)
+
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeDerivedData]), to: fixture.volume).failures.isEmpty)
+        #expect(try await fixture.settings.read(.xcodeDerivedData) == drive)
+        #expect(try String(contentsOfFile: drive + "/App.build", encoding: .utf8) == "built", "what the cache held stays")
+    }
+
+    /// The folder an undo left on the drive goes to the Trash, so the tool can be moved again; never while a tool
+    /// uses it and never through a link.
+    @Test func aFolderLeftOnTheDriveGoesToTheTrash() async throws {
+        let trashed = TrashedURLs()
+        let fixture = try fixture(trash: FileTrashService(move: { url in
+            trashed.append(url)
+            try FileManager.default.removeItem(at: url)
+            return url
+        }))
+        defer { fixture.cleanUp() }
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        let drive = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures.isEmpty)
+        await #expect(throws: DeveloperStorageEngineError.driveFolderInUse) {
+            try await fixture.engine.trashDriveFolder(of: .xcodeArchives, on: fixture.volume)
+        }
+        #expect(FileManager.default.fileExists(atPath: drive))
+        #expect(await fixture.engine.undo([.xcodeArchives], copyBack: false, mounted: [fixture.volume]).failures.isEmpty)
+
+        try await fixture.engine.trashDriveFolder(of: .xcodeArchives, on: fixture.volume)
+        #expect(trashed.urls.map(\.path) == [drive])
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures.isEmpty)
+    }
+
+    @Test func aLinkInPlaceOfTheDriveFolderIsNotFollowedToTheTrash() async throws {
+        let trashed = TrashedURLs()
+        let fixture = try fixture(trash: FileTrashService(move: { url in
+            trashed.append(url)
+            return url
+        }))
+        defer { fixture.cleanUp() }
+        let elsewhere = fixture.root.appending(path: "elsewhere")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let drive = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)
+        try FileManager.default.createDirectory(atPath: (drive as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: drive, withDestinationPath: elsewhere.path)
+        await #expect(throws: DeveloperStorageCopyError.unsafeDestination(drive)) {
+            try await fixture.engine.trashDriveFolder(of: .xcodeArchives, on: fixture.volume)
+        }
+        #expect(trashed.urls.isEmpty)
+    }
+
     @Test func aDamagedShellBlockStopsTheMoveBeforeAnythingIsCopied() async throws {
         let fixture = try fixture()
         defer { fixture.cleanUp() }
@@ -1138,6 +1194,14 @@ private final class TaskBox: @unchecked Sendable {
         while lock.withLock({ task }) == nil { await Task.yield() }
         lock.withLock { task }?.cancel()
     }
+}
+
+/// What a fake Trash was handed.
+private final class TrashedURLs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [URL] = []
+    var urls: [URL] { lock.withLock { stored } }
+    func append(_ url: URL) { lock.withLock { stored.append(url) } }
 }
 
 /// A value tests flip from inside a fake command.

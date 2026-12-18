@@ -100,6 +100,15 @@ public enum DeveloperStorageVolumes {
         mountPath + "/" + relativePath(for: tool)
     }
 
+    /// The tools whose folder on the volume mounted at `mountPath` exists and holds anything but Finder's view
+    /// settings. Reads the file system; call it off the main thread.
+    public static func occupiedDestinations(mountPath: String, tools: [DeveloperStorageTool]) -> Set<DeveloperStorageTool> {
+        Set(tools.filter { tool in
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: destination(for: tool, mountPath: mountPath)) else { return false }
+            return names.contains { $0 != ".DS_Store" }
+        })
+    }
+
     /// The tool's folder relative to the volume root; stored so a remount at another path finds it again.
     public static func relativePath(for tool: DeveloperStorageTool) -> String {
         rootFolderName + "/" + tool.folderName
