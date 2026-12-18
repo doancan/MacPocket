@@ -151,6 +151,28 @@ final class MenuBarOrganizerSettingsTests: XCTestCase {
         XCTAssertFalse(allowed.contains("org.example.Never"))
     }
 
+    func testARestrictionStillCoversAppsThatQuit() throws {
+        let applied = try XCTUnwrap(MenuBarAllowlist.allowed(running: running, settings: groups(), mode: .collapsed, ownBundleID: own))
+        let fewer = try XCTUnwrap(MenuBarAllowlist.allowed(running: running.subtracting(["com.apple.Safari"]), settings: groups(),
+                                                           mode: .collapsed, ownBundleID: own))
+        XCTAssertTrue(MenuBarAllowlist.covers(applied, allowed: fewer, settings: groups(), mode: .collapsed, ownBundleID: own))
+    }
+
+    func testARestrictionDoesNotCoverANewAppOrANewlyHiddenOne() throws {
+        let applied = try XCTUnwrap(MenuBarAllowlist.allowed(running: running, settings: groups(), mode: .collapsed, ownBundleID: own))
+        let more = try XCTUnwrap(MenuBarAllowlist.allowed(running: running.union(["org.example.New"]), settings: groups(),
+                                                          mode: .collapsed, ownBundleID: own))
+        XCTAssertFalse(MenuBarAllowlist.covers(applied, allowed: more, settings: groups(), mode: .collapsed, ownBundleID: own))
+        var hidesVisible = groups()
+        _ = hidesVisible.setGroup(.hidden, for: "org.example.Visible", ownBundleID: own)
+        let now = try XCTUnwrap(MenuBarAllowlist.allowed(running: running, settings: hidesVisible, mode: .collapsed, ownBundleID: own))
+        XCTAssertFalse(MenuBarAllowlist.covers(applied, allowed: now, settings: hidesVisible, mode: .collapsed, ownBundleID: own))
+        let afterQuit = try XCTUnwrap(MenuBarAllowlist.allowed(running: running.subtracting(["org.example.Visible"]), settings: hidesVisible,
+                                                               mode: .collapsed, ownBundleID: own))
+        XCTAssertFalse(MenuBarAllowlist.covers(applied, allowed: afterQuit, settings: hidesVisible, mode: .collapsed, ownBundleID: own),
+                       "the app is on the list in force but hidden now, even after it quits")
+    }
+
     func testNothingToHideReleasesTheRestriction() {
         XCTAssertNil(MenuBarAllowlist.allowed(running: running, settings: groups(), mode: .revealAll, ownBundleID: own))
         var onlyHidden = MenuBarOrganizerSettings()

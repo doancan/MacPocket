@@ -70,6 +70,8 @@ struct MenuBarRunningApplication: Sendable {
     /// Internal so tests can wait for an open to finish instead of guessing how long it takes.
     private(set) var openTask: Task<Void, Never>?
     private var moveTask: Task<Void, Never>?
+    /// Apps launched or quit during a move; the restriction is brought up to date once the move ends.
+    private var runningChangeWaits = false
     private var refreshTask: Task<Void, Never>?
     private var rehideWork: (any MenuBarScheduledWork)?
     private var openRehideWork: (any MenuBarScheduledWork)?
@@ -164,6 +166,7 @@ struct MenuBarRunningApplication: Sendable {
         temporaryMode = nil
         temporaryApplications = []
         movingReveal = false
+        runningChangeWaits = false
         freshItemIDs = []
         popover?.close()
         popover = nil
@@ -325,9 +328,11 @@ struct MenuBarRunningApplication: Sendable {
         runningChangeTask?.cancel()
         runningChangeTask = Task { [weak self] in
             try? await self?.environment.sleep(.milliseconds(150))
-            guard !Task.isCancelled else { return }
-            self?.runningChangeTask = nil
-            self?.applyVisibility()
+            guard !Task.isCancelled, let self else { return }
+            runningChangeTask = nil
+            // A new restriction lays the bar out again under the drag; the move applies it when it ends.
+            guard moveTask == nil else { runningChangeWaits = true; return }
+            applyVisibility()
         }
     }
 
@@ -346,7 +351,12 @@ struct MenuBarRunningApplication: Sendable {
             updateControl()
             return
         }
-        if allowed == lastAllowed, restricting, !changingVisibility { updateControl(); return }
+        if let lastAllowed, restricting, !changingVisibility,
+           MenuBarAllowlist.covers(lastAllowed, allowed: allowed, settings: settings, mode: mode,
+                                   ownBundleID: environment.ownBundleID, alsoShowing: temporaryApplications) {
+            updateControl()
+            return
+        }
         if allowed == requestedAllowed, changingVisibility { return }
         requestedAllowed = allowed
         changingVisibility = true
@@ -657,8 +667,9 @@ struct MenuBarRunningApplication: Sendable {
             guard let self else { return }
             let outcome = await performMove(item, placement, anchor, token: token)
             guard generation == token else { return }
-            if movingReveal {
+            if movingReveal || runningChangeWaits {
                 movingReveal = false
+                runningChangeWaits = false
                 updateMode()
                 applyVisibility()
             }

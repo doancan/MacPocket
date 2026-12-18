@@ -169,6 +169,16 @@ public enum MenuBarAllowlist {
         return Set(groups).intersection(running).subtracting(alsoShowing).filter { MenuBarOrganizerSettings.canHide($0, ownBundleID: ownBundleID) }
     }
 
+    /// Whether the restriction in force (`applied`) still does the job of `allowed`: everything `allowed` lets
+    /// through is on it, and nothing else on it is an app the settings hide. An app that quit stays on the list
+    /// harmlessly, so a quit, or a relaunch of an app that was let through before, needs no new restriction.
+    public static func covers(_ applied: Set<String>, allowed: Set<String>, settings: MenuBarOrganizerSettings,
+                              mode: MenuBarVisibilityMode, ownBundleID: String?, alsoShowing: Set<String> = []) -> Bool {
+        guard allowed.isSubset(of: applied) else { return false }
+        let others = applied.subtracting(allowed)
+        return blocked(running: others, settings: settings, mode: mode, ownBundleID: ownBundleID, alsoShowing: alsoShowing).isEmpty
+    }
+
     /// nil when the mode hides nothing: the caller then releases the restriction instead of applying one.
     public static func allowed(running: Set<String>, settings: MenuBarOrganizerSettings, mode: MenuBarVisibilityMode,
                                ownBundleID: String?, alsoShowing: Set<String> = []) -> Set<String>? {

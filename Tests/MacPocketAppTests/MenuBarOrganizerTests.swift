@@ -262,6 +262,63 @@ final class FakeMenuBarScan: @unchecked Sendable {
         organizer.stopForModule()
     }
 
+    func testQuittingAnAppKeepsTheRestrictionAsItIs() async {
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        let applied = visibility.applyCount
+        running.remove("org.example.Visible")
+        organizer.runningApplicationsChanged()
+        await settle { organizer.changingVisibility }
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(visibility.applyCount, applied)
+        XCTAssertFalse(organizer.changingVisibility)
+        organizer.stopForModule()
+    }
+
+    func testAnAppThatQuitAndCameBackNeedsNoNewRestriction() async {
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        let applied = visibility.applyCount
+        running.remove("org.example.Visible")
+        organizer.runningApplicationsChanged()
+        for _ in 0..<50 { await Task.yield() }
+        running.insert("org.example.Visible")
+        organizer.runningApplicationsChanged()
+        for _ in 0..<50 { await Task.yield() }
+        XCTAssertEqual(visibility.applyCount, applied)
+        organizer.stopForModule()
+    }
+
+    func testLaunchingANewVisibleAppLetsItThrough() async {
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        running.insert("org.example.New")
+        organizer.runningApplicationsChanged()
+        await settle { visibility.allowed?.contains("org.example.New") == true }
+        XCTAssertEqual(visibility.allowed?.contains("org.example.New"), true)
+        organizer.stopForModule()
+    }
+
+    func testHidingAnAppThatIsNotRunningKeepsItHiddenWhenItLaunches() async {
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        // Allowed while it ran, then quit, then hidden by the user while it was not running.
+        running.insert("org.example.Later")
+        organizer.runningApplicationsChanged()
+        await settle { visibility.allowed?.contains("org.example.Later") == true }
+        running.remove("org.example.Later")
+        organizer.runningApplicationsChanged()
+        for _ in 0..<50 { await Task.yield() }
+        organizer.setGroup(.hidden, for: "org.example.Later")
+        await settle { visibility.allowed?.contains("org.example.Later") == false }
+        XCTAssertEqual(visibility.allowed?.contains("org.example.Later"), false)
+        organizer.stopForModule()
+    }
+
     func testRefusedChangeSurfacesTheError() {
         visibility.failure = "MenuBarAgent refused"
         let organizer = service(enabledDefaults())
