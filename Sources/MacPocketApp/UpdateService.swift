@@ -40,10 +40,11 @@ final class UpdateService: NSObject, ObservableObject {
     var expectedDownloadLength: UInt64 = 0
     var receivedDownloadLength: UInt64 = 0
     private var restartFallback: Task<Void, Never>?
-    /// The cue started this update, and it says before the click that Keep Awake will end.
+    /// The cue started this update: the person asked for the restart there.
     private var startedFromCue = false
-    /// The restart was started from the cue, which already said Keep Awake will end; the quit guard skips asking
-    /// about it again for this quit only. Other ways in (the menu, Settings, the alert) still ask.
+    /// The restart was started from the cue, so the quit guard does not ask about Keep Awake for this quit only
+    /// (it resumes after the restart when "Resume after restart" is on). Other ways in (the menu, Settings, the
+    /// alert) still ask.
     private(set) static var restartingFromCue = false
     private var subscriptions = Set<AnyCancellable>()
     static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "Updates")
