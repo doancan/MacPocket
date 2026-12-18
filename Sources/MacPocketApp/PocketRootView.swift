@@ -12,7 +12,8 @@ struct PocketRootView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.dismissWindow) private var dismissWindow
     @PocketReduceMotion private var reduceMotion
-    @AppStorage(PocketPreferenceKey.sidebarIcons) private var sidebarIcons = PocketSidebarIconStyle.standard
+    /// Tools starred on the Tools page; their rows are selected while they are open.
+    @AppStorage(HubTool.favoritesKey) private var favoriteTools = ""
     /// SwiftUI keeps a closed `Window`'s views alive, and they kept re-rendering every sample; the page is
     /// rebuilt when the window opens again.
     @State private var windowOpen = true
@@ -32,9 +33,7 @@ struct PocketRootView: View {
     var body: some View {
         GeometryReader { bounds in
             NavigationSplitView(columnVisibility: $columnVisibility) {
-                List(selection: Binding<PocketPage?>(get: { navigation.page }, set: {
-                    if let value = $0 { navigation.select(value) }
-                })) {
+                List(selection: sidebarSelection) {
                     if !sidebarSearch.isEmpty {
                         SidebarSearchResults(query: sidebarSearch, available: modules.available) { destination in
                             switch destination {
@@ -44,9 +43,7 @@ struct PocketRootView: View {
                             sidebarSearch = ""
                         }
                     } else {
-                        ForEach(PocketSidebarSection.visible(available: modules.available)) { section in
-                            Section(section.title) { ForEach(section.pages) { sidebarRow($0) } }
-                        }
+                        PocketSidebarPages(navigation: navigation, available: modules.available)
                     }
                 }
                 .searchable(text: $sidebarSearch, isPresented: $sidebarSearchFocused, placement: .sidebar, prompt: Text("Sayfa veya araç ara"))
@@ -146,14 +143,21 @@ struct PocketRootView: View {
         .onDisappear { model.setMainWindowVisible(false) }
     }
 
-    private func sidebarRow(_ page: PocketPage) -> some View {
-        HStack(spacing: 10) {
-            PocketSidebarIcon(symbol: page.icon, tint: page.tint, size: 24, style: sidebarIcons)
-            Text(page.localizedTitle).font(.body)
-        }
-        .tag(page).padding(.vertical, 4)
-            .contentShape(Rectangle())
-            .simultaneousGesture(TapGesture().onEnded { navigation.select(page) })
+    /// The row that matches the destination on screen: a starred tool's own row while it is open, otherwise its page.
+    private var sidebarSelection: Binding<PocketSidebarItem?> {
+        Binding(get: {
+            if navigation.page == .tools, let tool = navigation.tool,
+               HubTool.sidebarFavorites(in: favoriteTools, available: modules.available).contains(where: { $0.pocketTool == tool }) {
+                return .tool(tool)
+            }
+            return .page(navigation.page)
+        }, set: { item in
+            switch item {
+            case .page(let page): navigation.select(page)
+            case .tool(let tool): navigation.open(tool)
+            case nil: break
+            }
+        })
     }
 
     @ViewBuilder private var destination: some View {
@@ -243,6 +247,64 @@ struct PocketSSHCommands: Commands {
     var body: some Commands {
         if modules.available.contains(.ssh) { SSHCommands() }
     }
+}
+
+/// The sidebar's rows: the tools starred on the Tools page, then the pages by section. The window and the sidebar
+/// images (`SidebarFavoritesRenderTests`) draw from this view.
+struct PocketSidebarPages: View {
+    @ObservedObject var navigation: PocketNavigation
+    let available: Set<PocketModule>
+    @AppStorage(PocketPreferenceKey.sidebarIcons) private var sidebarIcons = PocketSidebarIconStyle.standard
+    @AppStorage(HubTool.favoritesKey) private var favoriteTools = ""
+
+    var body: some View {
+        let favorites = HubTool.sidebarFavorites(in: favoriteTools, available: available)
+        if !favorites.isEmpty {
+            Section("Favoriler") {
+                ForEach(favorites) { favoriteRow($0) }
+                    .onMove { source, destination in
+                        favoriteTools = HubTool.movingFavorites(fromOffsets: source, toOffset: destination,
+                                                                visible: favorites.map(\.id), in: favoriteTools)
+                    }
+            }
+        }
+        ForEach(PocketSidebarSection.visible(available: available)) { section in
+            Section(section.title) { ForEach(section.pages) { pageRow($0) } }
+        }
+    }
+
+    @ViewBuilder private func favoriteRow(_ tool: HubTool) -> some View {
+        if let pocketTool = tool.pocketTool {
+            HStack(spacing: 10) {
+                PocketSidebarIcon(symbol: tool.icon, tint: tool.category.tint, size: 24, style: sidebarIcons)
+                Text(tool.title).font(.body)
+            }
+            .tag(PocketSidebarItem.tool(pocketTool)).padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button("Favorilerden Çıkar") { unstar(tool) }
+            }
+            .accessibilityAction(named: Text("Favorilerden Çıkar")) { unstar(tool) }
+        }
+    }
+
+    private func pageRow(_ page: PocketPage) -> some View {
+        HStack(spacing: 10) {
+            PocketSidebarIcon(symbol: page.icon, tint: page.tint, size: 24, style: sidebarIcons)
+            Text(page.localizedTitle).font(.body)
+        }
+        .tag(PocketSidebarItem.page(page)).padding(.vertical, 4)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { navigation.select(page) })
+    }
+
+    private func unstar(_ tool: HubTool) { favoriteTools = HubTool.togglingFavorite(tool.id, in: favoriteTools) }
+}
+
+/// A sidebar row: a page, or a tool starred on the Tools page.
+enum PocketSidebarItem: Hashable {
+    case page(PocketPage)
+    case tool(PocketTool)
 }
 
 /// The sidebar's sections and the pages in each, in order. The window and the images of the public site
