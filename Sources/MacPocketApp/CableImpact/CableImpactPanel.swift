@@ -37,7 +37,7 @@ struct CableImpactPanel: View {
             PocketProgressRow(message: "Bağlantılar ve kaynaklar okunuyor…")
         } else if let failure = model.failure {
             PocketMessage(failure, tone: .warning)
-            Button("Yeniden dene") { Task { await model.refresh() } }
+            Button("Yeniden Dene") { Task { await model.refresh() } }
         } else if let unresolved = model.unresolvedTarget {
             switch unresolved {
             case .builtIn:
@@ -46,7 +46,7 @@ struct CableImpactPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             case .notFound:
                 PocketMessage("Bu aygıtın bağlantısı bulunamadı; yeni takıldıysa birkaç saniye sonra yeniden dene.", tone: .neutral)
-                Button("Yeniden dene") { Task { await model.refresh() } }
+                Button("Yeniden Dene") { Task { await model.refresh() } }
             }
         }
     }

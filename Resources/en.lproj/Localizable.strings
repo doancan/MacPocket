@@ -595,7 +595,6 @@
 "WhatsApp medyası" = "WhatsApp media";
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
 "Ölçüm güncel değil" = "Measurement out of date";
-"Library konumlarını tara" = "Scan Library locations";
 "Listeden çıkar" = "Remove from list";
 "Mac boşta kaldığında ayarlara göre uyuyabilir." = "The Mac can sleep when idle, according to its settings.";
 "Mac son açılıştan beri uyumamış olabilir. Uyku olayları burada nedenleriyle listelenir." = "The Mac may not have slept since it started up. Sleep events are listed here with their reasons.";
@@ -968,8 +967,13 @@
 "Yeniden Başlat" = "Relaunch";
 "Yeniden Başlat / Relaunch" = "Relaunch / Yeniden Başlat";
 "Yeniden Tara" = "Scan Again";
+"Konum Ayarlarını Aç" = "Open Location Settings";
+"Ağ Adlarını Göster" = "Show Network Names";
+"Başka Klasör Seç…" = "Choose Another Folder…";
+"%@ Klasörünü Tara" = "Scan %@";
+"Library konumlarını yeniden tara" = "Scan the Library locations again";
+"Yeniden başlat" = "Restart";
 "Yeniden başlatma" = "Restart";
-"Yeniden tara" = "Scan again";
 "Yenile" = "Refresh";
 "Yenileme" = "Refresh";
 "Yenileme Aralığı" = "Refresh Interval";
@@ -2112,7 +2116,6 @@
 "Analiz için bir Wi-Fi ağına bağlan." = "Join a Wi-Fi network to analyze it.";
 "Açık (şifresiz)" = "Open (no password)";
 "Açılış sayısı" = "Power cycles";
-"Ağ adlarını göster" = "Show network names";
 "Ağ bulunamadı." = "No networks found.";
 "BSSID" = "BSSID";
 "Bant" = "Band";
@@ -2156,7 +2159,6 @@
 "Kapalı satırlar dosyada # ile yorum satırına çevrilir, silinmez. “## Ad - Start ##” ile “## Ad - End ##” arasındaki satırlar bir grup sayılır. localhost ve broadcasthost satırları macOS için gereklidir ve değiştirilemez." = "Turned-off lines are commented out with #, not deleted. Lines between “## Name - Start ##” and “## Name - End ##” form a group. The localhost and broadcasthost lines are required by macOS and can’t be changed.";
 "Kaydedildi; DNS önbelleği temizlendi." = "Saved; the DNS cache was flushed.";
 "Kaydedilmemiş değişiklikler var. Kaydederken macOS yönetici parolasını sorar; önceki dosya yedeklenir." = "You have unsaved changes. macOS asks for an administrator password when saving; the previous file is backed up.";
-"Konum ayarlarını aç" = "Open Location settings";
 "Güç, macOS’un aygıta ayırdığı akımdır; anlık tüketim değildir." = "Power is the current macOS allotted to the device, not its live draw.";
 "MacPocket’in son kaydetmeden önce aldığı yedeği geri yükle" = "Restore the backup MacPocket made before the last save";
 "Mükemmel" = "Excellent";
@@ -2439,7 +2441,6 @@
 "MacPocket %@ sürümünü kurup yeniden başlat" = "Install MacPocket %@ and relaunch";
 "Yeniden başlatılıyor…" = "Relaunching…";
 "Güncellemeyi Kur ve Yeniden Başlat" = "Install Update and Relaunch";
-"Tekrar Dene" = "Try Again";
 "Denetlenemedi: internet bağlantısı yok" = "Couldn’t check: no internet connection";
 "Denetlenemedi" = "Couldn’t check";
 "Güncelleme doğrulanamadı ve kurulmadı" = "The update couldn’t be verified and wasn’t installed";
@@ -4118,7 +4119,6 @@
 "Yerel adresi eşleşen TCP oturumu sayısı: %lld" = "TCP sessions with a matching local address: %lld";
 "Çıkarırsam ne olur?" = "What happens if I unplug it?";
 "Yeniden denetle" = "Check again";
-"Yeniden dene" = "Try again";
 "Açık dosyaları ve oturumları yeniden denetle" = "Check open files and sessions again";
 "Bu aygıt Mac’in içinde; çekilebilecek bir kablosu yok." = "This device is inside the Mac; it has no cable to unplug.";
 "Bu aygıtın bağlantısı bulunamadı; yeni takıldıysa birkaç saniye sonra yeniden dene." = "This device’s connection wasn’t found; if you just plugged it in, try again in a few seconds.";

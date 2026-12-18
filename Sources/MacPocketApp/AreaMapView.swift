@@ -10,9 +10,9 @@ struct AreaMapHeadingActions: View {
         if model.scanning {
             Button("Durdur") { model.stop() }
                 .help("Taramayı bitirir; o ana kadar ölçülenler kısmi sonuç olarak kalır")
-        } else if let root = model.rootURL {
-            Button { model.scan() } label: { Label(model.hasScan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise") }
-                .buttonStyle(.pocketPrimary)
+        } else if let root = model.rootURL, model.hasScan {
+            // Before the first map the page's empty state offers the scan; one prominent action per page.
+            Button { model.scan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(model.busy)
                 .help("\((root.path as NSString).abbreviatingWithTildeInPath) klasörünü tara")
@@ -176,7 +176,17 @@ struct AreaMapView: View {
     private var emptyState: some View {
         PocketEmptyState(title: "Hangi konum haritalansın?", systemImage: "square.grid.3x3.square") {
             VStack(spacing: PocketSpacing.m) {
-                Button("Klasör Seç…") { model.chooseFolder() }.buttonStyle(.pocketPrimary)
+                if let root = model.rootURL {
+                    Button { model.scan() } label: {
+                        Label("\(FileManager.default.displayName(atPath: root.path)) Klasörünü Tara", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.pocketPrimary)
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(model.busy)
+                    Button("Başka Klasör Seç…") { model.chooseFolder() }.fixedSize()
+                } else {
+                    Button("Klasör Seç…") { model.chooseFolder() }.buttonStyle(.pocketPrimary)
+                }
                 PocketFlowLayout(spacing: PocketSpacing.s, lineSpacing: PocketSpacing.s) {
                     ForEach(model.locations) { location in locationButton(location) }
                 }

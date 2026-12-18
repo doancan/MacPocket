@@ -128,10 +128,10 @@ struct ApplicationsView: View {
                         .help("Standart konumlar dışındaki bir uygulama klasörünü envantere ekle")
                 }
             }
-            Button("Yenile") {
+            Button {
                 Task { await model.load() }
                 model.scanInstallers()
-            }
+            } label: { Label("Yenile", systemImage: "arrow.clockwise") }
             .disabled(working)
             .help("Uygulama envanterini yeniden oku")
         }

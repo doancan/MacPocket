@@ -112,7 +112,7 @@ struct StorageOverviewPanel<Top: View>: View {
                 } else if model.cacheChecked, !model.scanning {
                     PocketEmptyState(title: "Kategorileri ölç", systemImage: "chart.bar.xaxis",
                                      detail: "Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin kapladığı alanı ölçer.") {
-                        Button("Tara") { model.scan() }.buttonStyle(.pocketPrimary)
+                        Button("Tara") { model.scan() }.buttonStyle(.pocketPrimary).keyboardShortcut("r", modifiers: .command)
                     }
                 }
             }

@@ -363,9 +363,7 @@ struct LANScannerView: View {
                               icon: "network") {
                 Button { Task { await model.scan() } } label: {
                     Label(model.results.isEmpty ? "Ağı Tara" : "Yeniden Tara", systemImage: "dot.radiowaves.left.and.right")
-                        .padding(.horizontal, PocketSpacing.xs)
                 }
-                .buttonStyle(.pocketPrimary).controlSize(.large)
                 .disabled(model.scanning)
             }
             if model.scanning {
