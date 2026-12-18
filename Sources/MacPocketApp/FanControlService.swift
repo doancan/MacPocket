@@ -38,11 +38,8 @@ final class FanControlService: ObservableObject {
         let range: ClosedRange<Double>
     }
 
-    /// The preset behind "Sıcaklığa göre": quiet until the machine warms up, full speed near the limit.
-    static let temperatureCurve = FanProfile.curve([
-        CurvePoint(celsius: 45, percent: 0), CurvePoint(celsius: 60, percent: 35),
-        CurvePoint(celsius: 75, percent: 75), CurvePoint(celsius: 85, percent: 100),
-    ])
+    /// The curve "Sıcaklığa göre" starts with.
+    static let temperatureCurve = FanCurvePreset.balanced.profile
 
     private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "FanControl")
     private static let profileKey = "MacPocket.fan.profile"
@@ -341,8 +338,19 @@ final class FanControlService: ObservableObject {
         switch profile {
         case .system: nil
         case let .fixed(percent): String(localized: "Sabit \(pocketPercent(percent))")
-        case .curve: String(localized: "Sıcaklığa göre")
+        case .curve: FanCurvePreset(profile: profile).map { String(localized: "Sıcaklığa göre · \($0.title)") }
+            ?? String(localized: "Sıcaklığa göre")
         }
+    }
+
+    /// "Hedef ≈ 3.450 rpm", or one target per fan when their ranges differ: a share of the range is not a speed
+    /// until it is put on a fan, and 0 % is the fan's minimum, not off.
+    static func targetText(percent: Double, fans: [Fan]) -> String? {
+        let targets = fans.map { Int((FanCurveState.rpm(percent: percent, range: $0.range) / 10).rounded() * 10) }
+        guard let first = targets.first else { return nil }
+        if targets.allSatisfy({ $0 == first }) { return String(localized: "Hedef ≈ \(first) rpm") }
+        let each = zip(fans, targets).map { fan, rpm in String(localized: "Fan \(fan.id + 1) ≈ \(rpm) rpm") }
+        return String(localized: "Hedef: \(each.joined(separator: " · "))")
     }
 
     /// The helper replies with the Swift description of its error; show it in words.

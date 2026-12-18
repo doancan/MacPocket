@@ -119,7 +119,9 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         XCTAssertNil(FanControlService.manualSummary(.system))
         XCTAssertEqual(FanControlService.manualSummary(.fixed(percent: 60)),
                        String(localized: "Sabit \(pocketPercent(60))"))
-        XCTAssertEqual(FanControlService.manualSummary(FanControlService.temperatureCurve), String(localized: "Sıcaklığa göre"))
+        XCTAssertEqual(FanControlService.manualSummary(FanControlService.temperatureCurve), String(localized: "Sıcaklığa göre · Dengeli"))
+        XCTAssertEqual(FanControlService.manualSummary(.curve([CurvePoint(celsius: 40, percent: 0), CurvePoint(celsius: 80, percent: 100)])),
+                       String(localized: "Sıcaklığa göre"))
     }
 
     func testFixedProfileResendsItsTargetWhenAFanDriftedAwayFromIt() async {
@@ -404,5 +406,19 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         let worker = FanTemperatureReader(read: { Thread.isMainThread ? nil : 61 })
         let value = await worker.celsius()
         XCTAssertEqual(value, 61)
+    }
+}
+
+@MainActor
+final class FanTargetTextTests: XCTestCase {
+    func testAFixedShareIsShownAsTheSpeedItSets() {
+        let same = [FanControlService.Fan(id: 0, rpm: 2_000, range: 1_100...5_800),
+                    FanControlService.Fan(id: 1, rpm: 2_000, range: 1_100...5_800)]
+        XCTAssertEqual(FanControlService.targetText(percent: 50, fans: same), String(localized: "Hedef ≈ \(3_450) rpm"))
+        XCTAssertEqual(FanControlService.targetText(percent: 0, fans: same), String(localized: "Hedef ≈ \(1_100) rpm"), "0 % is the minimum, not off")
+        let different = [same[0], FanControlService.Fan(id: 1, rpm: 2_000, range: 1_200...6_000)]
+        XCTAssertEqual(FanControlService.targetText(percent: 50, fans: different),
+                       String(localized: "Hedef: \("\(String(localized: "Fan \(1) ≈ \(3_450) rpm")) · \(String(localized: "Fan \(2) ≈ \(3_600) rpm"))")"))
+        XCTAssertNil(FanControlService.targetText(percent: 50, fans: []))
     }
 }
