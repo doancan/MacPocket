@@ -672,5 +672,15 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Kurulum (%lld gün)</string>
 	</dict>
+	<key>Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@.</string>
+	</dict>
+	<key>%lld öğe kalıcı olarak silindi; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kalıcı olarak silindi; %@ boşaldı.</string>
+	</dict>
 </dict>
 </plist>
