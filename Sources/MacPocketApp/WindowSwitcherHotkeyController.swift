@@ -318,6 +318,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         keyRefs = []
         hotkeyMap = [:]
         registeredSignature = ""
+        reportShortcuts(attempted: false)
         if let handler { RemoveEventHandler(handler) }
         handler = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -434,6 +435,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         else if let app = suspendedForApplication { registrationMessage = String(localized: "\(app) öndeyken kısayollar devre dışı.") }
         guard signature != registeredSignature else { return }
         registeredSignature = signature
+        var attempted = false
+        defer { reportShortcuts(attempted: attempted) }
         if nativeFailureSignature != signature { nativeFailureSignature = nil;nativeFailureMessage = nil }
         // Restore system switching before releasing our Carbon pair, including recorders,
         // exceptions and module shutdown. A guardian still exiting cannot overlap a new owner.
@@ -450,6 +453,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         guard problems.isEmpty else { registrationMessage = problems.joined(separator: " "); return }
         var failures: [String] = []
         var nativeErrors: [String] = []
+        attempted = true
         for (index, shortcut) in shortcuts.enumerated() where index < SwitcherShortcut.maximumCount {
             let commandTab = Self.usesNativeCommandTab(shortcut)
             if commandTab,nativeFailureSignature == signature,let message = nativeFailureMessage {
@@ -494,6 +498,18 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             let ordinaryFailure = failures.isEmpty ? "" : registrationMessage + " "
             registrationMessage = ordinaryFailure + nativeErrors.joined(separator: " ")
         }
+    }
+
+    /// Tells Settings › Kısayollar which switcher shortcuts are registered: none unless registration ran, each one
+    /// as registered or refused after it did.
+    private func reportShortcuts(attempted: Bool) {
+        let registeredIndexes = Set(hotkeyMap.values.map { $0.index })
+        let entries = attempted ? shortcuts.prefix(SwitcherShortcut.maximumCount).enumerated().map { index, shortcut in
+            PocketShortcutRegistry.Entry(owner: .windowSwitcher(index: index),
+                                         combo: KeyCombo(keyCode: shortcut.keyCode, modifiers: .init(rawValue: shortcut.modifiers.rawValue)),
+                                         registered: registeredIndexes.contains(index))
+        } : []
+        PocketShortcutRegistry.shared.replace(prefix: PocketShortcutOwner.windowSwitcherPrefix, with: entries)
     }
 
     private static func usesNativeCommandTab(_ shortcut: SwitcherShortcut) -> Bool {

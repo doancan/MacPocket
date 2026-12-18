@@ -107,7 +107,7 @@ final class ScreenshotService: ObservableObject {
         guard moduleRunning else { return }
         var failed: Set<ScreenshotMode> = []
         for mode in ScreenshotMode.allCases {
-            let hotKey = hotKeys[mode] ?? PocketGlobalHotKey { [weak self] in self?.capture(mode) }
+            let hotKey = hotKeys[mode] ?? PocketGlobalHotKey(owner: .screenshot(mode)) { [weak self] in self?.capture(mode) }
             hotKeys[mode] = hotKey
             if let combo = settings.shortcuts[mode], !recordingShortcut {
                 if !hotKey.register(combo) { failed.insert(mode) }

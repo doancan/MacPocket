@@ -19,6 +19,8 @@ struct PocketSettingsView: View {
                 .tabItem { Label("İzleme", systemImage: "waveform.path.ecg") }.tag(PocketSettingsNavigation.Section.monitoring)
             PocketModuleSettings()
                 .tabItem { Label("Modüller", systemImage: "square.grid.3x3") }.tag(PocketSettingsNavigation.Section.modules)
+            PocketShortcutSettings(model: model)
+                .tabItem { Label("Kısayollar", systemImage: "command") }.tag(PocketSettingsNavigation.Section.shortcuts)
             PocketAdvancedSettings(model: model)
                 .tabItem { Label("Gelişmiş", systemImage: "gearshape.2") }.tag(PocketSettingsNavigation.Section.advanced)
         }
@@ -32,7 +34,7 @@ struct PocketSettingsView: View {
 
 /// Shared navigation is transient UI state; it is never included in an exported preference file.
 @MainActor final class PocketSettingsNavigation: ObservableObject {
-    enum Section: Int { case general,appearance,monitoring,modules,advanced }
+    enum Section: Int { case general,appearance,monitoring,modules,advanced,shortcuts }
     static let shared = PocketSettingsNavigation()
     @Published var section = Section.general
     /// The module Settings › Modules scrolls to and marks, once; set when a link led to a module that is off.

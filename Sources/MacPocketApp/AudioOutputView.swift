@@ -21,7 +21,7 @@ final class AudioOutputService: ObservableObject {
     @Published private(set) var current: AudioObjectID?
     @Published private(set) var failure: String?
     var recordingShortcut = false { didSet { registerShortcut() } }
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.switchToNext() }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .audioOutput) { [weak self] in self?.switchToNext() }
     private var previous: AudioOutputDevice?
     private(set) var moduleRunning = false
     private let audioObservers = AudioPropertyObservers()

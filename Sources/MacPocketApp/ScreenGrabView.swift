@@ -147,7 +147,7 @@ final class ScreenGrabService: ObservableObject {
     private func registerShortcuts() {
         guard moduleRunning else { return }
         for action in Action.allCases {
-            let hotKey = hotKeys[action] ?? PocketGlobalHotKey { [weak self] in self?.perform(action) }
+            let hotKey = hotKeys[action] ?? PocketGlobalHotKey(owner: .screenGrab(action)) { [weak self] in self?.perform(action) }
             hotKeys[action] = hotKey
             if let combo = settings.shortcuts[action], !recordingShortcut { hotKey.register(combo) } else { hotKey.unregister() }
         }

@@ -34,7 +34,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private var stream: SCStream?
     private var output: SCRecordingOutput?
     private var file: URL?
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in Task { await self?.toggle() } }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .recorder) { [weak self] in Task { await self?.toggle() } }
     private let hud = RecordingHUD()
 
     var isRecording: Bool { startedAt != nil }

@@ -441,7 +441,7 @@ struct PocketCommands: Commands {
         SidebarCommands()
         ToolbarCommands()
         CommandGroup(replacing: .newItem) {
-            Button("MacPocket Penceresini Göster") { showPocketWindow(openWindow) }.keyboardShortcut("0", modifiers: .command)
+            Button("MacPocket Penceresini Göster") { showPocketWindow(openWindow) }.keyboardShortcut(PocketMenuShortcut.showWindow.keyboardShortcut)
         }
         CommandGroup(after: .appInfo) {
             // Check stays in the menu whatever was found before: it reads the feed again.
@@ -468,12 +468,12 @@ struct PocketCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             Button("Ara…") { NotificationCenter.default.post(name: .pocketFind, object: nil) }
-                .keyboardShortcut("f", modifiers: .command)
+                .keyboardShortcut(PocketMenuShortcut.find.keyboardShortcut)
             Button("Sayfa veya Araç Ara…") {
                 showPocketWindow(openWindow)
                 NotificationCenter.default.post(name: .pocketSidebarSearch, object: nil)
             }
-            .keyboardShortcut("f", modifiers: [.command, .option])
+            .keyboardShortcut(PocketMenuShortcut.sidebarSearch.keyboardShortcut)
         }
         CommandGroup(replacing: .help) {
             Button("MacPocket Yardımı") { NSWorkspace.shared.open(PocketLinks.help) }
@@ -487,11 +487,11 @@ struct PocketCommands: Commands {
             }
             if modules.available.contains(.commandBar) {
                 Button("Komut Çubuğu’nu Aç") { CommandBarService.shared.show() }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                    .keyboardShortcut(PocketMenuShortcut.commandBar.keyboardShortcut)
             }
             Divider()
             Button("Hızlı Bakışı Göster") { NotificationCenter.default.post(name: .pocketQuickLook, object: nil) }
-                .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!showMenuBar)
+                .keyboardShortcut(PocketMenuShortcut.quickLook.keyboardShortcut).disabled(!showMenuBar)
             Divider()
             // A page of a module that is off leaves its number unused, so the others keep theirs.
             ForEach(PocketPage.allCases) { page in
@@ -502,13 +502,13 @@ struct PocketCommands: Commands {
             }
             Divider()
             Button("Görev Yöneticisi") { navigation.open(PerformanceTab.processes); showPocketWindow(openWindow) }
-                .keyboardShortcut("t", modifiers: [.command, .shift])
-            Button("Araçlara Dön") { navigation.select(.tools) }.keyboardShortcut("[", modifiers: .command).disabled(navigation.tool == nil)
+                .keyboardShortcut(PocketMenuShortcut.taskManager.keyboardShortcut)
+            Button("Araçlara Dön") { navigation.select(.tools) }.keyboardShortcut(PocketMenuShortcut.backToTools.keyboardShortcut).disabled(navigation.tool == nil)
         }
         CommandMenu("İzleme") {
-            Button("Şimdi Yenile") { Task { await model.refresh() } }.keyboardShortcut("r", modifiers: .command)
+            Button("Şimdi Yenile") { Task { await model.refresh() } }.keyboardShortcut(PocketMenuShortcut.refresh.keyboardShortcut)
             Button(model.paused ? "İzlemeyi Sürdür" : "İzlemeyi Duraklat") { model.paused.toggle() }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .keyboardShortcut(PocketMenuShortcut.pauseMonitoring.keyboardShortcut)
             Divider()
             Picker("Yenileme Aralığı", selection: $model.refreshSeconds) {
                 Text("1 saniye").tag(1.0)

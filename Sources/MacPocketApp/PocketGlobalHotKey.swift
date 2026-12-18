@@ -11,13 +11,16 @@ final class PocketGlobalHotKey {
     private static var nextID: UInt32 = 1
 
     private let id: UInt32
+    /// Reported to `PocketShortcutRegistry` while registered, for Settings › Kısayollar.
+    private let owner: PocketShortcutOwner
     private let action: () -> Void
     private var reference: EventHotKeyRef?
     private(set) var registered: KeyCombo?
 
-    init(action: @escaping () -> Void) {
+    init(owner: PocketShortcutOwner, action: @escaping () -> Void) {
         id = Self.nextID
         Self.nextID += 1
+        self.owner = owner
         self.action = action
     }
 
@@ -34,10 +37,15 @@ final class PocketGlobalHotKey {
         var newReference: EventHotKeyRef?
         let status = RegisterEventHotKey(UInt32(combo.keyCode), combo.carbonFlags, EventHotKeyID(signature: Self.signature, id: id),
                                          GetEventDispatcherTarget(), 0, &newReference)
-        guard status == noErr, let newReference else { Self.removeUnusedHandler(); return false }
+        guard status == noErr, let newReference else {
+            Self.removeUnusedHandler()
+            PocketShortcutRegistry.shared.record(owner, combo: combo, registered: false)
+            return false
+        }
         reference = newReference
         registered = combo
         Self.actions[id] = action
+        PocketShortcutRegistry.shared.record(owner, combo: combo, registered: true)
         return true
     }
 
@@ -47,6 +55,7 @@ final class PocketGlobalHotKey {
         registered = nil
         Self.actions[id] = nil
         Self.removeUnusedHandler()
+        PocketShortcutRegistry.shared.remove(owner.id)
     }
 
     private static func removeUnusedHandler() {
