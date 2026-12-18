@@ -79,6 +79,9 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         guard moduleRunning, !isRecording, !transitioning, output == nil else { return }
         transitioning = true
         defer { transitioning = false }
+        // A wait left from the last recording must never finish this one.
+        finishWait?.cancel()
+        finishWait = nil
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             message = String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
@@ -136,17 +139,19 @@ final class ScreenRecorderService: NSObject, ObservableObject {
 
     func stop() async {
         guard let stream, !transitioning else { return }
-        let finishing = output.map(ObjectIdentifier.init)
+        let finishing = output
         transitioning = true
         isSaving = true
         hud.hide()
         do {
             try await stream.stopCapture()
-            if output.map(ObjectIdentifier.init) == finishing { startedAt = nil }
+            // The delegate may already have reported the file during stopCapture; then there is nothing to wait for.
+            guard let finishing, output === finishing else { return }
+            startedAt = nil
             // Keep the output and file alive until its delegate confirms that writing finished.
-            if let finishing { waitForFile(finishing) }
+            waitForFile(finishing)
         } catch {
-            guard output.map(ObjectIdentifier.init) == finishing else { return }
+            guard let finishing, output === finishing else { return }
             message = String(localized: "Kayıt tamamlanamadı: \(error.localizedDescription)")
             self.stream = nil
             output = nil
@@ -165,15 +170,16 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         startedAt = nil
         transitioning = true
         isSaving = true
-        waitForFile(ObjectIdentifier(output))
+        waitForFile(output)
     }
 
-    private func waitForFile(_ recording: ObjectIdentifier) {
+    /// The task holds the output itself, so its identifier can't be reused by a later recording while it waits.
+    private func waitForFile(_ recording: SCRecordingOutput) {
         finishWait?.cancel()
         finishWait = Task { [weak self] in
             try? await Task.sleep(for: Self.finishLimit)
             guard !Task.isCancelled else { return }
-            await self?.recordingFinished(recording, failure: nil, writerConfirmed: false)
+            await self?.recordingFinished(ObjectIdentifier(recording), failure: nil, writerConfirmed: false)
         }
     }
 
