@@ -14,8 +14,11 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
         public let operations: [String]
         public let warning: String?
         public let requiresAdministrator: Bool
-        /// Emptying the Trash: deleted for good whatever the removal mode is.
+        /// Deleted for good whatever the removal mode is: emptying the Trash, or a command (`docker prune`,
+        /// `brew cleanup`, `simctl delete`) that has no Trash to go to.
         public let alwaysPermanent: Bool
+        /// The Trash row itself.
+        public let emptiesTrash: Bool
     }
 
     public let lines: [Line]
@@ -28,16 +31,18 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     public var administratorLineCount: Int { lines.filter(\.requiresAdministrator).count }
     /// True when anything in the plan is deleted for good, so the confirmation may not be accepted with Return
     /// as if it were recoverable.
-    public var isPermanent: Bool { mode == .deletePermanently || emptiesTrash }
+    public var isPermanent: Bool { mode == .deletePermanently || lines.contains(where: \.alwaysPermanent) }
     /// The Trash row is in the plan; it is emptied for good whatever the mode.
-    public var emptiesTrash: Bool { lines.contains(where: \.alwaysPermanent) }
+    public var emptiesTrash: Bool { lines.contains(where: \.emptiesTrash) }
     /// Some rows go to the Trash (and can be put back from there).
     public var movesToTrash: Bool { mode == .moveToTrash && lines.contains { !$0.alwaysPermanent } }
+    /// In Trash mode, the rows that are deleted for good all the same.
+    public var permanentInTrashMode: [Line] { mode == .moveToTrash ? lines.filter(\.alwaysPermanent) : [] }
 
     /// The confirmation's heading. Its button deletes for good as soon as anything does, so a plan that moves
-    /// some rows to the Trash and empties the Trash says that, rather than ask about the Trash alone.
+    /// some rows to the Trash and deletes others for good says that, rather than ask about the Trash alone.
     public var question: String {
-        if movesToTrash && emptiesTrash { return String(localized: "Bazı öğeler kalıcı silinecek") }
+        if movesToTrash && isPermanent { return String(localized: "Bazı öğeler kalıcı silinecek") }
         return movesToTrash ? String(localized: "Seçilen öğeler Çöp’e taşınsın mı?") : String(localized: "Seçilen öğeler kalıcı olarak silinsin mi?")
     }
 
@@ -59,7 +64,8 @@ public enum SystemDataRemovalPlanner {
             let (operations, admin) = operations(for: item, mode: SystemDataRemover.mode(for: item, chosen: mode), home: home.path,
                                                  temporary: temporaryDirectory.path)
             return .init(id: item.id, title: item.title, sizeBytes: item.sizeBytes, safety: item.safety, regeneration: item.regeneration,
-                         operations: operations, warning: item.warning, requiresAdministrator: admin, alwaysPermanent: item.group == .trash)
+                         operations: operations, warning: item.warning, requiresAdministrator: admin,
+                         alwaysPermanent: !SystemDataRemover.movesToTrash(item, chosen: .moveToTrash), emptiesTrash: item.group == .trash)
         }
         return SystemDataRemovalPreview(lines: lines, mode: mode)
     }

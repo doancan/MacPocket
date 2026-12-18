@@ -578,10 +578,11 @@ final class SystemDataViewModel {
         let gone = Set(succeeded.map(\.itemID))
         items.removeAll { gone.contains($0.id) }
         selection.subtract(gone)
-        // The Trash row is emptied for good in either mode; only the other rows can have gone to the Trash.
-        let emptiedTrash = Set(preview.lines.filter(\.alwaysPermanent).map(\.id))
-        let deleted = preview.mode == .deletePermanently ? succeeded : succeeded.filter { emptiedTrash.contains($0.itemID) }
-        let movedToTrash = preview.mode == .deletePermanently ? [] : succeeded.filter { !emptiedTrash.contains($0.itemID) }
+        // The Trash row and commands delete for good in either mode; only the other rows can have gone to the Trash.
+        let permanent = Set(preview.lines.filter(\.alwaysPermanent).map(\.id))
+        let emptiedTrash = Set(preview.lines.filter(\.emptiesTrash).map(\.id))
+        let deleted = preview.mode == .deletePermanently ? succeeded : succeeded.filter { permanent.contains($0.itemID) }
+        let movedToTrash = preview.mode == .deletePermanently ? [] : succeeded.filter { !permanent.contains($0.itemID) }
         func bytes(_ outcomes: [SystemDataRemovalOutcome]) -> Int64 { outcomes.reduce(0) { $0 + $1.sizeBytes } }
         func text(_ outcomes: [SystemDataRemovalOutcome]) -> String { pocketDiskBytes(bytes(outcomes)) }
         let freeBefore = report?.freeBytes
@@ -593,9 +594,13 @@ final class SystemDataViewModel {
             summary.append(String(localized: "\(movedToTrash.count) öğe Çöp’e taşındı (\(text(movedToTrash))); alan Çöp boşaltılınca geri gelir."))
         }
         if !deleted.isEmpty {
-            summary.append(movedToTrash.isEmpty
-                ? String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı.")
-                : String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
+            if movedToTrash.isEmpty {
+                summary.append(String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı."))
+            } else if deleted.allSatisfy({ emptiedTrash.contains($0.itemID) }) {
+                summary.append(String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
+            } else {
+                summary.append(String(localized: "\(deleted.count) öğe kalıcı olarak silindi; \(text(deleted)) boşaldı."))
+            }
         }
         let freedNothing = succeeded.filter(\.freedNothing)
         if let first = freedNothing.first {

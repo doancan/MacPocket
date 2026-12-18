@@ -7588,3 +7588,4 @@
 "“%@” projesinin konteynerleri yeniden başlatılsın mı?" = "Restart the containers of “%@”?";
 "“%@” yeniden başlatıldı." = "Restarted “%@”.";
 "“%@” yeniden başlatılsın mı?" = "Restart “%@”?";
+"Kalıcı" = "Permanent";
