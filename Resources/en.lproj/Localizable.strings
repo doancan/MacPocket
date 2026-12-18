@@ -1187,6 +1187,7 @@
 "Uygulamalar yeniden açılınca" = "When apps are reopened";
 "Uygulanmadı" = "Not applied";
 "Uygulanınca yeniden başlatılır: %@" = "Restarts on apply: %@";
+"Açık Finder pencereleri kapanır; süren kopyalamalar kesilebilir." = "Open Finder windows close, and copies in progress may stop.";
 "Yalnız açık uygulamaları göster" = "Show only open apps";
 "Yeni belgeleri önce iCloud’a kaydet" = "Save new documents to iCloud first";
 "Yeni disklerde Time Machine sorma" = "Don’t offer new disks for Time Machine";
