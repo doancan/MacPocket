@@ -228,7 +228,8 @@ final class ClipboardService: ObservableObject {
             if settings.cleanCopiedLinks, case let .link(url) = capture.content,
                let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
                 capture.content = .link(cleaned)
-                if writeToPasteboard(.link(cleaned), plain: true) { moment.changeCount = pasteboard.changeCount }
+                writeToPasteboard(.link(cleaned), plain: true)
+                moment.changeCount = pasteboard.changeCount
             }
             let ready = capture, readyMoment = moment
             if pendingCaptures == 0 {

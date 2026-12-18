@@ -64,6 +64,20 @@ import MacPocketTestSupport
         XCTAssertNotNil(service.image(for: reference))
     }
 
+    /// The clear timer an image starts empties the clipboard while it still holds that image.
+    func testClearAfterAnImageEmptiesTheClipboardWhileItHoldsTheImage() async throws {
+        let (service, board, _) = fixture(clearAfterMinutes: 1)
+        let png = try XCTUnwrap(bitmap(width: 20, height: 20).representation(using: .png, properties: [:]))
+        put(png, as: .png, on: board)
+        service.poll()
+        await service.waitForPendingCaptures()
+        XCTAssertNotNil(imageReference(service.history.items.first))
+
+        service.clearExpiredClipboard()
+
+        XCTAssertNil(board.data(forType: .png))
+    }
+
     /// A password copied while an image is still being prepared is not in the history, so the clear timer the image
     /// starts must not empty the clipboard of it.
     func testClearAfterAnImageLeavesALaterCopyTheHistoryIgnored() async throws {
