@@ -79,6 +79,7 @@ public enum MenuBarSymbolCatalog {
         case .overview, .health: ["heart.fill", "stethoscope", "waveform.path.ecg", "checkmark.circle", "square.grid.2x2.fill"]
         case .timeline: ["bell", "flag", "list.bullet", "calendar"]
         case .launcher: ["star.fill", "app", "square.grid.2x2", "sparkles"]
+        case .sound: ["speaker.wave.3.fill", "hifispeaker.fill", "headphones", "airpodspro", "music.note"]
         }
         var seen = Set<String>()
         return ([module.symbol] + picks).filter { seen.insert($0).inserted }

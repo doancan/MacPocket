@@ -21,6 +21,22 @@ final class MenuBarControlModulesTests: XCTestCase {
         XCTAssertEqual(Set(enabled), [.overview, .cpu, .memory, .network, .clipboard])
     }
 
+    /// The Sound tab is a page of the grouped popover, off until the person adds it, and saved orders keep theirs.
+    func testSoundIsAPopoverTabThatStartsOff() {
+        XCTAssertFalse(MenuBarModule.sound.enabledByDefault)
+        XCTAssertFalse(MenuBarModule.sound.isSystemMetric)
+        XCTAssertFalse(MenuBarModule.sound.keepsOwnItemWhenGrouped)
+        XCTAssertEqual(MenuBarModule.sound.valueOptions, [.soundOutput])
+        let saved: [MenuBarModule] = [.overview, .clock, .cpu]
+        XCTAssertEqual(Array(MenuBarPreferences.completeOrder(saved).prefix(3)), saved)
+        XCTAssertEqual(MenuBarPreferences.completeOrder(saved).last, .sound)
+    }
+
+    func testSoundShowsTheReadingTheAppProvides() {
+        let output = MenuBarReading(lines: ["AirPods"], reserve: ["AirPods"], fraction: nil, magnitude: nil, accessibility: "Ses çıkışı: AirPods")
+        XCTAssertEqual(MenuBarFormatter.reading(.sound, settings: .defaults(for: .sound), snapshot: nil, external: output), output)
+    }
+
     private let now = Date(timeIntervalSinceReferenceDate: 10_000)
 
     func testNewModulesAreNotSystemMetricsAndStartDisabled() {
@@ -41,7 +57,7 @@ final class MenuBarControlModulesTests: XCTestCase {
         defaults.set("network,cpu,gpu,memory,disk,power,weather,aiUsage", forKey: MenuBarPreferences.orderKey)
         let loaded = MenuBarPreferences.load(from: defaults)
         XCTAssertEqual(loaded.order.first, .overview, "the overview leads orders saved before it existed")
-        XCTAssertEqual(loaded.order.suffix(8), [.awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher])
+        XCTAssertEqual(loaded.order.suffix(9), [.awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher, .sound])
         XCTAssertFalse(loaded.enabled.contains(.awake))
     }
 

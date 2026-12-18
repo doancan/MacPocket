@@ -5,7 +5,7 @@ import Foundation
 /// One monitoring module shown in the menu bar (a status item, or a tab of the grouped popover).
 public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable {
     case overview, cpu, gpu, memory, disk, network, power, weather, aiUsage, awake, bluetooth, display, clock, clipboard
-    case health, timeline, launcher
+    case health, timeline, launcher, sound
 
     public var id: String { rawValue }
 
@@ -28,6 +28,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .health: String(localized: "Sağlık")
         case .timeline: String(localized: "Olaylar")
         case .launcher: String(localized: "Başlatıcı")
+        case .sound: String(localized: "Ses")
         }
     }
 
@@ -37,7 +38,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         switch self {
         case .cpu, .gpu, .memory, .disk, .network, .power: true
         case .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard,
-             .overview, .health, .timeline, .launcher: false
+             .overview, .health, .timeline, .launcher, .sound: false
         }
     }
 
@@ -67,6 +68,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .health: String(localized: "MenuBar.shortLabel.health", defaultValue: "SAĞLIK")
         case .timeline: String(localized: "MenuBar.shortLabel.timeline", defaultValue: "OLAY")
         case .launcher: String(localized: "MenuBar.shortLabel.launcher", defaultValue: "AÇ")
+        case .sound: String(localized: "MenuBar.shortLabel.sound", defaultValue: "SES")
         }
     }
 
@@ -103,6 +105,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .health: "stethoscope"
         case .timeline: "clock.arrow.circlepath"
         case .launcher: "star"
+        case .sound: "speaker.wave.2.fill"
         }
     }
 
@@ -125,6 +128,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .overview, .health: [.healthIssues]
         case .timeline: [.eventCount]
         case .launcher: [.favoriteCount]
+        case .sound: [.soundOutput]
         }
     }
 
@@ -141,13 +145,13 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
     public var keepsOwnItemWhenGrouped: Bool { !isSystemMetric && !Self.groupedTabs.contains(self) }
 
     /// Modules that are pages of the grouped popover rather than status items of their own.
-    public static let groupedTabs: Set<MenuBarModule> = [.clipboard, .overview, .health, .timeline, .launcher]
+    public static let groupedTabs: Set<MenuBarModule> = [.clipboard, .overview, .health, .timeline, .launcher, .sound]
 
     /// Display styles that make sense for this module; per-core bars exist only for the CPU.
     public var styleOptions: [MenuBarDisplayStyle] {
         switch self {
         case .weather, .aiUsage, .clock: return [.value, .icon]
-        case .clipboard, .overview, .health, .timeline, .launcher: return [.icon, .value]
+        case .clipboard, .overview, .health, .timeline, .launcher, .sound: return [.icon, .value]
         case .awake: return [.value, .pie, .ring, .bar, .icon]
         case .bluetooth, .display: return [.value, .gauge, .bar, .pie, .ring, .icon]
         default: break
@@ -171,7 +175,7 @@ public enum MenuBarValue: String, Codable, Sendable, CaseIterable, Identifiable 
     case clipboardCount
     /// How many things need attention. Stored as "healthScore", the name from when Health showed a score.
     case healthIssues = "healthScore"
-    case eventCount, favoriteCount
+    case eventCount, favoriteCount, soundOutput
     case clockTime, clockTimeSeconds, clockWeekdayTime, clockDateTime
 
     public var id: String { rawValue }
@@ -236,6 +240,7 @@ public enum MenuBarValue: String, Codable, Sendable, CaseIterable, Identifiable 
         case .clipboardCount, .favoriteCount: String(localized: "Öğe sayısı")
         case .healthIssues: String(localized: "Dikkat isteyen konular")
         case .eventCount: String(localized: "Olay sayısı")
+        case .soundOutput: String(localized: "Ses çıkışı")
         }
     }
 }
@@ -474,7 +479,7 @@ extension MenuBarValue {
         case .diskActivity, .diskReadWrite, .networkUpDown, .networkCombined, .networkDownload, .networkUpload, .powerSource, .powerWatts, .memorySwap, .weatherTemperature, .weatherApparent,
              .awakeRemaining, .displayBrightness,
              .clockTime, .clockTimeSeconds, .clockWeekdayTime, .clockDateTime, .clipboardCount,
-             .healthIssues, .eventCount, .favoriteCount: nil
+             .healthIssues, .eventCount, .favoriteCount, .soundOutput: nil
         }
     }
 
@@ -685,6 +690,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         case .overview, .health: Self(style: .icon, showLabel: false, showIcon: true, value: .healthIssues)
         case .timeline: Self(style: .icon, showLabel: false, showIcon: true, value: .eventCount)
         case .launcher: Self(style: .icon, showLabel: false, showIcon: true, value: .favoriteCount)
+        case .sound: Self(style: .icon, showLabel: false, showIcon: true, value: .soundOutput)
         default: Self(value: module.valueOptions[0])
         }
     }
@@ -1080,7 +1086,7 @@ public struct MenuBarPreferences: Equatable, Sendable {
             case .power:
                 settings.value = battery ? .powerBattery : .powerSource
             case .network, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard,
-                 .overview, .health, .timeline, .launcher:
+                 .overview, .health, .timeline, .launcher, .sound:
                 settings = .defaults(for: module)
             case .cpu, .gpu:
                 break
@@ -1274,7 +1280,7 @@ public enum MenuBarFormatter {
         switch settings.value {
         case .weatherTemperature, .weatherApparent, .aiQuota, .awakeRemaining, .bluetoothLowest, .displayBrightness,
              .clockTime, .clockTimeSeconds, .clockWeekdayTime, .clockDateTime, .clipboardCount,
-             .healthIssues, .eventCount, .favoriteCount: return pending()
+             .healthIssues, .eventCount, .favoriteCount, .soundOutput: return pending()
         case .gpuUtilization, .gpuRenderer:
             guard let gpu = s.gpu else { return pending() }
             let value = settings.value == .gpuRenderer ? (gpu.rendererPercent ?? gpu.utilizationPercent) : gpu.utilizationPercent

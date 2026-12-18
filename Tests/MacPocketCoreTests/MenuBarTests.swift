@@ -176,7 +176,7 @@ final class MenuBarPreferencesTests: XCTestCase {
 
         let preferences = MenuBarPreferences.load(from: defaults)
         XCTAssertEqual(preferences.layout, .separate)
-        XCTAssertEqual(preferences.order, [.overview, .power, .disk, .cpu, .memory, .gpu, .network, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher])
+        XCTAssertEqual(preferences.order, [.overview, .power, .disk, .cpu, .memory, .gpu, .network, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher, .sound])
         XCTAssertEqual(preferences.enabledModules, [.overview, .power, .memory, .clipboard])
 
         let memory = preferences.settings(for: .memory)
@@ -232,7 +232,7 @@ final class MenuBarPreferencesTests: XCTestCase {
         XCTAssertEqual(loaded.groupedStyle, .ring)
         XCTAssertEqual(loaded.groupedMetric, .power)
         XCTAssertFalse(loaded.groupedBadge)
-        XCTAssertEqual(loaded.order, [.overview, .network, .cpu, .gpu, .memory, .disk, .power, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher])
+        XCTAssertEqual(loaded.order, [.overview, .network, .cpu, .gpu, .memory, .disk, .power, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher, .sound])
         XCTAssertEqual(loaded.enabledModules, [.network, .disk])
         XCTAssertFalse(loaded.binaryUnits)
         XCTAssertEqual(loaded.settings(for: .network), preferences.modules[.network])

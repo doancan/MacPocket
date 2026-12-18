@@ -100,6 +100,18 @@ final class VolumeMixerPollingTests: XCTestCase {
         XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
     }
 
+    /// The page and the menu bar's Sound tab can be open together; closing one must not stop the other's updates.
+    func testClosingOneViewKeepsTheTimerForTheOther() async throws {
+        let service = service(apps: [player], entries: [:])
+        service.start()
+        service.setViewVisible(true)
+        service.setViewVisible(true)
+        service.setViewVisible(false)
+        XCTAssertEqual(service.moduleDiagnosticResources["timer"], 1, "closing the panel stopped the open page's updates")
+        service.setViewVisible(false)
+        XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
+    }
+
     /// Core Audio restarting makes a read fail and drops every tap, so a lowered app plays at full volume again.
     /// The mixer keeps reading until it can put the tap back, even with the page closed.
     func testAFailedReadKeepsRetryingUntilChangedAppsAreTappedAgain() async throws {

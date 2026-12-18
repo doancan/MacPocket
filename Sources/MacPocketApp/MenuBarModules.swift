@@ -394,6 +394,7 @@ struct MenuBarModuleDetail: View {
             case .health: HealthMenuDetail(model: model)
             case .timeline: TimelineMenuDetail()
             case .launcher: LauncherMenuDetail()
+            case .sound: SoundMenuDetail(model: model)
             }
         }
     }
@@ -959,7 +960,7 @@ private struct PowerDetail: View {
 // MARK: - Keep awake, focus and Bluetooth batteries
 
 /// Opens a main-window page or a settings tab from a menu bar panel.
-@MainActor private enum MenuBarNavigation {
+@MainActor enum MenuBarNavigation {
     static func openTool(_ id: String, model: PocketModel) {
         model.openMainWindow?()
         NotificationCenter.default.post(name: .pocketOpenTool, object: id)
@@ -976,7 +977,7 @@ private struct PowerDetail: View {
 }
 
 /// Shown instead of a panel whose app module is switched off in Settings › Modules.
-private struct MenuBarModuleOff: View {
+struct MenuBarModuleOff: View {
     let module: MenuBarModule
     let explanation: LocalizedStringKey
     var model: PocketModel
