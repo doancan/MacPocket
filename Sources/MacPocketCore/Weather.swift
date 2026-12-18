@@ -162,6 +162,25 @@ public struct WeatherSnapshot: Sendable {
     public var nextRefreshAt: Date? = nil
     public var timeZone: TimeZone { TimeZone(identifier: serverTimeZone ?? location.timeZone) ?? .current }
     public var symbol: String { current.icon?.symbol ?? "thermometer.medium" }
+
+    /// How a reading kept after failed refreshes should be presented.
+    public enum Freshness: Sendable, Equatable {
+        /// Within two refresh intervals of its source.
+        case current
+        /// Two refreshes were missed: still shown, marked with its age.
+        case stale
+        /// Older than `outdatedAge`: its conditions no longer describe the sky.
+        case outdated
+    }
+
+    /// Six hours: past this the menu bar shows no condition symbol for the reading.
+    public static let outdatedAge: TimeInterval = 6 * 3_600
+
+    public func freshness(at now: Date) -> Freshness {
+        let age = now.timeIntervalSince(fetchedAt)
+        if age > Self.outdatedAge { return .outdated }
+        return age > 2 * (source ?? .openMeteo).refreshInterval ? .stale : .current
+    }
 }
 
 public enum WeatherError: Error, LocalizedError, Equatable {

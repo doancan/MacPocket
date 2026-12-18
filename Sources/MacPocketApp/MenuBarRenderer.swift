@@ -254,7 +254,11 @@ enum MenuBarRenderer {
     /// Symbol for a module showing `value`: fans and heat have their own; the battery symbol reflects
     /// charge level and charging.
     static func symbol(for module: MenuBarModule, value: MenuBarValue? = nil, snapshot: SystemSnapshot?) -> String {
-        if module == .weather { return WeatherService.shared.snapshot?.symbol ?? module.symbol }
+        if module == .weather {
+            // An outdated reading's conditions no longer describe the sky.
+            guard let weather = WeatherService.shared.snapshot, weather.freshness(at: Date()) != .outdated else { return module.symbol }
+            return weather.symbol
+        }
         if module == .network, snapshot?.connectivity?.online == false { return "wifi.slash" }
         if let symbol = value?.symbol { return symbol }
         guard module == .power, let power = snapshot?.power, power.batteryPresent, let charge = power.chargePercent else {

@@ -10,6 +10,20 @@ final class WeatherTests: XCTestCase {
                                fetchedAt: Date(timeIntervalSince1970: 12345), serverTimeZone: nil)
     }
 
+    // A forecast kept after failed refreshes must not read as live: it turns stale after two missed refreshes of its
+    // source, and outdated (no condition symbol in the menu bar) after six hours.
+    func testAReadingTurnsStaleAfterTwoMissedRefreshesAndOutdatedAfterSixHours() throws {
+        var reading = try snapshot()
+        reading.source = .openMeteo
+        let fetched = reading.fetchedAt
+        XCTAssertEqual(reading.freshness(at: fetched.addingTimeInterval(3_600)), .current)
+        XCTAssertEqual(reading.freshness(at: fetched.addingTimeInterval(2 * 3_600 + 1)), .stale)
+        XCTAssertEqual(reading.freshness(at: fetched.addingTimeInterval(6 * 3_600 + 1)), .outdated)
+        reading.source = .metNorway
+        XCTAssertEqual(reading.freshness(at: fetched.addingTimeInterval(5 * 3_600)), .current, "MET Norway refreshes every three hours")
+        XCTAssertEqual(reading.freshness(at: fetched.addingTimeInterval(-60)), .current, "a clock set back is not an age")
+    }
+
     func testInvalidCoordinatesCannotLeaveTheMachine() {
         for coordinate in [Double.nan, .infinity, 91, -91] {
             let place = WeatherLocation(name: "Invalid", latitude: coordinate, longitude: 0)

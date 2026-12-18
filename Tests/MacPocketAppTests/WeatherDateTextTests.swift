@@ -16,6 +16,15 @@ final class WeatherDateTextTests: XCTestCase {
         XCTAssertEqual(WeatherDateText.dayAndTime(timestamp, in: tokyo, locale: turkish), "Sal 15 Ara, 08:30")
     }
 
+    // How long ago a kept reading was fetched: relative within a day, then its date and time on this Mac's clock.
+    func testTheAgeOfAReading() {
+        let now = Date(timeIntervalSince1970: timestamp)
+        let turkish = Locale(identifier: "tr_TR"), english = Locale(identifier: "en_US")
+        XCTAssertEqual(WeatherDateText.age(of: now.addingTimeInterval(-3 * 3_600), now: now, in: tokyo, locale: turkish), "3 saat önce")
+        XCTAssertEqual(WeatherDateText.age(of: now.addingTimeInterval(-3 * 3_600), now: now, in: tokyo, locale: english), "3 hours ago")
+        XCTAssertEqual(WeatherDateText.age(of: now.addingTimeInterval(-26 * 3_600), now: now, in: tokyo, locale: turkish), "Pzt 14 Ara, 06:30")
+    }
+
     func testEnglishAfternoonStaysTwentyFourHour() {
         let english = Locale(identifier: "en_US")
         let afternoon = timestamp + 9 * 3_600

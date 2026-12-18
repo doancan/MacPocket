@@ -75,8 +75,24 @@ struct WeatherDetail: View {
     @ViewBuilder private var forecastContent: some View {
         if let snapshot = service.snapshot {
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                currentWeather(snapshot)
-                measurements(snapshot)
+                // A reading kept after failed refreshes is dimmed and says how old it is; checked once a minute.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    let freshness = snapshot.freshness(at: context.date)
+                    VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                        Group {
+                            currentWeather(snapshot)
+                            measurements(snapshot)
+                        }
+                        .opacity(freshness == .current ? 1 : 0.6)
+                        if freshness != .current {
+                            Label(String(localized: "\(WeatherDateText.age(of: snapshot.fetchedAt, now: context.date)) güncellendi"),
+                                  systemImage: "clock.badge.exclamationmark")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .weatherAuditTarget("weather.stale")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if let error = service.error {
                     Label { Text(error).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.triangle") }
                         .font(.caption).foregroundStyle(.orange)
@@ -291,6 +307,17 @@ enum WeatherDateText {
     /// "Pazartesi 15 Aralık"
     static func day(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
         format(timestamp, "\(weekday: .wide) \(day: .defaultDigits) \(month: .wide)", timeZone: timeZone, locale: locale)
+    }
+
+    /// When a kept reading was fetched: "3 saat önce" within a day, then "Pzt 14 Ara, 06:30" on this Mac's clock.
+    static func age(of date: Date, now: Date, in timeZone: TimeZone = .current, locale: Locale = pocketLocale) -> String {
+        guard now.timeIntervalSince(date) < 86_400 else {
+            return dayAndTime(date.timeIntervalSince1970, in: timeZone, locale: locale)
+        }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 
     /// "Pzt 15 Ara, 14:00"
