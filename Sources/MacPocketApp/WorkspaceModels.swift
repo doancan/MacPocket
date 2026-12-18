@@ -301,7 +301,8 @@ final class ApplicationWorkspaceModel {
             var halted = false
             func record(_ removed: [FileTrashResult]) {
                 results += removed
-                let failed = removed.filter { !$0.succeeded }.compactMap(\.error)
+                // Named, so the message says which file stayed, not only why.
+                let failed = FileTrashResult.failures(in: removed).map { "\($0.name): \($0.reason)" }
                 failures += failed
                 if !failed.isEmpty, !everything { halted = true }
             }
