@@ -28,6 +28,14 @@ public struct AudioOutputSettings: DefaultedSettings, Equatable, Sendable {
     public var shortcut: KeyCombo? = KeyCombo(keyCode: 0, modifiers: [.control, .option, .shift]) // ⌃⌥⇧A
     /// When personal audio disconnects and sound falls back to speakers, set this volume (nil: leave it).
     public var speakerVolumeAfterHeadphones: Double? = 0.25
+    /// When devices connect or disconnect, switch to the highest connected device of these lists.
+    public var followsPreferredDevices = false
+    /// Output devices in priority order, highest first.
+    public var preferredOutputs: [PreferredAudioDevice] = []
+    /// Microphones in priority order, highest first.
+    public var preferredInputs: [PreferredAudioDevice] = []
+    /// Inputs never to use as the microphone (a headset whose mic drops its sound to call quality, a monitor's mic).
+    public var excludedInputs: [PreferredAudioDevice] = []
     public static let storageKey = "MacPocket.audio.settings"
 
     public init() {}
@@ -38,6 +46,32 @@ public struct AudioOutputSettings: DefaultedSettings, Equatable, Sendable {
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
+    }
+}
+
+/// A device in a priority list. The name is kept so a disconnected device still reads well in the list.
+public struct PreferredAudioDevice: Codable, Hashable, Identifiable, Sendable {
+    public var id: String { uid }
+    public let uid: String
+    public let name: String
+
+    public init(uid: String, name: String) {
+        self.uid = uid
+        self.name = name
+    }
+}
+
+/// Which device to switch to after the connected devices changed.
+public enum AudioDevicePriority {
+    /// The highest connected device of `preferred` that is not excluded, or nil to leave the current default alone
+    /// (it already is that device, or none of the list is connected). With no preferred device connected and the
+    /// current one excluded, the first connected device that is not excluded.
+    public static func choice(preferred: [String], excluded: Set<String> = [], connected: [String], current: String?) -> String? {
+        if let best = preferred.first(where: { connected.contains($0) && !excluded.contains($0) }) {
+            return best == current ? nil : best
+        }
+        guard let current, excluded.contains(current) else { return nil }
+        return connected.first { !excluded.contains($0) }
     }
 }
 
@@ -64,31 +98,44 @@ public enum AudioOutputSystem {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
     }
 
-    public static func outputDevices() -> [AudioOutputDevice] {
+    public static func outputDevices() -> [AudioOutputDevice] { devices(scope: kAudioDevicePropertyScopeOutput) }
+
+    /// Devices with input streams (microphones). The kind is read the same way as for outputs.
+    public static func inputDevices() -> [AudioOutputDevice] { devices(scope: kAudioDevicePropertyScopeInput) }
+
+    private static func devices(scope: AudioObjectPropertyScope) -> [AudioOutputDevice] {
         var listAddress = address(kAudioHardwarePropertyDevices)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &listAddress, 0, nil, &size) == noErr else { return [] }
         var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &listAddress, 0, nil, &size, &ids) == noErr else { return [] }
         return ids.compactMap { id in
-            guard hasOutputStreams(id), let uid = string(id, kAudioDevicePropertyDeviceUID), let name = string(id, kAudioObjectPropertyName) else { return nil }
+            guard hasStreams(id, scope: scope), let uid = string(id, kAudioDevicePropertyDeviceUID),
+                  let name = string(id, kAudioObjectPropertyName) else { return nil }
             return AudioOutputDevice(objectID: id, uid: uid, name: name, kind: kind(id, name: name))
         }
     }
 
-    public static var defaultOutput: AudioObjectID? {
-        var outputAddress = address(kAudioHardwarePropertyDefaultOutputDevice)
+    public static var defaultOutput: AudioObjectID? { defaultDevice(kAudioHardwarePropertyDefaultOutputDevice) }
+    public static var defaultInput: AudioObjectID? { defaultDevice(kAudioHardwarePropertyDefaultInputDevice) }
+
+    @discardableResult
+    public static func setDefaultOutput(_ id: AudioObjectID) -> Bool { setDefaultDevice(kAudioHardwarePropertyDefaultOutputDevice, to: id) }
+    @discardableResult
+    public static func setDefaultInput(_ id: AudioObjectID) -> Bool { setDefaultDevice(kAudioHardwarePropertyDefaultInputDevice, to: id) }
+
+    private static func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioObjectID? {
+        var deviceAddress = address(selector)
         var id = AudioObjectID(0)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &outputAddress, 0, nil, &size, &id) == noErr, id != 0 else { return nil }
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &deviceAddress, 0, nil, &size, &id) == noErr, id != 0 else { return nil }
         return id
     }
 
-    @discardableResult
-    public static func setDefaultOutput(_ id: AudioObjectID) -> Bool {
-        var outputAddress = address(kAudioHardwarePropertyDefaultOutputDevice)
+    private static func setDefaultDevice(_ selector: AudioObjectPropertySelector, to id: AudioObjectID) -> Bool {
+        var deviceAddress = address(selector)
         var value = id
-        return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &outputAddress, 0, nil,
+        return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &deviceAddress, 0, nil,
                                           UInt32(MemoryLayout<AudioObjectID>.size), &value) == noErr
     }
 
@@ -132,8 +179,8 @@ public enum AudioOutputSystem {
         return changed
     }
 
-    private static func hasOutputStreams(_ id: AudioObjectID) -> Bool {
-        var streamsAddress = address(kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeOutput)
+    private static func hasStreams(_ id: AudioObjectID, scope: AudioObjectPropertyScope) -> Bool {
+        var streamsAddress = address(kAudioDevicePropertyStreams, scope: scope)
         var size: UInt32 = 0
         return AudioObjectGetPropertyDataSize(id, &streamsAddress, 0, nil, &size) == noErr && size > 0
     }

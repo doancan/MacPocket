@@ -7694,3 +7694,16 @@
 "Süreç artık çalışmıyor." = "The process is no longer running.";
 "%@ bitti" = "%@ finished";
 "%@ çalıştı." = "Ran for %@.";
+"%@ aşağı taşı" = "Move %@ down";
+"%@ yukarı taşı" = "Move %@ up";
+"Aygıt bağlanınca veya ayrılınca listedeki en üst aygıta geç" = "When a device connects or disconnects, switch to the highest one in the list";
+"Liste boş." = "The list is empty.";
+"Mikrofon değiştirilemedi. Aygıtın bağlantısını kontrol edip yeniden dene." = "The microphone couldn’t be changed. Check the device’s connection and try again.";
+"Mikrofon ekle" = "Add Microphone";
+"Mikrofon olarak kullanma" = "Never use as microphone";
+"Mikrofon sırası" = "Microphone order";
+"Mikrofon: %@" = "Microphone: %@";
+"Tercih edilen aygıtlar" = "Preferred devices";
+"macOS en son bağlanan aygıta geçer. Bu açıkken MacPocket, bağlı olan en üst aygıtı seçer; listedeki hiçbir aygıt bağlı değilse seçime dokunmaz. Kullanılmayacak mikrofon bağlanıp varsayılan olursa başka bir mikrofona geçilir." = "macOS switches to the device that connected last. With this on, MacPocket picks the highest connected device; if none in the list is connected, it leaves the choice alone. When a microphone you never use connects and becomes the default, another microphone is chosen.";
+"Çıkış ekle" = "Add Output";
+"Çıkış sırası" = "Output order";
