@@ -21,6 +21,7 @@ public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
     /// A multithreaded process can exceed 100%. Check cpuSampleAvailable first.
     public let cpuPercent: Double
     public let cpuSampleAvailable: Bool
+    /// Resident size (RSS): leaves out compressed and swapped pages and counts shared pages in every process.
     public let residentBytes: UInt64
     public let memorySampleAvailable: Bool
     public let threadCount: Int32?
@@ -29,17 +30,25 @@ public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
     public let command: String
     public let identity: ProcessIdentity
     public let canTerminate: Bool
+    /// Physical footprint, the memory the kernel charges to the process (compressed and swapped pages included,
+    /// shared framework pages not), as macOS reports app memory. Nil when it could not be read.
+    public var footprintBytes: UInt64? = nil
+
+    /// The memory shown and sorted by: the footprint, or the resident size when the footprint is unreadable.
+    public var memoryBytes: UInt64 { footprintBytes ?? residentBytes }
+    /// The row shows the resident size because the footprint could not be read.
+    public var memoryIsResidentSize: Bool { memorySampleAvailable && footprintBytes == nil }
 }
 
 extension ProcessEntry {
     /// One row standing for several processes of an application: it keeps the lead process's identity (so
     /// terminating it goes through the usual identity re-check) and carries the totals of the group.
-    public func standingForGroup(name: String, cpuPercent: Double, residentBytes: UInt64, threadCount: Int32?,
-                                 cpuSampleAvailable: Bool, memorySampleAvailable: Bool) -> ProcessEntry {
+    public func standingForGroup(name: String, cpuPercent: Double, residentBytes: UInt64, footprintBytes: UInt64?,
+                                 threadCount: Int32?, cpuSampleAvailable: Bool, memorySampleAvailable: Bool) -> ProcessEntry {
         ProcessEntry(pid: pid, name: name, user: user, state: state, cpuPercent: cpuPercent,
                      cpuSampleAvailable: cpuSampleAvailable, residentBytes: residentBytes,
                      memorySampleAvailable: memorySampleAvailable, threadCount: threadCount, parentPID: parentPID,
-                     command: command, identity: identity, canTerminate: canTerminate)
+                     command: command, identity: identity, canTerminate: canTerminate, footprintBytes: footprintBytes)
     }
 }
 
@@ -217,7 +226,8 @@ public actor ProcessMonitor {
                 memorySampleAvailable: hasTask,
                 threadCount: hasTask ? task.ptinfo.pti_threadnum : nil,
                 parentPID: Int32(bitPattern: bsd.pbi_ppid),
-                command: executable, identity: identity, canTerminate: eligible
+                command: executable, identity: identity, canTerminate: eligible,
+                footprintBytes: hasTask ? Self.physicalFootprint(pid: pid) : nil
             ))
         }
 
@@ -374,6 +384,15 @@ public actor ProcessMonitor {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
+    }
+
+    /// `ri_phys_footprint`; readable for the same processes as their task info (the user's own).
+    static func physicalFootprint(pid: Int32) -> UInt64? {
+        var usage = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &usage) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+        }
+        return result == 0 ? usage.ri_phys_footprint : nil
     }
 
     static func executablePath(pid: Int32) -> String {

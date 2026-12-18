@@ -208,7 +208,6 @@
 "Bellek baskısı kritik olduğunda" = "When memory pressure is critical";
 "Bellek baskısı: %@" = "Memory pressure: %@";
 "Bellek tükenmek üzere. Kullanmadığın uygulamaları kapatmak Mac’i rahatlatır." = "Your Mac is running out of memory. Quitting apps you aren’t using will help.";
-"Bellek · RSS" = "Memory · RSS";
 "Bellek örneği bekleniyor…" = "Waiting for a memory sample…";
 "Bellek: %@ kullanılabilir" = "Memory: %@ available";
 "Bellek: %@ kullanılıyor" = "Memory: %@ in use";
@@ -5583,7 +5582,9 @@
 "Daraltılmış" = "Collapsed";
 "İşlem Gücü" = "Compute";
 "Büyüme" = "Growth";
-"Listenin ilk gösterildiği andan beri yerleşik bellekteki değişim. Sıkıştırılan veya diske atılan sayfalar da değeri düşürür; bu bir sızıntı kanıtı değil, eğilim göstergesidir." = "The change in resident memory since the list was first shown. Pages that are compressed or swapped out also lower it, so it shows a trend, not proof of a leak.";
+"Listenin ilk gösterildiği andan beri bellek ayak izindeki değişim; bu bir sızıntı kanıtı değil, eğilim göstergesidir." = "The change in memory footprint since the list was first shown. It shows a trend, not proof of a leak.";
+"Sürecin fiziksel bellek ayak izi: sıkıştırılan ve diske atılan sayfaları da sayar, paylaşılan sistem kitaplıklarını saymaz. Okunamadığında yerleşik bellek (RSS) gösterilir." = "The process’s physical memory footprint: it counts compressed and swapped-out pages, not shared system libraries. When it can’t be read, resident memory (RSS) is shown.";
+"Ayak izi okunamadı; yerleşik bellek (RSS) gösteriliyor." = "The footprint couldn’t be read; resident memory (RSS) is shown.";
 "PID’yi Kopyala" = "Copy PID";
 "Uygulamaya göre grupla" = "Group by application";
 "Bir uygulamanın yardımcı süreçlerini tek satırda topla. Aramada liste her zaman düzdür." = "Fold an application’s helper processes into one row. The list is always flat while you search.";

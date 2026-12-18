@@ -222,7 +222,7 @@ private struct TopProcessList: View {
         let processes = model.processes
         let sorted: [ProcessEntry] = switch metric {
         case .cpu: Array(processes.filter(\.cpuSampleAvailable).sorted { $0.cpuPercent > $1.cpuPercent }.prefix(5))
-        case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
+        case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.memoryBytes > $1.memoryBytes }.prefix(5))
         case .disk: Array(processes.filter { diskRate($0) != nil }.sorted { diskRate($0) ?? 0 > diskRate($1) ?? 0 }.prefix(5))
         }
         let placeholder = TopProcessListPlaceholder.resolve(rowsEmpty: sorted.isEmpty, isDisk: metric == .disk,
@@ -331,7 +331,7 @@ private struct TopProcessList: View {
         let binary = MenuBarSettingsStore.shared.preferences.binaryUnits
         return switch metric {
         case .cpu: pocketProcessCPU(process.cpuPercent)
-        case .memory: MenuBarFormatter.bytes(Double(process.residentBytes), binary: binary)
+        case .memory: MenuBarFormatter.bytes(Double(process.memoryBytes), binary: binary)
         case .disk: MenuBarFormatter.rate(diskRate(process), binary: binary)
         }
     }

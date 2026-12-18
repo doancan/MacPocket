@@ -253,7 +253,7 @@ struct ProcessesView: View {
                 busiest("En çok CPU", top, value: pocketProcessCPU(top.cpuPercent))
             }
             if let top = summary.topMemory {
-                busiest("En çok bellek", top, value: pocketBytes(top.residentBytes))
+                busiest("En çok bellek", top, value: pocketBytes(top.memoryBytes))
             }
         }
         .font(.callout)
@@ -393,7 +393,8 @@ struct ProcessesView: View {
                         detail("Durum", entry.canTerminate ? pocketProcessStateTitle(entry.state) : String(localized: "Korunuyor"))
                         detail("Üst süreç", String(entry.parentPID))
                         detail("CPU", entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent) : String(localized: "Örnek bekleniyor"))
-                        detail("Bellek · RSS", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
+                        detail("Bellek", entry.memorySampleAvailable && !entry.memoryIsResidentSize ? pocketBytes(entry.memoryBytes) : String(localized: "Okunamıyor"))
+                        detail("Yerleşik bellek (RSS)", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
                         detail("İş parçacığı", entry.threadCount.map { String($0) } ?? "—")
                         detail("Başlangıç", Date(timeIntervalSince1970: Double(entry.identity.startSeconds))
                             .formatted(date: .abbreviated, time: .shortened))
@@ -429,7 +430,7 @@ struct ProcessesView: View {
                         Text(verbatim: member.name).lineLimit(1).truncationMode(.middle)
                         Text(member.cpuSampleAvailable ? pocketProcessCPU(member.cpuPercent) : "—")
                             .gridColumnAlignment(.trailing)
-                        Text(member.memorySampleAvailable ? pocketBytes(member.residentBytes) : "—")
+                        Text(member.memorySampleAvailable ? pocketBytes(member.memoryBytes) : "—")
                             .gridColumnAlignment(.trailing)
                     }
                 }

@@ -29,7 +29,8 @@ enum ProcessGrouping {
             let row = lead.standingForGroup(
                 name: "\(bundleName(bundle)) ×\(members.count)",
                 cpuPercent: members.reduce(0) { $0 + $1.cpuPercent },
-                residentBytes: members.reduce(0) { $0.addingReportingOverflow($1.residentBytes).overflow ? .max : $0 + $1.residentBytes },
+                residentBytes: Self.total(members.map(\.residentBytes)),
+                footprintBytes: members.contains { $0.footprintBytes != nil } ? Self.total(members.map(\.memoryBytes)) : nil,
                 threadCount: members.reduce(nil) { total, member in
                     member.threadCount.map { (total ?? 0).addingReportingOverflow($0).partialValue } ?? total
                 },
@@ -42,6 +43,11 @@ enum ProcessGrouping {
     }
 
     /// `/Applications/Google Chrome.app` for `/Applications/Google Chrome.app/Contents/Frameworks/…/Helper`.
+    /// A sum that stops at the largest value instead of overflowing.
+    private static func total(_ values: [UInt64]) -> UInt64 {
+        values.reduce(0) { $0.addingReportingOverflow($1).overflow ? .max : $0 + $1 }
+    }
+
     static func bundlePath(of executable: String) -> String? {
         guard let range = executable.range(of: ".app/") else { return nil }
         return String(executable[..<range.lowerBound]) + ".app"
@@ -75,7 +81,7 @@ struct ProcessSummary: Equatable {
             processCount: all.count,
             threadCount: all.reduce(0) { $0 + Int($1.threadCount ?? 0) },
             topCPU: rows.filter(\.cpuSampleAvailable).max { $0.cpuPercent < $1.cpuPercent },
-            topMemory: rows.filter(\.memorySampleAvailable).max { $0.residentBytes < $1.residentBytes })
+            topMemory: rows.filter(\.memorySampleAvailable).max { $0.memoryBytes < $1.memoryBytes })
     }
 }
 
@@ -83,7 +89,7 @@ struct ProcessSummary: Equatable {
 /// "what is growing?". It compares the resident sizes the list already reads, so it costs nothing extra. It is
 /// growth, not a leak: resident size also drops when pages are compressed or swapped out.
 enum ProcessGrowth {
-    /// Remembers the first resident size seen for every process and forgets processes that are gone. Keyed by
+    /// Remembers the first memory size seen for every process and forgets processes that are gone. Keyed by
     /// identity, so a reused PID starts again.
     static func update(_ baselines: inout [ProcessIdentity: UInt64], with processes: [ProcessEntry]) {
         // The list is empty while the tab is not shown (processes are sampled only for a visible list): keep what was
@@ -92,7 +98,7 @@ enum ProcessGrowth {
         var present = Set<ProcessIdentity>()
         for process in processes {
             present.insert(process.identity)
-            if process.memorySampleAvailable, baselines[process.identity] == nil { baselines[process.identity] = process.residentBytes }
+            if process.memorySampleAvailable, baselines[process.identity] == nil { baselines[process.identity] = process.memoryBytes }
         }
         baselines = baselines.filter { present.contains($0.key) }
     }
@@ -100,7 +106,7 @@ enum ProcessGrowth {
     /// The change of one process, or nil without a baseline or a memory reading.
     static func delta(of process: ProcessEntry, baselines: [ProcessIdentity: UInt64]) -> Int64? {
         guard process.memorySampleAvailable, let baseline = baselines[process.identity] else { return nil }
-        let (difference, overflow) = Int64(clamping: process.residentBytes).subtractingReportingOverflow(Int64(clamping: baseline))
+        let (difference, overflow) = Int64(clamping: process.memoryBytes).subtractingReportingOverflow(Int64(clamping: baseline))
         return overflow ? nil : difference
     }
 
@@ -142,7 +148,7 @@ enum ProcessOrdering {
             case "pid": primary = ordered(left.pid, right.pid)
             case "user": primary = ordered(left.user, right.user)
             case "state": primary = ordered(left.state, right.state)
-            case "memory": primary = ordered(left.residentBytes, right.residentBytes)
+            case "memory": primary = ordered(left.memoryBytes, right.memoryBytes)
             case "growth":
                 // Rows without a reading sort last, whichever way the column is ordered.
                 switch (growth[left.pid], growth[right.pid]) {
