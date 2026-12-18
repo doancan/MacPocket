@@ -82,6 +82,8 @@ struct StartupItemsView: View {
     @StateObject private var model: StartupItemsModel
     @State private var search = ""
     @State private var showsReadOnly = false
+    /// Only the items worth a look: unsigned or ad-hoc programs, scripts, unusual folders, leftovers.
+    @State private var reviewOnly = false
     @State private var pendingChange: PendingChange?
     @State private var pendingRemoval: PendingRemoval?
     @FocusState private var searchFocused: Bool
@@ -142,30 +144,37 @@ struct StartupItemsView: View {
     @ViewBuilder
     private func content(_ snapshot: StartupItems.Snapshot) -> some View {
         let query = search.trimmingCharacters(in: .whitespaces)
-        let items = query.isEmpty ? snapshot.items : snapshot.items.filter {
+        let matching = query.isEmpty ? snapshot.items : snapshot.items.filter {
             $0.label.localizedCaseInsensitiveContains(query) || $0.displayName.localizedCaseInsensitiveContains(query)
         }
-        let unreadable = query.isEmpty ? snapshot.unreadable
+        let items = reviewOnly ? matching.filter(\.needsReview) : matching
+        let unreadable = reviewOnly ? [] : query.isEmpty ? snapshot.unreadable
             : snapshot.unreadable.filter { $0.url.lastPathComponent.localizedCaseInsensitiveContains(query) }
+        let filtering = !query.isEmpty || reviewOnly
+        let reviewCount = snapshot.items.filter(\.needsReview).count
         let yours = items.filter { $0.kind == .direct }
         let yourFiles = unreadable.filter { model.actions.canRemove($0) }
         let otherFiles = unreadable.filter { !model.actions.canRemove($0) }
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(spacing: PocketSpacing.m) {
                 PocketSearchField("Başlangıç öğesi ara", text: $search, focus: $searchFocused).frame(maxWidth: 320)
+                Toggle(isOn: $reviewOnly) { Text("Göz atılması gerekenler (\(reviewCount))") }
+                    .toggleStyle(.checkbox)
+                    .help("Yalnız imzası kimseyi göstermeyen, komut dosyası çalıştıran, olağan dışı bir klasörden çalışan ya da programı silinmiş öğeler")
                 Spacer(minLength: PocketSpacing.m)
                 if model.loading { ProgressView().controlSize(.small).accessibilityLabel(Text("Yenileniyor")) }
                 Text(summary(snapshot)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.xl) {
-                    if items.isEmpty && unreadable.isEmpty && !query.isEmpty {
-                        ContentUnavailableView("Öğe bulunamadı", systemImage: "magnifyingglass",
-                                               description: Text("Bu aramayla eşleşen başlangıç öğesi yok."))
+                    if items.isEmpty && unreadable.isEmpty && filtering {
+                        ContentUnavailableView("Öğe bulunamadı", systemImage: reviewOnly ? "checkmark.shield" : "magnifyingglass",
+                                               description: Text(reviewOnly ? "Göz atılması gereken başlangıç öğesi yok."
+                                                                            : "Bu aramayla eşleşen başlangıç öğesi yok."))
                             .frame(maxWidth: .infinity, minHeight: 200)
                     } else {
-                        yourGroup(yours, files: yourFiles, searching: !query.isEmpty)
-                        managedGroup(items.filter { $0.kind != .direct }, files: otherFiles, searching: !query.isEmpty)
+                        yourGroup(yours, files: yourFiles, searching: filtering)
+                        managedGroup(items.filter { $0.kind != .direct }, files: otherFiles, searching: filtering)
                     }
                 }
                 .padding(.bottom, PocketSpacing.l)
@@ -358,7 +367,19 @@ private struct StartupItemRow: View {
                 StartupItemIcon(owner: item.owner, isScript: item.script != nil)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.displayName).lineLimit(1).truncationMode(.middle)
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: PocketSpacing.xs) {
+                        Text(detail).lineLimit(1).truncationMode(.middle)
+                        if let signer = item.signer {
+                            Text(verbatim: "· \(signer.title)").lineLimit(1).fixedSize()
+                                .help("Programı imzalayan")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    if let reason = item.reviewReason {
+                        Label(reason, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: PocketSpacing.s)
                 if item.runsAtLoad { PocketStatusBadge(text: "Açılışta", systemImage: "play.fill", tone: .neutral) }
