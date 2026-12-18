@@ -37,17 +37,14 @@ final class UpdateIndicatorRenderTests: XCTestCase {
         let name: String
         let phase: UpdatePhase
         var blocker: BusyActivity?
-        var endsKeepAwake = false
     }
 
     private let cases = [
         Case(name: "available", phase: .available(version: "1.4.0")),
-        Case(name: "available-awake", phase: .available(version: "1.4.0"), endsKeepAwake: true),
         Case(name: "downloading", phase: .downloading(version: "1.4.0", progress: 0.42)),
         Case(name: "preparing", phase: .preparing(version: "1.4.0")),
         Case(name: "ready", phase: .ready(version: "1.4.0")),
         Case(name: "ready-busy", phase: .ready(version: "1.4.0"), blocker: .screenRecording),
-        Case(name: "ready-awake", phase: .ready(version: "1.4.0"), endsKeepAwake: true),
         Case(name: "installing", phase: .installing(version: "1.4.0")),
     ]
 
@@ -62,7 +59,7 @@ final class UpdateIndicatorRenderTests: XCTestCase {
         let panel = [false, true].map { PageRenderHarness.Variant(name: "panel\($0 ? "-dark" : "")", width: 368, height: 90, dark: $0) }
         for item in cases {
             let cue = { (placement: UpdateCue.Placement) in
-                UpdateCue(placement: placement, phase: item.phase, blocker: item.blocker, endsKeepAwake: item.endsKeepAwake, action: {})
+                UpdateCue(placement: placement, phase: item.phase, blocker: item.blocker, action: {})
                     // The offscreen window is never key, which would draw the prominent button grey.
                     .environment(\.controlActiveState, .key)
                     .tint(PocketTheme.accent)

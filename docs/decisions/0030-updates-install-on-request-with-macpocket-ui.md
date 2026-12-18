@@ -45,8 +45,9 @@ copies that had it on).
   the relaunch.
 - When Sparkle ends a session without relaunching (an install error, a cancelled administrator prompt), the update
   goes back to available, so Update starts over instead of a Restart with nothing behind it.
-- Restart skips the Keep Awake question only when it was started from the cue, which says beforehand that Keep
-  Awake will end; the menu, Settings and the alert go through the usual quit confirmation.
+- Restart skips the Keep Awake question only when it was started from the cue, where the person asked for the
+  restart (Keep Awake resumes afterwards when "Resume after restart" is on); the cue shows no Keep Awake note. The
+  menu, Settings and the alert go through the usual quit confirmation.
 - The update UI (alerts, cue, Settings) is MacPocket's to maintain. The driver leaves out Sparkle's optional
   `showUpdateInFocus`: with it, Sparkle allows a new check while a found update is still being answered, and that
   check only brings the old update forward. `UpdateIndicatorTests` checks it stays out.

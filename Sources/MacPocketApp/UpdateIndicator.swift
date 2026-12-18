@@ -14,7 +14,6 @@ struct UpdateIndicator: View {
         Group {
             if updates.phase != .idle {
                 UpdateCue(placement: placement, phase: updates.phase, blocker: PocketActivity.blocker,
-                          endsKeepAwake: PocketApplicationState.shared.model.awakeSession?.active == true,
                           canStart: updates.canCheck, action: updates.performCueAction)
                     .padding(insets)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
@@ -37,8 +36,6 @@ struct UpdateCue: View {
     let phase: UpdatePhase
     /// Something the restart would cut short; the button waits for it.
     let blocker: BusyActivity?
-    /// Restarting ends Keep Awake; said before the click rather than in a surprise alert.
-    let endsKeepAwake: Bool
     /// Update starts a new check, which waits while Sparkle is still answering the last one.
     var canStart = true
     let action: () -> Void
@@ -183,17 +180,10 @@ struct UpdateCue: View {
         }
     }
 
-    /// What the restart waits for or ends, read before the button rather than after the click.
+    /// What the restart waits for, read before the button rather than after the click.
     private var note: String? {
-        switch phase {
-        case .available, .downloading, .preparing:
-            return endsKeepAwake ? String(localized: "Uyanık tutma sona erecek") : nil
-        case .ready:
-            if let blocker { return blocker.restartHint }
-            return endsKeepAwake ? String(localized: "Uyanık tutma sona erecek") : nil
-        case .idle, .installing:
-            return nil
-        }
+        guard case .ready = phase else { return nil }
+        return blocker?.restartHint
     }
 
     private var surface: some View {
