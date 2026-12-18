@@ -139,16 +139,20 @@ public enum WindowArrangementPlan {
 public enum WindowArrangementTiming {
     public enum AfterSettling: Equatable, Sendable {
         case restoreThenResume
+        /// A restore is due but a Save is still running: keep it pending and ask again, so the periodic snapshot
+        /// cannot save macOS's scattered positions over the setup's arrangement meanwhile.
+        case waitForIdle
         case resume
     }
 
     /// Once the displays have settled, windows go back when the set of displays is not the one from before the change,
     /// or when the Mac woke from sleep (macOS may have moved windows while the displays were off). A notification that
-    /// leaves the same displays changes nothing, so windows the user moved by hand stay where they are.
+    /// leaves the same displays changes nothing, so windows the user moved by hand stay where they are. A restore
+    /// never starts over a running Save; it waits for it.
     public static func afterSettling(hasSavedArrangement: Bool, setupBefore: String, setupNow: String,
-                                     wokeFromSleep: Bool) -> AfterSettling {
+                                     wokeFromSleep: Bool, busy: Bool = false) -> AfterSettling {
         guard hasSavedArrangement, wokeFromSleep || setupBefore != setupNow else { return .resume }
-        return .restoreThenResume
+        return busy ? .waitForIdle : .restoreThenResume
     }
 
     /// A read is kept only when no display change began while it ran, the displays are the ones it started with and

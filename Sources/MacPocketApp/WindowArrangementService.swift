@@ -31,6 +31,8 @@ final class WindowArrangementService: ObservableObject {
     private static let snapshotInterval: TimeInterval = 30
     /// macOS sends several changes while a display connects; the windows are moved once they stop.
     private static let settleDelay: Duration = .seconds(3)
+    /// How often a pending restore checks whether a running Save has finished.
+    private static let busyPollDelay: Duration = .seconds(1)
     /// Time for apps to finish moving their windows before the next snapshot.
     private static let resumeDelay: Duration = .seconds(5)
 
@@ -145,10 +147,15 @@ final class WindowArrangementService: ObservableObject {
             guard !Task.isCancelled, let self else { return }
             let before = self.setupBeforeChange ?? self.currentSetup
             self.refreshSetup()
-            // A running Save owns the busy flag; a restore started over it would end the flag early.
-            if WindowArrangementTiming.afterSettling(hasSavedArrangement: self.saved != nil, setupBefore: before,
-                                                     setupNow: self.currentSetup, wokeFromSleep: self.wokeFromSleep) == .restoreThenResume,
-               let saved = self.saved, !self.busy, AXIsProcessTrusted() {
+            // The restore stays pending while a Save runs (it owns the busy flag); `settling` stays set so the
+            // periodic snapshot cannot overwrite this setup's arrangement with macOS's moved windows.
+            var decision = self.decisionAfterSettling(before: before)
+            while decision == .waitForIdle {
+                try? await Task.sleep(for: Self.busyPollDelay)
+                guard !Task.isCancelled else { return }
+                decision = self.decisionAfterSettling(before: before)
+            }
+            if decision == .restoreThenResume, let saved = self.saved, AXIsProcessTrusted() {
                 let moved = await self.restore(saved)
                 if moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
                 try? await Task.sleep(for: Self.resumeDelay)
@@ -158,6 +165,11 @@ final class WindowArrangementService: ObservableObject {
             self.wokeFromSleep = false
             self.settling = nil
         }
+    }
+
+    private func decisionAfterSettling(before: String) -> WindowArrangementTiming.AfterSettling {
+        WindowArrangementTiming.afterSettling(hasSavedArrangement: saved != nil, setupBefore: before, setupNow: currentSetup,
+                                              wokeFromSleep: wokeFromSleep, busy: busy)
     }
 
     private func restore(_ arrangement: WindowArrangement) async -> Int {

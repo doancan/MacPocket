@@ -96,6 +96,17 @@ final class WindowArrangementTests: XCTestCase {
                        .resume)
     }
 
+    func testARestoreWaitsForARunningSaveInsteadOfBeingDropped() {
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "B", wokeFromSleep: false,
+                                                             busy: true), .waitForIdle)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "A", wokeFromSleep: true,
+                                                             busy: true), .waitForIdle)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "B", wokeFromSleep: false,
+                                                             busy: false), .restoreThenResume)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true, setupBefore: "A", setupNow: "A", wokeFromSleep: false,
+                                                             busy: true), .resume, "nothing to restore, nothing to wait for")
+    }
+
     func testAReadIsKeptOnlyWhenNothingChangedWhileItRan() {
         XCTAssertTrue(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 3, setupAtStart: "A", setupNow: "A", windowCount: 4))
         XCTAssertFalse(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 4, setupAtStart: "A", setupNow: "A", windowCount: 4),
