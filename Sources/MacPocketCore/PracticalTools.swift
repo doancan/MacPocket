@@ -316,11 +316,24 @@ public enum PracticalTools {
     }
 
     public static func timestamp(_ input: String, milliseconds: Bool) throws -> Date {
+        try readTimestamp(input, milliseconds: milliseconds).date
+    }
+
+    /// Seconds past this are past the year 5000: a number that large with seconds chosen is milliseconds, as
+    /// JavaScript and Java write them.
+    static let millisecondsThreshold = 1e11
+
+    /// `readAsMilliseconds` is true when seconds were chosen but the number could only be milliseconds. A decimal
+    /// comma (1793871000,5) reads like a point.
+    public static func readTimestamp(_ input: String, milliseconds: Bool) throws -> (date: Date, readAsMilliseconds: Bool) {
         try nonempty(input)
-        guard let value = Double(input.trimmingCharacters(in: .whitespacesAndNewlines)), value.isFinite else { throw PracticalToolError.date }
-        let seconds = value / (milliseconds ? 1_000 : 1)
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains("."), text.filter({ $0 == "," }).count == 1 { text = text.replacingOccurrences(of: ",", with: ".") }
+        guard let value = Double(text), value.isFinite else { throw PracticalToolError.date }
+        let readAsMilliseconds = !milliseconds && abs(value) > millisecondsThreshold
+        let seconds = value / (milliseconds || readAsMilliseconds ? 1_000 : 1)
         guard (-62_135_596_800...253_402_300_799).contains(seconds) else { throw PracticalToolError.date }
-        return Date(timeIntervalSince1970: seconds)
+        return (Date(timeIntervalSince1970: seconds), readAsMilliseconds)
     }
 
     public static func isoDate(_ input: String) throws -> Date {

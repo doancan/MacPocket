@@ -2786,6 +2786,7 @@
 "Sonuç" = "Result";
 "Sonuç saat dilimi" = "Result time zone";
 "Tarih okunamadı. Unix birimini kontrol et veya saat dilimi içeren ISO 8601 tarihi kullan." = "Could not read the date. Check the Unix unit or use an ISO 8601 date with a time zone.";
+"Sayı saniye için çok büyük; milisaniye olarak okundu." = "The number is too large for seconds, so it was read as milliseconds.";
 "Tarih ve Saat" = "Date and Time";
 "Tarih → Unix" = "Date → Unix";
 "Tek veya toplu UUID v4 kimlikleri oluştur." = "Generate one or multiple UUID v4 identifiers.";

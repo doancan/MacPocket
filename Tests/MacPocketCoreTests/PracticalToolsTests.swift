@@ -100,6 +100,22 @@ final class PracticalToolsTests: XCTestCase {
         XCTAssertThrowsError(try PracticalTools.password(length: 24, uppercase: false, lowercase: false, digits: false, symbols: false))
     }
 
+    func testAMillisecondTimestampIsReadAsSuchWithSecondsChosen() throws {
+        let read = try PracticalTools.readTimestamp("1793871000000", milliseconds: false)
+        XCTAssertTrue(read.readAsMilliseconds)
+        XCTAssertEqual(read.date.timeIntervalSince1970, 1_793_871_000)
+        XCTAssertFalse(try PracticalTools.readTimestamp("1793871000", milliseconds: false).readAsMilliseconds)
+        XCTAssertFalse(try PracticalTools.readTimestamp("1793871000000", milliseconds: true).readAsMilliseconds, "milliseconds chosen")
+        XCTAssertEqual(try PracticalTools.timestamp("-1793871000000", milliseconds: false).timeIntervalSince1970, -1_793_871_000)
+    }
+
+    func testADecimalCommaReads() throws {
+        XCTAssertEqual(try PracticalTools.timestamp("1793871000,5", milliseconds: false).timeIntervalSince1970, 1_793_871_000.5, accuracy: 1e-6,
+                       "Date keeps time from 2001, so the fraction comes back within a microsecond")
+        XCTAssertEqual(try PracticalTools.timestamp(" 1,5 ", milliseconds: true).timeIntervalSince1970, 0.0015, accuracy: 1e-6)
+        for invalid in ["1,000,000", "1.5,2"] { XCTAssertThrowsError(try PracticalTools.timestamp(invalid, milliseconds: false), invalid) }
+    }
+
     func testTimestampsSecondsMillisecondsOffsetsAndNegativeFractions() throws {
         let date = try PracticalTools.timestamp("1000", milliseconds: true)
         XCTAssertEqual(date.timeIntervalSince1970, 1)
