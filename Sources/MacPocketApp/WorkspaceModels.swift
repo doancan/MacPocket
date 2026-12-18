@@ -107,6 +107,8 @@ final class ApplicationWorkspaceModel {
     @ObservationIgnored var ownsBundle: @MainActor (URL) -> Bool = ApplicationWorkspaceModel.isOwnedByCurrentUser
     private let inventory = ApplicationInventory()
     private let homebrew = HomebrewApplications()
+    /// Answers sudo when a cask's uninstall needs the administrator password; nil outside the app bundle.
+    @ObservationIgnored var passwords: HomebrewPasswordPrompter? = HomebrewPasswordPrompter.shared
     private let updateScanner: ApplicationUpdateScanner
     private let uninstallProcesses: any UninstallProcessManaging
     private let uninstallRemoval: UninstallRemoval
@@ -295,7 +297,17 @@ final class ApplicationWorkspaceModel {
                 updatingToken = cask.token
                 packageAction = String(localized: "kaldırılıyor")
                 guardTermination(.homebrew)
-                packageResult = try await homebrew.uninstall(cask.token)
+                // Some casks remove a package receipt or a launch daemon with sudo, which needs the password.
+                // brew's output tells the prompt a rejected password ("Sorry, try again") from a second step.
+                let log = HomebrewUninstallLog()
+                let passwordRun = passwords?.begin(title: "brew uninstall --cask \(cask.token)") { log.text }
+                do {
+                    packageResult = try await homebrew.uninstall(cask.token, environment: passwordRun?.environment ?? [:], onOutput: log.append)
+                    if let passwordRun { passwords?.end(passwordRun.run) }
+                } catch {
+                    if let passwordRun, passwords?.end(passwordRun.run) == true { throw UninstallError.administratorPasswordDeclined }
+                    throw error
+                }
                 removedByHomebrew = true
                 casks = (try? await homebrew.installed()) ?? []
             }
@@ -411,4 +423,14 @@ final class ApplicationWorkspaceModel {
             await load()
         } catch { failure = error.localizedDescription }
     }
+}
+
+/// The output of one `brew uninstall --cask`, written as brew prints it and read by the password prompt.
+final class HomebrewUninstallLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = ""
+
+    var text: String { lock.withLock { stored } }
+
+    func append(_ chunk: String) { lock.withLock { stored += chunk } }
 }

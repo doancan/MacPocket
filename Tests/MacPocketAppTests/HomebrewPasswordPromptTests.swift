@@ -57,6 +57,18 @@ final class HomebrewPasswordPromptTests: XCTestCase {
         XCTAssertEqual(questions.map(\.again), [false, true])
     }
 
+    /// Removing a cask's app from Applications feeds brew's output to the same prompt.
+    func testAnAppRemovalTellsARejectedPasswordFromItsOutput() async throws {
+        let prompter = prompter(answers: ["wrong", "right"])
+        let log = HomebrewUninstallLog()
+        let begun = try XCTUnwrap(prompter.begin(title: "brew uninstall --cask x") { log.text })
+        log.append("==> Uninstalling Cask x\n")
+        _ = await prompter.answer(.init(run: begun.run, prompt: "Password:"))
+        log.append("Sorry, try again.\n")
+        _ = await prompter.answer(.init(run: begun.run, prompt: "Password:"))
+        XCTAssertEqual(questions.map(\.again), [false, true])
+    }
+
     // MARK: The tab
 
     private func model(answers: [String?]) -> (HomebrewModel, ScriptedBrew) {

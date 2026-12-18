@@ -256,6 +256,7 @@
 "Bu süreç korunuyor veya sonlandırma erişimi bulunmuyor." = "This process is protected, or you don’t have permission to quit it.";
 "Bu uygulama Homebrew'ün kurulu listesinde bulunmuyor." = "This app isn’t in Homebrew’s list of installed casks.";
 "Homebrew’un kurduğu uygulamalar okunamadı, bu yüzden hiçbir şey silinmedi. Biraz sonra yeniden dene. (%@)" = "Couldn’t read which apps Homebrew installed, so nothing was deleted. Try again in a moment. (%@)";
+"Yönetici parolası verilmediği için Homebrew uygulamayı kaldırmadı; hiçbir şey silinmedi." = "Homebrew didn’t remove the app because the administrator password wasn’t given; nothing was deleted.";
 "Bundle kimliği" = "Bundle ID";
 "Bundle kimliği veya konum ara…" = "Search Bundle ID or Location…";
 "Burada ölçülecek öğe yok." = "There’s nothing here to measure.";
