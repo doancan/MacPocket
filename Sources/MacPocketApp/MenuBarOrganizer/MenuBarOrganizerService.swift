@@ -576,14 +576,20 @@ struct MenuBarRunningApplication: Sendable {
         return (scanned + remembered).sorted { $0.frame.minX < $1.frame.minX } + standIns.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    /// The same item in the latest scan: same process and title, nearest to where it was. Remembered handles
-    /// of hidden apps are left out: their frames are stale and must never be pressed or dragged.
-    private func current(_ item: ManagedMenuBarItem) -> ManagedMenuBarItem? {
+    /// The same item in the latest scan. Accessibility hands out equal elements for the same status item, so that
+    /// match wins: an app's items can share a title, and a live title changes between scans. Without one, the
+    /// item with the same process and title nearest to `midX` (where it was, or where a drag dropped it).
+    /// Remembered handles of hidden apps are left out: their frames are stale and must never be pressed or dragged.
+    private func current(_ item: ManagedMenuBarItem, near midX: CGFloat? = nil) -> ManagedMenuBarItem? {
         let candidates = items.filter { $0.processID == item.processID && !$0.isPlaceholder && freshItemIDs.contains($0.id) }
+        if let element = item.element {
+            let same = candidates.filter { $0.element.map { CFEqual($0, element) } ?? false }
+            if same.count == 1 { return same[0] }
+        }
         let titled = candidates.filter { $0.title == item.title }
         let pool = titled.isEmpty ? (candidates.count == 1 ? candidates : []) : titled
-        guard !item.frame.isNull else { return pool.first }
-        return pool.min { abs($0.frame.midX - item.frame.midX) < abs($1.frame.midX - item.frame.midX) }
+        guard let x = midX ?? (item.frame.isNull ? nil : item.frame.midX) else { return pool.first }
+        return pool.min { abs($0.frame.midX - x) < abs($1.frame.midX - x) }
     }
 
     /// Opens an item's menu. A hidden item's app is let through on its own and hides again after the delay.
@@ -718,7 +724,7 @@ struct MenuBarRunningApplication: Sendable {
         }
         try? await environment.sleep(.milliseconds(400))
         await refresh()
-        guard let moved = current(item), let reference = current(anchor),
+        guard let moved = current(item, near: plan.target.x), let reference = current(anchor),
               MenuBarDragPlanner.isPlaced(source: moved.frame, anchor: reference.frame, placement: placement) else { return failed }
         return .moved
     }

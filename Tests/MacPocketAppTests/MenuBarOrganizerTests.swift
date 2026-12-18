@@ -78,9 +78,12 @@ final class FakeMenuBarScan: @unchecked Sendable {
     var refuseAfter: Int?
     private(set) var posted: [MenuBarDragEvent] = []
     private(set) var pointerMoves: [CGPoint] = []
+    /// Lets a test change the fake bar the moment the drag drops.
+    var onPost: ((MenuBarDragEvent) -> Void)?
     func post(_ event: MenuBarDragEvent) -> Bool {
         if let refuseAfter, posted.count >= refuseAfter, event.kind != .flagsCleared, event.kind != .mouseUp { return false }
         posted.append(event)
+        onPost?(event)
         return true
     }
     func movePointer(to point: CGPoint) { pointerMoves.append(point) }
@@ -422,6 +425,57 @@ final class FakeMenuBarScan: @unchecked Sendable {
         await settle { organizer.movingItemID == nil }
         XCTAssertTrue(poster.posted.isEmpty, "the remembered frame is stale; nothing may be dragged")
         XCTAssertNotNil(organizer.moveFailure)
+        organizer.stopForModule()
+    }
+
+    /// One app's item as the scanner reads it: a stable `pid-index` ID and its own AX element.
+    private nonisolated static func appItem(index: Int, title: String, x: CGFloat, element: AXUIElement) -> ManagedMenuBarItem {
+        ManagedMenuBarItem(id: "1002-\(index)", application: "Visible", bundleID: "org.example.Visible", processID: 1_002, launchedAt: nil,
+                           title: title, applicationURL: nil, element: element, frame: CGRect(x: x, y: 0, width: 30, height: 24))
+    }
+
+    func testAMoveIsCheckedAgainstTheDraggedItemWhenItsAppHasTwoWithTheSameTitle() async {
+        trusted = true
+        let first = AXUIElementCreateApplication(90_001), second = AXUIElementCreateApplication(90_002)
+        let anchor = item("org.example.Other", x: 600, pid: 1_003)
+        let source = Self.appItem(index: 0, title: "Visible", x: 1_000, element: first)
+        scanned = [anchor, source, Self.appItem(index: 1, title: "Visible", x: 1_040, element: second)]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        // The dragged item lands before the anchor and its sibling slides into the slot it left.
+        poster.onPost = { [scan] event in
+            guard event.kind == .mouseUp else { return }
+            scan.items = [Self.appItem(index: 0, title: "Visible", x: 560, element: first), anchor,
+                          Self.appItem(index: 1, title: "Visible", x: 1_000, element: second)]
+        }
+        organizer.move(source, .before, relativeTo: anchor)
+        await settle { organizer.movingItemID == nil }
+        XCTAssertEqual(poster.posted.filter { $0.kind == .mouseDown }.count, 1)
+        XCTAssertNil(organizer.moveFailure, "the dragged item is before the anchor; its sibling is not the one to check")
+        organizer.stopForModule()
+    }
+
+    func testAnItemWhoseTitleChangedIsStillFoundAmongItsAppsItems() async {
+        trusted = true
+        let first = AXUIElementCreateApplication(90_001), second = AXUIElementCreateApplication(90_002)
+        let anchor = item("org.example.Other", x: 600, pid: 1_003)
+        let source = Self.appItem(index: 0, title: "23%", x: 1_000, element: first)
+        scanned = [anchor, source, Self.appItem(index: 1, title: "Wi-Fi", x: 1_040, element: second)]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        // A live reading changed the title after the list was shown.
+        scan.items = [anchor, Self.appItem(index: 0, title: "24%", x: 1_000, element: first), Self.appItem(index: 1, title: "Wi-Fi", x: 1_040, element: second)]
+        poster.onPost = { [scan] event in
+            guard event.kind == .mouseUp else { return }
+            scan.items = [Self.appItem(index: 0, title: "24%", x: 560, element: first), anchor,
+                          Self.appItem(index: 1, title: "Wi-Fi", x: 1_000, element: second)]
+        }
+        organizer.move(source, .before, relativeTo: anchor)
+        await settle { organizer.movingItemID == nil }
+        XCTAssertEqual(poster.posted.first?.location, CGPoint(x: 1_015, y: 12), "the item itself is grabbed")
+        XCTAssertNil(organizer.moveFailure)
         organizer.stopForModule()
     }
 
