@@ -44,7 +44,7 @@ struct DeveloperContainersView: View {
             .pocketConfirmation(Text(pending.map(confirmationTitle) ?? ""), isPresented: Binding(
                 get: { pending != nil }, set: { if !$0 { pending = nil } }), skip: .changeContainers) {
                 if let pending {
-                    Button(pending.action == .stop ? "Durdur" : String(localized: "Containers.restart", defaultValue: "Yeniden Başlat"),
+                    Button(pending.action == .stop ? String(localized: "Durdur") : String(localized: "Containers.restart", defaultValue: "Yeniden Başlat"),
                            role: pending.action == .stop ? .destructive : nil) { run(pending) }
                 }
                 Button("Vazgeç", role: .cancel) {}
