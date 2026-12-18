@@ -56,6 +56,12 @@ import Testing
         #expect(outcome?.sizeBytes == 5_500)
     }
 
+    /// A row the scan measured at 0 bytes has no bound to apply: what the disk gained stands.
+    @Test func aRowMeasuredAtZeroIsNotCappedAtZero() async {
+        let outcome = await remover(free: [1_000, 9_000]).remove([command(size: 0)], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.sizeBytes == 8_000)
+    }
+
     @Test func anUnreadableFolderLeavesTheDiskReadingToDecide() async {
         let outcome = await remover(free: [1_000, 3_000], measured: [nil, 1_000])
             .remove([commandWithFolder()], mode: .deletePermanently, administratorPrompt: nil).first
