@@ -18,6 +18,33 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(ProcessMonitor.displayName(kernelName: "", executablePath: "", pid: 7), "PID 7")
     }
 
+    /// The Sistem scope was always empty: every process of another user (root's launchd, WindowServer, logd) failed
+    /// the task and BSD reads and was only counted as unreadable. The kernel's process table still names them.
+    func testOtherUsersProcessesAreListedWithoutUsageAndCannotBeEnded() async throws {
+        let snapshot = try await ProcessMonitor().snapshot(includingOtherUsers: true)
+        let launchd = try XCTUnwrap(snapshot.otherUserProcesses.first { $0.pid == 1 })
+        XCTAssertEqual(launchd.name, "launchd")
+        XCTAssertEqual(launchd.identity.effectiveUserID, 0)
+        XCTAssertEqual(launchd.user, "root")
+        XCTAssertFalse(launchd.memorySampleAvailable)
+        XCTAssertFalse(launchd.cpuSampleAvailable)
+        XCTAssertFalse(launchd.canTerminate)
+        XCTAssertNil(launchd.threadCount)
+        XCTAssertGreaterThan(launchd.identity.startSeconds, 0, "the identity carries the start time")
+        XCTAssertFalse(snapshot.processes.contains { $0.pid == 1 }, "other users' rows stay out of the own-process list")
+        XCTAssertLessThan(snapshot.unreadableProcessCount, snapshot.otherUserProcesses.count,
+                          "a listed process is no longer counted as unreadable")
+        // Without the request the list stays as every other reader of the snapshot expects it.
+        let plain = try await ProcessMonitor().snapshot()
+        XCTAssertTrue(plain.otherUserProcesses.isEmpty)
+    }
+
+    func testAProcessTableNameCutAtSixteenBytesIsCompletedFromThePath() {
+        XCTAssertEqual(ProcessMonitor.displayName(kernelName: "com.apple.Mobile", executablePath: "/usr/libexec/com.apple.MobileSoftwareUpdate",
+                                                  pid: 7, capacity: ProcessMonitor.processTableNameCapacity),
+                       "com.apple.MobileSoftwareUpdate")
+    }
+
     func testALongRunningProcessIsListedWithItsFullName() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -378,5 +405,22 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
             } while DispatchTime.now().uptimeNanoseconds - start < 1_000_000_000
             throw FixtureError.cleanupDeadline
         }
+    }
+}
+
+final class ProcessKindTests: XCTestCase {
+    private func entry(uid: UInt32) -> ProcessEntry {
+        let identity = ProcessIdentity(pid: 42, startSeconds: 1, startMicroseconds: 0, effectiveUserID: uid, realUserID: uid,
+                                       executablePath: "/bin/sleep")
+        return ProcessEntry(pid: 42, name: "sleep", user: "u", state: "running", cpuPercent: 0, cpuSampleAvailable: false,
+                            residentBytes: 0, memorySampleAvailable: false, threadCount: nil, parentPID: 1,
+                            command: "/bin/sleep", identity: identity, canTerminate: false)
+    }
+
+    func testTheKindFollowsTheOwnerAndWhetherTheProcessIsAnApplication() {
+        XCTAssertEqual(ProcessKind.of(entry(uid: 501), isApplication: true, userID: 501), .application)
+        XCTAssertEqual(ProcessKind.of(entry(uid: 501), isApplication: false, userID: 501), .background)
+        XCTAssertEqual(ProcessKind.of(entry(uid: 0), isApplication: false, userID: 501), .system)
+        XCTAssertEqual(ProcessKind.of(entry(uid: 0), isApplication: true, userID: 501), .system)
     }
 }

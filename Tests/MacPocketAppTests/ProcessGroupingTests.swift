@@ -159,9 +159,19 @@ final class ProcessGrowthTests: XCTestCase {
 }
 
 final class ProcessOrderingTests: XCTestCase {
-    private func entry(_ pid: Int32, _ name: String, cpu: Double = 0, rss: UInt64 = 0, user: String = "u") throws -> ProcessEntry {
-        let json = #"{"canTerminate":true,"command":"/bin/x","cpuPercent":\#(cpu),"cpuSampleAvailable":true,"identity":{"effectiveUserID":1,"executablePath":"/bin/x","pid":\#(pid),"realUserID":1,"startMicroseconds":1,"startSeconds":\#(pid)},"memorySampleAvailable":true,"name":"\#(name)","parentPID":1,"pid":\#(pid),"residentBytes":\#(rss),"state":"running","threadCount":1,"user":"\#(user)"}"#
+    private func entry(_ pid: Int32, _ name: String, cpu: Double = 0, rss: UInt64 = 0, user: String = "u", sampled: Bool = true) throws -> ProcessEntry {
+        let json = #"{"canTerminate":true,"command":"/bin/x","cpuPercent":\#(cpu),"cpuSampleAvailable":\#(sampled),"identity":{"effectiveUserID":1,"executablePath":"/bin/x","pid":\#(pid),"realUserID":1,"startMicroseconds":1,"startSeconds":\#(pid)},"memorySampleAvailable":\#(sampled),"name":"\#(name)","parentPID":1,"pid":\#(pid),"residentBytes":\#(rss),"state":"running","threadCount":1,"user":"\#(user)"}"#
         return try JSONDecoder().decode(ProcessEntry.self, from: Data(json.utf8))
+    }
+
+    /// Other accounts' processes have no CPU or memory reading. Tied with idle processes at zero, their low PIDs put
+    /// launchd and logd at the top of a list sorted by CPU.
+    func testRowsWithoutAReadingSortLastBothWays() throws {
+        let rows = [try entry(1, "launchd", sampled: false), try entry(500, "idle"), try entry(600, "busy", cpu: 3, rss: 9)]
+        for key in ["cpu", "memory"] {
+            XCTAssertEqual(ProcessOrdering.sorted(rows, key: key, ascending: false).map(\.pid), [600, 500, 1], key)
+            XCTAssertEqual(ProcessOrdering.sorted(rows, key: key, ascending: true).map(\.pid), [500, 600, 1], key)
+        }
     }
 
     func testCPUOrderBreaksTiesOnThePID() throws {
