@@ -170,6 +170,22 @@ final class ProcessOrderingTests: XCTestCase {
         XCTAssertEqual(ProcessOrdering.sorted(rows, key: "growth", ascending: true, growth: growth).map(\.pid), [3, 1, 2])
     }
 
+    // The busiest-process chips pick a row that a name sort can put far below the first rows: choosing it has to keep
+    // it in the shortened list, or nothing gets selected.
+    @MainActor func testChoosingAProcessKeepsItInTheShortenedList() throws {
+        let rows = try (1...200).map { try entry(Int32($0), "p\($0)") }
+        let state = ProcessListState()
+        state.search = "x"
+        state.scope = .app
+        state.choose(rows[199])
+        XCTAssertEqual(state.search, "")
+        XCTAssertEqual(state.scope, .all)
+        XCTAssertEqual(state.selectedPID, 200)
+        let kept = ProcessRowLimit.apply(rows, limit: 60, keeping: state.selectedIdentity)
+        XCTAssertTrue(kept.contains { $0.pid == 200 })
+        XCTAssertEqual(state.revealRequest, 1, "the table is asked to scroll to it")
+    }
+
     func testTheLimitKeepsTheFirstRowsAndTheSelectedOne() throws {
         let rows = try (1...10).map { try entry(Int32($0), "p\($0)") }
         XCTAssertEqual(ProcessRowLimit.apply(rows, limit: 3, keeping: nil).map(\.pid), [1, 2, 3])
