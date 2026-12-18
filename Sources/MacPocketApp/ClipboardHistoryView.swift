@@ -32,6 +32,7 @@ struct ClipboardHistoryView: View {
             }
         }
         .pocketPage()
+        .onAppear { service.refreshPasteAccess() }
     }
 
     /// The page's state above its sections: an error to dismiss, or whether history is on and how to open it.
@@ -48,7 +49,26 @@ struct ClipboardHistoryView: View {
             PocketMessage("Pano geçmişi kapalı. Açtığında MacPocket kopyaladığın metin, bağlantı, görsel ve dosyaları bu Mac’te saklar; parola yöneticilerinin gizli olarak işaretlediği içerikler hiçbir zaman kaydedilmez.",
                           tone: .neutral)
         } else {
+            pasteAccessStatus
             shortcutStatus
+        }
+    }
+
+    private static let pasteSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard")
+
+    /// macOS blocks reading, or would ask on every read: say why nothing is recorded and where to change it.
+    @ViewBuilder private var pasteAccessStatus: some View {
+        if service.pasteAccess != .allowed {
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                if service.pasteAccess == .denied {
+                    PocketMessage("macOS, MacPocket’in diğer uygulamalardan kopyalananları okumasını engelliyor; yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç.",
+                                  tone: .warning)
+                } else {
+                    PocketMessage("macOS, MacPocket panoyu her okuduğunda izin soruyor; her kopyada uyarı çıkmasın diye yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç.",
+                                  tone: .warning)
+                }
+                Button("Sistem Ayarlarını Aç") { if let url = Self.pasteSettingsURL { NSWorkspace.shared.open(url) } }
+            }
         }
     }
 

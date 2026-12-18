@@ -7426,3 +7426,5 @@
 "… ve %lld öğe daha" = "… and %lld more";
 "Seçim değiştiği için hiçbir şey silinmedi." = "Nothing was removed because the selection changed.";
 "Kaldırılamayanlar seçili kaldı." = "The items that couldn’t be removed are still selected.";
+"macOS, MacPocket’in diğer uygulamalardan kopyalananları okumasını engelliyor; yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç." = "macOS is blocking MacPocket from reading what other apps copy, so new copies are not added to the history. Turn on MacPocket in System Settings › Privacy & Security › Paste from Other Apps.";
+"macOS, MacPocket panoyu her okuduğunda izin soruyor; her kopyada uyarı çıkmasın diye yeni kopyalar geçmişe eklenmiyor. Sistem Ayarları › Gizlilik ve Güvenlik › Diğer Uygulamalardan Yapıştır’da MacPocket’i aç." = "macOS asks for permission every time MacPocket reads the clipboard, so new copies are not added to the history to avoid an alert on every copy. Turn on MacPocket in System Settings › Privacy & Security › Paste from Other Apps.";
