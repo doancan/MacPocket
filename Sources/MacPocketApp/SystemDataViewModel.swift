@@ -711,7 +711,6 @@ final class SystemDataViewModel {
         var saved: Int64 = 0, done = 0
         for item in chosen {
             archivingID = item.id
-            if let name = item.busyBundleIDs.first { errorMessage = name; break }
             do {
                 let record = try await archiver.archive(folder: item.paths[0], title: item.title)
                 saved += record.savedBytes
