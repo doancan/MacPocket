@@ -207,6 +207,21 @@ public enum WindowLayoutGeometry {
                       width: width.rounded(), height: height.rounded())
     }
 
+    /// Where a window that kept a larger size than `target` goes (an app with a minimum size): against the screen
+    /// edge the target hugs, centred on the target when it hugs neither, and always inside `area`. A side the
+    /// window fits keeps the target's position. AppKit coordinates.
+    public static func fit(_ size: CGSize, toward target: CGRect, in area: CGRect) -> CGRect {
+        func start(_ length: CGFloat, _ targetMin: CGFloat, _ targetMax: CGFloat, _ areaMin: CGFloat, _ areaMax: CGFloat) -> CGFloat {
+            guard length > targetMax - targetMin + 1 else { return targetMin }
+            let targetMid = (targetMin + targetMax) / 2, areaMid = (areaMin + areaMax) / 2
+            let preferred = abs(targetMid - areaMid) < 1 ? targetMid - length / 2 : targetMid > areaMid ? targetMax - length : targetMin
+            return max(areaMin, min(preferred, areaMax - length)).rounded()
+        }
+        return CGRect(x: start(size.width, target.minX, target.maxX, area.minX, area.maxX),
+                      y: start(size.height, target.minY, target.maxY, area.minY, area.maxY),
+                      width: size.width, height: size.height)
+    }
+
     /// Accessibility uses top-left-origin global coordinates; AppKit uses bottom-left of the primary screen.
     public static func flip(_ rect: CGRect, primaryHeight: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
