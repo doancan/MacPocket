@@ -24,6 +24,22 @@ final class AIUsagePaceTests: XCTestCase {
         XCTAssertNil(AIUsagePace.windowLength(of: "credits"))
     }
 
+    func testAntigravityGroupsHaveTheirWindowLengths() {
+        XCTAssertEqual(AIUsagePace.windowLength(of: "antigravity_5h#3p-5h"), 5 * hour)
+        XCTAssertEqual(AIUsagePace.windowLength(of: "antigravity_weekly#3p-weekly"), 7 * 24 * hour)
+        XCTAssertNotNil(AIUsagePace.forecast(limit("antigravity_5h#3p-5h", used: 40, resetsIn: 2 * hour), now: now))
+        XCTAssertTrue(AIUsagePace.isSessionWindow("antigravity_5h#3p-5h"))
+        XCTAssertTrue(AIUsagePace.isSessionWindow("session"))
+        XCTAssertFalse(AIUsagePace.isSessionWindow("antigravity_weekly#3p-weekly"))
+    }
+
+    func testAnUnknownLimitIsTitledByTheProvidersOwnLabel() {
+        let unknown = UsageLimit(id: "foo_bar", label: "Foo Bar", percentUsed: 10, resetsAt: nil, severity: .normal)
+        XCTAssertEqual(AIUsageText.limitTitle(unknown), "Foo Bar")
+        let unlabelled = UsageLimit(id: "foo_bar", label: "", percentUsed: 10, resetsAt: nil, severity: .normal)
+        XCTAssertFalse(AIUsageText.limitTitle(unlabelled).isEmpty)
+    }
+
     func testSlowUseLastsUntilTheReset() {
         // Two of five hours gone with 20% used: 50% at the reset.
         guard case .lasts(let projected) = AIUsagePace.forecast(limit("session", used: 20, resetsIn: 3 * hour), now: now) else {

@@ -35,7 +35,7 @@ enum AIUsagePalette {
         if limit.percentUsed >= critical { return .red }
         if limit.percentUsed >= warning { return .orange }
         if limit.id.hasPrefix("weekly_scoped") { return .purple }
-        return limit.id == "session" ? .green : .cyan
+        return AIUsagePace.isSessionWindow(limit.id) ? .green : .cyan
     }
     static func symbol(_ snapshot: UsageSnapshot?) -> String {
         guard let snapshot else { return "ellipsis" }

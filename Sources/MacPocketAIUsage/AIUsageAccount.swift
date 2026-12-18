@@ -273,7 +273,8 @@ public enum AIUsageText {
         }
         if limit.id == "tools_monthly" { return String(localized: "Aylık araç çağrısı") }
         if limit.id == "credits" { return String(localized: "Kredi") }
-        return String(localized: "Diğer limit")
+        // A limit the app does not know yet keeps the provider's own name, so several new ones stay apart.
+        return limit.label.isEmpty ? String(localized: "Diğer limit") : limit.label
     }
     /// "17:05": a time of day on the 24-hour clock, whatever the language.
     public static func clockTime(_ date: Date) -> String {
