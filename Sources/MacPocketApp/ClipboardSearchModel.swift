@@ -7,6 +7,8 @@ import MacPocketCore
     @Published var query = "" { didSet { if query != oldValue { restart(debounce: true) } } }
     @Published var kind: ClipboardContent.Kind? { didSet { if kind != oldValue { restart(debounce: false) } } }
     @Published var selectedIndex = 0
+    /// The panel shows the selected item in full instead of the list (⌘Y).
+    @Published var previewing = false
     @Published private(set) var items: [ClipboardItem] = []
     @Published private(set) var isSearching = false
     let service: ClipboardService

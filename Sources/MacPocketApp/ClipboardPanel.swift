@@ -102,8 +102,9 @@ final class ClipboardPanelController {
         guard let window, event.window === window, let state else { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch Int(event.keyCode) {
-        case 53: close()
-        return true // esc
+        case 53: // esc: leaves the preview first
+            if state.previewing { state.previewing = false } else { close() }
+            return true
         case 125: state.move(by: 1)
         return true // ↓
         case 126: state.move(by: -1)
@@ -121,6 +122,9 @@ final class ClipboardPanelController {
             return true
         }
         switch event.keyCode {
+        case 16: // ⌘Y, as Quick Look in Finder
+            if state.previewing || state.selectedItem != nil { state.previewing.toggle() }
+            return true
         case 35: // ⌘P
             if let item = state.selectedItem { service.setPinned(!item.pinned, item) }
             return true
@@ -161,6 +165,8 @@ struct ClipboardPanelView: View {
                 ProgressView("Aranıyor…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if items.isEmpty {
                 emptyState
+            } else if state.previewing, let item = state.selectedItem {
+                ClipboardItemPreview(item: item, service: service)
             } else {
                 list(items)
             }
@@ -234,13 +240,16 @@ struct ClipboardPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// While history is paused the line says so (the copies made now are not here); otherwise the keys.
+    /// While history is paused the line says so (the copies made now are not here); otherwise the keys for the
+    /// preview or the list.
     private var hints: some View {
         Group {
             if service.pause != nil {
                 Label(ClipboardPauseMenu.status(of: service.pause), systemImage: "pause.circle.fill")
+            } else if state.previewing {
+                Text("↑↓ önceki / sonraki · ↩ yapıştır · ⌘Y veya esc listeye dön")
             } else {
-                Text("↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · ⌘P sabitle · ⌘⌫ sil · esc kapat")
+                Text("↩ yapıştır · ⌥↩ düz metin · ⌘Y önizle · ⌘1–9 hızlı seç · ⌘P sabitle · ⌘⌫ sil · esc kapat")
             }
         }
             .font(.caption)
