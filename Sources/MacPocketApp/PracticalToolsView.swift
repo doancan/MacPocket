@@ -30,6 +30,8 @@ struct PracticalDraft: Sendable {
     var caseOptions = CaseOptions(language: Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .turkish : .english)
     var pattern = ""
     var regexOptions: RegexTesterOptions = []
+    var foreground = PracticalContrastPanel.defaultForeground
+    var background = PracticalContrastPanel.defaultBackground
 }
 
 extension PracticalTool {
@@ -64,6 +66,7 @@ enum PracticalExecution {
         }
         switch tool {
         case .regex: return regexResult(try RegexTester.evaluate(pattern: draft.pattern, in: draft.input, options: draft.regexOptions))
+        case .contrast: return try PracticalContrastPanel.summary(foreground: draft.foreground, background: draft.background)
         case .caseConverter:
             let previews = try CaseConverter.previews(draft.input, options: draft.caseOptions)
             let stats = CaseConverter.statistics(draft.input)
@@ -153,6 +156,9 @@ enum PracticalExecution {
             result.input = "https://it-tools.tech/"
             result.ssid = "MacPocket Demo"
             result.wifiPassword = "example-only-123"
+        case .contrast:
+            result.foreground = "#767676"
+            result.background = "#FFFFFF"
         case .uuid, .password: break
         }
         return result
@@ -381,25 +387,33 @@ struct PracticalToolsView: View {
                     }
                     Text(tool.detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                options
-                if tool != .uuid && tool != .password {
-                    if tool == .qr && draft.wifi { wifiFields }
-                    else if tool == .diff { diffInputs }
-                    else { editor("Girdi", text: binding(\.input)) }
-                }
-                actions
-                if workspace.running == tool { PocketProgressRow(message: "İşleniyor…") }
-                if let error = workspace.errors[tool] { PocketMessage(error, tone: .warning) }
-                if tool == .jwt {
-                    PocketMessage("İmza doğrulanmaz. Zaman bilgileri tokenın kendi bildirdiği değerlerdir.", tone: .neutral)
-                }
-                if let result = workspace.results[tool] { output(result) }
-                else if workspace.running != tool {
-                    Label("İşlemi çalıştırdığında sonuç burada görünür.", systemImage: "arrow.down.doc")
-                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 90)
+                if tool == .contrast {
+                    PracticalContrastPanel(foreground: binding(\.foreground), background: binding(\.background))
+                } else {
+                    toolBody
                 }
             }
             .padding(PocketSpacing.l)
+        }
+    }
+
+    @ViewBuilder private var toolBody: some View {
+        options
+        if tool != .uuid && tool != .password {
+            if tool == .qr && draft.wifi { wifiFields }
+            else if tool == .diff { diffInputs }
+            else { editor("Girdi", text: binding(\.input)) }
+        }
+        actions
+        if workspace.running == tool { PocketProgressRow(message: "İşleniyor…") }
+        if let error = workspace.errors[tool] { PocketMessage(error, tone: .warning) }
+        if tool == .jwt {
+            PocketMessage("İmza doğrulanmaz. Zaman bilgileri tokenın kendi bildirdiği değerlerdir.", tone: .neutral)
+        }
+        if let result = workspace.results[tool] { output(result) }
+        else if workspace.running != tool {
+            Label("İşlemi çalıştırdığında sonuç burada görünür.", systemImage: "arrow.down.doc")
+                .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 90)
         }
     }
 
@@ -461,7 +475,7 @@ struct PracticalToolsView: View {
                 Text("Wi-Fi ağı").tag(true)
             }.pickerStyle(.segmented)
         case .regex: regexOptions
-        case .jwt, .diff: EmptyView()
+        case .jwt, .diff, .contrast: EmptyView()
         }
     }
 

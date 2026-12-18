@@ -5,7 +5,7 @@ import CoreImage
 import ImageIO
 
 public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
-    case json, base64, url, jwt, hash, uuid, password, timestamp, diff, qr, caseConverter, regex
+    case json, base64, url, jwt, hash, uuid, password, timestamp, diff, qr, caseConverter, regex, contrast
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -21,6 +21,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .qr: String(localized: "QR Oluşturucu")
         case .caseConverter: String(localized: "Harf Biçimleri (Case Converter)")
         case .regex: String(localized: "Regex Test Aracı")
+        case .contrast: String(localized: "Kontrast Denetleyici")
         }
     }
     public var detail: String {
@@ -37,6 +38,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .qr: String(localized: "Metin, bağlantı veya Wi-Fi bilgisi için QR oluştur ve PNG olarak kaydet.")
         case .caseConverter: String(localized: "Türkçe/İngilizce harf kurallarıyla 14 biçimi karşılaştır; kod adlarını ve çok satırlı metinleri dönüştür.")
         case .regex: String(localized: "Bir düzenli ifadenin metinde neyi eşlediğini ve grupları yazarken gör; çok uzun süren desenler durdurulur.")
+        case .contrast: String(localized: "İki rengin WCAG kontrast oranını ölç; metin ve arayüz öğeleri için AA ve AAA eşiklerini gör.")
         }
     }
     public var symbol: String {
@@ -53,6 +55,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .qr: "qrcode"
         case .caseConverter: "textformat.abc"
         case .regex: "text.magnifyingglass"
+        case .contrast: "circle.lefthalf.filled"
         }
     }
     public var group: PracticalToolGroup {
@@ -62,12 +65,13 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .uuid, .qr: .generators
         case .timestamp: .date
         case .diff, .caseConverter, .regex: .text
+        case .contrast: .color
         }
     }
 }
 
 public enum PracticalToolGroup: String, CaseIterable, Identifiable, Sendable {
-    case data, security, generators, date, text
+    case data, security, generators, date, text, color
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -76,6 +80,7 @@ public enum PracticalToolGroup: String, CaseIterable, Identifiable, Sendable {
         case .generators: String(localized: "Üreticiler")
         case .date: String(localized: "Tarih ve Saat")
         case .text: String(localized: "Metin")
+        case .color: String(localized: "Renk ve Erişilebilirlik")
         }
     }
 }
