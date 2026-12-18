@@ -79,7 +79,12 @@ final class BenchmarkModel {
     /// The last run was stopped by the person; nothing was saved.
     private(set) var runWasStopped = false
     private(set) var history: [BenchmarkResult] = []
-    private(set) var historyError: String?
+    /// The last history read or write that failed, said for what it was.
+    private(set) var historyProblem: HistoryProblem?
+    /// An unreadable history file moved aside at the last load; the page says where it went.
+    private(set) var recoveredHistoryBackup: URL?
+    /// True while the history is first read, so the page doesn't call it empty meanwhile.
+    private(set) var isLoadingHistory = false
     /// The result the Benchmark section shows; nil shows the newest.
     var displayedResultID: BenchmarkResult.ID?
     /// The result the shown one is compared with; nil compares with the run before it.
@@ -204,12 +209,25 @@ final class BenchmarkModel {
 
     func appear() {
         refreshVolumes()
-        guard !historyLoaded else { return }
-        historyLoaded = true
-        Task {
-            do { history = try await store.results() } catch { historyError = error.localizedDescription }
-        }
+        Task { await loadHistoryIfNeeded() }
     }
+
+    /// Reads the history once; a failed read is tried again on the next visit.
+    func loadHistoryIfNeeded() async {
+        guard !historyLoaded, !isLoadingHistory else { return }
+        isLoadingHistory = true
+        defer { isLoadingHistory = false }
+        do {
+            history = try await store.results()
+            historyLoaded = true
+            if historyProblem?.operation == .load { historyProblem = nil }
+        } catch {
+            historyProblem = HistoryProblem(operation: .load, detail: error.localizedDescription)
+        }
+        if let backup = await store.takeRecoveredBackup() { recoveredHistoryBackup = backup }
+    }
+
+    func dismissRecoveredHistoryNotice() { recoveredHistoryBackup = nil }
 
     /// With the benchmark module: lets go of the loaded history and the last stress run's samples. Only called while
     /// nothing runs (the module refuses to stop during a run); the next visit loads the history again.
@@ -217,7 +235,7 @@ final class BenchmarkModel {
         guard !isBusy else { return }
         history = []
         historyLoaded = false
-        historyError = nil
+        historyProblem = nil
         stressSamples = []
         stressSummary = nil
         stressRunPlan = nil
@@ -300,10 +318,10 @@ final class BenchmarkModel {
     private func record(_ result: BenchmarkResult) async {
         do {
             history = try await store.add(result)
-            historyError = nil
+            historyProblem = nil
         } catch {
             history.insert(result, at: 0)
-            historyError = error.localizedDescription
+            historyProblem = HistoryProblem(operation: .save, detail: error.localizedDescription)
         }
         displayedResultID = nil
         baselineID = nil
@@ -419,7 +437,9 @@ final class BenchmarkModel {
 
     func remove(_ result: BenchmarkResult) {
         Task {
-            do { history = try await store.remove(result.id) } catch { historyError = error.localizedDescription }
+            do { history = try await store.remove(result.id) } catch {
+                historyProblem = HistoryProblem(operation: .remove, detail: error.localizedDescription)
+            }
             if displayedResultID == result.id { displayedResultID = nil }
             if baselineID == result.id { baselineID = nil }
         }
@@ -433,7 +453,7 @@ final class BenchmarkModel {
                 displayedResultID = nil
                 baselineID = nil
             } catch {
-                historyError = error.localizedDescription
+                historyProblem = HistoryProblem(operation: .clear, detail: error.localizedDescription)
             }
         }
     }
@@ -468,5 +488,21 @@ final class BenchmarkModel {
     func stopAll() {
         stopBenchmark()
         stopStress()
+    }
+}
+
+/// A failed read or write of the benchmark history.
+struct HistoryProblem: Equatable {
+    enum Operation { case load, save, remove, clear }
+    let operation: Operation
+    let detail: String
+
+    var summary: String {
+        switch operation {
+        case .load: String(localized: "Geçmiş okunamadı")
+        case .save: String(localized: "Geçmiş kaydedilemedi")
+        case .remove: String(localized: "Sonuç silinemedi")
+        case .clear: String(localized: "Geçmiş temizlenemedi")
+        }
     }
 }

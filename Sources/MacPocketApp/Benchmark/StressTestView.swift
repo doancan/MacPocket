@@ -359,7 +359,9 @@ struct BenchmarkHistorySection: View {
         let scores = Dictionary(benchmark.history.map { ($0.id, BenchmarkScoring.scores(for: $0)) }, uniquingKeysWith: { first, _ in first })
         let trendPoints = trendPoints(scores)
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            if benchmark.history.isEmpty {
+            if benchmark.isLoadingHistory, benchmark.history.isEmpty {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
+            } else if benchmark.history.isEmpty {
                 PocketMessage("Henüz kayıtlı sonuç yok. Her benchmark bu Mac’te saklanır; burada karşılaştırabilir, dışa aktarabilir veya silebilirsin.",
                               tone: .neutral)
             } else {

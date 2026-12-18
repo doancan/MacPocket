@@ -453,12 +453,34 @@ final class BenchmarkHistoryTests: XCTestCase {
     private var url: URL!
 
     override func setUpWithError() throws {
-        url = FileManager.default.temporaryDirectory.appending(path: "benchmark-history-\(UUID().uuidString).json")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "benchmark-history-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        url = folder.appending(path: "benchmark-history.json")
     }
 
     override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: url)
-        try? FileManager.default.removeItem(at: url.appendingPathExtension("corrupt"))
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
+
+    /// A damaged file is moved aside under a name of its own each time and reported once, so a second damaged
+    /// file never replaces the first one's copy and the history never restarts silently.
+    func testEachDamagedFileIsKeptAsideAndReportedOnce() async throws {
+        try Data("{}".utf8).write(to: url)
+        let store = BenchmarkHistoryStore(url: url, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        let first = try await store.results()
+        XCTAssertEqual(first, [])
+        let recovered = await store.takeRecoveredBackup()
+        let firstBackup = try XCTUnwrap(recovered)
+        XCTAssertEqual(try Data(contentsOf: firstBackup), Data("{}".utf8))
+        let none = await store.takeRecoveredBackup()
+        XCTAssertNil(none, "reported once")
+
+        try Data("not json".utf8).write(to: url)
+        _ = try await BenchmarkHistoryStore(url: url, now: { Date(timeIntervalSince1970: 1_800_000_060) }).results()
+        let backups = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+            .filter { $0 != url }
+        XCTAssertEqual(backups.count, 2)
+        XCTAssertEqual(try Data(contentsOf: firstBackup), Data("{}".utf8), "the first copy is still there")
     }
 
     static func result(date: Date = Date(), value: Double = 1) -> BenchmarkResult {
@@ -551,7 +573,9 @@ final class BenchmarkHistoryTests: XCTestCase {
         let store = BenchmarkHistoryStore(url: url)
         let results = try await store.results()
         XCTAssertTrue(results.isEmpty)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: store.corruptBackupURL.path))
+        let recovered = await store.takeRecoveredBackup()
+        let backup = try XCTUnwrap(recovered)
+        XCTAssertEqual(try Data(contentsOf: backup), Data("not json".utf8))
     }
 
     func testExportIsReadableJSON() throws {
