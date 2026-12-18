@@ -341,6 +341,20 @@ private actor UninstallTrashFixture {
         XCTAssertTrue(workspace.failure?.contains(String(localized: "Uygulama silinmedi çünkü sistem öğeleri kaldırılamadı.")) == true, workspace.failure ?? "")
     }
 
+    /// A failure says which item it was about, not only why.
+    func testAFailedItemIsNamedInTheMessage() async throws {
+        let plan = try await planWithSystemDaemon(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, prompt, _ in
+            if prompt != nil {
+                return requests.map { FileTrashResult(source: $0.url, trashURL: nil, error: "Operation not permitted", mode: mode) }
+            }
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        _ = await workspace.uninstall(plan, selected: [], everything: true)
+        XCTAssertTrue(workspace.failure?.contains("org.example.UninstallFixture.plist: Operation not permitted") == true, workspace.failure ?? "")
+    }
+
     /// A root-owned app goes with the administrator step, but only after its system items are known to be gone.
     func testRootOwnedAppIsKeptWhenItsDaemonSurvivesTheAdministratorStep() async throws {
         let plan = try await planWithSystemDaemon(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
