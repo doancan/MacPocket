@@ -23,7 +23,7 @@ struct PowerManagementView: View {
                     switch center.tab {
                     case .overview: PowerOverviewPanel(center: center, model: model)
                     case .battery: PowerBatteryPanel(center: center, model: model)
-                    case .blockers: PowerBlockersPanel(center: center)
+                    case .blockers: PowerBlockersPanel(center: center, model: model)
                     case .energy: PowerEnergyPanel(center: center)
                     case .settings: PowerSettingsPanel(center: center)
                     case .history: PowerHistoryPanel(center: center, model: model)
@@ -165,7 +165,7 @@ struct PowerHeroCard: View {
                 if let session = model.awakeSession, session.active {
                     PocketStatusBadge(text: "Uyanık tutuluyor", systemImage: "cup.and.saucer.fill", tone: .accent)
                 }
-                if let blockers = center.assertions?.sleepBlockers.count, blockers > 0 {
+                if let blockers = center.assertions?.sleepBlockingProcessCount, blockers > 0 {
                     PocketStatusBadge(text: "\(blockers) uyku engeli" as LocalizedStringKey, systemImage: "moon.zzz", tone: .neutral)
                 }
             }

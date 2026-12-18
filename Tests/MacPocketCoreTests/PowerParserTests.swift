@@ -217,6 +217,21 @@ final class PowerParserTests: XCTestCase {
         XCTAssertEqual(Set(report.assertions.map(\.id)).count, report.assertions.count)
     }
 
+    /// The badge counted assertions ("7 uyku engeli") while the tile counted processes (5): both count processes.
+    func testSleepBlockersAreCountedByProcess() {
+        let text = """
+        Listed by owning process:
+           pid 700(MacPocket): [0x0000000100000001] 00:01:00 PreventUserIdleSystemSleep named: "MacPocket Awake 5A0E system"
+           pid 700(MacPocket): [0x0000000100000002] 00:01:00 PreventUserIdleDisplaySleep named: "MacPocket Awake 5A0E display"
+           pid 1591(caffeinate): [0x0000159200018d9e] 00:03:46 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+        """
+        let report = PMAssertionParser.parse(text)
+        XCTAssertEqual(report.sleepBlockers.count, 3)
+        XCTAssertEqual(report.sleepBlockingProcessCount, 2)
+        XCTAssertEqual(report.assertions.map { $0.isKeepAwake(of: 700) }, [true, true, false])
+        XCTAssertFalse(report.assertions[0].isKeepAwake(of: 701), "another copy's assertions are not ours to stop")
+    }
+
     func testAssertionAgeParsing() {
         XCTAssertEqual(PMAssertionParser.parseAge("01:34:55"), 5695)
         XCTAssertEqual(PMAssertionParser.parseAge("2d 00:00:01"), 172_801)

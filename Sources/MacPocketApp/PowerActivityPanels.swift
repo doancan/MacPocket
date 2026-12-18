@@ -6,6 +6,7 @@ import SwiftUI
 
 struct PowerBlockersPanel: View {
     var center: PowerCenterModel
+    var model: PocketModel
     @State private var onlyBlockers = true
 
     var body: some View {
@@ -71,7 +72,7 @@ struct PowerBlockersPanel: View {
             PocketMetricTile(title: "Ekran uykusu", value: center.assertions.map { $0.preventsIdleDisplaySleep ? "Engelli" : "Serbest" } ?? "—",
                              detail: "Boşta kalınca ekranın kapanması", icon: "display",
                              color: center.assertions?.preventsIdleDisplaySleep == true ? .orange : PocketTheme.disk)
-            PocketMetricTile(title: "Engelleyen süreç", value: center.assertions.map { "\(Set($0.sleepBlockers.map(\.pid)).count)" } ?? "—",
+            PocketMetricTile(title: "Engelleyen süreç", value: center.assertions.map { "\($0.sleepBlockingProcessCount)" } ?? "—",
                              detail: center.live.map { $0.sleepPreventedBy.isEmpty ? "pmset engel bildirmiyor" : "\($0.sleepPreventedBy.joined(separator: ", "))" } ?? "",
                              icon: "hand.raised.fill", color: PocketTheme.power)
         }
@@ -83,6 +84,7 @@ struct PowerBlockersPanel: View {
             Text("Tür").frame(width: 190, alignment: .leading)
             Text("Ad").frame(maxWidth: .infinity, alignment: .leading)
             Text("Süre").frame(width: 80, alignment: .trailing)
+            Color.clear.frame(width: 70, height: 1).accessibilityHidden(true)
         }
         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
     }
@@ -113,6 +115,15 @@ struct PowerBlockersPanel: View {
             .help(row.details.joined(separator: "\n"))
             Text(row.ageSeconds.map(age) ?? "—").font(.callout).monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 80, alignment: .trailing)
+            // MacPocket's own Keep Awake can be ended right here; other processes are ended from Görev Yöneticisi.
+            HStack(spacing: 0) {
+                if row.isKeepAwake(of: getpid()), model.awakeSession?.active == true {
+                    Button("Durdur") { Task { await model.stopAwake() } }
+                        .controlSize(.small)
+                        .help("MacPocket’in uyanık tutmasını durdur")
+                }
+            }
+            .frame(width: 70, alignment: .trailing)
         }
         .padding(.vertical, PocketSpacing.xs)
         .background(row.effect.blocksSleep ? color(row.effect).opacity(0.06) : .clear)

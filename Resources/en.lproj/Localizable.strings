@@ -365,6 +365,7 @@
 "Enerji tüketimini azaltır; performans ve arka plan işleri kısılır." = "Reduces energy use by limiting performance and background work.";
 "Engelleniyor" = "Blocked";
 "Engelleyen süreç" = "Blocking processes";
+"MacPocket’in uyanık tutmasını durdur" = "Stop MacPocket keeping the Mac awake";
 "Engelli" = "Blocked";
 "English" = "English";
 "Envanter yeniden doğrulanıyor…" = "Re-verifying the app inventory…";
