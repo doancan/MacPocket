@@ -133,6 +133,15 @@ final class OutputLog: @unchecked Sendable {
         #expect(packages.first { $0.name == "icu4c@78" }?.installedVersion == "78.3_1")
     }
 
+    /// brew counts a formula rebuilt without a new version as `<version>_<revision>`; the latest version says the same.
+    @Test func theLatestVersionCarriesTheFormulaRevision() throws {
+        let packages = try HomebrewParsers.installed(HomebrewFixtures.data("info-installed.json"))
+        let icu = try #require(packages.first { $0.name == "icu4c@78" })
+        #expect(icu.latestVersion == "78.3_1")
+        #expect(icu.latestVersion == icu.installedVersion)
+        #expect(packages.first { $0.name == "node" }.map { !$0.latestVersion.contains("_") } == true, "revision 0 adds nothing")
+    }
+
     @Test func dependentsComeFromTheRuntimeDependenciesAlreadyRead() throws {
         let inventory = HomebrewInventory(packages: try HomebrewParsers.installed(HomebrewFixtures.data("info-installed.json")),
                                           outdated: [], services: [])

@@ -299,7 +299,11 @@ public enum HomebrewParsers {
         return HomebrewPackage(
             id: .init(kind: .formula, name: name), title: name, summary: nonEmpty(item["desc"]),
             homepage: url(item["homepage"]), installedVersion: installedVersion,
-            latestVersion: (versions?["stable"] as? String) ?? installedVersion,
+            latestVersion: (versions?["stable"] as? String).map { stable in
+                // A formula rebuilt without a new version installs as `<version>_<revision>`.
+                let revision = (item["revision"] as? Int) ?? 0
+                return revision > 0 ? "\(stable)_\(revision)" : stable
+            } ?? installedVersion,
             installedOnRequest: kegs.contains { ($0["installed_on_request"] as? Bool) == true },
             pinned: item["pinned"] as? Bool ?? false, outdated: item["outdated"] as? Bool ?? false,
             deprecated: item["deprecated"] as? Bool ?? false, disabled: item["disabled"] as? Bool ?? false,
