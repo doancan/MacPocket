@@ -363,6 +363,16 @@ public enum InstallerFileScanner {
         }
     }
 
+    /// Why a disk image must not be deleted right now: it is mounted, or which images are mounted cannot be
+    /// told. Nil for anything else.
+    public static func reasonToKeep(_ file: InstallerFile, mounted: Set<String>?) -> String? {
+        guard file.request.url.pathExtension.lowercased() == "dmg" else { return nil }
+        guard let mounted else { return String(localized: "Bağlı disk görüntüleri okunamadı; silinmedi.") }
+        let canonical = Set(mounted.map { existingCanonicalPath(URL(fileURLWithPath: $0)) ?? $0 })
+        let path = existingCanonicalPath(file.request.url) ?? file.request.url.path
+        return canonical.contains(path) ? String(localized: "Disk görüntüsü şu an bağlı; önce çıkar, sonra sil.") : nil
+    }
+
     static func keeps(_ file: InstallerFile, mounted: Set<String>?) -> Bool {
         guard file.request.url.pathExtension.lowercased() == "dmg" else { return true }
         guard let mounted, !mounted.contains(file.request.url.path) else { return false }

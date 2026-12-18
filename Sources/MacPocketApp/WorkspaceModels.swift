@@ -88,6 +88,11 @@ final class ApplicationWorkspaceModel {
     var installerState: InstallerScanState = .idle
     /// What the last installer scan could not look at; nil when it saw everything.
     var installerNotice: String?
+    /// Read again right before installer files are deleted; tests replace both.
+    @ObservationIgnored var mountedDiskImages: @Sendable () async -> Set<String>? = { await InstallerFileScanner.mountedDiskImages() }
+    @ObservationIgnored var removeInstallers: @Sendable ([FileTrashRequest]) async -> [FileTrashResult] = {
+        await FileTrashService().remove($0, mode: .deletePermanently)
+    }
     var batchProgress: String?
     @ObservationIgnored let footprintCache = ApplicationFootprintCache()
     @ObservationIgnored var measureTask: Task<Void, Never>?

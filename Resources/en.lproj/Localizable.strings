@@ -7900,3 +7900,5 @@
 "ve %lld dosya daha" = "and %lld more files";
 "Listelenecek dosya yok" = "Nothing to list";
 "Okunabilen yerlerde listelenecek disk görüntüsü veya paket bulunamadı." = "No disk images or packages to list were found in the places that could be read.";
+"Bağlı disk görüntüleri okunamadı; silinmedi." = "Couldn’t tell which disk images are mounted; not deleted.";
+"Disk görüntüsü şu an bağlı; önce çıkar, sonra sil." = "The disk image is mounted now; eject it first, then delete it.";

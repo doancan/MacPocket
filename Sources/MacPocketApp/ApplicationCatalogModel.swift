@@ -110,11 +110,19 @@ extension ApplicationWorkspaceModel {
         guard !chosen.isEmpty else { return false }
         busy = true
         defer { busy = false }
-        let results = await FileTrashService().remove(chosen.map(\.request), mode: .deletePermanently)
+        // A disk image mounted since the scan is in use: deleting it for good would lose what is on it.
+        let mounted = await mountedDiskImages()
+        var kept: [(name: String, reason: String)] = []
+        let deletable = chosen.filter { file in
+            guard let reason = InstallerFileScanner.reasonToKeep(file, mounted: mounted) else { return true }
+            kept.append((file.name, reason))
+            return false
+        }
+        let results = await removeInstallers(deletable.map(\.request))
         let moved = Set(results.filter(\.succeeded).map(\.id))
         installerFiles.removeAll { moved.contains($0.id) }
         resultMessage = RemovalMode.deletePermanently.completed(moved.count)
-        let failures = FileTrashResult.failures(in: results)
+        let failures = kept + FileTrashResult.failures(in: results)
         failure = FileTrashResult.failureSummary(failures)
         return failures.isEmpty
     }
