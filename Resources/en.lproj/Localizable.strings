@@ -7735,3 +7735,11 @@
 "Uyanık tutma durduruldu." = "The Mac is no longer kept awake.";
 "MacPocket’in kullanımı" = "MacPocket’s own use";
 "Bellek, Etkinlik Monitörü’nün Bellek sütunuyla aynı ölçüdür. İşlemci, MacPocket açıldığından beri tek çekirdeğe göre ortalamadır." = "Memory is the same measure as Activity Monitor’s Memory column. Processor is the average since MacPocket opened, as a share of one core.";
+"Sonraki kopyayı kaydetme" = "Don’t Record the Next Copy";
+"Pano Geçmişini Duraklat / Sürdür" = "Pause / Resume Clipboard History";
+"Kopyaladıklarını bir süre ya da yalnız sonraki kopya için geçmişe kaydetmez, ya da kaydetmeyi sürdürür." = "Stops recording what you copy for a while or for the next copy only, or starts recording again.";
+"Pano geçmişi kapalı; duraklatılacak bir şey yok." = "Clipboard history is off; there is nothing to pause.";
+"Pano geçmişi kaydediyor." = "Clipboard history is recording.";
+"Pano geçmişini duraklat" = "Pause clipboard history";
+"Pano geçmişi duraklatıldı: sonraki kopya kaydedilmez." = "Clipboard history is paused: the next copy won’t be recorded.";
+"Pano geçmişi duraklatıldı; bitiş saati %@." = "Clipboard history is paused until %@.";

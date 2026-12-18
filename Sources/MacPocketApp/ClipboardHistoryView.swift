@@ -16,10 +16,13 @@ struct ClipboardHistoryView: View {
             PocketPageHeading(title: "Pano Geçmişi",
                               subtitle: "Kopyaladıkların aranabilir bir geçmişte kalır; kısayolla açıp istediğini yapıştır.",
                               icon: "doc.on.clipboard") {
-                Toggle("Pano geçmişi", isOn: $service.settings.enabled)
-                    .pocketSwitch()
-                    .labelsHidden()
-                    .help(service.settings.enabled ? "Pano geçmişini kapat" : "Pano geçmişini aç")
+                HStack(spacing: PocketSpacing.m) {
+                    if service.settings.enabled { ClipboardPauseMenu(service: service) }
+                    Toggle("Pano geçmişi", isOn: $service.settings.enabled)
+                        .pocketSwitch()
+                        .labelsHidden()
+                        .help(service.settings.enabled ? "Pano geçmişini kapat" : "Pano geçmişini aç")
+                }
             } summary: {
                 status
             }
@@ -49,6 +52,9 @@ struct ClipboardHistoryView: View {
             PocketMessage("Pano geçmişi kapalı. Açtığında MacPocket kopyaladığın metin, bağlantı, görsel ve dosyaları bu Mac’te saklar; parola yöneticilerinin gizli olarak işaretlediği içerikler hiçbir zaman kaydedilmez.",
                           tone: .neutral)
         } else {
+            if service.pause != nil {
+                PocketMessage(ClipboardPauseMenu.status(of: service.pause), tone: .neutral)
+            }
             pasteAccessStatus
             shortcutStatus
         }
