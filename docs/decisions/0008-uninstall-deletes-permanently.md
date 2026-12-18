@@ -1,6 +1,6 @@
 # 0008. Uninstalling deletes permanently
 
-Status: Accepted
+Status: Accepted; the leftovers part is superseded by [0031](0031-application-leftovers-go-to-the-trash.md)
 
 ## Context
 
