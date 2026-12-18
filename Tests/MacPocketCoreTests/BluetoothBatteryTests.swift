@@ -197,6 +197,19 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(kept.map(\.reading.percent), [55, 69])
     }
 
+    func testARefreshAskedForWhileOneRunsKeepsWhatItAskedFor() {
+        var pending = BluetoothPendingRefresh()
+        XCTAssertNil(pending.take())
+        pending.add(forceProfile: false, onDemand: true)
+        XCTAssertEqual(pending.take(), .init(forceProfile: false, onDemand: true), "Opening the list asks for a fresh read")
+        XCTAssertNil(pending.take())
+        pending.add(forceProfile: true, onDemand: false)
+        pending.add(forceProfile: false, onDemand: true)
+        XCTAssertEqual(pending.take(), .init(forceProfile: true, onDemand: true))
+        pending.add(forceProfile: false, onDemand: false)
+        XCTAssertNil(pending.take(), "A plain timer tick has nothing to add to the one running")
+    }
+
     func testProfilerLevelsAreClampedToAPercent() {
         let json = #"{"SPBluetoothDataType":[{"device_connected":[{"Pods":{"device_address":"aa-bb","device_batteryLevelLeft":"150%","device_batteryLevelRight":"-3%","device_minorType":"Headphones"}}]}]}"#
         let levels = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: Data(json.utf8)).first?.levels

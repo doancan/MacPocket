@@ -39,8 +39,8 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     private var profiledAt: Date?
     private var knownAddresses: Set<String> = []
     private var alerts = LowBatteryAlerts()
-    /// A forced refresh asked for while another one was running; it runs right after.
-    private var forcedRefreshPending = false
+    /// A forced or on-demand refresh asked for while another one was running; it runs right after.
+    private var pendingRefresh = BluetoothPendingRefresh()
     private var logitech: [LogitechReading] = []
     private var logitechAt: Date?
     /// HID++ names the profiler didn't list at the last check.
@@ -69,7 +69,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         logitech = []
         logitechAt = nil
         unmatchedLogitechNames = []
-        forcedRefreshPending = false
+        pendingRefresh = BluetoothPendingRefresh()
     }
 
     func start() {
@@ -88,13 +88,12 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     func refresh(forceProfile: Bool = false, onDemand: Bool = false) async {
         guard moduleRunning else { return }
         guard !loading else {
-            if forceProfile { forcedRefreshPending = true }
+            pendingRefresh.add(forceProfile: forceProfile, onDemand: onDemand)
             return
         }
         await read(forceProfile: forceProfile, onDemand: onDemand)
-        if forcedRefreshPending {
-            forcedRefreshPending = false
-            await read(forceProfile: true, onDemand: false)
+        if let next = pendingRefresh.take() {
+            await read(forceProfile: next.forceProfile, onDemand: next.onDemand)
         }
     }
 
