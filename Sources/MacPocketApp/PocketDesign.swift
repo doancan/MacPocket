@@ -909,18 +909,6 @@ func pocketDuration(_ seconds: Double) -> String {
     return String(localized: "\(rest) dk")
 }
 
-/// Core reports BSD process states in English identifiers.
-func pocketProcessStateTitle(_ state: String) -> String {
-    switch state {
-    case "running": String(localized: "Çalışıyor")
-    case "sleeping": String(localized: "Bekliyor")
-    case "stopped": String(localized: "Durduruldu")
-    case "starting": String(localized: "Başlatılıyor")
-    case "zombie": String(localized: "Zombi")
-    default: String(localized: "Bilinmiyor")
-    }
-}
-
 // Note: never apply `.clipShape` to a container holding a Table/List/NSScrollView. It forces the whole
 // scrolled content into an offscreen mask (measured: +230 MB GPU memory on the Applications table).
 // Use a stroked overlay for the rounded frame instead.

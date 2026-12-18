@@ -17,6 +17,8 @@ struct ProcessNativeTable: NSViewRepresentable {
     let growth: [Int32: Int64]
     /// The icon of an application's process; other processes get a generic one.
     let icon: (ProcessEntry) -> NSImage?
+    /// Application, background or system, for the "Tür" column.
+    var kind: (ProcessEntry) -> ProcessKind = { _ in .background }
     /// The column the list is sorted by, so the header shows the arrow.
     let sortKey: String
     let sortAscending: Bool
@@ -76,7 +78,7 @@ struct ProcessNativeTable: NSViewRepresentable {
         let columns: [(String, String, CGFloat)] = [
             ("name", String(localized: "Süreç"), 220), ("pid", "PID", 52),
         ] + (showUser ? [("user", String(localized: "Kullanıcı"), 80)] : []) + [
-            ("state", String(localized: "Durum"), 76), ("cpu", String(localized: "CPU %"), 86),
+            ("kind", String(localized: "Tür"), 76), ("cpu", String(localized: "CPU %"), 86),
             ("memory", String(localized: "Bellek"), 104),
         ] + (showGrowth ? [("growth", String(localized: "Büyüme"), 80)] : []) + (showThreads ? [("threads", String(localized: "İş parç."), 56)] : [])
             + (showFolder ? [("folder", String(localized: "Klasör"), 160)] : [])
@@ -99,10 +101,11 @@ struct ProcessNativeTable: NSViewRepresentable {
                 column.headerToolTip = switch key {
                 case "memory": String(localized: "Sürecin fiziksel bellek ayak izi: sıkıştırılan ve diske atılan sayfaları da sayar, paylaşılan sistem kitaplıklarını saymaz. Okunamadığında yerleşik bellek (RSS) gösterilir.")
                 case "folder": String(localized: "Sürecin çalışma klasörü; yalnız senin süreçlerin için okunabilir.")
+                case "kind": String(localized: "Uygulama, senin arka plan sürecin ya da sisteme veya başka bir hesaba ait süreç.")
                 case "growth": String(localized: "Listenin ilk gösterildiği andan beri bellek ayak izindeki değişim; bu bir sızıntı kanıtı değil, eğilim göstergesidir.")
                 default: nil
                 }
-                if key != "threads", key != "folder" {
+                if key != "threads", key != "folder", key != "kind" {
                     column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name")
                 }
                 table.addTableColumn(column)
@@ -171,7 +174,9 @@ struct ProcessNativeTable: NSViewRepresentable {
             menu.addItem(item(String(localized: "Sonlandır"), #selector(terminate(_:)), entry, enabled: signal))
             menu.addItem(item(String(localized: "Zorla Sonlandır"), #selector(forceTerminate(_:)), entry, enabled: signal))
             menu.addItem(.separator())
-            let watch = item(String(localized: "Bitince Bildir"), #selector(toggleFinishWatch(_:)), entry, enabled: true)
+            // The watch re-checks the identity with a read macOS refuses for another account's process.
+            let watch = item(String(localized: "Bitince Bildir"), #selector(toggleFinishWatch(_:)), entry,
+                             enabled: parent.kind(entry) != .system)
             watch.state = parent.isWatchedForFinish(entry) ? .on : .off
             menu.addItem(watch)
             menu.addItem(.separator())
@@ -237,7 +242,10 @@ struct ProcessNativeTable: NSViewRepresentable {
                 cell.imageView?.contentTintColor = appIcon == nil ? .tertiaryLabelColor : nil
             case "pid": label.stringValue = String(entry.pid)
             case "user": label.stringValue = entry.user
-            case "state": label.stringValue = entry.canTerminate ? pocketProcessStateTitle(entry.state) : String(localized: "Korunuyor")
+            case "kind":
+                let kind = parent.kind(entry)
+                label.stringValue = ProcessKindText.title(kind, canTerminate: entry.canTerminate)
+                cell.toolTip = ProcessKindText.help(kind, canTerminate: entry.canTerminate)
             case "cpu":
                 label.stringValue = entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent) : "—"
                 // The bar shows the number: a full bar is 100 % in the scale the column uses.

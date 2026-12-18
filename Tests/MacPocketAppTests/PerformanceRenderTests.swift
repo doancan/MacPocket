@@ -25,6 +25,24 @@ final class PerformanceRenderTests: XCTestCase {
         }
     }
 
+    /// Task Manager's Sistem scope with this Mac's root and service-account processes.
+    func testTaskManagerSystemScopeRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let model = PocketModel(startMonitoring: false)
+        await model.refresh(includeProcesses: true)
+        let snapshot = try await model.processMonitor.snapshot(includingOtherUsers: true)
+        model.otherUserProcesses = snapshot.otherUserProcesses
+        XCTAssertFalse(model.otherUserProcesses.isEmpty)
+        for scope in [ProcessScope.system, .all] {
+            let state = ProcessListState()
+            state.scope = scope
+            let files = try PageRenderHarness.render(ProcessesView(model: model, state: state, focusSearch: .constant(false)).padding(24),
+                                                     name: "task-manager-\(scope == .system ? "system" : "all")", into: directory)
+            XCTAssertEqual(files.count, PageRenderHarness.Variant.standard.count)
+        }
+    }
+
     /// The GPU card with a made-up load, since an idle GPU draws empty rings.
     func testGPUCardRendersUnderLoad() throws {
         let directory = try PageRenderHarness.outputDirectory()

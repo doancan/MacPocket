@@ -7780,3 +7780,6 @@
 "Pano geçmişi duraklatıldı: sonraki kopya kaydedilmez." = "Clipboard history is paused: the next copy won’t be recorded.";
 "Pano geçmişi duraklatıldı; bitiş saati %@." = "Clipboard history is paused until %@.";
 "Öndeki Pencereyi Boyutlandır" = "Resize the Front Window";
+"root gibi başka bir hesaba ait. macOS, CPU ve bellek kullanımını okumaya ve sonlandırmaya izin vermez." = "Belongs to another account, such as root. macOS doesn't let MacPocket read its processor and memory use or end it.";
+"Oturumun çalışması için gereken bir macOS süreci; MacPocket sonlandırmaz." = "A macOS process your session needs; MacPocket doesn't end it.";
+"Uygulama, senin arka plan sürecin ya da sisteme veya başka bir hesaba ait süreç." = "An app, one of your background processes, or a process of the system or another account.";

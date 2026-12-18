@@ -147,8 +147,10 @@ enum ProcessOrdering {
                 primary = comparison == .orderedSame ? nil : (ascending ? comparison == .orderedAscending : comparison == .orderedDescending)
             case "pid": primary = ordered(left.pid, right.pid)
             case "user": primary = ordered(left.user, right.user)
-            case "state": primary = ordered(left.state, right.state)
-            case "memory": primary = ordered(left.memoryBytes, right.memoryBytes)
+            case "memory":
+                // Rows without a reading (other accounts' processes) sort last, whichever way the column is ordered.
+                if left.memorySampleAvailable != right.memorySampleAvailable { return left.memorySampleAvailable }
+                primary = ordered(left.memoryBytes, right.memoryBytes)
             case "growth":
                 // Rows without a reading sort last, whichever way the column is ordered.
                 switch (growth[left.pid], growth[right.pid]) {
@@ -157,7 +159,9 @@ enum ProcessOrdering {
                 case (nil, _?): return false
                 default: primary = nil
                 }
-            default: primary = ordered(left.cpuPercent, right.cpuPercent)
+            default:
+                if left.cpuSampleAvailable != right.cpuSampleAvailable { return left.cpuSampleAvailable }
+                primary = ordered(left.cpuPercent, right.cpuPercent)
             }
             return primary ?? (left.pid < right.pid)
         }

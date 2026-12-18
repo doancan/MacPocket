@@ -395,6 +395,8 @@ extension PocketApplicationState {
 final class PocketModel {
     var system: SystemSnapshot?
     var processes: [ProcessEntry] = []
+    /// Root's and the service accounts' processes, read only for the Task Manager list (its Sistem scope).
+    var otherUserProcesses: [ProcessEntry] = []
     var appPIDs: Set<Int32> = []
     var paused = false
     var refreshSeconds = RefreshInterval.defaultSeconds {
@@ -533,8 +535,10 @@ final class PocketModel {
 
     var cpuLabel: String { system?.cpuTotalPercent.map { pocketPercent($0) } ?? "—" }
 
-    var processSamplingWanted: Bool {
-        (mainWindowVisible && navigation.page == .performance && navigation.performanceTab == .processes) || menuBarProcessesWanted
+    var processSamplingWanted: Bool { taskManagerVisible || menuBarProcessesWanted }
+
+    private var taskManagerVisible: Bool {
+        mainWindowVisible && navigation.page == .performance && navigation.performanceTab == .processes
     }
 
     /// Processes are sampled only while something shows them, and `ProcessMonitor` drops its CPU baselines
@@ -542,6 +546,7 @@ final class PocketModel {
     /// when a surface opens again.
     private func forgetProcessesIfUnwanted() {
         if !processes.isEmpty && !processSamplingWanted { processes = [] }
+        if !otherUserProcesses.isEmpty && !taskManagerVisible { otherUserProcesses = [] }
     }
 
     func setMainWindowVisible(_ visible: Bool) {
@@ -642,8 +647,11 @@ final class PocketModel {
                 // All requests received so far are fulfilled by this read. A request arriving
                 // after it starts remains pending, including a restore during history I/O.
                 pendingAutomaticProcessRefresh = false
-                let snapshot = if let readProcessSnapshot { try await readProcessSnapshot() } else { try await processMonitor.snapshot() }
+                let snapshot = if let readProcessSnapshot { try await readProcessSnapshot() } else {
+                    try await processMonitor.snapshot(includingOtherUsers: taskManagerVisible)
+                }
                 processes = snapshot.processes
+                if otherUserProcesses != snapshot.otherUserProcesses { otherUserProcesses = snapshot.otherUserProcesses }
                 if unreadableCount != snapshot.unreadableProcessCount { unreadableCount = snapshot.unreadableProcessCount }
             }
             // Leaving the Task Manager page (the window stays open) is not a visibility change.

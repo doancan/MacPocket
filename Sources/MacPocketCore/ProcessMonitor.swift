@@ -58,6 +58,21 @@ public struct ProcessSnapshot: Codable, Sendable {
     public let listedProcessCount: Int
     /// Entries may become unreadable because they exited or access was denied.
     public let unreadableProcessCount: Int
+    /// Processes of other users (root and the `_` service accounts), listed only on request: their CPU, memory and
+    /// threads cannot be read and they cannot be ended. Kept apart from `processes`, which every other reader
+    /// takes to be the user's own.
+    public var otherUserProcesses: [ProcessEntry] = []
+}
+
+/// What a process is to the person: an application they run, their own background process, or the system's
+/// (owned by root or another account).
+public enum ProcessKind: Sendable, Equatable {
+    case application, background, system
+
+    public static func of(_ entry: ProcessEntry, isApplication: Bool, userID: UInt32) -> ProcessKind {
+        if entry.identity.effectiveUserID != userID { return .system }
+        return isApplication ? .application : .background
+    }
 }
 
 public enum ProcessMonitorError: Error, LocalizedError, Equatable, Sendable {
@@ -157,12 +172,14 @@ public actor ProcessMonitor {
         protectedPIDs = ancestors
     }
 
-    public func snapshot() throws -> ProcessSnapshot {
+    /// - Parameter includingOtherUsers: also list other users' processes from the kernel's process table, in
+    ///   `otherUserProcesses`. Only the full process list asks for them.
+    public func snapshot(includingOtherUsers: Bool = false) throws -> ProcessSnapshot {
         let pids = try Self.listPIDs()
         var entries: [ProcessEntry] = []
         var freshCPU: [Int32: CPUObservation] = [:]
         var freshExecutables: [Int32: CachedExecutable] = [:]
-        var unreadableCount = 0
+        var unreadablePIDs: [Int32] = []
         entries.reserveCapacity(pids.count)
 
         for pid in pids where pid > 0 {
@@ -171,7 +188,7 @@ public actor ProcessMonitor {
             let bytes = proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &task, taskSize)
             let hasTask = bytes == taskSize
             guard let bsd = hasTask ? task.pbsd : Self.readBSD(pid: pid) else {
-                unreadableCount += 1
+                unreadablePIDs.append(pid)
                 continue
             }
             let sampledAt = mach_absolute_time()
@@ -231,14 +248,68 @@ public actor ProcessMonitor {
             ))
         }
 
+        let others = includingOtherUsers && !unreadablePIDs.isEmpty
+            ? otherUserEntries(unreadablePIDs, executables: &freshExecutables) : []
         previousCPU = freshCPU
         // Only live processes are kept, so a reused pid never inherits a dead process's path.
         executables = freshExecutables
         observed = Dictionary(uniqueKeysWithValues: entries.map { ($0.pid, $0) })
-        return ProcessSnapshot(
+        var snapshot = ProcessSnapshot(
             capturedAt: Date(), processes: entries.sorted { $0.pid < $1.pid },
-            listedProcessCount: pids.count, unreadableProcessCount: unreadableCount
+            listedProcessCount: pids.count, unreadableProcessCount: unreadablePIDs.count - others.count
         )
+        snapshot.otherUserProcesses = others
+        return snapshot
+    }
+
+    /// Rows for the processes of other users among `pids`, from one read of the kernel's process table
+    /// (`KERN_PROC_ALL`, readable without privileges): name, owner, parent and start time. Their executable path is
+    /// readable for most of them and kept like the user's own.
+    private func otherUserEntries(_ pids: [Int32], executables: inout [Int32: CachedExecutable]) -> [ProcessEntry] {
+        let table = Self.processTable()
+        let userID = getuid()
+        return pids.compactMap { pid -> ProcessEntry? in
+            guard let info = table[pid], info.kp_eproc.e_ucred.cr_uid != userID, info.kp_proc.p_stat != CChar(SZOMB) else { return nil }
+            let start = info.kp_proc.p_starttime
+            let startSeconds = UInt64(max(0, start.tv_sec)), startMicroseconds = UInt64(max(0, start.tv_usec))
+            let path: String
+            if let known = executables[pid] ?? self.executables[pid], known.startSeconds == startSeconds,
+               known.startMicroseconds == startMicroseconds {
+                path = known.path
+            } else {
+                path = Self.executablePath(pid: pid)
+            }
+            executables[pid] = CachedExecutable(startSeconds: startSeconds, startMicroseconds: startMicroseconds, path: path,
+                                                sessionCritical: true)
+            let owner = info.kp_eproc.e_ucred.cr_uid
+            let identity = ProcessIdentity(pid: pid, startSeconds: startSeconds, startMicroseconds: startMicroseconds,
+                                           effectiveUserID: owner, realUserID: info.kp_eproc.e_pcred.p_ruid, executablePath: path)
+            var comm = info.kp_proc.p_comm
+            let kernelName = withUnsafeBytes(of: &comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            return ProcessEntry(
+                pid: pid, name: Self.displayName(kernelName: kernelName, executablePath: path, pid: pid, capacity: Self.processTableNameCapacity),
+                user: userName(uid: owner), state: Self.stateName(UInt32(info.kp_proc.p_stat)),
+                cpuPercent: 0, cpuSampleAvailable: false, residentBytes: 0, memorySampleAvailable: false, threadCount: nil,
+                parentPID: info.kp_eproc.e_ppid, command: path, identity: identity, canTerminate: false)
+        }
+    }
+
+    /// Every process in the kernel's table, by PID. Empty when the table cannot be read.
+    static func processTable() -> [Int32: kinfo_proc] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]
+        for _ in 0..<3 {
+            var size = 0
+            guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return [:] }
+            // Room for processes started between the two calls.
+            var capacity = size / MemoryLayout<kinfo_proc>.stride + 64
+            var buffer = [kinfo_proc](repeating: kinfo_proc(), count: capacity)
+            size = capacity * MemoryLayout<kinfo_proc>.stride
+            let result = buffer.withUnsafeMutableBytes { sysctl(&mib, 3, $0.baseAddress, &size, nil, 0) }
+            if result != 0 { if errno == ENOMEM { continue } else { return [:] } }
+            capacity = size / MemoryLayout<kinfo_proc>.stride
+            return Dictionary(buffer.prefix(capacity).map { ($0.kp_proc.p_pid, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        return [:]
     }
 
     /// Sends SIGTERM by default. Force termination requires `force: true`.
@@ -417,15 +488,17 @@ public actor ProcessMonitor {
     /// The kernel keeps at most 31 bytes of a name (`pbi_name` is 2 × MAXCOMLEN), so
     /// "com.apple.Virtualization.VirtualMachine" arrives as "com.apple.Virtualization.Virtua". A clipped name is
     /// replaced by the executable's file name when that begins with it.
-    static func displayName(kernelName: String, executablePath: String, pid: Int32) -> String {
+    static func displayName(kernelName: String, executablePath: String, pid: Int32, capacity: Int = kernelNameCapacity) -> String {
         let fileName = executablePath.isEmpty ? "" : URL(fileURLWithPath: executablePath).lastPathComponent
         if kernelName.isEmpty { return fileName.isEmpty ? "PID \(pid)" : fileName }
-        let clipped = kernelName.utf8.count >= kernelNameCapacity
+        let clipped = kernelName.utf8.count >= capacity
         return clipped && fileName.count > kernelName.count && fileName.hasPrefix(kernelName) ? fileName : kernelName
     }
 
     /// Bytes `pbi_name` can hold before its terminating zero.
     static let kernelNameCapacity = 2 * Int(MAXCOMLEN) - 1
+    /// Bytes the process table's `p_comm` keeps.
+    static let processTableNameCapacity = Int(MAXCOMLEN)
 
     private static func name(info: proc_bsdinfo) -> String {
         var copy = info

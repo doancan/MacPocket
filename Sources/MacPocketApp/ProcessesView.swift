@@ -36,6 +36,26 @@ enum ProcessSearch {
     }
 }
 
+/// The "Tür" column and inspector row: what a process is, and for one MacPocket cannot end, why.
+enum ProcessKindText {
+    static func title(_ kind: ProcessKind, canTerminate: Bool) -> String {
+        switch kind {
+        case .system: String(localized: "Sistem")
+        case _ where !canTerminate: String(localized: "Korunuyor")
+        case .application: String(localized: "Uygulama")
+        case .background: String(localized: "Arka plan")
+        }
+    }
+
+    static func help(_ kind: ProcessKind, canTerminate: Bool) -> String? {
+        switch kind {
+        case .system: String(localized: "root gibi başka bir hesaba ait. macOS, CPU ve bellek kullanımını okumaya ve sonlandırmaya izin vermez.")
+        case _ where !canTerminate: String(localized: "Oturumun çalışması için gereken bir macOS süreci; MacPocket sonlandırmaz.")
+        default: nil
+        }
+    }
+}
+
 /// What the person set in the Görev Yöneticisi list (search, scope, sort, selection). The page keeps it, so it
 /// survives a look at another tab.
 @MainActor @Observable
@@ -96,16 +116,13 @@ struct ProcessesView: View {
     /// Filters and sorts the process list, then keeps its first rows unless all were asked for (or a search is typed:
     /// a search has to find any process). `body` evaluates it once and passes the result down.
     private func filteredProcesses() -> (rows: [ProcessEntry], total: Int) {
-        let currentUser = getuid()
         let filtered = groups.rows.filter { (entry: ProcessEntry) in
             guard ProcessSearch.matches(entry, query: state.search) else { return false }
-            let application = model.appPIDs.contains(entry.pid)
-            let system = entry.identity.effectiveUserID != currentUser
             switch state.scope {
             case .all: return true
-            case .app: return application
-            case .system: return system
-            case .background: return !application && !system
+            case .app: return kind(of: entry) == .application
+            case .system: return kind(of: entry) == .system
+            case .background: return kind(of: entry) == .background
             }
         }
         let sorted = ProcessOrdering.sorted(filtered, key: state.sortKey, ascending: state.sortAscending, growth: growth)
@@ -236,12 +253,14 @@ struct ProcessesView: View {
             .help("Bir uygulamanın yardımcı süreçlerini tek satırda topla. Aramada liste her zaman düzdür.")
     }
 
-    /// Folds by application unless a search is typed: searching for a helper must find the helper itself.
+    /// Folds by application unless a search is typed: searching for a helper must find the helper itself. Other
+    /// users' processes are never folded: they are not the person's application, whichever bundle they live in.
     private func regroup() {
         groups = groupByApp && state.search.isEmpty
             ? ProcessGrouping.group(model.processes, preferredLeads: model.appPIDs)
             : ProcessGroups(rows: model.processes)
-        summary = ProcessSummary.make(all: model.processes, rows: groups.rows)
+        groups.rows += model.otherUserProcesses
+        summary = ProcessSummary.make(all: model.processes + model.otherUserProcesses, rows: groups.rows)
         ProcessGrowth.update(&state.growthBaselines, with: model.processes)
         growth = ProcessGrowth.deltas(rows: groups.rows, members: groups.members, baselines: state.growthBaselines)
     }
@@ -314,6 +333,7 @@ struct ProcessesView: View {
                            icon: { entry in
                                model.appPIDs.contains(entry.pid) ? NSRunningApplication(processIdentifier: entry.pid)?.icon : nil
                            },
+                           kind: kind(of:),
                            sortKey: state.sortKey, sortAscending: state.sortAscending,
                            canSignal: canSignal,
                            requestTermination: requestTermination,
@@ -399,9 +419,10 @@ struct ProcessesView: View {
                     inspectorHeader(entry)
                     Grid(alignment: .leading, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
                         detail("Kullanıcı", entry.user)
-                        detail("Durum", entry.canTerminate ? pocketProcessStateTitle(entry.state) : String(localized: "Korunuyor"))
+                        detail("Tür", ProcessKindText.title(kind(of: entry), canTerminate: entry.canTerminate))
                         detail("Üst süreç", String(entry.parentPID))
-                        detail("CPU", entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent) : String(localized: "Örnek bekleniyor"))
+                        detail("CPU", entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent)
+                               : kind(of: entry) == .system ? String(localized: "Okunamıyor") : String(localized: "Örnek bekleniyor"))
                         detail("Bellek", entry.memorySampleAvailable && !entry.memoryIsResidentSize ? pocketBytes(entry.memoryBytes) : String(localized: "Okunamıyor"))
                         detail("Yerleşik bellek (RSS)", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
                         detail("İş parçacığı", entry.threadCount.map { String($0) } ?? "—")
@@ -537,6 +558,10 @@ struct ProcessesView: View {
     // MARK: - Actions
 
     private func canSignal(_ entry: ProcessEntry) -> Bool { entry.canTerminate && model.terminatingPID == nil }
+
+    private func kind(of entry: ProcessEntry) -> ProcessKind {
+        ProcessKind.of(entry, isApplication: model.appPIDs.contains(entry.pid), userID: getuid())
+    }
 
     private func toggleFinishWatch(_ entry: ProcessEntry) {
         let watcher = ProcessFinishWatcher.shared
