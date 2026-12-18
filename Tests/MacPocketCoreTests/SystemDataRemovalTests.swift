@@ -304,6 +304,23 @@ import Testing
         #expect(preview.lines[0].operations == ["rm -rf -- '/Users/me/Library/Application Support/X Y'"])
         #expect(preview.networkBytes == 5_000)
     }
+
+    /// A folder that cannot be listed now (permission taken away since a saved report) is a failure that says
+    /// so, not "nothing left to remove".
+    @Test(arguments: [SystemDataAction.removeContents, .removeContentsOlderThan(days: 3), .removeContentsKeepingNested("memory")])
+    func aFolderThatCannotBeListedFailsWithThePermissionReason(action: SystemDataAction) async throws {
+        let root = try fixture()
+        let locked = root.appending(path: "locked")
+        try write("locked/a.bin", in: root, age: 10)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let outcome = await remover().remove([item("cache", paths: [locked.path], action: action)], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .failed)
+        #expect(outcome?.error?.contains(FileServiceError.unreadable.localizedDescription) == true, "\(outcome?.error ?? "nil")")
+    }
 }
 
 /// Minimal lock-protected box so a `@Sendable` closure can record what it saw.
@@ -329,4 +346,5 @@ final class Locked<Value: Sendable>: @unchecked Sendable {
         #expect(outcomes.map(\.succeeded) == [false, true], "the fallback item ran once as the user (the fake runner reports success)")
         #expect(started.value == 1, "the administrator command never started")
     }
+
 }
