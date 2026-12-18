@@ -153,7 +153,9 @@ private struct ClipboardHistoryBrowser: View {
         if item.content.kind != .image {
             Button("Düz metin olarak kopyala") { service.copy(item, plain: true) }
         }
-        Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
+        if item.secret == nil {
+            Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
+        }
         if service.canClean(item) {
             Button("İzleme parametrelerini temizle") { service.cleanLink(item) }
         }
@@ -167,7 +169,7 @@ private struct ClipboardHistoryBrowser: View {
 
 // MARK: - Settings
 
-private struct ClipboardSettingsForm: View {
+struct ClipboardSettingsForm: View {
     @ObservedObject var service: ClipboardService
     @State private var parameters = ""
     @State private var confirmErase = false
@@ -243,6 +245,10 @@ private struct ClipboardSettingsForm: View {
                     .pocketMenuPicker()
                 Toggle("Uykuya geçince ve ekran kilitlenince boşalt", isOn: $service.settings.clearClipboardOnSleepOrLock)
                 Text("Yalnız sistem panosu boşaltılır; geçmişteki kopya kalır. Kopyaladığın parolanın panoda unutulmasını önler.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle("Anahtar ve belirteçleri yalnız 2 dakika tut", isOn: $service.settings.keepsSecretsBriefly)
+                Text("GitHub, OpenAI, Anthropic, AWS ve Slack anahtarları, JSON Web Token’lar, özel anahtarlar ve .env sırları gizlenerek gösterilir, diske yazılmaz ve 2 dakika sonra geçmişten silinir.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Tüm geçmişi kalıcı olarak sil…", role: .destructive) { confirmErase = true }

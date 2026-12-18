@@ -91,9 +91,24 @@ public struct ClipboardItem: Codable, Identifiable, Hashable, Sendable {
     public var pinned: Bool
     /// Times it was copied again or pasted from the history.
     public var useCount: Int
+    /// Set when the text holds a credential: the item lives only in memory until `expiresAt` and is shown masked.
+    /// Never encoded, so it can't reach the history file.
+    public var secret: SecretMark?
+
+    public struct SecretMark: Hashable, Sendable {
+        public let secret: ClipboardSecret
+        public let expiresAt: Date
+
+        public init(secret: ClipboardSecret, expiresAt: Date) {
+            self.secret = secret
+            self.expiresAt = expiresAt
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, content, copiedAt, sourceBundleID, sourceName, pinned, useCount }
 
     public init(id: UUID = UUID(), content: ClipboardContent, copiedAt: Date, sourceBundleID: String? = nil,
-                sourceName: String? = nil, pinned: Bool = false, useCount: Int = 1) {
+                sourceName: String? = nil, pinned: Bool = false, useCount: Int = 1, secret: SecretMark? = nil) {
         self.id = id
         self.content = content
         self.copiedAt = copiedAt
@@ -101,10 +116,12 @@ public struct ClipboardItem: Codable, Identifiable, Hashable, Sendable {
         self.sourceName = sourceName
         self.pinned = pinned
         self.useCount = useCount
+        self.secret = secret
     }
 
     /// One-line summary for lists.
     public var title: String {
+        if let secret { return "\(secret.secret.kind.title) · \(secret.secret.masked)" }
         switch content {
         case let .text(text):
             return ClipboardTextPreview.title(text)
@@ -190,6 +207,9 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     public var shortcut = KeyCombo(keyCode: 9, modifiers: [.command, .shift]) // ⇧⌘V
     /// Choosing an item pastes it into the app in front; otherwise it is only copied.
     public var pasteOnSelect = true
+    /// Copied credentials (tokens, keys, `.env` secrets) stay only in memory for `ClipboardSecret.lifetime` and are
+    /// shown masked.
+    public var keepsSecretsBriefly = true
 
     public static let capacityChoices = [50, 100, 200, 500, 1000]
     public static let retentionChoices: [Int?] = [1, 7, 30, 90, nil]
@@ -216,7 +236,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case enabled, capacity, retentionDays, keepImages, maximumImageBytes, saveToDisk, excludedBundleIDs, cleanCopiedLinks
         case extraTrackingParameters, clearClipboardAfterMinutes, clearClipboardOnSleepOrLock, shortcut, pasteOnSelect
-        case defaultExclusionsVersion
+        case defaultExclusionsVersion, keepsSecretsBriefly
     }
 
     /// Missing fields keep their defaults, so stored settings survive future additions.
@@ -247,6 +267,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         let shortcut = value(.shortcut, defaults.shortcut)
         self.shortcut = shortcut.isValidGlobalShortcut ? shortcut : defaults.shortcut
         pasteOnSelect = value(.pasteOnSelect, defaults.pasteOnSelect)
+        keepsSecretsBriefly = value(.keepsSecretsBriefly, defaults.keepsSecretsBriefly)
     }
 
     /// Writes nil optionals as explicit nulls: synthesized encoding omits them, and a missing `retentionDays`
@@ -267,6 +288,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         try container.encode(shortcut, forKey: .shortcut)
         try container.encode(pasteOnSelect, forKey: .pasteOnSelect)
         try container.encode(defaultExclusionsVersion, forKey: .defaultExclusionsVersion)
+        try container.encode(keepsSecretsBriefly, forKey: .keepsSecretsBriefly)
     }
 
     public static let storageKey = "MacPocket.clipboard.settings"
@@ -311,6 +333,14 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
 
     public init(items: [ClipboardItem] = []) { self.items = items }
 
+    private enum CodingKeys: String, CodingKey { case items }
+
+    /// Credentials are left out: they live only in memory.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(items.filter { $0.secret == nil }, forKey: .items)
+    }
+
     public enum RecordResult: Equatable, Sendable {
         case added(ClipboardItem.ID)
         /// The same content was already there; it moved to the top.
@@ -337,9 +367,12 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
         case .link:
             break
         }
+        let secret = Self.secretMark(for: capture.content, at: date, settings: settings)
         if let index = items.firstIndex(where: { $0.content == capture.content }) {
             var item = items.remove(at: index)
             item.copiedAt = date
+            item.secret = secret
+            if secret != nil { item.pinned = false }
             item.sourceBundleID = capture.sourceBundleID ?? item.sourceBundleID
             item.sourceName = capture.sourceName ?? item.sourceName
             item.useCount += 1
@@ -347,7 +380,7 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
             return (.refreshed(item.id), [])
         }
         let item = ClipboardItem(content: capture.content, copiedAt: date, sourceBundleID: capture.sourceBundleID,
-                                 sourceName: capture.sourceName)
+                                 sourceName: capture.sourceName, secret: secret)
         items.insert(item, at: 0)
         return (.added(item.id), enforceCapacity(settings.capacity, budget: settings.memoryBudget))
     }
@@ -390,8 +423,25 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
         return orphanedImages(after: removed)
     }
 
+    private static func secretMark(for content: ClipboardContent, at date: Date, settings: ClipboardSettings) -> ClipboardItem.SecretMark? {
+        guard settings.keepsSecretsBriefly, case let .text(text) = content,
+              let secret = ClipboardSecretClassifier.classify(text) else { return nil }
+        return .init(secret: secret, expiresAt: date.addingTimeInterval(ClipboardSecret.lifetime))
+    }
+
+    /// Removes credentials whose time is up. Returns whether anything was removed.
+    public mutating func removeExpiredSecrets(now: Date) -> Bool {
+        let before = items.count
+        items.removeAll { $0.secret.map { $0.expiresAt <= now } ?? false }
+        return items.count != before
+    }
+
+    /// When the next credential is due to go, if any.
+    public var nextSecretExpiry: Date? { items.compactMap(\.secret?.expiresAt).min() }
+
+    /// A credential can't be pinned: it would outlive its few minutes.
     public mutating func setPinned(_ pinned: Bool, for id: ClipboardItem.ID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].secret == nil else { return }
         items[index].pinned = pinned
     }
 
