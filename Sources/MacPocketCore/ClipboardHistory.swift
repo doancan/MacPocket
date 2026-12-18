@@ -145,6 +145,22 @@ public struct ClipboardCapture: Equatable, Sendable {
     }
 }
 
+/// The app a copy came from.
+public struct ClipboardSource: Equatable, Sendable {
+    public var bundleID: String?
+    public var name: String?
+
+    public init(bundleID: String?, name: String?) { self.bundleID = bundleID; self.name = name }
+
+    /// The writer's own `org.nspasteboard.source` mark (its bundle ID; empty means unknown) beats the app in front,
+    /// which is wrong for copies from menu bar apps, helpers and other devices. `name` looks up an app's display name.
+    public static func resolve(marked: String?, frontmost: ClipboardSource?, name: (String) -> String?) -> ClipboardSource? {
+        guard let marked, !marked.isEmpty else { return frontmost }
+        if frontmost?.bundleID == marked { return frontmost }
+        return ClipboardSource(bundleID: marked, name: name(marked))
+    }
+}
+
 // MARK: - Settings
 
 public struct ClipboardSettings: Codable, Equatable, Sendable {
@@ -158,6 +174,8 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     /// false: history lives only in memory and is gone when MacPocket quits.
     public var saveToDisk = true
     public var excludedBundleIDs: [String] = ClipboardSettings.defaultExcludedBundleIDs
+    /// Which default exclusions the stored list already had a chance to include (see `addedExcludedBundleIDs`).
+    public var defaultExclusionsVersion = ClipboardSettings.currentDefaultExclusionsVersion
 
     /// Copies from this app are never kept. Callers check it before writing any image to disk or memory.
     public func excludes(sourceBundleID: String?) -> Bool {
@@ -179,6 +197,14 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     /// Password managers and the Keychain; most also mark their copies concealed.
     public static let defaultExcludedBundleIDs = ["com.apple.keychainaccess", "com.apple.Passwords", "com.1password.1password",
                                                   "com.agilebits.onepassword7", "com.bitwarden.desktop", "in.sinew.Enpass-Desktop"]
+        + addedExcludedBundleIDs.flatMap(\.ids)
+    /// Defaults added after the first release, by version. A stored list older than a version gets its IDs once,
+    /// so people who saved settings before get them too, and an ID they removed later stays removed.
+    public static let addedExcludedBundleIDs: [(version: Int, ids: [String])] = [
+        (2, ["org.keepassxc.keepassxc", "me.proton.pass.electron", "com.nordsec.nordpass", "com.lastpass.lastpassmacdesktop",
+             "com.lastpass.LastPass"]),
+    ]
+    public static let currentDefaultExclusionsVersion = addedExcludedBundleIDs.map(\.version).max() ?? 1
     /// Longer text (e.g. a whole log file) isn't kept.
     public static let maximumTextLength = 1_000_000
 
@@ -187,6 +213,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case enabled, capacity, retentionDays, keepImages, maximumImageBytes, saveToDisk, excludedBundleIDs, cleanCopiedLinks
         case extraTrackingParameters, clearClipboardAfterMinutes, clearClipboardOnSleepOrLock, shortcut, pasteOnSelect
+        case defaultExclusionsVersion
     }
 
     /// Missing fields keep their defaults, so stored settings survive future additions.
@@ -204,6 +231,12 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         maximumImageBytes = value(.maximumImageBytes, defaults.maximumImageBytes)
         saveToDisk = value(.saveToDisk, defaults.saveToDisk)
         excludedBundleIDs = value(.excludedBundleIDs, defaults.excludedBundleIDs)
+        // Settings saved before the version key existed are version 1.
+        let storedVersion = value(.defaultExclusionsVersion, 1)
+        for (version, ids) in Self.addedExcludedBundleIDs where version > storedVersion {
+            excludedBundleIDs += ids.filter { !excludedBundleIDs.contains($0) }
+        }
+        defaultExclusionsVersion = max(storedVersion, Self.currentDefaultExclusionsVersion)
         cleanCopiedLinks = value(.cleanCopiedLinks, defaults.cleanCopiedLinks)
         extraTrackingParameters = value(.extraTrackingParameters, defaults.extraTrackingParameters)
         clearClipboardAfterMinutes = (try? container.decodeIfPresent(Int.self, forKey: .clearClipboardAfterMinutes)) ?? nil
@@ -230,6 +263,7 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
         try container.encode(clearClipboardOnSleepOrLock, forKey: .clearClipboardOnSleepOrLock)
         try container.encode(shortcut, forKey: .shortcut)
         try container.encode(pasteOnSelect, forKey: .pasteOnSelect)
+        try container.encode(defaultExclusionsVersion, forKey: .defaultExclusionsVersion)
     }
 
     public static let storageKey = "MacPocket.clipboard.settings"

@@ -190,6 +190,39 @@ final class ClipboardSettingsTests: XCTestCase {
         XCTAssertNil(forever.retentionDays)
     }
 
+    /// Settings saved before more password managers were excluded get the new ones, but an exclusion the person
+    /// removed stays removed and their own additions stay.
+    func testSavedExclusionsGainNewDefaultsOnlyOnce() throws {
+        let json = #"{"excludedBundleIDs":["com.apple.Passwords","com.example.mine"]}"#
+        let migrated = try JSONDecoder().decode(ClipboardSettings.self, from: Data(json.utf8))
+        XCTAssertTrue(migrated.excludedBundleIDs.contains("org.keepassxc.keepassxc"))
+        XCTAssertTrue(migrated.excludedBundleIDs.contains("com.example.mine"))
+        XCTAssertFalse(migrated.excludedBundleIDs.contains("com.1password.1password"), "A removed default does not come back")
+
+        var edited = migrated
+        edited.excludedBundleIDs.removeAll { $0 == "org.keepassxc.keepassxc" }
+        let again = try JSONDecoder().decode(ClipboardSettings.self, from: JSONEncoder().encode(edited))
+        XCTAssertFalse(again.excludedBundleIDs.contains("org.keepassxc.keepassxc"), "Merged once; a later removal sticks")
+    }
+
+    func testFreshSettingsExcludeTheAddedPasswordManagers() {
+        let ids = ClipboardSettings().excludedBundleIDs
+        for id in ["org.keepassxc.keepassxc", "me.proton.pass.electron", "com.nordsec.nordpass", "com.lastpass.lastpassmacdesktop"] {
+            XCTAssertTrue(ids.contains(id), id)
+        }
+    }
+
+    func testMarkedWriterWinsOverTheAppInFront() {
+        let front = ClipboardSource(bundleID: "com.apple.Safari", name: "Safari")
+        let names = ["org.keepassxc.keepassxc": "KeePassXC"]
+        XCTAssertEqual(ClipboardSource.resolve(marked: "org.keepassxc.keepassxc", frontmost: front, name: { names[$0] }),
+                       ClipboardSource(bundleID: "org.keepassxc.keepassxc", name: "KeePassXC"))
+        XCTAssertEqual(ClipboardSource.resolve(marked: nil, frontmost: front, name: { names[$0] }), front)
+        XCTAssertEqual(ClipboardSource.resolve(marked: "", frontmost: front, name: { names[$0] }), front, "Empty means unknown")
+        XCTAssertEqual(ClipboardSource.resolve(marked: "com.example.helper", frontmost: front, name: { names[$0] }),
+                       ClipboardSource(bundleID: "com.example.helper", name: nil))
+    }
+
     func testInvalidStoredShortcutFallsBack() throws {
         let json = #"{"shortcut":{"keyCode":9,"modifiers":8}}"# // ⇧V alone
         XCTAssertEqual(try JSONDecoder().decode(ClipboardSettings.self, from: Data(json.utf8)).shortcut.displayName, "⇧⌘V")
