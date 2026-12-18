@@ -296,6 +296,25 @@ import Testing
         #expect(SystemDataAutoClean.block(for: previews, runningBundleIDs: ["com.apple.dt.Xcode"], home: home) == .appOpen(bundleID: "com.apple.dt.Xcode"))
     }
 
+    @Test func previewDevicesCountOnlyTheDeviceSetSimctlDeletes() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let previewsFolder = "Library/Developer/Xcode/UserData/Previews/"
+        try write(previewsFolder + "Simulator Devices/X/data/a.bin", in: home, megabytes: 2)
+        // Preview simulators write their Shortcuts data under a percent-encoded copy of the folder name, which is
+        // not a device set: simctl never deletes it.
+        try write(previewsFolder + "Simulator%20Devices/X/data/Library/Shortcuts/ToolKit/t.sqlite", in: home, megabytes: 3)
+        try write(previewsFolder + "Other/c.bin", in: home, megabytes: 1)
+        let report = await scan(home: home) { _, _ in nil }
+        let previews = try #require(report.items.first { $0.id == "xcode.previews" })
+        #expect(previews.paths.count == 1 && previews.paths.first?.hasSuffix("/Previews/Simulator Devices") == true)
+        #expect(previews.sizeBytes >= 2_000_000 && previews.sizeBytes < 3_000_000)
+        let misnamed = try #require(report.items.first { $0.id == "xcode.previews.misnamedData" })
+        #expect(misnamed.safety == .review && misnamed.action == .removeFolder && misnamed.busyBundleIDs == ["com.apple.dt.Xcode"])
+        #expect(misnamed.paths.count == 1 && misnamed.paths.first?.hasSuffix("/Previews/Simulator%20Devices") == true)
+        #expect(misnamed.sizeBytes >= 3_000_000 && misnamed.sizeBytes < 4_000_000)
+    }
+
     @Test func aRuntimeSimctlCallsOutdatedAndUnusedBecomesSafe() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

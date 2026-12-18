@@ -4751,6 +4751,8 @@
 "Spotlight’ın arama dizini; macOS yönetir ve dizin silinirse saatlerce yeniden oluşur." = "Spotlight’s search index; macOS manages it and a deleted index takes hours to rebuild.";
 "Steam ve Epic oyunları" = "Steam and Epic games";
 "SwiftUI önizleme aygıtları" = "SwiftUI preview devices";
+"SwiftUI önizleme Kestirmeler verisi" = "SwiftUI preview Shortcuts data";
+"Önizleme simülatörlerinin Kestirmeler verisini yazdığı “%@” klasörü. Aygıt içermez, bu yüzden simctl silmez; önizleme açılınca yeniden oluşur." = "The “%@” folder where preview simulators write their Shortcuts data. It holds no devices, so simctl does not delete it; it is created again when a preview runs.";
 "Taramaya hazırlanıyor…" = "Preparing the scan…";
 "Tarayıcı önbellekleri" = "Browser caches";
 "Tart ile oluşturulan macOS ve Linux sanal makineleri." = "macOS and Linux virtual machines created with Tart.";
