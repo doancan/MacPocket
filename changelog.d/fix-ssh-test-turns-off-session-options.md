@@ -6,4 +6,4 @@
 ## tr
 
 ### Fixed
-- SSH bağlantı testi RemoteCommand tanımlı sunucuları başarısız göstermez, açık oturumun port yönlendirmeleriyle çakışmaz ve sunucunun LocalCommand’ını çalıştırmaz.
+- SSH bağlantı testi RemoteCommand’lı sunucuları başarısız göstermez, açık oturumun port yönlendirmeleriyle çakışmaz ve sunucunun LocalCommand’ını çalıştırmaz.
