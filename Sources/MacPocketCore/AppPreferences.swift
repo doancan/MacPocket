@@ -112,7 +112,7 @@ public enum SettingsTransfer {
         SpeedTestHistory.storageKey, "MacPocket.forgottenProcesses.history",
         HomebrewAutoUpdateState.key, "MacPocket.developer.homebrew.lastDoctor",
         SystemDataAutomationState.key, SystemDataSummary.key, "MacPocket.areaMap.lastSizes", "MacPocket.maintenance.lastRun",
-        AwakeResume.recordKey,
+        AwakeResume.recordKey, "MacPocket.network.outageLog", "MacPocket.lan.known",
         "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
     ]
 

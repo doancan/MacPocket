@@ -11,6 +11,7 @@ final class SettingsLocalStateTests: XCTestCase {
             WhatsNewModel.Key.relaunchedByUpdate, ForgottenHistoryEntry.storageKey, HomebrewModel.doctorKey,
             AreaMapModel.lastSizesKey, MaintenanceModel.lastRunKey, MicrophoneMuteService.restoreMarkerKey,
             MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
+            ConnectionWatchService.logKey, LANScannerModel.knownKey,
         ]
         for key in keys {
             XCTAssertTrue(SettingsTransfer.localStateKeys.contains(key), key)

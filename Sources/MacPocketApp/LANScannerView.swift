@@ -20,7 +20,7 @@ final class LANScannerModel {
     }
     /// Nil until something uses the model; stopping the network tools module must not create it only to empty it.
     private(set) static var created: LANScannerModel?
-    private static let knownKey = "MacPocket.lan.known"
+    static let knownKey = "MacPocket.lan.known"
     private static let watchKey = "MacPocket.lan.watch"
     private static let selectedKey = "MacPocket.lan.selectedNetworks"
     private static let customKey = "MacPocket.lan.customRanges"
