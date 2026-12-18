@@ -180,7 +180,9 @@ final class QuickActionService: ObservableObject {
         try await KillallRestarter().restart(.finder)
     }
 
-    static func ejectableVolumes() -> [MountedVolume] {
+    /// File system calls for every mount, which a slow network share can hold up: read off the main thread
+    /// (`loadEjectableVolumes`).
+    nonisolated static func ejectableVolumes() -> [MountedVolume] {
         let keys: [URLResourceKey] = [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey,
                                       .volumeIsRootFileSystemKey, .volumeLocalizedNameKey,
                                       .volumeUUIDStringKey, .volumeIdentifierKey]
@@ -203,6 +205,10 @@ final class QuickActionService: ObservableObject {
 
     /// Unmounting waits for apps that hold the disk (Spotlight, Time Machine), so it goes through FileManager's
     /// asynchronous call and never blocks the main thread.
+    static func loadEjectableVolumes() async -> [MountedVolume] {
+        await Task.detached(priority: .userInitiated) { ejectableVolumes() }.value
+    }
+
     static func ejectOnSystem(_ volumes: [MountedVolume]) async -> VolumeEjectionReport {
         await VolumeEjection.eject(volumes, eject: { url in
             do {
@@ -236,7 +242,7 @@ final class QuickActionService: ObservableObject {
 
     /// The volume UUID when the file system has one, else the mount's own identifier; both outlive a path being
     /// reused by another disk. Nil when macOS gives neither.
-    private static func identity(of values: URLResourceValues) -> String? {
+    nonisolated private static func identity(of values: URLResourceValues) -> String? {
         if let uuid = values.volumeUUIDString { return "uuid:\(uuid)" }
         return values.volumeIdentifier.map { "id:\(String(describing: $0))" }
     }
@@ -250,7 +256,8 @@ final class QuickActionService: ObservableObject {
 /// Tools → Hızlı İşlemler: one-click system actions in a grid of equal tiles.
 struct QuickActionsView: View {
     @ObservedObject private var service = QuickActionService.shared
-    @State private var volumes = QuickActionService.ejectableVolumes()
+    /// Read when the page appears and on every mount change, never while SwiftUI builds the view.
+    @State private var volumes: [MountedVolume] = []
 
     var body: some View {
         ScrollView {
@@ -272,8 +279,9 @@ struct QuickActionsView: View {
         .pocketPage()
         // A question nobody answered must not come back later with a disk list that no longer holds.
         .onDisappear { service.cancelConfirmation() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
+        .task { volumes = await QuickActionService.loadEjectableVolumes() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in reloadVolumes() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in reloadVolumes() }
         .pocketConfirmation(Text("Mac uyutulsun mu?"), isPresented: asking(.sleepMac), skip: .sleepMac) {
             confirmButton("Uyut")
             Button("Vazgeç", role: .cancel) { service.cancelConfirmation() }
@@ -293,6 +301,10 @@ struct QuickActionsView: View {
         } message: {
             Text("Çöp’teki öğeler kalıcı olarak silinir; geri alınamaz.")
         }
+    }
+
+    private func reloadVolumes() {
+        Task { volumes = await QuickActionService.loadEjectableVolumes() }
     }
 
     /// Presents the question the service holds for `action`; closing it any other way cancels the action.
