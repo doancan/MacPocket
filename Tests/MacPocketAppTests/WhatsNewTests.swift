@@ -99,8 +99,26 @@ final class WhatsNewLinkTests: XCTestCase {
         XCTAssertEqual(WhatsNewLink.destination(forArea: "Stats Bar"), .page(.menuBar))
         XCTAssertEqual(WhatsNewLink.destination(forArea: "Clipboard history"), .catalog("clipboard"), "older lower-case labels")
         XCTAssertEqual(WhatsNewLink.destination(forArea: "Task Manager"), .taskManager)
-        XCTAssertNil(WhatsNewLink.destination(forArea: "Weather"), "removed tools get no button")
+        XCTAssertEqual(WhatsNewLink.destination(forArea: "Weather"), .catalog("weather"), "a Stats Bar module, not a removed tool")
         XCTAssertNil(WhatsNewLink.destination(forArea: "Settings"))
+    }
+
+    /// The release notes people read after an update: every area the last five versions name opens its page, or is
+    /// on the list of areas that have no single place to open.
+    func testEveryAreaOfTheRecentReleasesLinksSomewhere() throws {
+        let unlinked: Set<String> = ["settings", "updates", "what's new"]
+        let changelog = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CHANGELOG.md"), encoding: .utf8)
+        let releases = changelog.components(separatedBy: "\n## ").dropFirst().filter { !$0.hasPrefix("Unreleased") }.prefix(5)
+        let areas = Set(releases.flatMap { release in
+            release.split(separator: "\n").compactMap { line -> String? in
+                guard line.hasPrefix("- **"), let end = line.range(of: ":**") else { return nil }
+                return String(line[line.index(line.startIndex, offsetBy: 4)..<end.lowerBound]).lowercased()
+            }
+        })
+        let missing = areas.filter { WhatsNewLink.destination(forArea: $0) == nil && !unlinked.contains($0) }
+        XCTAssertEqual(missing.sorted(), [])
     }
 
     /// New, improved, changed, removed and fixed are different things: each section gets its own heading, once,
