@@ -46,7 +46,6 @@ final class MixerRoutingTests: XCTestCase {
         var settings = old
         settings.entries["app"] = .init(volume: 0.7, outputUID: "headset", outputName: "Headset")
         XCTAssertEqual(try JSONDecoder().decode(VolumeMixerSettings.self, from: JSONEncoder().encode(settings)), settings)
-        XCTAssertTrue(settings.hasActiveEntries)
     }
 
     func testCorruptEntryNumbersAndRouteBoundsAreSanitized() {

@@ -51,6 +51,8 @@ final class VolumeMixerService {
     private(set) var defaultUID: String?
     private(set) var states: [String: RowState] = [:]
     private(set) var failure: String?
+    /// A read the person asked for (Refresh, or the first one) is running. The every-second background read
+    /// leaves it alone, so the Refresh button does not flicker.
     private(set) var refreshing = false
     @ObservationIgnored private(set) var moduleRunning = false
     private let defaults: UserDefaults
@@ -97,7 +99,7 @@ final class VolumeMixerService {
         guard !moduleRunning else { return }
         moduleRunning = true
         for selector in observesHardware ? [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] : [] {
-            observers.add(selector) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }
+            observers.add(selector) { [weak self] _, _ in MainActor.assumeIsolated { self?.reread() } }
         }
         // An app can open its audio connection before its launch is announced, and Core Audio reports nothing
         // new afterwards, so a launch or quit reads the mixer again.
@@ -108,11 +110,11 @@ final class VolumeMixerService {
             workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.runningApps.invalidate()
-                    if rereads { self?.refresh() }
+                    if rereads { self?.reread() }
                 }
             })
         }
-        refresh()
+        reread()
         updatePolling()
     }
 
@@ -147,7 +149,7 @@ final class VolumeMixerService {
 
     func setViewVisible(_ visible: Bool) {
         viewVisible = visible
-        if visible { refresh() }
+        if visible { reread() }
         updatePolling()
     }
 
@@ -182,23 +184,33 @@ final class VolumeMixerService {
         .resolve(entry: settings.entry(for: id), devices: devices, defaultUID: defaultUID)
     }
 
+    /// Polls only while the page is open or a tap needs its health checked. A changed app that starts later is
+    /// noticed by the process-list, device and launch listeners, so a stored volume alone keeps no timer.
     private func updatePolling() {
-        let needed = moduleRunning && (viewVisible || settings.hasActiveEntries)
+        let needed = moduleRunning && (viewVisible || !taps.isEmpty || !builds.isEmpty)
         if !needed { timer?.invalidate(); timer = nil; return }
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkHealth(); self?.refresh() }
+            MainActor.assumeIsolated { self?.checkHealth(); self?.reread() }
         }
         timer.tolerance = 0.25
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
+    /// Refresh from the page: shows that the mixer is reading.
     func refresh() {
         guard moduleRunning else { return }
+        refreshing = true
+        reread()
+    }
+
+    /// A read caused by a timer or a listener. Only the first one, with nothing to show yet, is shown as reading.
+    private func reread() {
+        guard moduleRunning else { return }
+        if inventory == nil, !refreshing { refreshing = true }
         if scanInFlight { scanAgain = true; return }
         scanInFlight = true
-        refreshing = true
         let running = runningApps.current(), currentGeneration = generation, read = readInventory
         scanQueue.async { [weak self] in
             let result = Result { try read(running) }
@@ -208,8 +220,8 @@ final class VolumeMixerService {
 
     private func finishInventory(_ result: Result<MixerInventory, Error>, generation scannedGeneration: UInt64) {
         scanInFlight = false
-        refreshing = false
         guard moduleRunning else { return }
+        if refreshing, !scanAgain { refreshing = false }
         if scannedGeneration == generation {
             switch result {
             case .success(let fresh):
@@ -233,7 +245,7 @@ final class VolumeMixerService {
                 states = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, .failed(error.localizedDescription)) })
             }
         }
-        if scanAgain || scannedGeneration != generation { scanAgain = false; refresh() }
+        if scanAgain || scannedGeneration != generation { scanAgain = false; reread() }
     }
 
     private func observeDevices(_ ids: [AudioObjectID]) {
@@ -244,10 +256,10 @@ final class VolumeMixerService {
         observedDevices = sorted
         for id in sorted {
             for selector in [kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyDeviceIsAlive] {
-                deviceObservers.add(selector, object: id) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }
+                deviceObservers.add(selector, object: id) { [weak self] _, _ in MainActor.assumeIsolated { self?.reread() } }
             }
             deviceObservers.add(kAudioDevicePropertyStreamConfiguration, object: id, scope: kAudioDevicePropertyScopeOutput) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated { self?.reread() }
             }
         }
     }
@@ -263,6 +275,7 @@ final class VolumeMixerService {
     }
 
     private func apply() {
+        defer { updatePolling() }
         guard moduleRunning, inventory != nil else { return }
         let desired = Dictionary(uniqueKeysWithValues: apps.compactMap { app in configuration(for: app).map { (app.id, $0) } })
         for (id, build) in builds where desired[id] != build.configuration { cancelBuild(id) }
