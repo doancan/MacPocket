@@ -6,4 +6,4 @@
 ## tr
 
 ### Fixed
-- Görev Yöneticisi her sürecin bellek ayak izini Bellek kartıyla aynı ölçüyle gösterir, sıkıştırılan ve diske atılan sayfaları dışarıda bırakan yerleşik belleği değil.
+- Görev Yöneticisi süreç belleğini Bellek kartıyla aynı ölçüyle, ayak iziyle gösterir; sıkıştırılan ve diske atılan sayfaları da sayar.
