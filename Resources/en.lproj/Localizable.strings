@@ -2754,6 +2754,9 @@
 "Her metin en fazla 2.000 satır olabilir. Daha küçük bir bölüm karşılaştır." = "Each text can contain at most 2,000 lines. Compare a smaller section.";
 "JSON Düzenleyici" = "JSON Formatter";
 "JSON okunamadı. Tırnakları, virgülleri ve parantezleri kontrol et." = "Could not read JSON. Check quotes, commas and brackets.";
+"Önce bir düzenli ifade yaz." = "Type a regular expression first.";
+"Düzenli ifade en fazla %lld karakter olabilir." = "A regular expression can be at most %lld characters.";
+"Düzenli ifade okunamadı. Parantezleri, köşeli parantezleri ve \\ kaçışlarını kontrol et." = "Could not read the regular expression. Check the parentheses, brackets and \\ escapes.";
 "JSON okunamadı: satır %lld, sütun %lld. Tırnakları, virgülleri ve parantezleri kontrol et." = "Couldn’t read the JSON: line %1$lld, column %2$lld. Check the quotes, commas and brackets.";
 "JSON sözdizimini kontrol et, okunabilir biçime getir veya küçült." = "Check JSON syntax, format it for readability or minify it.";
 "JWT başlığını, içeriğini ve bildirilen zaman aralığını incele." = "Inspect a JWT header, payload and declared time range.";
@@ -2765,6 +2768,18 @@
 "Metin veya bağlantı" = "Text or link";
 "Metin, bağlantı veya Wi-Fi bilgisi için QR oluştur ve PNG olarak kaydet." = "Create a QR code for text, a link or Wi-Fi details and save it as PNG.";
 "Metinler aynı." = "The texts are identical.";
+"Eşleşme yok." = "No matches.";
+"Eşleşme: %lld" = "Matches: %lld";
+"Yalnız ilk %lld eşleşme gösteriliyor." = "Showing only the first %lld matches.";
+"Desen süre sınırını aştığı için durduruldu; o ana kadar bulunan eşleşmeler gösteriliyor. İç içe tekrarlar, örneğin (a+)+, buna yol açar." = "The pattern ran past the time limit and was stopped; the matches found until then are shown. Nested repetition such as (a+)+ causes this.";
+"satır %lld, sütun %lld" = "line %lld, column %lld";
+"(eşleşmeye katılmadı)" = "(did not take part)";
+"Düzenli ifade" = "Regular expression";
+"Örnek: (\\w+)@(\\w+)" = "Example: (\\w+)@(\\w+)";
+"Büyük/küçük harfi yok say" = "Ignore case";
+"^ ve $ her satırda" = "^ and $ at every line";
+". satır sonunu da eşler" = ". matches line breaks";
+"Sonuç yazarken güncellenir. Bir desen 1 saniyeden uzun sürerse durdurulur; en fazla %lld eşleşme listelenir." = "The result updates as you type. A pattern that runs longer than 1 second is stopped; at most %lld matches are listed.";
 "Metnin SHA-256 veya SHA-512 özetini hesapla." = "Calculate a SHA-256 or SHA-512 digest of text.";
 "Milisaniye" = "Milliseconds";
 "Okunabilir biçim" = "Pretty print";
@@ -2855,6 +2870,7 @@
 "Gelişmiş dönüşüm seçenekleri" = "Advanced conversion options";
 "HTTPServer gibi kısaltmaları ayır" = "Split acronyms such as HTTPServer";
 "Harf Biçimleri (Case Converter)" = "Case Converter";
+"Regex Test Aracı" = "Regex Tester";
 "Harf dönüştürme girdisi en fazla 64 KiB olabilir. Daha küçük bir bölüm kullan." = "Case conversion input can be at most 64 KiB. Use a smaller section.";
 "Harf kuralları" = "Case rules";
 "Her satırı ayrı dönüştür" = "Convert each line separately";
@@ -2875,6 +2891,7 @@
 "Tüm biçimleri karşılaştır" = "Compare all formats";
 "Türkçe kurallarda i → İ, I → ı; İngilizce kurallarda i → I uygulanır." = "Turkish rules use i → İ and I → ı; English rules use i → I.";
 "Türkçe/İngilizce harf kurallarıyla 14 biçimi karşılaştır; kod adlarını ve çok satırlı metinleri dönüştür." = "Compare 14 formats using Turkish or English case rules; convert code names and multiline text.";
+"Bir düzenli ifadenin metinde neyi eşlediğini ve grupları yazarken gör; çok uzun süren desenler durdurulur." = "See what a regular expression matches in a text, groups included, as you type; patterns that run too long are stopped.";
 "UTF-8 bayt: %lld / %lld" = "UTF-8 bytes: %lld / %lld";
 "Yazarken önizle" = "Preview as you type";
 "İngilizce" = "English";

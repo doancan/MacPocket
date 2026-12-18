@@ -28,6 +28,21 @@ struct PracticalDraft: Sendable {
     var caseFormat = CaseFormat.camel
     var caseLive = true
     var caseOptions = CaseOptions(language: Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .turkish : .english)
+    var pattern = ""
+    var regexOptions: RegexTesterOptions = []
+}
+
+extension PracticalTool {
+    /// Tools whose result follows the input as it is typed, a moment after the last keystroke.
+    var previewsLive: Bool { self == .caseConverter || self == .regex }
+
+    func wantsLivePreview(_ draft: PracticalDraft) -> Bool {
+        switch self {
+        case .caseConverter: draft.caseLive && !draft.input.isEmpty
+        case .regex: !draft.pattern.isEmpty
+        default: false
+        }
+    }
 }
 
 struct PracticalResult: Sendable {
@@ -48,6 +63,7 @@ enum PracticalExecution {
             return formatter.string(from: date)
         }
         switch tool {
+        case .regex: return regexResult(try RegexTester.evaluate(pattern: draft.pattern, in: draft.input, options: draft.regexOptions))
         case .caseConverter:
             let previews = try CaseConverter.previews(draft.input, options: draft.caseOptions)
             let stats = CaseConverter.statistics(draft.input)
@@ -92,9 +108,33 @@ enum PracticalExecution {
         }
     }
 
+    /// Each match on its own line with its position, then its groups indented below it.
+    static func regexResult(_ report: RegexReport) -> PracticalResult {
+        func quoted(_ text: String) -> String {
+            let shown = text.count > 200 ? String(text.prefix(200)) + "…" : text
+            return "\"" + shown.replacingOccurrences(of: "\n", with: "\\n") + "\""
+        }
+        let lines = report.matches.enumerated().map { offset, match -> String in
+            let head = "\(offset + 1) · " + String(localized: "satır \(match.line), sütun \(match.column)") + " · " + quoted(match.text)
+            let groups = match.groups.map { group in
+                "    \(group.index)" + (group.name.map { " " + $0 } ?? "") + ": " + (group.text.map(quoted) ?? String(localized: "(eşleşmeye katılmadı)"))
+            }
+            return ([head] + groups).joined(separator: "\n")
+        }
+        var notes = [report.matches.isEmpty ? String(localized: "Eşleşme yok.") : String(localized: "Eşleşme: \(report.matches.count)")]
+        if report.stoppedEarly { notes.append(String(localized: "Yalnız ilk \(RegexTester.maximumMatches) eşleşme gösteriliyor.")) }
+        if report.timedOut {
+            notes.append(String(localized: "Desen süre sınırını aştığı için durduruldu; o ana kadar bulunan eşleşmeler gösteriliyor. İç içe tekrarlar, örneğin (a+)+, buna yol açar."))
+        }
+        return PracticalResult(text: lines.joined(separator: "\n"), notes: notes)
+    }
+
     static func example(_ tool: PracticalTool, draft: PracticalDraft) -> PracticalDraft {
         var result = draft
         switch tool {
+        case .regex:
+            result.pattern = #"(?<user>[\w.]+)@(?<domain>[\w-]+\.[a-z]{2,})"#
+            result.input = "ayse@ornek.com ile yaz\nDestek: destek@macpocket.app\nGeçersiz: kullanici@"
         case .caseConverter: result.input = "HTTPServer2Response\nİzmir şehir rehberi\nuser_profile_name"
         case .json: result.input = #"{"project":"MacPocket","enabled":true,"tools":["JSON","QR"],"count":10}"#
         case .base64: result.input = draft.reverse ? "TWFjUG9ja2V0" : "MacPocket · İzmir"
@@ -148,7 +188,7 @@ final class PracticalWorkspace: ObservableObject {
         drafts[tool] = draft
         results[tool] = nil
         errors[tool] = nil
-        if tool == .caseConverter { scheduleCasePreview() }
+        if tool == selected { scheduleLivePreview() }
     }
 
     func selectCaseFormat(_ format: CaseFormat) {
@@ -164,26 +204,25 @@ final class PracticalWorkspace: ObservableObject {
     func selectionChanged() {
         previewTask?.cancel()
         previewTask = nil
-        if running == .caseConverter && selected != .caseConverter { cancel() }
-        if selected == .caseConverter { scheduleCasePreview() }
+        if let running, running.previewsLive, running != selected { cancel() }
+        scheduleLivePreview()
     }
 
-    private func scheduleCasePreview() {
+    private func scheduleLivePreview() {
         previewTask?.cancel()
         previewTask = nil
-        let draft = draft(for: .caseConverter)
-        guard selected == .caseConverter, draft.caseLive, !draft.input.isEmpty,
-              running == nil, results[.caseConverter] == nil else { return }
+        let tool = selected
+        guard tool.wantsLivePreview(draft(for: tool)), running == nil, results[tool] == nil, errors[tool] == nil else { return }
         previewTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-            guard let self, self.selected == .caseConverter, self.running == nil else { return }
+            guard let self, self.selected == tool, self.running == nil else { return }
             self.previewTask = nil
-            self.run(.caseConverter)
+            self.run(tool)
         }
     }
 
     func clear(_ tool: PracticalTool) {
-        if tool == .caseConverter { previewTask?.cancel(); previewTask = nil }
+        if tool.previewsLive { previewTask?.cancel(); previewTask = nil }
         if running == tool { cancel() }
         drafts[tool] = nil
         results[tool] = nil
@@ -225,13 +264,13 @@ final class PracticalWorkspace: ObservableObject {
                 self.results[tool] = final
                 self.running = nil
                 self.task = nil
-                if tool != .caseConverter { self.scheduleCasePreview() }
+                if !tool.previewsLive { self.scheduleLivePreview() }
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 self.errors[tool] = error.localizedDescription
                 self.running = nil
                 self.task = nil
-                if tool != .caseConverter { self.scheduleCasePreview() }
+                if !tool.previewsLive { self.scheduleLivePreview() }
             }
         }
     }
@@ -421,8 +460,33 @@ struct PracticalToolsView: View {
                 Text("Metin veya bağlantı").tag(false)
                 Text("Wi-Fi ağı").tag(true)
             }.pickerStyle(.segmented)
+        case .regex: regexOptions
         case .jwt, .diff: EmptyView()
         }
+    }
+
+    private var regexOptions: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Text("Düzenli ifade").font(.callout.weight(.semibold))
+            TextField("Örnek: (\\w+)@(\\w+)", text: binding(\.pattern))
+                .font(.system(.callout, design: .monospaced)).pocketRoundedTextField()
+                .accessibilityLabel("Düzenli ifade")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), alignment: .leading)], alignment: .leading) {
+                Toggle("Büyük/küçük harfi yok say", isOn: regexOption(.caseInsensitive))
+                Toggle("^ ve $ her satırda", isOn: regexOption(.linesAnchored))
+                Toggle(". satır sonunu da eşler", isOn: regexOption(.dotMatchesNewlines))
+            }.toggleStyle(.checkbox)
+            Text("Sonuç yazarken güncellenir. Bir desen 1 saniyeden uzun sürerse durdurulur; en fazla \(RegexTester.maximumMatches) eşleşme listelenir.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func regexOption(_ option: RegexTesterOptions) -> Binding<Bool> {
+        Binding(get: { draft.regexOptions.contains(option) }, set: { isOn in
+            var options = draft.regexOptions
+            if isOn { options.insert(option) } else { options.remove(option) }
+            binding(\.regexOptions).wrappedValue = options
+        })
     }
 
     private var caseOptions: some View {
