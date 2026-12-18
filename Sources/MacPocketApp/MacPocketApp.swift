@@ -412,7 +412,6 @@ final class PocketModel {
     var lastUpdate: Date?
     var unreadableCount = 0
     private(set) var samples: [PocketSample] = []
-    var signalStatus: String?
     var terminatingPID: Int32?
     var awakeSession: AwakeSession?
     /// Other apps and tools keeping the Mac awake (Apple's own services left out); read on every refresh.
@@ -464,6 +463,8 @@ final class PocketModel {
     private let readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)?
     private let readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)?
     private let readSleepHolders: @Sendable () -> [SleepHolder]
+    /// Whether a terminated process still runs; checked while waiting for it to exit.
+    private let processIsRunning: @Sendable (ProcessIdentity) -> Bool
     /// The cheap power-source read the battery floor uses while the sampled snapshot is stale.
     private let readPower: @Sendable () -> PowerSnapshot
 
@@ -472,8 +473,10 @@ final class PocketModel {
          readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
          readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
          historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard,
-         readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() }) {
+         readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() },
+         processIsRunning: @escaping @Sendable (ProcessIdentity) -> Bool = { ProcessMonitor.isRunning($0) }) {
         self.readPower = readPower
+        self.processIsRunning = processIsRunning
         self.sleepController = sleepController
         self.awakePreferences = awakePreferences
         self.readSystemSnapshot = readSystemSnapshot
@@ -795,8 +798,15 @@ final class PocketModel {
         } catch { if generation == awakeOperationGeneration { awakeError = error.localizedDescription } }
     }
 
-    func terminate(_ entry: ProcessEntry, force: Bool) async {
-        guard terminatingPID == nil else { return }
+    /// How often, and how many times, a terminated process is checked for exit: two seconds in all.
+    static let exitPollInterval = Duration.milliseconds(250)
+    static let exitPollCount = 8
+
+    /// Terminates `entry` and waits for it to exit, then refreshes once. Only the process itself is checked while
+    /// waiting: a full refresh per check added samples at four a second to the charts and could trip the CPU alert.
+    /// Returns the outcome for the tool that asked to show; nil when another termination is still under way.
+    func terminate(_ entry: ProcessEntry, force: Bool) async -> String? {
+        guard terminatingPID == nil else { return nil }
         terminatingPID = entry.pid
         defer { terminatingPID = nil }
         let route = ProcessTerminationRoute.choose(force: force, isApplication: appPIDs.contains(entry.pid))
@@ -809,19 +819,20 @@ final class PocketModel {
             case .signal:
                 try await processMonitor.terminate(entry: entry, force: force)
             }
-            signalStatus = String(localized: "PID \(entry.pid): istek gönderildi; çıkış bekleniyor.")
-            for _ in 0..<8 {
-                try await Task.sleep(for: .milliseconds(250))
-                await refresh()
-                if !processes.contains(where: { $0.identity == entry.identity }) {
-                    signalStatus = String(localized: "\(entry.name) · PID \(entry.pid) sonlandı.")
-                    return
-                }
+        } catch { return error.localizedDescription }
+        var exited = false
+        for _ in 0..<Self.exitPollCount {
+            do { try await Task.sleep(for: Self.exitPollInterval) } catch { break }
+            if !processIsRunning(entry.identity) {
+                exited = true
+                break
             }
-            signalStatus = route == .quitRequest
-                ? String(localized: "\(entry.name) hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir.")
-                : String(localized: "PID \(entry.pid) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
-        } catch { signalStatus = error.localizedDescription }
+        }
+        await refresh()
+        if exited { return String(localized: "\(entry.name) · PID \(entry.pid) sonlandı.") }
+        return route == .quitRequest
+            ? String(localized: "\(entry.name) hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir.")
+            : String(localized: "PID \(entry.pid) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
     }
 }
 

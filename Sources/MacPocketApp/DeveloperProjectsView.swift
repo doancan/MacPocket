@@ -448,8 +448,8 @@ private struct LocalhostCard: View {
         Task {
             await model.stopServer(server) { server in
                 let pocket = PocketApplicationState.shared.model
-                let outcome = await LocalServerStopping.stop(server, force: false, model: pocket)
-                return (outcome, pocket.signalStatus)
+                let result = await LocalServerStopping.stop(server, force: false, model: pocket)
+                return (result.outcome, result.status)
             }
         }
     }

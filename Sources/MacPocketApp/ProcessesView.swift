@@ -61,6 +61,8 @@ struct ProcessesView: View {
     @State private var pendingEntry: ProcessEntry?
     @State private var pendingForce = false
     @State private var confirmTermination = false
+    /// The last termination's outcome; this page's own, so another tool's stop never shows here.
+    @State private var terminationStatus: String?
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage("manager.groupByApp") private var groupByApp = true
@@ -122,8 +124,10 @@ struct ProcessesView: View {
             .pocketCard(padding: 0, radius: PocketRadius.medium)
             residualRow
             footer(visibleCount: visible.count, total: total)
-            if let status = model.signalStatus {
-                PocketMessage(status, tone: .accent)
+            if let pid = model.terminatingPID {
+                PocketMessage(String(localized: "PID \(pid): istek gönderildi; çıkış bekleniyor."), tone: .accent)
+            } else if let terminationStatus {
+                PocketMessage(terminationStatus, tone: .accent)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -148,7 +152,9 @@ struct ProcessesView: View {
             Button(pendingForce ? "Zorla Sonlandır" : "Sonlandır", role: .destructive) {
                 if let entry = pendingEntry {
                     let force = pendingForce
-                    Task { await model.terminate(entry, force: force) }
+                    Task {
+                        if let status = await model.terminate(entry, force: force) { terminationStatus = status }
+                    }
                 }
                 pendingEntry = nil
             }

@@ -215,6 +215,8 @@ private struct TopProcessList: View {
     /// The disk metric's rates by PID, from the list's own sampler; nil until it has a reading.
     var diskActivity: ProcessDiskActivity? = nil
     @State private var forceQuitCandidate: ProcessEntry?
+    /// The last termination's outcome from this list.
+    @State private var terminationStatus: String?
 
     var body: some View {
         let processes = model.processes
@@ -265,7 +267,7 @@ private struct TopProcessList: View {
                     .accessibilityElement(children: .combine)
                     .contextMenu { actions(for: process) }
                 }
-                if let status = model.signalStatus {
+                if let status = terminationStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -279,14 +281,18 @@ private struct TopProcessList: View {
         .confirmationDialog("Süreç zorla sonlandırılsın mı?", isPresented: Binding(
             get: { forceQuitCandidate != nil }, set: { if !$0 { forceQuitCandidate = nil } }),
                             presenting: forceQuitCandidate) { process in
-            Button("Zorla Sonlandır", role: .destructive) { Task { await model.terminate(process, force: true) } }
+            Button("Zorla Sonlandır", role: .destructive) { terminate(process, force: true) }
         } message: { process in
             Text("\(process.name) kaydedilmemiş verilerini kaybedebilir.")
         }
     }
 
+    private func terminate(_ process: ProcessEntry, force: Bool) {
+        Task { if let status = await model.terminate(process, force: force) { terminationStatus = status } }
+    }
+
     @ViewBuilder private func actions(for process: ProcessEntry) -> some View {
-        Button("Sonlandır") { Task { await model.terminate(process, force: false) } }
+        Button("Sonlandır") { terminate(process, force: false) }
             .disabled(!process.canTerminate)
         Button("Zorla Sonlandır…") { forceQuitCandidate = process }
             .disabled(!process.canTerminate)

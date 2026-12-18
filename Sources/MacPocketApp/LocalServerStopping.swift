@@ -4,7 +4,7 @@ import MacPocketCore
 @MainActor
 enum LocalServerStopping {
     enum Outcome: Equatable {
-        /// The signal was sent; `PocketModel.signalStatus` says whether the process exited.
+        /// The signal was sent; the status says whether the process exited.
         case signalled
         /// The process is gone or belongs to another user; the list is out of date.
         case gone
@@ -25,24 +25,21 @@ enum LocalServerStopping {
     }
 
     /// Signals the server's process after checking that its PID still names the process that was listed: a PID can be
-    /// reused after a process exits. The result is also written to `model.signalStatus`.
-    static func stop(_ server: LocalServer, force: Bool, model: PocketModel) async -> Outcome {
+    /// reused after a process exits. The status is for the tool that asked to show; nil when another termination is
+    /// still under way.
+    static func stop(_ server: LocalServer, force: Bool, model: PocketModel) async -> (outcome: Outcome, status: String?) {
         let owner = server.owner
         await model.refresh(includeProcesses: true)
         guard let entry = model.processes.first(where: { $0.pid == owner.pid }) else {
-            model.signalStatus = String(localized: "PID \(owner.pid) artık çalışmıyor veya başka bir kullanıcıya ait.")
-            return .gone
+            return (.gone, String(localized: "PID \(owner.pid) artık çalışmıyor veya başka bir kullanıcıya ait."))
         }
         guard server.stamp != nil else {
-            model.signalStatus = String(localized: "PID \(owner.pid) sürecinin kimliği okunamadı; durdurulmadı.")
-            return .unidentified
+            return (.unidentified, String(localized: "PID \(owner.pid) sürecinin kimliği okunamadı; durdurulmadı."))
         }
         guard LocalServers.isSameProcess(listed: server.stamp, startSeconds: entry.identity.startSeconds,
                                          startMicroseconds: entry.identity.startMicroseconds) else {
-            model.signalStatus = String(localized: "PID \(owner.pid) artık başka bir süreç; durdurulmadı. Liste yenilendi.")
-            return .reused
+            return (.reused, String(localized: "PID \(owner.pid) artık başka bir süreç; durdurulmadı. Liste yenilendi."))
         }
-        await model.terminate(entry, force: force)
-        return .signalled
+        return (.signalled, await model.terminate(entry, force: force))
     }
 }
