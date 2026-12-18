@@ -56,6 +56,18 @@ final class SpeedTestParserTests: XCTestCase {
         XCTAssertEqual(result.date, date)
     }
 
+    /// Sequential, download-only and upload-only runs report responsiveness per direction (`dl_responsiveness`,
+    /// `ul_responsiveness`) and leave out the combined value.
+    func testResponsivenessFromOneDirection() throws {
+        let sequential = try SpeedTestParser.parse(Data(#"{"dl_throughput":9e7,"ul_throughput":2e7,"dl_responsiveness":1450,"ul_responsiveness":980}"#.utf8),
+                                                   mode: .sequential)
+        XCTAssertEqual(sequential.responsivenessRPM, 980, "the busier direction is what the person feels")
+        let download = try SpeedTestParser.parse(Data(#"{"dl_throughput":9e7,"dl_responsiveness":1450}"#.utf8), mode: .downloadOnly)
+        XCTAssertEqual(download.responsivenessRPM, 1450)
+        let combined = try SpeedTestParser.parse(Data(#"{"dl_throughput":9e7,"responsiveness":1200,"dl_responsiveness":1450}"#.utf8), mode: .parallel)
+        XCTAssertEqual(combined.responsivenessRPM, 1200)
+    }
+
     func testSkippedDirectionIsNil() throws {
         let result = try SpeedTestParser.parse(Data(#"{"dl_throughput":1000000,"ul_throughput":0}"#.utf8), mode: .downloadOnly)
         XCTAssertNil(result.uploadBitsPerSecond)
