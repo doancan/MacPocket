@@ -126,7 +126,7 @@
 "Araç ara…" = "Search Tools…";
 "Araç bulunamadı" = "No Tools Found";
 "Araç kategorisi" = "Tool category";
-"Araç kutularındaki yıldızlarla kendi kısayollarını oluştur." = "Use the stars on tool cards to build your own shortcuts.";
+"Yıldızladığın araçlar kenar çubuğunda Favoriler altında görünür." = "Tools you star appear under Favorites in the sidebar.";
 "Araçlar" = "Tools";
 "Araçlara Dön" = "Back to Tools";
 "Araçlara dön (⌘[)" = "Back to Tools (⌘[)";
@@ -385,6 +385,7 @@
 "Farklı bir kapsam seç." = "Choose a different scope.";
 "Favoriler" = "Favorites";
 "Favorilerden çıkar" = "Remove from Favorites";
+"Favorilerden Çıkar" = "Remove from Favorites";
 "Favorilere ekle" = "Add to Favorites";
 "Fazla Kopyaları Seç" = "Select Extra Copies";
 "Filtre" = "Filter";

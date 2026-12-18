@@ -1,5 +1,6 @@
 import XCTest
 @testable import MacPocketApp
+import MacPocketCore
 
 final class ToolsHubFilterTests: XCTestCase {
     private func ids(_ query: String, category: HubCategory = .all, favoritesOnly: Bool = false,
@@ -77,11 +78,41 @@ final class ToolsHubFilterTests: XCTestCase {
 final class ToolsHubFavoritesTests: XCTestCase {
     func testTogglingAFavoriteKeepsFavoritesOfToolsThatAreHidden() {
         // Clipboard's module is off, so the hub does not show it; starring another tool must not drop it.
-        XCTAssertEqual(HubTool.togglingFavorite("mouse", in: "clipboard,shelf"), "clipboard,mouse,shelf")
+        XCTAssertEqual(HubTool.togglingFavorite("mouse", in: "clipboard,shelf"), "clipboard,shelf,mouse")
         XCTAssertEqual(HubTool.togglingFavorite("shelf", in: "clipboard,shelf"), "clipboard")
     }
 
     func testTogglingAFavoriteDropsRemovedToolsAndMapsMergedOnes() {
         XCTAssertEqual(HubTool.togglingFavorite("shelf", in: "mouse-scroll,no-such-tool"), "mouse,shelf")
+    }
+
+    func testFavoritesKeepTheOrderTheyWereStarredIn() {
+        var stored = ""
+        for id in ["shelf", "clipboard", "mouse"] { stored = HubTool.togglingFavorite(id, in: stored) }
+        XCTAssertEqual(HubTool.favoriteOrder(in: stored), ["shelf", "clipboard", "mouse"])
+        // A merged id and a repeat collapse into the first place the tool had.
+        XCTAssertEqual(HubTool.favoriteOrder(in: "mouse-scroll,shelf,mouse-buttons,shelf"), ["mouse", "shelf"])
+    }
+
+    func testTheSidebarListsFavoritesInOrderWithoutToolsOfModulesThatAreOff() {
+        let all = Set(PocketModule.allCases)
+        XCTAssertEqual(HubTool.sidebarFavorites(in: "shelf,clipboard,mouse", available: all).map(\.id),
+                       ["shelf", "clipboard", "mouse"])
+        let noClipboard = all.subtracting(CatalogTarget.owners(ofCatalogID: "clipboard"))
+        XCTAssertEqual(HubTool.sidebarFavorites(in: "shelf,clipboard,mouse", available: noClipboard).map(\.id),
+                       ["shelf", "mouse"])
+        XCTAssertTrue(HubTool.sidebarFavorites(in: "", available: all).isEmpty)
+    }
+
+    func testDraggingAFavoriteKeepsHiddenFavoritesInPlace() {
+        // Clipboard is hidden; the sidebar shows shelf and mouse and the person drags mouse above shelf.
+        let stored = HubTool.movingFavorites(fromOffsets: [1], toOffset: 0, visible: ["shelf", "mouse"],
+                                             in: "shelf,clipboard,mouse")
+        XCTAssertEqual(stored, "mouse,clipboard,shelf")
+    }
+
+    func testEveryCatalogToolOpensAToolPage() {
+        // The sidebar's favorite rows select a tool page, so every starrable tool must map to one.
+        for tool in HubTool.catalog { XCTAssertNotNil(tool.pocketTool, tool.id) }
     }
 }

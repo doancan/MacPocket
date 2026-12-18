@@ -5,7 +5,7 @@ import SwiftUI
 struct ToolsHubView: View {
     var model: PocketModel
     var openTool: (String) -> Void = { _ in }
-    @AppStorage("MacPocket.tools.favorites") private var favorites = ""
+    @AppStorage(HubTool.favoritesKey) private var favorites = ""
     @State private var search = ""
     @FocusState private var searchFocused: Bool
     @State private var category: HubCategory = .all
@@ -79,7 +79,7 @@ struct ToolsHubView: View {
                   systemImage: favoritesOnly ? "star" : "magnifyingglass")
         } description: {
             Text(noFavorites
-                 ? "Araç kutularındaki yıldızlarla kendi kısayollarını oluştur."
+                 ? "Yıldızladığın araçlar kenar çubuğunda Favoriler altında görünür."
                  : "Aramayı veya kategori seçimini değiştir.")
         } actions: {
             Button("Tüm Araçları Göster") {
@@ -339,17 +339,50 @@ extension HubTool {
         return zip(candidates, entries).filter { matches.contains($0.1.id) }.map(\.0)
     }
 
-    /// The stored favorites that are still in the catalog; ids of merged tools count as the tool they became.
-    static func favoriteIDs(in stored: String) -> Set<String> {
-        Set(stored.split(separator: ",").map { canonicalID(String($0)) }).intersection(catalog.map(\.id))
+    /// Where the starred tools are stored: catalog ids, comma separated, in the order they were starred (the
+    /// sidebar's Favoriler section shows them in this order).
+    static let favoritesKey = "MacPocket.tools.favorites"
+
+    /// The stored favorites that are still in the catalog, in stored order without repeats; ids of merged tools
+    /// count as the tool they became.
+    static func favoriteOrder(in stored: String) -> [String] {
+        let known = Set(catalog.map(\.id))
+        var seen = Set<String>()
+        return stored.split(separator: ",").map { canonicalID(String($0)) }
+            .filter { known.contains($0) && seen.insert($0).inserted }
     }
 
-    /// The stored favorites with `id` starred or unstarred. Favorites of tools whose module is off are kept, so they
-    /// come back when the module is turned on again; only tools that left the catalog are dropped.
+    static func favoriteIDs(in stored: String) -> Set<String> { Set(favoriteOrder(in: stored)) }
+
+    /// The stored favorites with `id` starred (added last) or unstarred. Favorites of tools whose module is off are
+    /// kept, so they come back when the module is turned on again; only tools that left the catalog are dropped.
     static func togglingFavorite(_ id: String, in stored: String) -> String {
-        var ids = favoriteIDs(in: stored)
-        if !ids.insert(id).inserted { ids.remove(id) }
-        return ids.sorted().joined(separator: ",")
+        var ids = favoriteOrder(in: stored)
+        if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+        return ids.joined(separator: ",")
+    }
+
+    /// The favorite tools the sidebar lists, in stored order, without tools whose module is off. Each opens a
+    /// tool page, so its row can be selected.
+    static func sidebarFavorites(in stored: String, available: Set<PocketModule>) -> [HubTool] {
+        let shown = Dictionary(uniqueKeysWithValues: shown(available: available).filter { $0.pocketTool != nil }.map { ($0.id, $0) })
+        return favoriteOrder(in: stored).compactMap { shown[$0] }
+    }
+
+    /// The stored favorites after a drag in the sidebar, which lists only `visible` of them: the visible ones take
+    /// their new order and the hidden ones keep their places.
+    static func movingFavorites(fromOffsets source: IndexSet, toOffset destination: Int, visible: [String],
+                                in stored: String) -> String {
+        var moved = visible
+        moved.move(fromOffsets: source, toOffset: destination)
+        var next = moved.makeIterator()
+        let visibleSet = Set(visible)
+        return favoriteOrder(in: stored).map { visibleSet.contains($0) ? next.next() ?? $0 : $0 }.joined(separator: ",")
+    }
+
+    /// The tool a catalog id opens on the Tools page, if it opens one.
+    var pocketTool: PocketTool? {
+        if case .tool(let tool) = CatalogTarget(catalogID: id) { tool } else { nil }
     }
 
     /// The id a tool is known by now: ids of tools merged into another one map to it, so stored favorites,
