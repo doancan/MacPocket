@@ -275,6 +275,11 @@ public enum AIUsageText {
         if limit.id == "credits" { return String(localized: "Kredi") }
         return String(localized: "Diğer limit")
     }
+    /// "17:05": a time of day on the 24-hour clock, whatever the language.
+    public static func clockTime(_ date: Date) -> String {
+        date.formatted(.verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                                 timeZone: .current, calendar: .current))
+    }
     /// "2 sa 14 dk", "3 gün 4 sa", or seconds in the last minute: at most two units, in the given locale.
     public static func duration(from start: Date, to end: Date, locale: Locale) -> String {
         let formatter = DateComponentsFormatter()
@@ -327,7 +332,8 @@ public enum AIUsageText {
             }
         case .sourceMissing: return String(localized: "Profil klasörü bulunamadı")
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
-        case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
+        case .rateLimited(let until, _):
+            return String(localized: "İstek sınırı nedeniyle bekleniyor; yeniden deneme: \(clockTime(until))")
         case .stale(let reason):
             return staleStatus(reason, provider: snapshot.provider)
         case .error(let message):

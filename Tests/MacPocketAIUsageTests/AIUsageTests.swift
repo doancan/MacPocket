@@ -112,10 +112,38 @@ final class AIUsageAccountTests: XCTestCase {
                                                                status: .stale(reason: "Couldn't renew — open Claude Code"))))
         XCTAssertFalse(AIUsageText.needsAttention(UsageSnapshot(provider: .claude, fetchedAt: .now, limits: [], status: .ok)))
     }
+    func testARateLimitSaysWhenItIsTriedAgain() throws {
+        var components = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        components.hour = 17
+        components.minute = 5
+        let until = try XCTUnwrap(Calendar.current.date(from: components))
+        let text = AIUsageText.status(UsageSnapshot(provider: .claude, fetchedAt: .now, limits: [],
+                                                    status: .rateLimited(until: until, wait: 600)))
+        XCTAssertTrue(text.contains("17:05"), text)
+    }
+    @MainActor func testManualRefreshSaysWhenItCanRunAgain() async {
+        let entry = AIUsageAccount(name: "Work", source: .claudeKeychain(service: "Claude Code-credentials-wait", account: "test"))
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil) { _, _ in WaitFixtureProvider() }
+        _ = service.add(entry)
+        XCTAssertNil(service.nextManualRefresh(), "Nothing read yet: a refresh runs at once")
+        service.setEnabled(true)
+        await service.refresh(manual: true)
+        let next = service.nextManualRefresh()
+        XCTAssertNotNil(next)
+        XCTAssertGreaterThan(next ?? .distantPast, .now)
+        service.stop()
+    }
     func testSourcePathsMustBeAbsoluteAndFreeOfControlCharacters() {
         XCTAssertFalse(AIUsageSource.claudeProfile(directory: "relative", service: nil).isValid)
         XCTAssertFalse(AIUsageSource.codexFile(path: "/tmp/a\nauth.json").isValid)
         XCTAssertTrue(AIUsageSource.claudeProfile(directory: "/tmp/Work Account", service: nil).isValid)
+    }
+}
+
+private struct WaitFixtureProvider: UsageProvider {
+    let id: ProviderID = .claude
+    func fetch() async throws -> FetchOutcome {
+        FetchOutcome(snapshot: .init(provider: .claude, fetchedAt: .now, limits: [], status: .ok), requestSent: true)
     }
 }
 

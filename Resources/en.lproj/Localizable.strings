@@ -3624,7 +3624,9 @@
 "Yüzen paneli yatay yerleştir" = "Arrange floating panel horizontally";
 "auth.json Seç…" = "Choose auth.json…";
 "Önce bu hesabın auth.json dosyasını seç." = "Choose this account’s auth.json file first.";
-"İstek sınırı nedeniyle bekleniyor" = "Waiting due to request limit";
+"İstek sınırı nedeniyle bekleniyor; yeniden deneme: %@" = "Waiting due to request limit; next try: %@";
+"Kotaları şimdi yenile" = "Refresh quotas now";
+"Sağlayıcının bekleme süresi sürüyor; sonraki yenileme: %@" = "The provider’s cooldown is running; next refresh: %@";
 "İşaretlenen ilk üç hesap menü çubuğunda gösterilir; tüm hesaplar ayrıntı panelinde bulunur." = "The first three checked accounts appear in the menu bar; all accounts are available in the detail panel.";
 "Tüm hesaplar duraklatıldı. Takibi sürdürmek için Hesaplar’dan bir hesabı etkinleştir." = "All accounts are paused. Enable an account in Accounts to resume tracking.";
 "Profilin kendi oturumunu bul" = "Find this profile’s own session";

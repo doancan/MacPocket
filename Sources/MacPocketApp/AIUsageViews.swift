@@ -25,6 +25,7 @@ struct AIUsageDetailView: View {
                     Spacer()
                     Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                         .labelStyle(.iconOnly).disabled(!service.active || !service.refreshing.isEmpty)
+                        .help(service.refreshHelp)
                     Button { customizing = true } label: { Label("Limitleri Özelleştir", systemImage: "checklist") }
                         .labelStyle(.iconOnly).help("Limitleri Özelleştir")
                         .disabled(service.enabledAccounts.isEmpty)
@@ -427,5 +428,14 @@ private struct AIUsagePanelDragHandle: NSViewRepresentable {
                 NSBezierPath(roundedRect: CGRect(x: bounds.midX - 2, y: y, width: 4, height: 2), xRadius: 1, yRadius: 1).fill()
             }
         }
+    }
+}
+
+extension AIUsageService {
+    /// The Refresh button's tooltip. A press before the providers' minimum gap between requests (or a rate limit)
+    /// has passed sends nothing, so it says when the next press will.
+    var refreshHelp: String {
+        guard let next = nextManualRefresh() else { return String(localized: "Kotaları şimdi yenile") }
+        return String(localized: "Sağlayıcının bekleme süresi sürüyor; sonraki yenileme: \(AIUsageText.clockTime(next))")
     }
 }
