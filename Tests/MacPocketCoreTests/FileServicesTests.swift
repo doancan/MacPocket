@@ -21,6 +21,27 @@ final class FileServicesTests: XCTestCase {
         XCTAssertThrowsError(try FileTrashRequest(url: url, identity: .read(url), root: other).validate())
     }
 
+    /// A folder's own identity changes only with its direct children; a request that names the time of its scan
+    /// also refuses a folder with anything newer deeper inside.
+    func testAFolderChangedDeepInsideSinceTheScanIsRefused() throws {
+        let root = try fixture()
+        let folder = root.appendingPathComponent("folder")
+        let deep = folder.appendingPathComponent("sub/deep")
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        try file(deep.appendingPathComponent("old"), "old")
+        let past = Date().addingTimeInterval(-120)
+        for url in [deep.appendingPathComponent("old"), deep, deep.deletingLastPathComponent(), folder] {
+            try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
+        }
+        let scannedAt = Date().addingTimeInterval(-60)
+        let request = FileTrashRequest(url: folder, identity: try .read(folder), root: root, unchangedSince: scannedAt)
+        XCTAssertNoThrow(try request.validate(), "nothing inside is newer than the scan")
+
+        try file(deep.appendingPathComponent("new"), "saved after the scan")
+        XCTAssertEqual(try FileIdentity.read(folder), request.identity, "the folder itself looks unchanged")
+        XCTAssertThrowsError(try request.validate()) { XCTAssertEqual($0 as? FileServiceError, .changed) }
+    }
+
     func testReplacedParentSymlinkCannotEscapeApprovedScope() throws {
         let root = try fixture()
         let folder = root.appendingPathComponent("folder")

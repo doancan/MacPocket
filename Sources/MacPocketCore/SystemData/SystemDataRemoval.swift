@@ -482,12 +482,6 @@ public actor SystemDataRemover {
 
     /// Newest change inside a child, so a folder with a fresh file inside is never treated as old.
     static func newestModification(of path: String, identity: FileIdentity) -> TimeInterval {
-        var newest = Double(identity.modifiedSeconds)
-        guard identity.isDirectory else { return newest }
-        TreeWalker.walk(path) { entry in
-            if entry.kind == .file || entry.kind == .directory { newest = max(newest, Double(entry.modified)) }
-            return .proceed
-        }
-        return newest
+        identity.newestModification(at: path)
     }
 }
