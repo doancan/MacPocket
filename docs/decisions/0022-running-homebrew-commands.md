@@ -26,6 +26,10 @@ destructive maintenance command (`cleanup`, `autoremove`) removes files the pers
   which brew hides while it evaluates formulae and casks. A process of the same user that reads brew's environment
   during a run could ask the app for a prompt for that run; that user's processes can already show their own
   dialogs, so this is not guarded further.
+- **Bakım asks the same way.** Its administrator steps (DNS cache, Free Memory, Spotlight) run as one
+  `sudo -A /bin/sh -c …` batch with the same helper and run identifier, so the prompt is MacPocket's own alert,
+  sudo stays the parent of the root shell, and Stop or the 10-minute limit reaches the steps: sudo passes the signal
+  to the shell, whose trap ends the running step. A build without the helper does not run those steps and says so.
 - **MacPocket never runs brew under sudo.** A service that runs as root changes only with `sudo brew services`, which
   `SUDO_ASKPASS` does not cover; such a step is not run, and its command is shown under Ayrıntılar to copy.
   When sudo refuses the password three times, or the account may not use sudo, the step ends with a sentence that

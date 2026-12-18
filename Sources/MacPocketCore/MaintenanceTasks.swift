@@ -158,13 +158,36 @@ public enum MaintenanceRunner {
         try await BoundedProcess.run(path, arguments, timeout: timeout)
     }
 
-    public static let systemAdministrator: AdministratorExecute = { command in
-        do {
-            return try await AdministratorShell.run(command)
-        } catch AdministratorShell.Failure.cancelled {
-            throw MaintenanceAdministratorError.cancelled
-        } catch {
-            throw MaintenanceAdministratorError.failed(error.localizedDescription)
+    /// Time for the password prompt and the longest administrator batch (Spotlight, DNS and memory together).
+    static let administratorTimeout: TimeInterval = 600
+
+    /// Without a way to ask for the password (tests, `swift run`): administrator steps are not run.
+    public static let noAdministrator: AdministratorExecute = { _ in
+        throw MaintenanceAdministratorError.failed(String(localized: "Bu yapı yönetici parolası soramıyor; bu adımlar çalıştırılmadı."))
+    }
+
+    /// Runs the batch as root with `sudo -A`: sudo asks through the app's password helper (`SUDO_ASKPASS`,
+    /// ADR 0022) and stays the parent of the root shell, so Durdur and the time limit reach the steps themselves
+    /// (sudo passes the signal on) instead of only a prompt process. `environment` carries the helper's
+    /// variables; output streams to `onOutput`, which the password prompt reads to tell a rejected password.
+    public static func sudo(environment: [String: String], sudoPath: String = "/usr/bin/sudo",
+                            onOutput: @escaping @Sendable (String) -> Void = { _ in }) -> AdministratorExecute {
+        { command in
+            var variables = environment
+            variables["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+            let result: BoundedProcess.Result
+            do {
+                result = try await BoundedProcess.stream(sudoPath, ["-A", "/bin/sh", "-c", command], timeout: administratorTimeout,
+                                                         environment: variables, onOutput: onOutput)
+            } catch BoundedProcess.Failure.cancelled {
+                throw CancellationError()
+            } catch {
+                throw MaintenanceAdministratorError.failed(error.localizedDescription)
+            }
+            // The batch reports each step itself; without any report, sudo never started it (no password, refused).
+            guard parseAdministratorStatuses(result.output).isEmpty else { return result.output }
+            let lines = result.output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            throw MaintenanceAdministratorError.failed(lines.last ?? String(localized: "Çıkış kodu \(result.status)."))
         }
     }
 
@@ -172,7 +195,7 @@ public enum MaintenanceRunner {
     /// Every requested task gets a result. A failure never stops the run; cancelling does, before the next
     /// task.
     public static func run(_ tasks: [MaintenanceTask], execute: Execute = systemExecute,
-                           administrator: AdministratorExecute = systemAdministrator,
+                           administrator: AdministratorExecute = noAdministrator,
                            progress: Progress = { _, _ in }) async -> [MaintenanceResult] {
         var outcomes: [MaintenanceTaskID: MaintenanceOutcome] = [:]
         func finish(_ task: MaintenanceTask, _ outcome: MaintenanceOutcome) async {
@@ -181,7 +204,7 @@ public enum MaintenanceRunner {
         }
         for task in tasks { await progress(task.id, .waiting) }
 
-        let cancelledReason = String(localized: "Durduruldu.")
+        let cancelledReason = stoppedReason
         var privileged: [MaintenanceTask] = []
         for task in tasks {
             if case .unavailable(let reason) = task.support { await finish(task, .skipped(reason)); continue }
@@ -200,16 +223,19 @@ public enum MaintenanceRunner {
                 do {
                     let output = try await administrator(try administratorCommand(for: privileged))
                     let statuses = parseAdministratorStatuses(output)
+                    let lastLines = parseAdministratorOutput(output)
                     let seconds = Date().timeIntervalSince(started)
                     for task in privileged {
                         switch statuses[task.id] {
                         case 0?: await finish(task, .ran(seconds: seconds, note: nil))
-                        case let status?: await finish(task, .failed(String(localized: "Çıkış kodu \(status).")))
+                        case let status?: await finish(task, .failed(lastLines[task.id] ?? String(localized: "Çıkış kodu \(status).")))
                         case nil: await finish(task, .failed(String(localized: "Sonuç alınamadı.")))
                         }
                     }
                 } catch MaintenanceAdministratorError.cancelled {
                     for task in privileged { await finish(task, .skipped(String(localized: "Yönetici onayı verilmedi."))) }
+                } catch where Task.isCancelled || error is CancellationError || (error as? BoundedProcess.Failure) == .cancelled {
+                    for task in privileged { await finish(task, .skipped(cancelledReason)) }
                 } catch {
                     let message = (error as? MaintenanceAdministratorError).flatMap {
                         if case .failed(let text) = $0 { text } else { nil }
@@ -236,6 +262,8 @@ public enum MaintenanceRunner {
                     return .failed(message ?? String(localized: "Çıkış kodu \(result.status)."))
                 }
             } catch {
+                // Durdur is a stop, not a failure: it must not mark the task as failed in its last-run label.
+                if Task.isCancelled || (error as? BoundedProcess.Failure) == .cancelled { return .skipped(stoppedReason) }
                 return .failed(error.localizedDescription)
             }
         }
@@ -252,23 +280,45 @@ public enum MaintenanceRunner {
     }
 
     static let statusMarker = "MACPOCKET-STATUS"
+    static let stoppedReason = String(localized: "Durduruldu.")
 
     /// `( a && b ) >/dev/null 2>&1; echo MARKER:id:$?` per task, so one prompt reports each task separately.
     /// Every word is checked against a strict character set before it reaches the shell.
     public static func administratorCommand(for tasks: [MaintenanceTask]) throws -> String {
         let safe = #"^[A-Za-z0-9/._-]+$"#
-        return try tasks.map { task in
+        let batch = try tasks.map { task in
+            let id = task.id.rawValue
+            // Each step runs in the background and the shell waits for it, so a stop (sudo passes the signal to
+            // the shell) is handled at once by the trap, which ends the running step itself. A step runs only
+            // while the ones before it succeeded; the same exit codes count as success as in the user-level
+            // runner. The task's output goes to a private file; a failing task hands back its last line, tagged.
             let steps = try task.steps.map { step -> String in
                 for word in [step.executable] + step.arguments where word.range(of: safe, options: .regularExpression) == nil {
                     throw MaintenanceAdministratorError.failed(word)
                 }
-                guard step.successStatuses != [0] else { return step.commandLine }
-                // The same exit codes count as success as in the user-level runner.
                 let accepted = step.successStatuses.sorted().map { "[ $s -eq \($0) ]" }.joined(separator: " || ")
-                return "{ \(step.commandLine); s=$?; \(accepted); }"
+                return "[ $rc -eq 0 ] && { \(step.commandLine) >>$o 2>&1 & c=$!; wait $c; s=$?; \(accepted); rc=$?; c=none; }"
             }
-            return "( \(steps.joined(separator: " && ")) ) >/dev/null 2>&1; echo \(statusMarker):\(task.id.rawValue):$?"
+            return "o=$(/usr/bin/mktemp); rc=0; " + steps.joined(separator: "; ") + "; "
+                + "[ $rc -eq 0 ] || /usr/bin/tail -n 1 $o | /usr/bin/sed 's/^/\(outputMarker):\(id):/'; /bin/rm -f $o; "
+                + "echo \(statusMarker):\(id):$rc"
         }.joined(separator: "; ")
+        // `c` names the running step; `none` (never 0, which would signal the whole group) when there is none.
+        return "c=none; trap 'kill $c 2>/dev/null; exit 143' INT TERM; " + batch
+    }
+
+    static let outputMarker = "MACPOCKET-OUTPUT"
+
+    /// The last output line of each failing administrator task, as `administratorCommand` tags it.
+    public static func parseAdministratorOutput(_ output: String) -> [MaintenanceTaskID: String] {
+        var lines: [MaintenanceTaskID: String] = [:]
+        for line in output.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+            guard parts.count == 3, parts[0] == outputMarker, let id = MaintenanceTaskID(rawValue: String(parts[1])) else { continue }
+            let text = parts[2].trimmingCharacters(in: .whitespaces)
+            if !text.isEmpty { lines[id] = text }
+        }
+        return lines
     }
 
     public static func parseAdministratorStatuses(_ output: String) -> [MaintenanceTaskID: Int32] {
