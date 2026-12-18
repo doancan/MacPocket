@@ -364,4 +364,35 @@ private actor UninstallTrashFixture {
         XCTAssertEqual(UninstallPlanView.confirmation(force: false, everything: false, skipped: false), .skippable)
         XCTAssertEqual(UninstallPlanView.confirmation(force: false, everything: false, skipped: true), .none)
     }
+
+    /// A folder the first pass could only partly delete has changed by the time the administrator step runs; the
+    /// retry checks it against what that pass left, not against the plan.
+    func testPartlyDeletedFolderStillGetsTheAdministratorRetry() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let folder = plan.home.appendingPathComponent("Library/Caches/" + plan.application.bundleID)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("owned".utf8).write(to: folder.appendingPathComponent("owned"))
+        try Data("root".utf8).write(to: folder.appendingPathComponent("root-owned"))
+        let fresh = try UninstallPlanner.plan(plan.application, home: plan.home, systemLibrary: nil)
+        let cache = try XCTUnwrap(fresh.candidates.first { $0.request.url.lastPathComponent == plan.application.bundleID && !$0.containsUserData })
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, prompt, _ in
+            guard prompt != nil else {
+                // The person's own files go, the rest is refused: the folder's dates change.
+                return requests.map { request in
+                    guard request.url == cache.request.url else { return FileTrashResult(source: request.url, trashURL: nil, error: nil, mode: mode) }
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("owned"))
+                    return FileTrashResult(source: request.url, trashURL: nil, error: "Permission denied", mode: mode, permissionDenied: true)
+                }
+            }
+            for request in requests {
+                do { try request.validate() } catch { return [.init(source: request.url, trashURL: nil, error: error.localizedDescription, mode: mode)] }
+            }
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(fresh, selected: [cache.id])
+        let paths = await trash.paths()
+        XCTAssertTrue(removed, workspace.failure ?? "")
+        XCTAssertEqual(paths, [cache.request.url.path])
+    }
 }

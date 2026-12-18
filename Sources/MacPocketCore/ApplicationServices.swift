@@ -205,7 +205,7 @@ public struct UninstallCandidate: Identifiable, Sendable {
     public var id: String { request.url.path }
     public let title: String
     public let containsUserData: Bool
-    public let request: FileTrashRequest
+    public private(set) var request: FileTrashRequest
     /// Lives in /Library rather than the user's Library: removing it asks for an administrator password.
     public var isSystemLevel = false
     /// Found by the app's exact name rather than its bundle identifier.
@@ -217,6 +217,13 @@ public struct UninstallCandidate: Identifiable, Sendable {
     /// Ownership is proven by the bundle identifier and no other copy uses it: safe to take in a complete removal.
     /// A name match can be another app's or a command-line tool's folder, so it is only ever ticked by hand.
     public var isInCompleteRemoval: Bool { !matchedByName && usedByOtherCopy == nil }
+
+    /// This item checked against what is on disk now, after a refused attempt (`FileTrashRequest.refreshed`).
+    public func refreshed() -> UninstallCandidate {
+        var copy = self
+        copy.request = request.refreshed()
+        return copy
+    }
 }
 
 public struct UninstallPlan: Identifiable, Sendable {

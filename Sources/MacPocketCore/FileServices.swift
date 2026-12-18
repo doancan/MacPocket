@@ -116,6 +116,14 @@ public struct FileTrashRequest: Sendable {
     }
 }
 
+extension FileTrashRequest {
+    /// The same item as it is now. A refused delete may still have removed part of a folder, which changes its
+    /// dates; an administrator retry checks against what that attempt left.
+    public func refreshed() -> FileTrashRequest {
+        FileTrashRequest(url: url, identity: (try? FileIdentity.read(url)) ?? identity, root: root, applicationBundle: applicationBundle)
+    }
+}
+
 public struct FileTrashResult: Identifiable, Sendable {
     public var id: String { source.path }
     public let source: URL
@@ -197,9 +205,7 @@ public actor FileTrashService {
                 if administratorPrompt != nil, mode == .deletePermanently, denied {
                     // The item was validated just before this attempt, and a refused delete may still have removed
                     // part of it, which changes its folder's dates. The retry checks against what this attempt left.
-                    let left = (try? FileIdentity.read(request.url)) ?? request.identity
-                    needsAdministrator.append(FileTrashRequest(url: request.url, identity: left, root: request.root,
-                                                               applicationBundle: request.applicationBundle))
+                    needsAdministrator.append(request.refreshed())
                 } else {
                     results.append(.init(source: request.url, trashURL: nil, error: error.localizedDescription, mode: mode,
                                          permissionDenied: denied))
