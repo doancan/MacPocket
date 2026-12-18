@@ -41,7 +41,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     private var alerts = LowBatteryAlerts()
     /// A forced refresh asked for while another one was running; it runs right after.
     private var forcedRefreshPending = false
-    private var logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)] = []
+    private var logitech: [LogitechReading] = []
     private var logitechAt: Date?
     /// HID++ names the profiler didn't list at the last check.
     private var unmatchedLogitechNames: Set<String> = []
@@ -119,17 +119,23 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
             let result = await LogitechBatteryReader.read()
             guard moduleRunning, generation == refreshGeneration else { return }
             switch result {
-            case .readings(let readings):
-                logitech = readings
+            case .readings(let probes):
+                logitech = BluetoothBatteryParser.keepingLastReadings(probes, previous: logitech)
                 logitechNeedsPermission = false
+                // A device that answered neither now nor before is asked again on the next refresh.
+                logitechAt = logitech.count < probes.count ? nil : Date()
             case .notPermitted:
                 logitech = []
                 logitechNeedsPermission = true
+                logitechAt = Date()
             case .none:
                 logitech = []
                 logitechNeedsPermission = false
+                logitechAt = Date()
+            case .unavailable:
+                // A device stopped answering mid-read: the last readings stay and the next refresh tries again.
+                logitechAt = nil
             }
-            logitechAt = Date()
         }
         // A Logitech device that connected since the last profile would get a "logitech:" ID until the profiler
         // lists it, and then its address: hiding, pinning and alerts would split between the two. Re-read the

@@ -170,6 +170,33 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(merged.map(\.id), ["AA"], "the same rule decides the merge")
     }
 
+    func testTwoLogitechDevicesWithTheSameNameKeepTheirOwnLevels() {
+        let profiled = [BluetoothBatteryDevice(address: "AA", name: "MX Master 3", kind: .mouse, levels: .init()),
+                        BluetoothBatteryDevice(address: "BB", name: "MX Master 3", kind: .mouse, levels: .init())]
+        let merged = BluetoothBatteryParser.merge(profiled, logitech: [
+            (name: "MX Master 3", kind: .mouse, reading: .init(percent: 40, charging: false)),
+            (name: "MX Master 3", kind: .mouse, reading: .init(percent: 90, charging: false)),
+        ])
+        XCTAssertEqual(merged.map(\.levels.main), [40, 90])
+        let unlisted = BluetoothBatteryParser.merge([], logitech: [
+            (name: "MX Master 3", kind: .mouse, reading: .init(percent: 40, charging: false)),
+            (name: "MX Master 3", kind: .mouse, reading: .init(percent: 90, charging: false)),
+        ])
+        XCTAssertEqual(Set(unlisted.map(\.id)).count, 2, "Two devices the list doesn't show still get their own IDs")
+    }
+
+    func testALogitechDeviceThatMissedItsReplyKeepsItsLastLevel() {
+        let previous: [LogitechReading] = [(name: "MX Master 3", kind: .mouse, reading: .init(percent: 55, charging: false)),
+                                           (name: "MX Keys", kind: .keyboard, reading: .init(percent: 70, charging: false))]
+        let kept = BluetoothBatteryParser.keepingLastReadings([
+            (name: "MX Master 3", kind: .mouse, reading: nil),
+            (name: "MX Keys", kind: .keyboard, reading: .init(percent: 69, charging: true)),
+            (name: "MX Anywhere", kind: .mouse, reading: nil),
+        ], previous: previous)
+        XCTAssertEqual(kept.map(\.name), ["MX Master 3", "MX Keys"], "A device never read has nothing to keep")
+        XCTAssertEqual(kept.map(\.reading.percent), [55, 69])
+    }
+
     func testProfilerLevelsAreClampedToAPercent() {
         let json = #"{"SPBluetoothDataType":[{"device_connected":[{"Pods":{"device_address":"aa-bb","device_batteryLevelLeft":"150%","device_batteryLevelRight":"-3%","device_minorType":"Headphones"}}]}]}"#
         let levels = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: Data(json.utf8)).first?.levels
@@ -210,6 +237,31 @@ final class HIDPPBatteryTests: XCTestCase {
         XCTAssertNil(HIDPPBattery.reading(from: level, feature: .batteryStatus, index: 7), "Another feature's reply")
         let mouseReport: [UInt8] = [0x02, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00]
         XCTAssertNil(HIDPPBattery.featureIndex(from: mouseReport))
+    }
+
+    /// "Feature not supported" (index 0) and HID++ error frames are answers too, so the reader moves on at once.
+    func testUnsupportedAndErrorRepliesAnswerTheRequest() {
+        let unsupported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x00, 0, 0] + [UInt8](repeating: 0, count: 13)
+        let supported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x06, 0, 0] + [UInt8](repeating: 0, count: 13)
+        let rootError: [UInt8] = [0x11, 0xFF, 0xFF, 0x00, 0x01, 0x05, 0] + [UInt8](repeating: 0, count: 13)
+        XCTAssertEqual(HIDPPBattery.featureAnswer(from: unsupported), .refused)
+        XCTAssertEqual(HIDPPBattery.featureAnswer(from: supported), .value(6))
+        XCTAssertEqual(HIDPPBattery.featureAnswer(from: rootError), .refused)
+        let levelError: [UInt8] = [0x11, 0xFF, 0xFF, 0x06, 0x01, 0x05, 0] + [UInt8](repeating: 0, count: 13)
+        XCTAssertEqual(HIDPPBattery.levelAnswer(from: levelError, feature: .batteryStatus, index: 6), .refused)
+        XCTAssertNil(HIDPPBattery.levelAnswer(from: levelError, feature: .batteryStatus, index: 7), "Another request's error")
+        let level: [UInt8] = [0x11, 0xFF, 0x06, 0x01, 0x32, 0x14, 0x00] + [UInt8](repeating: 0, count: 13)
+        XCTAssertEqual(HIDPPBattery.levelAnswer(from: level, feature: .batteryStatus, index: 6), .value(.init(percent: 50, charging: false)))
+        XCTAssertNil(HIDPPBattery.featureAnswer(from: [0x02, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00]))
+    }
+
+    func testWorkThatOutlivesItsDeadlineIsGivenUpOn() async {
+        let started = Date()
+        let stuck: Int? = await ThreadDeadline.run(seconds: 0.2, name: "test") { Thread.sleep(forTimeInterval: 3); return 1 }
+        XCTAssertNil(stuck)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1.5)
+        let quick: Int? = await ThreadDeadline.run(seconds: 2, name: "test") { 7 }
+        XCTAssertEqual(quick, 7)
     }
 
     func testUnifiedBatteryAndVoltage() {

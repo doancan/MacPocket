@@ -1,16 +1,26 @@
 import Foundation
 import IOKit.hid
 import MacPocketCore
+import Synchronization
 
 /// Reads the battery of Logitech Bluetooth mice and keyboards over HID++ 2.0. Opening a mouse or keyboard
 /// needs Input Monitoring; without it `read()` reports `.notPermitted`. Runs on its own thread with its own
-/// run loop.
+/// run loop, given up on after `deadline`.
 enum LogitechBatteryReader {
     enum Outcome: Sendable {
-        case readings([(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)])
+        /// Every device found, with nil for one that did not answer in time.
+        case readings([LogitechProbe])
         case notPermitted
         case none
+        /// The read did not finish in time (a device stopped answering mid-write) or an earlier one is still stuck.
+        case unavailable
     }
+
+    /// Writing a report has no timeout of its own, so the whole read gets one; replies alone take at most a few
+    /// seconds.
+    static let deadline: TimeInterval = 8
+    /// True while a read thread runs, so a stuck one is not joined by another on every refresh.
+    private static let reading = Mutex(false)
 
     static var accessGranted: Bool { IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted }
 
@@ -18,12 +28,15 @@ enum LogitechBatteryReader {
     static func requestAccess() { _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) }
 
     static func read() async -> Outcome {
-        await withCheckedContinuation { continuation in
-            let thread = Thread { continuation.resume(returning: readOnThisThread()) }
-            thread.name = "MacPocket Logitech battery"
-            thread.qualityOfService = .utility
-            thread.start()
-        }
+        guard reading.withLock({ busy in
+            guard !busy else { return false }
+            busy = true
+            return true
+        }) else { return .unavailable }
+        return await ThreadDeadline.run(seconds: deadline, name: "MacPocket Logitech battery") {
+            defer { reading.withLock { $0 = false } }
+            return readOnThisThread()
+        } ?? .unavailable
     }
 
     private final class Replies {
@@ -43,18 +56,17 @@ enum LogitechBatteryReader {
         }
         guard !candidates.isEmpty else { return .none }
         guard accessGranted else { return .notPermitted }
-        var results: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)] = []
-        var seen: Set<String> = []
-        for device in candidates {
+        // Each device once (two mice of the same model are two devices), in a stable order.
+        let ordered = candidates.sorted { locationID(of: $0) < locationID(of: $1) }
+        return .readings(ordered.map { device in
             let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? "Logitech"
-            guard !seen.contains(name) else { continue }
             let usage = IOHIDDeviceGetProperty(device, kIOHIDPrimaryUsageKey as CFString) as? Int
-            if let reading = battery(of: device) {
-                seen.insert(name)
-                results.append((name, usage == 6 ? .keyboard : .mouse, reading))
-            }
-        }
-        return .readings(results)
+            return (name, usage == 6 ? .keyboard : .mouse, battery(of: device))
+        })
+    }
+
+    private static func locationID(of device: IOHIDDevice) -> Int {
+        IOHIDDeviceGetProperty(device, kIOHIDLocationIDKey as CFString) as? Int ?? 0
     }
 
     private static func battery(of device: IOHIDDevice) -> HIDPPBattery.Reading? {
@@ -77,23 +89,27 @@ enum LogitechBatteryReader {
             IOHIDDeviceUnscheduleFromRunLoop(device, runLoop, CFRunLoopMode.defaultMode.rawValue)
         }
 
-        /// Sends a request and waits up to `timeout` for a reply `match` accepts.
-        func ask<T>(_ request: [UInt8], timeout: TimeInterval = 0.6, match: ([UInt8]) -> T?) -> T? {
+        /// Sends a request and waits up to `timeout` for a reply `match` accepts; a refusal ends the wait at once.
+        func ask<T>(_ request: [UInt8], timeout: TimeInterval = 0.6, match: ([UInt8]) -> HIDPPBattery.Answer<T>?) -> T? {
             replies.reports.removeAll()
             var packet = request
             guard IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(packet[0]), &packet, packet.count) == kIOReturnSuccess else { return nil }
             let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
                 CFRunLoopRunInMode(.defaultMode, 0.05, true)
-                if let found = replies.reports.lazy.compactMap(match).first { return found }
+                switch replies.reports.lazy.compactMap(match).first {
+                case .value(let found): return found
+                case .refused: return nil
+                case nil: continue
+                }
             }
             return nil
         }
 
         for feature in HIDPPBattery.Feature.allCases {
-            guard let index = ask(HIDPPBattery.featureRequest(feature), match: { HIDPPBattery.featureIndex(from: $0) }) else { continue }
+            guard let index = ask(HIDPPBattery.featureRequest(feature), match: { HIDPPBattery.featureAnswer(from: $0) }) else { continue }
             if let reading = ask(HIDPPBattery.levelRequest(feature, index: index),
-                                 match: { HIDPPBattery.reading(from: $0, feature: feature, index: index) }) {
+                                 match: { HIDPPBattery.levelAnswer(from: $0, feature: feature, index: index) }) {
                 return reading
             }
         }
