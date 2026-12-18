@@ -45,7 +45,7 @@ public enum ListeningPorts {
     }
 
     /// Parses `lsof -F pcPtn` field output: p=pid, c=command, P=protocol, t=type (IPv4/IPv6), n=name.
-    /// UDP sockets without a fixed local port (`*:*`, client sockets) are skipped.
+    /// UDP sockets without a fixed local port (`*:*`, client sockets) or on an ephemeral port are skipped.
     public static func parse(_ output: String) -> [PortOwner] {
         var owners: [Int32: (command: String, sockets: [ListeningSocket])] = [:]
         var order: [Int32] = []
@@ -69,7 +69,8 @@ public enum ListeningPorts {
             case "t":
                 isIPv6 = value == "IPv6"
             case "n":
-                guard let pid, let transport, let socket = socket(value, transport: transport, isIPv6: isIPv6) else { continue }
+                guard let pid, let transport, let socket = socket(value, transport: transport, isIPv6: isIPv6),
+                      !isEphemeralClient(socket) else { continue }
                 if !(owners[pid]?.sockets.contains(socket) ?? true) { owners[pid]?.sockets.append(socket) }
             default:
                 continue
@@ -84,6 +85,15 @@ public enum ListeningPorts {
             return PortOwner(pid: pid, command: owner.command, sockets: merged)
         }
         .sorted { ($0.ports.first ?? 0, $0.pid) < ($1.ports.first ?? 0, $1.pid) }
+    }
+
+    /// The range macOS hands out for ports nobody asked for by number.
+    static let ephemeralPorts = 49152...65535
+
+    /// UDP has no listening state: mDNS and QUIC clients bind a port from the ephemeral range on every
+    /// interface, and such sockets are not services anyone connects to.
+    static func isEphemeralClient(_ socket: ListeningSocket) -> Bool {
+        socket.transport == .udp && ephemeralPorts.contains(socket.port) && wellKnown[socket.port] == nil
     }
 
     /// "*:7000", "127.0.0.1:5432", "[::1]:8080". Connected sockets ("a->b") and wildcard ports are not
