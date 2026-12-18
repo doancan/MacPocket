@@ -19,6 +19,15 @@ final class NetworkTrafficTests: XCTestCase {
         XCTAssertEqual(samples[3].name, "com.docker.back")
     }
 
+    /// A local language server or dev server talking to this Mac is not internet traffic; counted on all
+    /// interfaces it showed up as both upload and download.
+    func testLoopbackTrafficIsLeftOut() {
+        let arguments = NetworkTraffic.nettopArguments
+        let flag = arguments.firstIndex(of: "-t")
+        XCTAssertNotNil(flag)
+        XCTAssertEqual(flag.map { arguments[$0 + 1] }, "external")
+    }
+
     func testRatesAndSessionTotals() {
         var tracker = NetworkTrafficTracker()
         let start = Date(timeIntervalSince1970: 0)

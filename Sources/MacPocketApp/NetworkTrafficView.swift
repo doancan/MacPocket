@@ -246,7 +246,7 @@ struct NetworkTrafficView: View {
             .padding(.horizontal, PocketSpacing.l)
             .padding(.vertical, PocketSpacing.s)
             .pocketCard(padding: 0)
-            Text("Hızlar \(Int(NetworkTrafficModel.interval.components.seconds)) saniyede bir ölçülür ve yalnız bu sayfa açıkken izlenir; yerel ağ trafiği de dahildir.")
+            Text("Hızlar \(Int(NetworkTrafficModel.interval.components.seconds)) saniyede bir ölçülür ve yalnız bu sayfa açıkken izlenir; yerel ağ trafiği dahildir, bu Mac’teki programların kendi aralarındaki (localhost) trafik sayılmaz.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
     }

@@ -2073,7 +2073,7 @@
 "Yardımcı süreçleri uygulamada topla" = "Combine helper processes into their app";
 "Eşleşen süreç yok" = "No matching processes";
 "Aramayı veya filtreyi değiştir." = "Change the search or filter.";
-"Hızlar %lld saniyede bir ölçülür ve yalnız bu sayfa açıkken izlenir; yerel ağ trafiği de dahildir." = "Rates are measured every %lld seconds, only while this page is open; local network traffic is included.";
+"Hızlar %lld saniyede bir ölçülür ve yalnız bu sayfa açıkken izlenir; yerel ağ trafiği dahildir, bu Mac’teki programların kendi aralarındaki (localhost) trafik sayılmaz." = "Rates are measured every %lld seconds, only while this page is open; local network traffic is included, traffic between programs on this Mac (localhost) is not.";
 "Süreçleri gizle" = "Hide processes";
 "Süreçleri göster" = "Show processes";
 "Uygulamayı kapat" = "Quit app";
