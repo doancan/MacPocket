@@ -5,8 +5,8 @@ import SwiftUI
 final class DiskHealthModel: ObservableObject {
     @Published private(set) var readings: [DiskHealthReading] = []
     @Published private(set) var loaded = false
-    @Published private(set) var refreshing = false
-    @Published private(set) var updatedAt: Date?
+    /// Not published: nothing on screen shows it, and each poll would otherwise redraw every drive card twice.
+    private var refreshing = false
 
     func refresh() async {
         guard !refreshing, !Task.isCancelled else { return }
@@ -14,9 +14,9 @@ final class DiskHealthModel: ObservableObject {
         defer { refreshing = false }
         let latest = await Task.detached(priority: .utility) { [read] in read() }.value
         guard !Task.isCancelled else { return }
-        readings = latest
-        updatedAt = Date()
-        loaded = true
+        // Most polls read the same values; publishing them anyway redraws the whole Drives section.
+        if readings != latest { readings = latest }
+        if !loaded { loaded = true }
     }
 
     private let read: @Sendable () -> [DiskHealthReading]
@@ -27,11 +27,13 @@ final class DiskHealthModel: ObservableObject {
 
     /// SMART counters move slowly; temperature is the only value worth watching live, and only while the window
     /// is on screen.
+    static let pollInterval: Duration = .seconds(30)
+
     func run(visible: Bool) async {
         guard visible else { return }
         while !Task.isCancelled {
             await refresh()
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            do { try await Task.sleep(for: Self.pollInterval) } catch { return }
         }
     }
 }

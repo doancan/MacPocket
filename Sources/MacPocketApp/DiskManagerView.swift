@@ -148,7 +148,19 @@ final class DiskDrivesModel: ObservableObject {
         drives.map { [$0.identity] + $0.mountPaths }
     }
 
-    /// Re-reads connections and free space; cheap, so it follows every drive or health update.
+    /// Free space changes as files are copied, so it is re-read while the window is on screen, but less often than
+    /// SMART: each read asks macOS to size the purgeable data on every mounted volume.
+    static let freeSpaceInterval: Duration = .seconds(60)
+
+    func followFreeSpace(visible: Bool) async {
+        guard visible else { return }
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: Self.freeSpaceInterval) } catch { return }
+            await reloadDetails()
+        }
+    }
+
+    /// Re-reads connections and free space: on a drive change, Rescan, and every minute while the window is shown.
     func reloadDetails() async {
         let drives = eject.drives
         // The home folder's volume is the one Finder and Storage settings describe (the data volume).
@@ -256,9 +268,10 @@ private struct DrivesSection: View {
         // reads poll, so they pause while the window is hidden, minimized or covered.
         .task { await eject.run() }
         .task(id: windowVisible) { await health.run(visible: windowVisible) }
-        // Connections and free space follow the eject list (plug, unplug, eject) and each health reading.
+        // Connections and free space follow the eject list (plug, unplug, eject) and Rescan. Not each health poll:
+        // free space asks macOS to size purgeable data on every mounted volume, which is far costlier than SMART.
         .task(id: DiskDrivesModel.detailsKey(eject.drives)) { await drives.reloadDetails() }
-        .onChange(of: health.updatedAt) { Task { await drives.reloadDetails() } }
+        .task(id: windowVisible) { await drives.followFreeSpace(visible: windowVisible) }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             Task { await eject.applicationQuit() }
         }
