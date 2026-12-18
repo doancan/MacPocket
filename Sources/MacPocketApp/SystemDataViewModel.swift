@@ -172,6 +172,8 @@ final class SystemDataViewModel {
 
     func startScan() {
         guard !isScanning else { return }
+        // The list is emptied and refilled: an open confirmation would act on whatever is found so far.
+        if !removing { cancelRemoval() }
         errorMessage = nil
         statusMessage = nil
         freeUpNote = nil
@@ -485,6 +487,7 @@ final class SystemDataViewModel {
         defaults.set(hiddenIDs.sorted(), forKey: Self.hiddenKey)
         items.removeAll { $0.id == item.id }
         selection.remove(item.id)
+        if !removing, pendingPreview?.lines.contains(where: { $0.id == item.id }) == true { cancelRemoval() }
     }
 
     func unhideAll() {
@@ -551,13 +554,19 @@ final class SystemDataViewModel {
             // Changing the selection while the prompt is up withdraws the confirmation.
             guard pendingPreview == preview else { return }
         }
+        let ids = Set(preview.lines.map(\.id))
+        let chosen = items.filter { ids.contains($0.id) }
+        // Every row the person confirmed, or none: a row that left the list since is never dropped quietly.
+        guard chosen.count == ids.count else {
+            cancelRemoval()
+            errorMessage = String(localized: "Liste onaydan sonra değişti; hiçbir şey silinmedi. Yeniden seçip onayla.")
+            return
+        }
         pendingPreview = nil
         removing = true
         errorMessage = nil
         statusMessage = nil
         defer { removing = false }
-        let ids = Set(preview.lines.map(\.id))
-        let chosen = items.filter { ids.contains($0.id) }
         let prompt = String(localized: "MacPocket seçtiğin sistem verisini kaldırmak için yönetici izni istiyor.")
         let outcomes = await remover.remove(chosen, mode: preview.mode, administratorPrompt: prompt)
         let succeeded = outcomes.filter(\.succeeded)
