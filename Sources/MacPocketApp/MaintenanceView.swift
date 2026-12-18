@@ -3,6 +3,10 @@ import SwiftUI
 
 @MainActor
 final class MaintenanceModel: ObservableObject {
+    /// The page is rebuilt each time it opens; its run is not: leaving mid-run neither loses the results nor
+    /// lets a second run start.
+    static let shared = MaintenanceModel()
+
     let tasks = MaintenanceCatalog.tasks()
     @Published var selected: Set<MaintenanceTaskID>
     @Published private(set) var progress: [MaintenanceTaskID: MaintenanceProgress] = [:]
@@ -10,6 +14,10 @@ final class MaintenanceModel: ObservableObject {
     @Published private(set) var lastRun: [MaintenanceTaskID: LastRun] = [:]
     @Published private(set) var summary: RunSummary?
     private var runTask: Task<Void, Never>?
+    private let defaults: UserDefaults
+    private let runBatch: Runner
+
+    typealias Runner = @Sendable ([MaintenanceTask], @escaping MaintenanceRunner.Progress) async -> [MaintenanceResult]
 
     struct LastRun: Codable, Equatable {
         let date: Date
@@ -26,14 +34,17 @@ final class MaintenanceModel: ObservableObject {
     static let lastRunKey = "MacPocket.maintenance.lastRun"
     private static let selectionKey = "MacPocket.maintenance.selection"
 
-    init() {
+    init(defaults: UserDefaults = .standard,
+         run: @escaping Runner = { batch, progress in await MaintenanceRunner.run(batch, progress: progress) }) {
+        self.defaults = defaults
+        runBatch = run
         let available = Set(tasks.filter { $0.support == .ready }.map(\.id))
-        if let saved = UserDefaults.standard.stringArray(forKey: Self.selectionKey) {
+        if let saved = defaults.stringArray(forKey: Self.selectionKey) {
             selected = Set(saved.compactMap(MaintenanceTaskID.init(rawValue:))).intersection(available)
         } else {
             selected = Set(tasks.filter { $0.recommended && $0.support == .ready }.map(\.id))
         }
-        if let data = UserDefaults.standard.data(forKey: Self.lastRunKey),
+        if let data = defaults.data(forKey: Self.lastRunKey),
            let stored = try? JSONDecoder().decode([String: LastRun].self, from: data) {
             lastRun = Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in
                 MaintenanceTaskID(rawValue: key).map { ($0, value) }
@@ -77,11 +88,12 @@ final class MaintenanceModel: ObservableObject {
         summary = nil
         progress = [:]
         let started = Date()
-        runTask = Task { [weak self] in
-            let results = await MaintenanceRunner.run(batch, progress: { id, state in
-                await MainActor.run { self?.progress[id] = state }
+        // The run holds its model until it ends, so its results and "last run" are saved even if nothing else
+        // holds the model any more.
+        runTask = Task { [runBatch] in
+            let results = await runBatch(batch, { id, state in
+                await MainActor.run { self.progress[id] = state }
             })
-            guard let self else { return }
             var succeeded = 0, failed = 0, skipped = 0
             for result in results {
                 switch result.outcome {
@@ -102,18 +114,18 @@ final class MaintenanceModel: ObservableObject {
     }
 
     private func saveSelection() {
-        UserDefaults.standard.set(selected.map(\.rawValue).sorted(), forKey: Self.selectionKey)
+        defaults.set(selected.map(\.rawValue).sorted(), forKey: Self.selectionKey)
     }
 
     private func saveLastRun() {
         let stored = Dictionary(uniqueKeysWithValues: lastRun.map { ($0.key.rawValue, $0.value) })
-        if let data = try? JSONEncoder().encode(stored) { UserDefaults.standard.set(data, forKey: Self.lastRunKey) }
+        if let data = try? JSONEncoder().encode(stored) { defaults.set(data, forKey: Self.lastRunKey) }
     }
 }
 
 /// Tools → Bakım: small fixes for macOS services, with an honest account of what ran and what was skipped.
 struct MaintenanceView: View {
-    @StateObject private var model = MaintenanceModel()
+    @ObservedObject var model: MaintenanceModel = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {

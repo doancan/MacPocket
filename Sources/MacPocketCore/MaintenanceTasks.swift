@@ -85,6 +85,11 @@ public struct MaintenanceResult: Identifiable, Sendable {
     public var id: MaintenanceTaskID { task.id }
     public let task: MaintenanceTask
     public let outcome: MaintenanceOutcome
+
+    public init(task: MaintenanceTask, outcome: MaintenanceOutcome) {
+        self.task = task
+        self.outcome = outcome
+    }
 }
 
 public enum MaintenanceCatalog {
