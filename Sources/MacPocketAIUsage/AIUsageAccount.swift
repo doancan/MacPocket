@@ -273,7 +273,8 @@ public enum AIUsageText {
         }
         if limit.id == "tools_monthly" { return String(localized: "Aylık araç çağrısı") }
         if limit.id == "credits" { return String(localized: "Kredi") }
-        return String(localized: "Diğer limit")
+        // A limit the app does not know yet keeps the provider's own name, so several new ones stay apart.
+        return limit.label.isEmpty ? String(localized: "Diğer limit") : limit.label
     }
     /// "2 sa 14 dk", "3 gün 4 sa", or seconds in the last minute: at most two units, in the given locale.
     public static func duration(from start: Date, to end: Date, locale: Locale) -> String {

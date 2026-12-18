@@ -14,11 +14,19 @@ public enum AIUsagePace: Equatable, Sendable {
     /// is still the same window.
     static let windowTolerance: TimeInterval = 5 * 60
 
-    /// Length of the window a limit counts in, known only for the provider-wide session and weekly limits.
+    /// Length of the window a limit counts in, known for the session and weekly limits (an Antigravity group's
+    /// five-hour and weekly limits included).
     public static func windowLength(of limitID: String) -> TimeInterval? {
-        if limitID == "session" { return 5 * 3_600 }
-        if limitID == "weekly_all" || limitID.hasPrefix("weekly_scoped") { return 7 * 86_400 }
+        if isSessionWindow(limitID) { return 5 * 3_600 }
+        if limitID == "weekly_all" || limitID.hasPrefix("weekly_scoped") || limitID.hasPrefix(AntigravityQuota.idPrefix + "weekly#") {
+            return 7 * 86_400
+        }
         return nil
+    }
+
+    /// The five-hour session limit, the provider's own or an Antigravity group's.
+    public static func isSessionWindow(_ limitID: String) -> Bool {
+        limitID == "session" || limitID.hasPrefix(AntigravityQuota.idPrefix + "5h#")
     }
 
     /// Nil when the window is unknown, the reset time is missing or past, the limit is already used up, or the
