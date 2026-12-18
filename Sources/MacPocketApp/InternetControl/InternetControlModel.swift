@@ -43,7 +43,7 @@ import SystemExtensions
             try await manager.loadFromPreferences()
             enabled = manager.isEnabled
             configurationKnown = true
-            if let data = manager.providerConfiguration?.vendorConfiguration?["policy"] as? Data {
+            if let data = manager.providerConfiguration?.vendorConfiguration?[AppNetworkPolicyHolder.configurationKey] as? Data {
                 policyApplied = (try? AppNetworkPolicy.decode(data)) == policy
             }
             let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: Self.extensionID, queue: .main)
@@ -103,7 +103,7 @@ import SystemExtensions
                 let configuration = NEFilterProviderConfiguration()
                 configuration.filterSockets = true
                 configuration.filterDataProviderBundleIdentifier = Self.extensionID
-                configuration.vendorConfiguration = ["policy":try JSONEncoder().encode(policy)]
+                configuration.vendorConfiguration = [AppNetworkPolicyHolder.configurationKey: try JSONEncoder().encode(policy)]
                 manager.providerConfiguration = configuration
             }
             manager.localizedDescription = String(localized: "MacPocket İnternet Kontrolü")
