@@ -50,7 +50,7 @@ public struct DiskUsageReport: Sendable {
 }
 
 public enum USBEjectError: Error, LocalizedError, Equatable {
-    case invalidResponse, unavailable, changed, refused(String), mountRefused(String)
+    case invalidResponse, unavailable, changed, refused(String), mountRefused(String), noResponse
     public var errorDescription: String? {
         switch self {
         case .invalidResponse: String(localized: "Harici disk bilgileri okunamadı. Yeniden dene.")
@@ -58,6 +58,7 @@ public enum USBEjectError: Error, LocalizedError, Equatable {
         case .changed: String(localized: "Bağlı disk değişti. Listeyi yenileyip diski yeniden seç.")
         case .refused(let reason): String(localized: "Disk çıkarılamadı: \(reason)")
         case .mountRefused(let reason): String(localized: "Bölüm bağlanamadı: \(reason)")
+        case .noResponse: String(localized: "macOS çıkarma isteğine bir dakika içinde yanıt vermedi. Disk hâlâ bağlı olabilir; kabloyu çekmeden önce yeniden dene.")
         }
     }
 }
@@ -276,15 +277,54 @@ public enum USBEject {
         }
     }
 
+    /// How long an eject may wait for Disk Arbitration. A failing drive, a hung file system or an enclosure
+    /// that ignores eject can leave the callback unanswered for good.
+    static let nativeEjectTimeout: Duration = .seconds(60)
+
     static func nativeEject(_ id: String, containers: [String] = []) async throws {
         guard isWholeDisk(id), containers.allSatisfy(isWholeDisk) else { throw USBEjectError.unavailable }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            guard let operation = NativeDiskEjection(id: id, containers: containers, continuation: continuation) else {
-                continuation.resume(throwing: USBEjectError.unavailable)
+        try await awaitDiskOperation(timeout: nativeEjectTimeout) { completion in
+            guard let operation = NativeDiskEjection(id: id, containers: containers, completion: completion) else {
+                _ = completion.finish(USBEjectError.unavailable)
                 return
             }
             operation.start()
         }
+    }
+
+    /// Runs a Disk Arbitration operation that reports through `completion`, and gives up with `.noResponse`
+    /// once `timeout` passes. The operation itself is left running: a late answer is ignored.
+    static func awaitDiskOperation(timeout: Duration, start: (DiskOperationCompletion) -> Void) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let completion = DiskOperationCompletion(continuation)
+            let components = timeout.components
+            let nanoseconds = Int(clamping: components.seconds * 1_000_000_000 + components.attoseconds / 1_000_000_000)
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .nanoseconds(nanoseconds)) {
+                _ = completion.finish(USBEjectError.noResponse)
+            }
+            start(completion)
+        }
+    }
+}
+
+/// Resumes the waiting caller exactly once: with the operation's answer, or with the timeout, whichever comes
+/// first.
+// @unchecked Sendable: `continuation` is taken out under `lock`, so only one caller can resume it.
+final class DiskOperationCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Error>?
+
+    init(_ continuation: CheckedContinuation<Void, Error>) { self.continuation = continuation }
+
+    /// False when the caller was already resumed (the answer came after the timeout).
+    @discardableResult
+    func finish(_ error: Error?) -> Bool {
+        guard let continuation = lock.withLock({ () -> CheckedContinuation<Void, Error>? in
+            defer { self.continuation = nil }
+            return self.continuation
+        }) else { return false }
+        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+        return true
     }
 }
 
@@ -296,10 +336,10 @@ private final class NativeDiskEjection: @unchecked Sendable {
     private let session: DASession
     private let disk: DADisk
     private var pendingContainers: [DADisk]
-    private let continuation: CheckedContinuation<Void, Error>
+    private let completion: DiskOperationCompletion
     private let queue = DispatchQueue(label: "MacPocket.disk-eject")
 
-    init?(id: String, containers: [String], continuation: CheckedContinuation<Void, Error>) {
+    init?(id: String, containers: [String], completion: DiskOperationCompletion) {
         guard let session = DASessionCreate(kCFAllocatorDefault),
               let disk = DADiskCreateFromBSDName(kCFAllocatorDefault, session, "/dev/" + id),
               let description = DADiskCopyDescription(disk) as? [String: Any],
@@ -315,7 +355,7 @@ private final class NativeDiskEjection: @unchecked Sendable {
         self.session = session
         self.disk = disk
         pendingContainers = containerDisks
-        self.continuation = continuation
+        self.completion = completion
     }
 
     func start() {
@@ -359,8 +399,9 @@ private final class NativeDiskEjection: @unchecked Sendable {
         if let dissenter {
             let reason = DADissenterGetStatusString(dissenter).map { $0 as String }
                 ?? String(localized: "macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene.")
-            continuation.resume(throwing: USBEjectError.refused(reason))
-        } else { continuation.resume() }
+            completion.finish(USBEjectError.refused(reason))
+        } else { completion.finish(nil) }
+        // Released only here, after Disk Arbitration's last callback, even when the caller already gave up.
         Unmanaged<NativeDiskEjection>.fromOpaque(context).release()
     }
 }

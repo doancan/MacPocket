@@ -330,4 +330,47 @@ final class USBEjectTests: XCTestCase {
         try await USBEject.nativeEject(physical, containers: USBEject.containerDisks(of: drive))
         XCTAssertFalse(FileManager.default.fileExists(atPath: "/dev/" + physical), "the physical disk must be gone after the eject")
     }
+    func testADiskOperationThatNeverAnswersEndsWithANoResponseError() async {
+        let started = Date()
+        do {
+            try await USBEject.awaitDiskOperation(timeout: .milliseconds(100)) { _ in }
+            XCTFail("an operation that never answers must not succeed")
+        } catch {
+            XCTAssertEqual(error as? USBEjectError, .noResponse)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+    }
+
+    func testALateAnswerAfterTheTimeoutIsIgnored() async throws {
+        let late = LateCompletion()
+        do {
+            try await USBEject.awaitDiskOperation(timeout: .milliseconds(50)) { completion in late.store(completion) }
+            XCTFail("the timeout must win")
+        } catch {
+            XCTAssertEqual(error as? USBEjectError, .noResponse)
+        }
+        XCTAssertFalse(late.answer(nil), "a callback after the timeout must not resume the caller again")
+    }
+
+    func testAnAnswerBeforeTheTimeoutIsReturned() async throws {
+        try await USBEject.awaitDiskOperation(timeout: .seconds(30)) { completion in
+            DispatchQueue.global().async { _ = completion.finish(nil) }
+        }
+        do {
+            try await USBEject.awaitDiskOperation(timeout: .seconds(30)) { completion in
+                _ = completion.finish(USBEjectError.refused("busy"))
+            }
+            XCTFail("a refusal must be thrown")
+        } catch {
+            XCTAssertEqual(error as? USBEjectError, .refused("busy"))
+        }
+    }
+}
+
+// @unchecked Sendable: `completion` is written once under `lock` and read under it.
+private final class LateCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completion: DiskOperationCompletion?
+    func store(_ value: DiskOperationCompletion) { lock.withLock { completion = value } }
+    func answer(_ error: Error?) -> Bool { lock.withLock { completion }?.finish(error) ?? false }
 }

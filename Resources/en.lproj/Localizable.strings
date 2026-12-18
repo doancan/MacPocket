@@ -5455,6 +5455,7 @@
 "Bağla" = "Mount";
 "Bağlı değil" = "Not mounted";
 "Bölüm bağlanamadı: %@" = "Couldn’t mount the volume: %@";
+"macOS çıkarma isteğine bir dakika içinde yanıt vermedi. Disk hâlâ bağlı olabilir; kabloyu çekmeden önce yeniden dene." = "macOS didn’t answer the eject request within a minute. The disk may still be mounted; try again before you unplug it.";
 "Bütün harici diskler çıkarılsın mı?" = "Eject all external disks?";
 "Disk Temizleyici’de aç" = "Open in Disk Cleaner";
 "Diskin alanını haritada gör" = "See the disk’s space in the map";
