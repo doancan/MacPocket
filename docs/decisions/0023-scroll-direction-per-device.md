@@ -91,8 +91,9 @@ presses of the same series are counted down by the dropped presses that moved th
   a word; only a Magic Trackpad's service was seen while writing this.
 - The tap runs on a thread of its own (`MouseScrollTapHandler`) and decides continuous events there from a snapshot
   of the settings and the frontmost app, so a busy main thread never holds up trackpad or Magic Mouse scrolling nor
-  gets the tap turned off in the middle of a gesture. Notched wheel events still wait for the main actor, as they
-  always did: button assignments may claim them and the wheel settings glide from there.
+  gets the tap turned off in the middle of a gesture. Notched wheel events are decided there too (1.5.5): their
+  direction and line rewrite from the same snapshot, and whether a mouse-button assignment claims them from the
+  button tap's snapshot (`MouseInputClaims`). Only a smooth glide runs on the main actor, which posts its frames.
 - A future macOS that drops field 137 or the HID functions degrades as described above; the tests build events in
   memory and check AppKit's reading of the reversed fields on every run.
 - The double-click filter cannot save a drag from a bounce while the button is held: the release reaches apps

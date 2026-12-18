@@ -1,10 +1,10 @@
 import AppKit
 import MacPocketCore
 
-/// The scroll tap's decisions, on the tap's own thread, so trackpad and Magic Mouse scrolling never waits for the
-/// main thread. Continuous events get their direction here from a snapshot the main actor publishes. Notched wheel
-/// events go to the main actor as before (`wheel`), since button assignments may claim them and the wheel settings
-/// glide from there.
+/// The scroll tap's decisions, on the tap's own thread, so no scrolling waits for the main thread. Every event is
+/// decided here from a snapshot the main actor publishes: a continuous event's direction, and a notched wheel's
+/// direction and line rewrite. Only a smooth glide, which posts its own events frame by frame, runs on the main
+/// actor (`glide`).
 final class MouseScrollTapHandler: TrackpadTapHandling, @unchecked Sendable {
     // Safe to share: `snapshot`, `latch` and `tap` are only touched under `lock`; the closures are Sendable.
 
@@ -23,14 +23,29 @@ final class MouseScrollTapHandler: TrackpadTapHandling, @unchecked Sendable {
     private var snapshot = Snapshot()
     private var latch = ScrollGestureLatch()
     private var tap: CFMachPort?
-    private let origin: @Sendable (CGEvent) -> PointerEventOrigin
-    private let wheel: @Sendable (CGEvent) -> Bool
+    /// What a notched wheel event asks of the main actor's glide.
+    enum GlideRequest: Equatable, Sendable {
+        /// A mouse-button binding took the event, or the app is excluded: a glide under way ends.
+        case stop
+        /// Glide this many points.
+        case add(vertical: Double, horizontal: Double)
+    }
 
-    /// `wheel` handles a notched wheel event and returns false to drop it; it is called on the tap thread.
+    private let origin: @Sendable (CGEvent) -> PointerEventOrigin
+    private let claimed: @Sendable (CGEvent) -> Bool
+    private let negateHIDScroll: @Sendable (CGEvent, Bool, Bool) -> Void
+    private let glide: @Sendable (GlideRequest) -> Void
+
+    /// `claimed` says whether a mouse-button binding takes a notched event; `glide` is called on the tap thread,
+    /// outside the lock, and must hop to the main actor itself.
     init(origin: @escaping @Sendable (CGEvent) -> PointerEventOrigin = { PointerSenderDirectory.shared.origin(of: $0) },
-         wheel: @escaping @Sendable (CGEvent) -> Bool) {
+         claimed: @escaping @Sendable (CGEvent) -> Bool = { MouseInputClaims.claims($0) },
+         negateHIDScroll: @escaping @Sendable (CGEvent, Bool, Bool) -> Void = { HIDEventAccess.shared.negateScroll(of: $0, vertical: $1, horizontal: $2) },
+         glide: @escaping @Sendable (GlideRequest) -> Void) {
         self.origin = origin
-        self.wheel = wheel
+        self.claimed = claimed
+        self.negateHIDScroll = negateHIDScroll
+        self.glide = glide
     }
 
     func publish(_ snapshot: Snapshot) {
@@ -57,7 +72,7 @@ final class MouseScrollTapHandler: TrackpadTapHandling, @unchecked Sendable {
 
     func handle(_ type: CGEventType, _ event: CGEvent, proxy: CGEventTapProxy?) -> CGEvent? {
         guard type == .scrollWheel, event.getIntegerValueField(.eventSourceUserData) != MouseScrollService.marker else { return event }
-        guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 else { return wheel(event) ? event : nil }
+        guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 else { return wheel(event) }
         let phases = ScrollEventPhases(scroll: event.getIntegerValueField(.scrollWheelEventScrollPhase),
                                        momentum: event.getIntegerValueField(.scrollWheelEventMomentumPhase))
         lock.lock()
@@ -68,5 +83,43 @@ final class MouseScrollTapHandler: TrackpadTapHandling, @unchecked Sendable {
         lock.unlock()
         if flip { MouseScrollService.reverse(event) }
         return event
+    }
+
+    /// A notched wheel event: its direction, then its line rewrite or a glide in its place. Nil drops it.
+    private func wheel(_ event: CGEvent) -> CGEvent? {
+        if claimed(event) {
+            glide(.stop)
+            return event
+        }
+        lock.lock()
+        let current = snapshot
+        lock.unlock()
+        guard !current.excluded else { return event }
+        // A notch has no phases: each is decided on its own.
+        if MouseScrollService.shouldReverse(event, settings: current.settings, origin: origin) { MouseScrollService.reverse(event) }
+        let plan = MouseScrollTransform.plan(vertical: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
+                                             horizontal: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis2)),
+                                             isContinuous: false, settings: current.settings,
+                                             modifiers: MouseScrollService.modifiers(event.flags))
+        switch plan {
+        case .pass:
+            return event
+        case let .lines(vertical, horizontal):
+            // The HID event's own values follow the new signs, as `reverse` keeps them for the direction.
+            let turned = (MouseScrollService.opposite(Int64(vertical), event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
+                          MouseScrollService.opposite(Int64(horizontal), event.getIntegerValueField(.scrollWheelEventDeltaAxis2)))
+            if turned.0 || turned.1 { negateHIDScroll(event, turned.0, turned.1) }
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: Int64(vertical))
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(horizontal))
+            // Apps that read point or fixed-point deltas must see the same distance.
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Double(vertical))
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Double(horizontal))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(Double(vertical) * MouseScrollSettings.pointsPerLine))
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(Double(horizontal) * MouseScrollSettings.pointsPerLine))
+            return event
+        case let .glide(vertical, horizontal):
+            glide(.add(vertical: vertical, horizontal: horizontal))
+            return nil
+        }
     }
 }
