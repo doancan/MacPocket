@@ -267,11 +267,22 @@ final class ForgottenGuardService {
             notify(finding, kind: .finding)
         }
         let eligible = current.filter { $0.allowsAutomaticStop(under: settings) && !busy.contains($0.key) }
+        let pending = Set(schedule.deadlines.keys)
         let (started, due) = schedule.update(eligible: eligible, grace: TimeInterval(settings.autoGraceSeconds), now: now())
+        retractCancelledStops(pending.subtracting(schedule.deadlines.keys).subtracting(due.map(\.key)), current: current)
         for finding in started { notify(finding, kind: .grace) }
         graceDeadlines = schedule.deadlines
         armGraceTimer()
         for finding in due { Task { await self.stopWork(finding, origin: .automatic) } }
+    }
+
+    /// An automatic stop that was called off (a pause, a dip in load, a policy change) must not leave its "will be
+    /// stopped" notification behind: work that is still a finding gets its plain notice back, the rest is withdrawn.
+    /// A stop that is already running settles its own notification.
+    private func retractCancelledStops(_ keys: Set<ForgottenGroupKey>, current: [ForgottenFinding]) {
+        for key in keys where notified[Self.identifier(for: key)] != nil && !busy.contains(key) {
+            if let finding = current.first(where: { $0.key == key }) { notify(finding, kind: .finding) } else { withdraw(key) }
+        }
     }
 
     /// Wakes up at the next grace deadline instead of waiting for the next minute.
