@@ -42,15 +42,26 @@ public struct DiskUser: Identifiable, Equatable, Sendable {
     public let command: String
     public let files: [String]
     public var id: Int32 { pid }
+    public init(pid: Int32, command: String, files: [String]) {
+        self.pid = pid
+        self.command = command
+        self.files = files
+    }
 }
 
 public struct DiskUsageReport: Sendable {
     public let users: [DiskUser]
     public let limited: Bool
+    public init(users: [DiskUser], limited: Bool) {
+        self.users = users
+        self.limited = limited
+    }
 }
 
 public enum USBEjectError: Error, LocalizedError, Equatable {
     case invalidResponse, unavailable, changed, refused(String), mountRefused(String), noResponse
+    /// macOS refused because a volume is in use.
+    case busy
     public var errorDescription: String? {
         switch self {
         case .invalidResponse: String(localized: "Harici disk bilgileri okunamadı. Yeniden dene.")
@@ -59,6 +70,7 @@ public enum USBEjectError: Error, LocalizedError, Equatable {
         case .refused(let reason): String(localized: "Disk çıkarılamadı: \(reason)")
         case .mountRefused(let reason): String(localized: "Bölüm bağlanamadı: \(reason)")
         case .noResponse: String(localized: "macOS çıkarma isteğine bir dakika içinde yanıt vermedi. Disk hâlâ bağlı olabilir; kabloyu çekmeden önce yeniden dene.")
+        case .busy: String(localized: "Disk kullanımda. Açık dosyaları kaydedip onları kullanan uygulamayı kapat, sonra yeniden dene.")
         }
     }
 }
@@ -280,6 +292,19 @@ public enum USBEject {
     /// How long an eject may wait for Disk Arbitration. A failing drive, a hung file system or an enclosure
     /// that ignores eject can leave the callback unanswered for good.
     static let nativeEjectTimeout: Duration = .seconds(60)
+    /// What Disk Arbitration's refusal means for the person: its status code, not only its rarely set text.
+    static func refusal(status: DAReturn, detail: String?) -> USBEjectError {
+        // The constants import as `Int`; DAReturn is an Int32.
+        switch Int(status) {
+        case kDAReturnBusy: .busy
+        case kDAReturnExclusiveAccess:
+            .refused(String(localized: "Başka bir uygulama diski yalnız kendisi kullanacak biçimde açmış (örneğin Disk İzlencesi). O uygulamayı kapatıp yeniden dene."))
+        case kDAReturnNotPermitted, kDAReturnNotPrivileged:
+            .refused(String(localized: "macOS bu diskin çıkarılmasına izin vermedi."))
+        default:
+            .refused(detail ?? String(localized: "macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene."))
+        }
+    }
 
     static func nativeEject(_ id: String, containers: [String] = []) async throws {
         guard isWholeDisk(id), containers.allSatisfy(isWholeDisk) else { throw USBEjectError.unavailable }
@@ -397,9 +422,8 @@ private final class NativeDiskEjection: @unchecked Sendable {
     private func finish(_ dissenter: DADissenter?, context: UnsafeMutableRawPointer) {
         DASessionSetDispatchQueue(session, nil)
         if let dissenter {
-            let reason = DADissenterGetStatusString(dissenter).map { $0 as String }
-                ?? String(localized: "macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene.")
-            completion.finish(USBEjectError.refused(reason))
+            completion.finish(USBEject.refusal(status: DADissenterGetStatus(dissenter),
+                                               detail: DADissenterGetStatusString(dissenter).map { $0 as String }))
         } else { completion.finish(nil) }
         // Released only here, after Disk Arbitration's last callback, even when the caller already gave up.
         Unmanaged<NativeDiskEjection>.fromOpaque(context).release()

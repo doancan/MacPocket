@@ -1,5 +1,6 @@
 import XCTest
 import Darwin
+import DiskArbitration
 @testable import MacPocketCore
 
 final class USBEjectTests: XCTestCase {
@@ -364,6 +365,15 @@ final class USBEjectTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? USBEjectError, .refused("busy"))
         }
+    }
+
+    func testDiskArbitrationRefusalsAreNamedByTheirStatus() {
+        XCTAssertEqual(USBEject.refusal(status: DAReturn(kDAReturnBusy), detail: nil), .busy)
+        guard case .refused(let exclusive) = USBEject.refusal(status: DAReturn(kDAReturnExclusiveAccess), detail: nil) else {
+            return XCTFail("exclusive access is a refusal")
+        }
+        XCTAssertTrue(exclusive.contains("Disk İzlencesi"), exclusive)
+        XCTAssertEqual(USBEject.refusal(status: DAReturn(kDAReturnError), detail: "Kernel says no"), .refused("Kernel says no"))
     }
 }
 

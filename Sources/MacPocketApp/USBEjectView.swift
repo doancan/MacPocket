@@ -33,6 +33,7 @@ final class USBEjectModel: ObservableObject {
     private var runGeneration = UUID()
 
     private let ejectDrive: @Sendable (EjectDrive) async throws -> Void
+    private let readUsage: @Sendable (EjectDrive) async throws -> DiskUsageReport
     /// How long "… güvenle çıkarıldı." stays: it reports the eject that just happened, not the card's state.
     private let noticeLifetime: Duration
     private var noticeExpiry: Task<Void, Never>?
@@ -40,10 +41,12 @@ final class USBEjectModel: ObservableObject {
     init(loadDrives: @escaping @Sendable () async throws -> [EjectDrive] = { try await USBEject.load() },
          observeChanges: @escaping ObserveChanges = DiskChangeObservation.observe,
          ejectDrive: @escaping @Sendable (EjectDrive) async throws -> Void = { try await USBEject.eject($0) },
+         readUsage: @escaping @Sendable (EjectDrive) async throws -> DiskUsageReport = { try await USBEject.usage(of: $0) },
          noticeLifetime: Duration = .seconds(5)) {
         self.loadDrives = loadDrives
         self.observeChanges = observeChanges
         self.ejectDrive = ejectDrive
+        self.readUsage = readUsage
         self.noticeLifetime = noticeLifetime
     }
 
@@ -116,11 +119,22 @@ final class USBEjectModel: ObservableObject {
         expanded.insert(drive.id)
         defer { checking.remove(drive.id) }
         do {
-            let report = try await USBEject.usage(of: drive)
+            let report = try await readUsage(drive)
             guard drives.contains(where: { $0.identity == drive.identity }) else { return }
+            // The apps that blocked the eject have all let go: the old "couldn't eject" no longer applies.
+            if failures[drive.id] != nil, usage[drive.id]?.users.isEmpty == false, report.users.isEmpty {
+                failures[drive.id] = nil
+            }
             usage[drive.id] = report
         } catch {
             if failures[drive.id] == nil { failures[drive.id] = error.localizedDescription }
+        }
+    }
+
+    /// An app quit: a drive it kept from ejecting may be free now, so the failed drives are checked again.
+    func applicationQuit() async {
+        for drive in drives where failures[drive.id] != nil && usage[drive.id]?.users.isEmpty == false {
+            await inspect(drive)
         }
     }
 
@@ -156,7 +170,13 @@ final class USBEjectModel: ObservableObject {
                 usage[drive.id] = nil
             } catch {
                 failures[drive.id] = error.localizedDescription
+                usage[drive.id] = nil
                 await inspect(drive)
+                // macOS says the disk is busy, yet no process of this session holds a file on it: the usual
+                // holders are system services this session cannot see.
+                if error as? USBEjectError == .busy, let report = usage[drive.id], report.users.isEmpty {
+                    failures[drive.id] = String(localized: "Disk kullanımda, ama açık dosyası olan bir uygulama görünmüyor. Büyük olasılıkla Spotlight diski dizinliyor ya da Time Machine kullanıyor; birkaç saniye sonra yeniden dene.")
+                }
             }
         }
         if !removed.isEmpty {

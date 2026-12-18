@@ -228,6 +228,9 @@ private struct DrivesSection: View {
         // Connections and free space follow the eject list (plug, unplug, eject) and each health reading.
         .task(id: DiskDrivesModel.detailsKey(eject.drives)) { await drives.reloadDetails() }
         .onChange(of: health.updatedAt) { Task { await drives.reloadDetails() } }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            Task { await eject.applicationQuit() }
+        }
     }
 }
 
@@ -421,7 +424,8 @@ private struct DriveCard: View {
                             .padding()
                             .frame(width: 440)
                             .onGlassSurface()
-                            .task { if eject.usage[drive.id] == nil { await eject.inspect(drive) } }
+                            // Always checked again: the cached list can name an app that has quit since.
+                            .task { await eject.inspect(drive) }
                     }
                 Spacer(minLength: 0)
                 if eject.isEjected(drive) {
