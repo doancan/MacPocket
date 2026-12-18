@@ -4488,7 +4488,9 @@
 "7 gün (en uzun)" = "7 days (longest)";
 "Boşta kalınca ekranı kapat, Mac uyanık kalsın" = "Turn the display off when idle, keep the Mac awake";
 "Ekranı kapatma süresi" = "Turn display off after";
-"Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır. “Ekranı da açık tut” seçiliyken bu ayar çalışmaz." = "When the keyboard and mouse are idle only the display turns off; background work continues while the Mac is kept awake. Touching the mouse or keyboard turns the display back on right away. This setting does nothing while “Keep the display on too” is selected.";
+"Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır." = "When the keyboard and mouse are idle only the display turns off; background work continues while the Mac is kept awake. Touching the mouse or keyboard turns the display back on right away.";
+"“Ekranı da açık tut” seçili olduğu için ekran boşta kapanmıyor." = "The display doesn’t turn off when idle because “Keep the display on too” is selected.";
+"Ekranı Açık Tutmayı Kapat" = "Stop Keeping the Display On";
 "Ekran kapatılamadı." = "Could not turn the display off.";
 
 /* Sistem Verisi */

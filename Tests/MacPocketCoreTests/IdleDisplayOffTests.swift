@@ -21,6 +21,16 @@ final class IdleDisplayOffTests: XCTestCase {
         XCTAssertEqual(IdleDisplayOffSettings.load(from: defaults), saved)
     }
 
+    func testDisplayHoldBlocksTheOptionAndIsReportedOnlyWhenTheOptionIsOn() {
+        // The running session decides; without one, the display choice for the next session does.
+        XCTAssertTrue(settings().isBlockedByDisplayHold(session: session(keepDisplay: true), keepDisplayPreference: false))
+        XCTAssertFalse(settings().isBlockedByDisplayHold(session: session(keepDisplay: false), keepDisplayPreference: true))
+        XCTAssertTrue(settings().isBlockedByDisplayHold(session: nil, keepDisplayPreference: true))
+        XCTAssertTrue(settings().isBlockedByDisplayHold(session: session(keepDisplay: false, active: false), keepDisplayPreference: true))
+        XCTAssertFalse(settings().isBlockedByDisplayHold(session: nil, keepDisplayPreference: false))
+        XCTAssertFalse(settings(enabled: false).isBlockedByDisplayHold(session: session(keepDisplay: true), keepDisplayPreference: true))
+    }
+
     func testInvalidMinutesFallBackToDefault() {
         XCTAssertEqual(settings(minutes: 0).thresholdSeconds, 300)
         XCTAssertEqual(settings(minutes: 99_999).thresholdSeconds, 300)
