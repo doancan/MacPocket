@@ -44,9 +44,11 @@ final class StartupItemsRenderTests: XCTestCase {
 
     private static func item(_ label: String, _ url: URL, scope: StartupScope, kind: StartupClass, program: String?, script: String? = nil,
                              owner: StartupOwner? = nil, runsAtLoad: Bool = false, keepsAlive: Bool = false, state: StartupState = .enabled,
-                             leftover: Bool = false) -> StartupItem {
-        StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program, script: script, owner: owner,
-                    runsAtLoad: runsAtLoad, keepsAlive: keepsAlive, state: state, isLeftover: leftover)
+                             leftover: Bool = false, signer: ProgramSigner? = nil) -> StartupItem {
+        var item = StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program, script: script, owner: owner,
+                               runsAtLoad: runsAtLoad, keepsAlive: keepsAlive, state: state, isLeftover: leftover)
+        item.signer = signer ?? (script != nil ? .script : nil)
+        return item
     }
 
     private static func items(wakewatch: URL, updater: URL, old: URL) -> [StartupItem] {
@@ -56,20 +58,20 @@ final class StartupItemsRenderTests: XCTestCase {
             item("com.dogancan.wakewatch", wakewatch, scope: .userAgent, kind: .direct, program: "/bin/zsh",
                  script: "/Users/u/wakewatch/wakewatch.sh", runsAtLoad: true),
             item("com.google.GoogleUpdater.wake", updater, scope: .userAgent, kind: .direct, program: "/Users/u/GoogleUpdater.app/Contents/MacOS/GoogleUpdater",
-                 owner: safari, state: .disabled),
+                 owner: safari, state: .disabled, signer: .developerID(team: "Google LLC")),
             item("com.example.old-sync", old, scope: .userAgent, kind: .direct, program: "/Applications/Old Sync.app/Contents/MacOS/sync",
                  owner: StartupOwner(name: "Old Sync", bundleURL: URL(fileURLWithPath: "/Applications/Old Sync.app")), runsAtLoad: true, leftover: true),
             item("com.docker.helper", URL(fileURLWithPath: "/Applications/Docker.app/Contents/Library/LoginItems/DockerHelper.app"),
                  scope: .appLoginItem, kind: .appManaged, program: "/Applications/Docker.app/Contents/Library/LoginItems/DockerHelper.app/Contents/MacOS/DockerHelper",
-                 owner: safari, runsAtLoad: true),
+                 owner: safari, runsAtLoad: true, signer: .developerID(team: "Docker Inc")),
             item("com.google.gemini.backupmanager", URL(fileURLWithPath: "/Applications/Gemini.app/Contents/Library/LaunchDaemons/backup.plist"),
                  scope: .appDaemon, kind: .appManaged, program: "/Applications/Gemini.app/Contents/XPCServices/backup.xpc/Contents/MacOS/backup",
-                 owner: notes, keepsAlive: true, state: .notLoaded),
+                 owner: notes, keepsAlive: true, state: .notLoaded, signer: .appStore),
             item("org.openvpn.client", URL(fileURLWithPath: "/Library/LaunchDaemons/org.openvpn.client.plist"), scope: .globalDaemon,
                  kind: .systemManaged, program: "/Library/Frameworks/OpenVPNConnect.framework/Versions/Current/usr/sbin/ovpnagent",
                  runsAtLoad: true, keepsAlive: true, leftover: true),
             item("org.example.daemon", URL(fileURLWithPath: "/Library/LaunchDaemons/org.example.daemon.plist"), scope: .globalDaemon,
-                 kind: .systemManaged, program: "/usr/local/sbin/exampled", runsAtLoad: true, state: .disabled),
+                 kind: .systemManaged, program: "/usr/local/sbin/exampled", runsAtLoad: true, state: .disabled, signer: .adHoc),
         ]
     }
 }

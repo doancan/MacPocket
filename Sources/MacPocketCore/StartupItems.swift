@@ -69,9 +69,30 @@ public struct StartupItem: Identifiable, Sendable, Equatable {
     public let isLeftover: Bool
     /// The plist as it was when the page was read; a removal is refused if the file has changed since.
     public internal(set) var plistIdentity: FileIdentity? = nil
+    /// Who signed what the job runs (`.script` when an interpreter runs a script); nil when not read.
+    public internal(set) var signer: ProgramSigner? = nil
 
     /// The name to show: the owning app's, otherwise the launchd label.
     public var displayName: String { owner?.name ?? label }
+
+    /// Worth a look when reviewing what starts by itself: the program is gone, its signature names nobody, or it
+    /// runs from a temporary, shared or hidden folder, as adware and other unwanted jobs usually do.
+    public var needsReview: Bool { isLeftover || reviewReason != nil }
+
+    /// Why a working job deserves a look; nil when nothing stands out. A leftover has its own badge.
+    public var reviewReason: String? {
+        if let signer, signer.isAnonymous {
+            return signer == .script
+                ? String(localized: "Bir komut dosyası çalıştırıyor; komut dosyaları imzalanmaz, kimin yazdığını içeriğine bakarak anla.")
+                : String(localized: "İmzası kimin yaptığını söylemiyor; tanımıyorsan incele.")
+        }
+        guard let path = script ?? program else { return nil }
+        let unusual = Self.unusualFolders.contains { path.hasPrefix($0) } || path.split(separator: "/").dropLast().contains { $0.hasPrefix(".") }
+        return unusual ? String(localized: "Geçici, paylaşılan ya da gizli bir klasörden çalışıyor; tanımıyorsan incele.") : nil
+    }
+
+    static let unusualFolders = ["/tmp/", "/private/tmp/", "/var/tmp/", "/private/var/tmp/", "/var/folders/", "/private/var/folders/",
+                                 "/Users/Shared/"]
 }
 
 /// Why a plist in a launchd folder could not be shown as a job. launchd skips such files too, so they are worth
@@ -158,13 +179,17 @@ public enum StartupItems {
         public let owners: StartupOwnerResolver
         /// True only when the path is known not to exist; see `StartupItems.pathIsMissing`.
         public let pathIsMissing: @Sendable (String) -> Bool
+        /// Reads a program's code signature.
+        public let signer: @Sendable (String) -> ProgramSigner
 
         public init(overrides: LaunchdOverrides, status: any LegacyPlistStatusReading, owners: StartupOwnerResolver,
-                    pathIsMissing: @escaping @Sendable (String) -> Bool = { StartupItems.pathIsMissing($0) }) {
+                    pathIsMissing: @escaping @Sendable (String) -> Bool = { StartupItems.pathIsMissing($0) },
+                    signer: @escaping @Sendable (String) -> ProgramSigner = { ProgramSignatureReader.read(path: $0) }) {
             self.overrides = overrides
             self.status = status
             self.owners = owners
             self.pathIsMissing = pathIsMissing
+            self.signer = signer
         }
     }
 
@@ -185,13 +210,23 @@ public enum StartupItems {
         let kind: StartupClass = label.hasPrefix("com.apple.") ? .readOnly : (scope == .userAgent ? .direct : .systemManaged)
         let associated = plist["AssociatedBundleIdentifiers"] as? [String] ?? (plist["AssociatedBundleIdentifiers"] as? String).map { [$0] } ?? []
         let script = script(program: program, arguments: Array(arguments.dropFirst()))
-        return StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program, script: script,
+        var item = StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program, script: script,
                            owner: context.owners.owner(label: label, associatedBundleIDs: associated, program: program),
                            runsAtLoad: plist["RunAtLoad"] as? Bool ?? false, keepsAlive: keepsAlive(plist["KeepAlive"]),
                            state: state(label: label, url: url, scope: scope, disabledInPlist: plist["Disabled"] as? Bool ?? false,
                                         context: context),
                            isLeftover: isMissing(program, context: context) || isMissing(script, context: context),
                            plistIdentity: identity)
+        item.signer = signer(of: item, context: context)
+        return item
+    }
+
+    /// The script, not the interpreter that runs it, is what a reviewer needs to judge; scripts carry no signature.
+    /// A missing program or a bare name looked up on launchd's PATH is not read.
+    static func signer(of item: StartupItem, context: Context) -> ProgramSigner? {
+        if item.script != nil { return .script }
+        guard let program = item.program, program.hasPrefix("/"), !item.isLeftover else { return nil }
+        return context.signer(program)
     }
 
     /// A `KeepAlive` dictionary (restart on crash, on a path…) also keeps the job running.
