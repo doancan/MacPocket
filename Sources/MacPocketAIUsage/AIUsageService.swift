@@ -288,6 +288,14 @@ public final class AIUsageService: ObservableObject {
         return max(minimum, next)
     }
 
+    /// When Refresh can next send a request, or nil when it would send one now: the providers' minimum gap
+    /// between requests and their rate limits make an earlier press do nothing.
+    public func nextManualRefresh(now: Date = .now) -> Date? {
+        let next = enabledAccounts.map { nextRefresh(for: $0, manual: true, now: now) }.min()
+        guard let next, next > now else { return nil }
+        return next
+    }
+
     public func refresh(manual: Bool = false, only id: UUID? = nil, now: Date = .now) async {
         guard active else { return }
         if let inFlight { await inFlight.value; return }

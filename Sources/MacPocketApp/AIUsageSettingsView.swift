@@ -78,6 +78,7 @@ struct AIUsageSettingsView: View {
                 Spacer()
                 Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(!service.active || !service.refreshing.isEmpty)
+                    .help(service.refreshHelp)
                 Button("Limitleri Özelleştir", systemImage: "checklist") { customizing = true }
                     .disabled(service.enabledAccounts.isEmpty)
                 Button("Hesap Ekle", systemImage: "plus") { adding = true }.buttonStyle(.pocketPrimary)
@@ -177,6 +178,7 @@ struct AIUsageSettingsView: View {
             HStack {
                 Button("Şimdi Yenile", systemImage: "arrow.clockwise") { Task { await service.refresh(manual: true) } }
                     .disabled(!service.active || !service.refreshing.isEmpty || service.enabledAccounts.isEmpty)
+                    .help(service.refreshHelp)
                 if !service.refreshing.isEmpty { ProgressView().controlSize(.small) }
             }
             Text("Sağlayıcının bekleme süresi dolmadan yeni istek gönderilmez. Bağlantı sorunu varsa son değerlerin durumu belirtilir.")
