@@ -455,7 +455,7 @@ public actor SystemDataRemover {
                     let child = url.appending(path: name)
                     if protected.contains(child.path) { continue }
                     guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
-                    if let cutoff, identity.newestModification(at: child.path) >= cutoff { continue }
+                    if let cutoff, newestModification(of: child.path, identity: identity) >= cutoff { continue }
                     requests.append(FileTrashRequest(url: child, identity: identity, root: url))
                 }
             default: break
@@ -479,4 +479,9 @@ public actor SystemDataRemover {
     }
 
     static func isKept(_ entry: String, _ name: String) -> Bool { entry.caseInsensitiveCompare(name) == .orderedSame }
+
+    /// Newest change inside a child, so a folder with a fresh file inside is never treated as old.
+    static func newestModification(of path: String, identity: FileIdentity) -> TimeInterval {
+        identity.newestModification(at: path)
+    }
 }
