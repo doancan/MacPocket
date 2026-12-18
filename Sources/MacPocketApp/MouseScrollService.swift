@@ -4,9 +4,9 @@ import Combine
 import MacPocketCore
 
 /// Scroll direction per device and mouse-wheel rewriting for the Fare Kaydırma ve İmleç module. The tap runs on a
-/// thread of its own while a direction is chosen or the wheel settings are on (`MouseScrollTapHandler`); notched
-/// wheel events are handled here on the main actor. Nothing it does outlives it, so stopping, quitting or a crash
-/// leaves scrolling exactly as macOS has it (ADR 0023).
+/// thread of its own while a direction is chosen or the wheel settings are on (`MouseScrollTapHandler`) and decides
+/// every event there; only a smooth glide runs here on the main actor. Nothing it does outlives it, so stopping,
+/// quitting or a crash leaves scrolling exactly as macOS has it (ADR 0023).
 @MainActor
 final class MouseScrollService: ObservableObject {
     static let shared = MouseScrollService()
@@ -67,19 +67,11 @@ final class MouseScrollService: ObservableObject {
         self.systemNatural = natural
         settings = MouseScrollSettings.load(from: defaults, systemNatural: natural)
         let origin: @Sendable (CGEvent) -> PointerEventOrigin = { [senders] in senders.origin(of: $0) }
-        handler = MouseScrollTapHandler(origin: origin) { [weak self] event in
-            // A notched wheel waits for the main actor as it always did; trackpad scrolling never does.
-            let lent = LentEvent(event)
-            return DispatchQueue.main.sync { MainActor.assumeIsolated { self?.handleWheel(lent.event) ?? true } }
+        handler = MouseScrollTapHandler(origin: origin) { [weak self] request in
+            // The notch was already decided on the tap thread; the glide follows on the main actor, in order.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.applyGlide(request) } }
         }
         publishSnapshot()
-    }
-
-    /// An event the tap thread hands to the main actor while it waits for the answer.
-    private final class LentEvent: @unchecked Sendable {
-        // Safe to share: the tap thread blocks in `DispatchQueue.main.sync` until the main actor is done with it.
-        let event: CGEvent
-        init(_ event: CGEvent) { self.event = event }
     }
 
     private func publishSnapshot() {
@@ -187,34 +179,20 @@ final class MouseScrollService: ObservableObject {
     }
 
 
-    /// A notched wheel event, on the main actor. Returns false to drop the event (replaced by a glide).
-    func handleWheel(_ event: CGEvent) -> Bool {
-        if MouseInputClaims.claims(event) { stopGlide(); return true }
-        let excluded = NSWorkspace.shared.frontmostApplication?.bundleIdentifier.map(settings.excludedBundleIDs.contains) ?? false
-        // A notch has no phases: each is decided on its own.
-        if !excluded, Self.shouldReverse(event, settings: settings, origin: senders.origin(of:)) { Self.reverse(event) }
-        guard !excluded else { return true }
-        let plan = MouseScrollTransform.plan(vertical: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
-                                             horizontal: Int32(clamping: event.getIntegerValueField(.scrollWheelEventDeltaAxis2)),
-                                             isContinuous: false,
-                                             settings: settings, modifiers: Self.modifiers(event.flags))
-        switch plan {
-        case .pass:
-            return true
-        case let .lines(vertical, horizontal):
-            // The HID event's own values follow the new signs, as `reverse` keeps them for the direction.
-            let turned = (Self.opposite(Int64(vertical), event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
-                          Self.opposite(Int64(horizontal), event.getIntegerValueField(.scrollWheelEventDeltaAxis2)))
-            if turned.0 || turned.1 { HIDEventAccess.shared.negateScroll(of: event, vertical: turned.0, horizontal: turned.1) }
-            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: Int64(vertical))
-            event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(horizontal))
-            // Apps that read point or fixed-point deltas must see the same distance.
-            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Double(vertical))
-            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: Double(horizontal))
-            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: Int64(Double(vertical) * MouseScrollSettings.pointsPerLine))
-            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: Int64(Double(horizontal) * MouseScrollSettings.pointsPerLine))
-            return true
-        case let .glide(vertical, horizontal):
+    /// A notched wheel event, decided as the tap thread would; checks and tests call it. Returns false to drop the
+    /// event (replaced by a glide).
+    @discardableResult func handleWheel(_ event: CGEvent) -> Bool {
+        publishSnapshot()
+        return handler?.handle(.scrollWheel, event, proxy: nil) != nil
+    }
+
+    private func applyGlide(_ request: MouseScrollTapHandler.GlideRequest) {
+        switch request {
+        case .stop:
+            stopGlide()
+        case let .add(vertical, horizontal):
+            // The tap may still deliver a notch decided just before the module or the wheel settings went off.
+            guard moduleRunning, settings.enabled else { return }
             let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if glideTarget != pid { stopGlide() }
             glideTarget = pid
@@ -222,7 +200,6 @@ final class MouseScrollService: ObservableObject {
             let frames = Int((Double(duration) / 1000 * Self.frameRate).rounded())
             scroller.add(vertical: vertical, horizontal: horizontal, frames: frames)
             startGlide()
-            return false
         }
     }
 
@@ -250,7 +227,7 @@ final class MouseScrollService: ObservableObject {
         hid.negateScroll(of: event)
     }
 
-    static func modifiers(_ flags: CGEventFlags) -> MouseScrollModifiers {
+    nonisolated static func modifiers(_ flags: CGEventFlags) -> MouseScrollModifiers {
         var modifiers: MouseScrollModifiers = []
         if flags.contains(.maskAlternate) { modifiers.insert(.option) }
         if flags.contains(.maskShift) { modifiers.insert(.shift) }

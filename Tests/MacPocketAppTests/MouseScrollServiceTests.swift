@@ -169,17 +169,20 @@ final class ScrollEventReversalTests: XCTestCase {
 final class MouseScrollTapHandlerTests: XCTestCase {
     private final class Box: @unchecked Sendable {
         var origin: PointerEventOrigin = .trackpad
-        var wheels = 0
-        var keepWheel = true
+        var claimed = false
+        var glides: [MouseScrollTapHandler.GlideRequest] = []
     }
 
     private func handler(_ box: Box, trackpad: ScrollDirection? = .standard, mouse: ScrollDirection? = nil,
-                         frontmost: String? = nil, excluded: [String] = []) -> MouseScrollTapHandler {
-        let handler = MouseScrollTapHandler(origin: { _ in box.origin }) { _ in box.wheels += 1; return box.keepWheel }
+                         frontmost: String? = nil, excluded: [String] = [],
+                         adjust: (inout MouseScrollSettings) -> Void = { _ in }) -> MouseScrollTapHandler {
+        let handler = MouseScrollTapHandler(origin: { _ in box.origin }, claimed: { _ in box.claimed },
+                                            negateHIDScroll: { _, _, _ in }) { box.glides.append($0) }
         var settings = MouseScrollSettings()
         settings.trackpadDirection = trackpad
         settings.mouseDirection = mouse
         settings.excludedBundleIDs = excluded
+        adjust(&settings)
         handler.publish(.init(settings: settings, frontmost: frontmost))
         return handler
     }
@@ -205,7 +208,7 @@ final class MouseScrollTapHandlerTests: XCTestCase {
         handler.publish(.init(settings: MouseScrollSettings(), frontmost: nil))
         XCTAssertLessThan(try delta(handler.handle(.scrollWheel, try scroll(5, momentum: 2), proxy: nil)), 0)
         XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "the next touch follows macOS")
-        XCTAssertEqual(box.wheels, 0, "continuous scrolling never waits for the main thread")
+        XCTAssertTrue(box.glides.isEmpty)
     }
 
     func testMagicMouseFollowsTheMouseChoice() throws {
@@ -221,15 +224,66 @@ final class MouseScrollTapHandlerTests: XCTestCase {
         XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
     }
 
-    func testNotchesGoToTheMainActorPathAndMarkedGlidesPass() throws {
+    func testANotchIsRewrittenToLinesOnTheTapThread() throws {
         let box = Box()
-        box.keepWheel = false
-        let handler = handler(box)
-        XCTAssertNil(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil), "the wheel path may drop a notch for a glide")
-        XCTAssertEqual(box.wheels, 1)
+        let handler = handler(box, trackpad: nil) { $0.enabled = true; $0.linesPerNotch = 5 }
+        let notch = Lent(try scroll(1, continuous: false))
+        let lines = try offMain { handler.handle(.scrollWheel, notch.event, proxy: nil)?.getIntegerValueField(.scrollWheelEventDeltaAxis1) }
+        XCTAssertEqual(lines, 5)
+        XCTAssertTrue(box.glides.isEmpty)
+    }
+
+    func testASmoothNotchIsDroppedForAGlideOnTheMainActor() throws {
+        let box = Box()
+        let handler = handler(box, trackpad: nil) { $0.enabled = true; $0.smooth = true; $0.linesPerNotch = 3 }
+        let notch = Lent(try scroll(1, continuous: false))
+        XCTAssertNil(try offMain { handler.handle(.scrollWheel, notch.event, proxy: nil) == nil ? nil : 0 })
+        XCTAssertEqual(box.glides, [.add(vertical: 3 * MouseScrollSettings.pointsPerLine, horizontal: 0)])
+    }
+
+    func testAClaimedNotchPassesAndEndsTheGlide() throws {
+        let box = Box()
+        box.claimed = true
+        let handler = handler(box, trackpad: nil) { $0.enabled = true; $0.smooth = true }
+        XCTAssertNotNil(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil))
+        XCTAssertEqual(box.glides, [.stop])
+    }
+
+    func testAnExcludedAppKeepsItsNotches() throws {
+        let box = Box()
+        let handler = handler(box, trackpad: nil, frontmost: "com.example.game", excluded: ["com.example.game"]) { $0.enabled = true; $0.smooth = true }
+        XCTAssertEqual(try delta(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil)), 
+                       try delta(try scroll(1, continuous: false)))
+        XCTAssertTrue(box.glides.isEmpty)
+    }
+
+    func testMarkedGlideFramesPass() throws {
+        let box = Box()
+        let handler = handler(box, trackpad: nil) { $0.enabled = true; $0.smooth = true }
         let glide = try scroll(3, continuous: false)
         glide.setIntegerValueField(.eventSourceUserData, value: MouseScrollService.marker)
         XCTAssertNotNil(handler.handle(.scrollWheel, glide, proxy: nil))
-        XCTAssertEqual(box.wheels, 1)
+        XCTAssertTrue(box.glides.isEmpty)
+    }
+
+    /// Handed to the other thread while this one waits for it.
+    private final class Lent: @unchecked Sendable {
+        let event: CGEvent
+        init(_ event: CGEvent) { self.event = event }
+    }
+
+    private final class Answer: @unchecked Sendable { var value: Int64?? }
+
+    /// Runs `body` on another thread while the main thread waits: a handler that needed the main thread would never
+    /// finish.
+    private func offMain(_ body: @escaping @Sendable () -> Int64?) throws -> Int64? {
+        let answer = Answer()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInteractive).async {
+            answer.value = .some(body())
+            done.signal()
+        }
+        XCTAssertEqual(done.wait(timeout: .now() + 2), .success, "the tap thread waited for the main thread")
+        return try XCTUnwrap(answer.value)
     }
 }
