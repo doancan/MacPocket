@@ -104,6 +104,11 @@ public final class ModuleLifecycle {
         return !reconcile().contains(module)
     }
 
+    /// Whether the running module has work that keeps it from stopping right now.
+    public func isBusy(_ module: PocketModule) -> Bool {
+        running.contains(module) && bindings[module]?.canStop() == false
+    }
+
     /// Quit only touches services which were started, in reverse start order.
     public func stopAll() {
         for module in PocketModule.allCases.reversed() where running.remove(module) != nil {

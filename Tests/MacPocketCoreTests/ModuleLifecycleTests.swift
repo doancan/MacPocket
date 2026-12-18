@@ -42,8 +42,11 @@ final class ModuleLifecycleTests: XCTestCase {
         XCTAssertEqual(runtime.reconcile(), [.recorder])
         XCTAssertTrue(PocketModule.recorder.isAvailable(in: defaults))
         XCTAssertEqual(stops, 0)
+        XCTAssertTrue(runtime.isBusy(.recorder))
         busy = false
+        XCTAssertFalse(runtime.isBusy(.recorder), "the refusal is over once the work that blocked it ends")
         XCTAssertTrue(runtime.setAvailable(.recorder, false))
+        XCTAssertFalse(runtime.isBusy(.recorder), "a module that is not running is never busy")
         XCTAssertEqual(stops, 1)
         defaults.removeObject(forKey: PocketModule.recorder.availabilityKey)
         runtime.reconcile()
