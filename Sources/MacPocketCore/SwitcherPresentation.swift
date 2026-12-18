@@ -5,7 +5,8 @@ public enum SwitcherTheme: String, CaseIterable, Codable, Sendable {
     public var localizedTitle: String {
         switch self {
         case .system: String(localized: "Sistem")
-        case .light: String(localized: "Açık")
+        // "Açık" alone is the on/off state; the appearance needs its own key.
+        case .light: String(localized: "Appearance.light", defaultValue: "Açık")
         case .dark: String(localized: "Koyu")
         }
     }
