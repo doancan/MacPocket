@@ -255,8 +255,13 @@ enum BenchmarkFormat {
 
     /// The notification body for a stress run: how it ended, then the lowest stability among the workloads.
     static func stressNotice(_ summary: StressSummary, plan: StressTestPlan) -> String {
-        let duration = spokenDuration(summary.samples.last?.elapsed ?? 0)
-        let ending = switch summary.reason {
+        stressNotice(StressRecord(date: .now, summary: summary, plan: plan, peakCelsius: nil))
+    }
+
+    /// How a run ended in one line: "Tamamlandı · 5 dk · kararlılık %97,2 · 2 hatalı okuma".
+    static func stressNotice(_ record: StressRecord) -> String {
+        let duration = spokenDuration(record.seconds)
+        let ending = switch record.reason {
         case .completed: String(localized: "Tamamlandı · \(duration)")
         case .stoppedByUser: String(localized: "\(duration) sonra durduruldu")
         case .thermalCritical: String(localized: "Kritik ısı: \(duration) sonra durdu")
@@ -266,11 +271,29 @@ enum BenchmarkFormat {
         case .failed: String(localized: "Test başlatılamadı")
         }
         var parts = [ending]
-        let stabilities = [(plan.cpu, summary.cpuStability), (plan.gpu, summary.gpuStability), (plan.memory, summary.memoryStability)]
-            .compactMap { used, value in used ? value : nil }
-        if let lowest = stabilities.min() { parts.append(String(localized: "kararlılık \(pocketPercent(lowest * 100, decimals: true))")) }
-        if plan.memory, summary.memoryErrors > 0 { parts.append(String(localized: "\(summary.memoryErrors) hatalı okuma")) }
+        if let lowest = record.lowestStability { parts.append(String(localized: "kararlılık \(pocketPercent(lowest * 100, decimals: true))")) }
+        if record.memory, record.memoryErrors > 0 { parts.append(String(localized: "\(record.memoryErrors) hatalı okuma")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// The copied summary of a stress run: when, what ran, how it ended, each stability, memory errors and the
+    /// hottest reading.
+    static func stressReport(_ record: StressRecord) -> String {
+        let date = record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale))
+        let workloads: [(BenchmarkCategory, Bool, Double?)] = [(.cpu, record.cpu, record.cpuStability),
+                                                               (.gpu, record.gpu, record.gpuStability),
+                                                               (.memory, record.memory, record.memoryStability)]
+        let ran = workloads.filter(\.1)
+        var lines = [String(localized: "MacPocket stres testi · \(date)"), stressNotice(record)]
+        for (category, _, stability) in ran {
+            let value = stability.map { pocketPercent($0 * 100, decimals: true) } ?? "—"
+            lines.append(String(localized: "\(category.title) kararlılığı: \(value)"))
+        }
+        if record.memory { lines.append(String(localized: "Hatalı okuma: \(record.memoryErrors)")) }
+        if let peak = record.peakCelsius {
+            lines.append(String(localized: "En sıcak sensör: \(MenuBarFormatter.number(peak, fractionDigits: 0)) °C"))
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// The conditions present during a run that can lower its results, each as a short phrase.

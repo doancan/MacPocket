@@ -13,13 +13,21 @@ struct StressTestSection: View {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 // A finished run's verdict comes first; the setup follows for the next run.
                 if let summary = benchmark.stressSummary, !benchmark.stressRunning {
-                    StressSummaryCard(summary: summary, plan: benchmark.stressRunPlan ?? benchmark.stressPlan)
+                    StressSummaryCard(summary: summary, plan: benchmark.stressRunPlan ?? benchmark.stressPlan,
+                                      record: benchmark.stressHistory.first)
                 }
                 if benchmark.stressRunning || !benchmark.stressSamples.isEmpty {
                     StressLiveTiles(benchmark: benchmark, monitoringPaused: model.paused) { model.paused = false }
                     StressCharts(samples: benchmark.stressSamples, plan: benchmark.stressRunPlan ?? benchmark.stressPlan)
                 }
-                if !benchmark.stressRunning { StressSetupCard(benchmark: benchmark, memoryPressureLevel: model.system?.memoryPressureLevel) }
+                if !benchmark.stressRunning {
+                    StressSetupCard(benchmark: benchmark, memoryPressureLevel: model.system?.memoryPressureLevel)
+                    // The run on show in Sonuç is not listed again.
+                    let earlier = Array(benchmark.stressHistory.dropFirst(benchmark.stressSummary == nil ? 0 : 1))
+                    if !earlier.isEmpty || benchmark.stressHistoryProblem != nil {
+                        StressHistoryCard(records: earlier, problem: benchmark.stressHistoryProblem)
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -275,15 +283,56 @@ private struct StressCharts: View {
     private var seriesColors: [Color] { workloads.map(\.tint) }
 }
 
+@MainActor private func copyStressReport(_ record: StressRecord) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(BenchmarkFormat.stressReport(record), forType: .string)
+}
+
+/// Earlier runs, newest first, each with its one-line outcome and a copy button.
+private struct StressHistoryCard: View {
+    let records: [StressRecord]
+    let problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            PocketSectionHeader("Önceki stres testleri", icon: "clock.arrow.circlepath")
+            if let problem { PocketMessage(problem, tone: .warning) }
+            ForEach(records) { record in
+                HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+                        Text(BenchmarkFormat.stressNotice(record)).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button { copyStressReport(record) } label: { Image(systemName: "doc.on.doc") }
+                        .buttonStyle(.borderless)
+                        .help("Özeti Kopyala")
+                        .accessibilityLabel("Özeti Kopyala")
+                }
+                .accessibilityElement(children: .contain)
+                if record.id != records.last?.id { Divider() }
+            }
+        }
+        .frame(maxWidth: 720, alignment: .leading)
+        .pocketCard()
+    }
+}
+
 private struct StressSummaryCard: View {
     let summary: StressSummary
     let plan: StressTestPlan
+    let record: StressRecord?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(spacing: PocketSpacing.xs) {
                 PocketSectionHeader("Sonuç", icon: "checkmark.seal")
                 InfoButton(text: String(localized: "Kararlılık: en yavaş 10 saniyelik dilimin en hızlıya oranı (3DMark stres testleriyle aynı yaklaşım). Yüzde 95 ve üstü kısma olmadığını gösterir."))
+                Spacer()
+                if let record {
+                    Button { copyStressReport(record) } label: { Label("Özeti Kopyala", systemImage: "doc.on.doc") }
+                        .controlSize(.small)
+                }
             }
             reason
             if plan.cpu { stabilityRow(BenchmarkCategory.cpu, summary.cpuStability) }

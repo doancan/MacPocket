@@ -66,6 +66,20 @@ final class BenchmarkPresentationTests: XCTestCase {
         XCTAssertTrue(text.contains("%"), "names the stability")
     }
 
+    func testTheCopiedStressReportNamesWhatRanHowItEndedAndTheHottestReading() {
+        let samples = (1...40).map { second in StressSample(elapsed: Double(second), cpuRate: 100, gpuTeraflops: nil, memoryGigabytesPerSecond: 50, memoryErrors: 3) }
+        let record = StressRecord(date: Date(timeIntervalSince1970: 1_800_000_000), summary: StressSummary(samples: samples, reason: .completed),
+                                  plan: StressTestPlan(cpu: true, gpu: false, memory: true, durationSeconds: 60, memoryBytes: 0, cpuThreads: 1),
+                                  peakCelsius: 91.6)
+        let lines = BenchmarkFormat.stressReport(record).components(separatedBy: "\n")
+        XCTAssertEqual(lines[1], BenchmarkFormat.stressNotice(record))
+        XCTAssertTrue(lines[1].hasPrefix(String(localized: "Tamamlandı · \(BenchmarkFormat.spokenDuration(40))")))
+        XCTAssertTrue(lines.contains { $0.hasPrefix(String(localized: "\(BenchmarkCategory.cpu.title) kararlılığı: \("")")) })
+        XCTAssertFalse(lines.contains { $0.hasPrefix(BenchmarkCategory.gpu.title) }, "the GPU did not run")
+        XCTAssertTrue(lines.contains(String(localized: "Hatalı okuma: \(3)")))
+        XCTAssertEqual(lines.last, String(localized: "En sıcak sensör: \(MenuBarFormatter.number(91.6, fractionDigits: 0)) °C"))
+    }
+
     func testChangeIsSignedAndCompact() {
         XCTAssertTrue(BenchmarkFormat.change(0.042).hasPrefix("+"))
         XCTAssertTrue(BenchmarkFormat.change(-0.25).hasPrefix("−"))

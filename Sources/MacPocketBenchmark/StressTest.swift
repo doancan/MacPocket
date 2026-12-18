@@ -57,7 +57,7 @@ public struct StressSample: Codable, Equatable, Sendable {
     }
 }
 
-public enum StressStopReason: Equatable, Sendable {
+public enum StressStopReason: Codable, Equatable, Sendable {
     case completed
     case stoppedByUser
     case thermalCritical

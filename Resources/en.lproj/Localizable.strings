@@ -7797,3 +7797,10 @@
 "macOS kaydı durdurdu: %@. Kaydedilen kısım dosyada." = "macOS stopped the recording: %@. The part recorded is in the file.";
 "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir." = "The recording ended before its file was closed; the file may be incomplete.";
 "Zamanında yanıt vermeyen uygulamalar: %@. Simgeleri son okunan hâliyle listeleniyor." = "These apps did not answer in time: %@. Their icons are listed as last read.";
+"Önceki stres testleri" = "Earlier stress tests";
+"MacPocket stres testi · %@" = "MacPocket stress test · %@";
+"%@ kararlılığı: %@" = "%1$@ stability: %2$@";
+"Hatalı okuma: %lld" = "Bad reads: %lld";
+"En sıcak sensör: %@ °C" = "Hottest sensor: %@ °C";
+"Stres testi geçmişi okunamadı: %@" = "The stress test history couldn’t be read: %@";
+"Stres testi sonucu kaydedilemedi: %@" = "The stress test result couldn’t be saved: %@";
