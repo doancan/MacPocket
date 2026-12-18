@@ -103,6 +103,11 @@ final class BenchmarkModel {
     @ObservationIgnored private var benchmarkStop: BenchmarkStop?
     @ObservationIgnored private var stressStop: BenchmarkStop?
     @ObservationIgnored private let store: BenchmarkHistoryStore
+    @ObservationIgnored private let stressStore: StressHistoryStore
+    /// The last stress runs, newest first; read with the benchmark history.
+    private(set) var stressHistory: [StressRecord] = []
+    /// Why the stress history could not be read or saved, if it could not.
+    private(set) var stressHistoryProblem: String?
     @ObservationIgnored private var historyLoaded = false
 
     private enum Keys {
@@ -117,8 +122,9 @@ final class BenchmarkModel {
     }
 
     /// The app uses `shared`; render tests make their own over a copy of a history file.
-    init(store: BenchmarkHistoryStore = BenchmarkHistoryStore()) {
+    init(store: BenchmarkHistoryStore = BenchmarkHistoryStore(), stressStore: StressHistoryStore = StressHistoryStore()) {
         self.store = store
+        self.stressStore = stressStore
         let defaults = UserDefaults.standard
         let stored = (defaults.stringArray(forKey: Keys.categories) ?? []).compactMap(BenchmarkCategory.init(rawValue:))
         selectedCategories = stored.isEmpty ? Set(BenchmarkCategory.allCases) : Set(stored)
@@ -225,6 +231,15 @@ final class BenchmarkModel {
             historyProblem = HistoryProblem(operation: .load, detail: error.localizedDescription)
         }
         if let backup = await store.takeRecoveredBackup() { recoveredHistoryBackup = backup }
+        do {
+            stressHistory = try await stressStore.records()
+            stressHistoryProblem = nil
+        } catch {
+            stressHistoryProblem = String(localized: "Stres testi geçmişi okunamadı: \(error.localizedDescription)")
+        }
+        if let backup = await stressStore.takeRecoveredBackup() {
+            stressHistoryProblem = String(localized: "Stres testi geçmişi okunamadı; yeni bir geçmiş başlatıldı. Eski dosya şuraya taşındı: \(backup.path)")
+        }
     }
 
     func dismissRecoveredHistoryNotice() { recoveredHistoryBackup = nil }
@@ -236,6 +251,8 @@ final class BenchmarkModel {
         history = []
         historyLoaded = false
         historyProblem = nil
+        stressHistory = []
+        stressHistoryProblem = nil
         stressSamples = []
         stressSummary = nil
         stressRunPlan = nil
@@ -416,6 +433,7 @@ final class BenchmarkModel {
             continuation.finish()
             await consumer.value
             stressSummary = summary
+            await remember(summary, plan: plan)
             if summary.reason != .stoppedByUser {
                 Self.notifyIfInBackground(title: String(localized: "Stres testi bitti"),
                                           body: BenchmarkFormat.stressNotice(summary, plan: plan), id: "stress")
@@ -461,6 +479,19 @@ final class BenchmarkModel {
     func show(_ result: BenchmarkResult) {
         displayedResultID = result.id
         section = .benchmark
+    }
+
+    /// Keeps a finished run's figures (not its samples) so they outlive the page and the app.
+    private func remember(_ summary: StressSummary, plan: StressTestPlan) async {
+        let peak = stressSamples.compactMap(\.hottestCelsius).max()
+        let record = StressRecord(date: stressStartedAt ?? Date(), summary: summary, plan: plan, peakCelsius: peak)
+        do {
+            stressHistory = try await stressStore.add(record)
+            stressHistoryProblem = nil
+        } catch {
+            stressHistory.insert(record, at: 0)
+            stressHistoryProblem = String(localized: "Stres testi sonucu kaydedilemedi: \(error.localizedDescription)")
+        }
     }
 
     // MARK: Notifying
