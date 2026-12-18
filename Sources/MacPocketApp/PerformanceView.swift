@@ -11,9 +11,6 @@ struct PerformanceView: View {
     @State private var focusProcessSearch = false
     /// Kept here so the list's search, scope, sort and selection survive a look at another tab.
     @State private var processList = ProcessListState()
-    /// Kept here, not on the Genel tab: leaving the tab must not forget a cleaning that is under way (and its
-    /// administrator prompt), nor let a second one start.
-    @State private var memoryCleaner = MemoryCleaner()
 
     init(model: PocketModel) {
         self.model = model
@@ -30,7 +27,7 @@ struct PerformanceView: View {
             .pocketPageSections(PerformanceTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
                                 selection: Binding(get: { navigation.performanceTab }, set: { navigation.open($0) }), label: "Bölüm")
             switch navigation.performanceTab {
-            case .overview: scrolling { PerformanceOverviewTab(model: model, cleaner: memoryCleaner, openProcessesByMemory: openProcessesByMemory) }
+            case .overview: scrolling { PerformanceOverviewTab(model: model, openProcessesByMemory: openProcessesByMemory) }
             case .cpu: scrolling { PerformanceCPUTab(model: model) }
             case .processes: ProcessesView(model: model, state: processList, focusSearch: $focusProcessSearch)
             }
@@ -57,22 +54,15 @@ struct PerformanceView: View {
 
 private struct PerformanceOverviewTab: View {
     let model: PocketModel
-    let cleaner: MemoryCleaner
     let openProcessesByMemory: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xl) {
             ResourceStrip(model: model)
-            MemorySwapCard(system: model.system, cleaner: cleaner, read: reading, openProcessesByMemory: openProcessesByMemory)
+            MemorySwapCard(system: model.system, openProcessesByMemory: openProcessesByMemory)
             PocketSensorsCard(system: model.system)
             Text("Grafikler yalnız bu oturumda toplanan son \(PocketModel.sampleCapacity) örneği gösterir.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
-    }
-
-    /// A fresh reading for the cleaning's before and after.
-    private func reading() async -> MemoryCleaner.Sample? {
-        await model.refresh()
-        return model.system.map { MemoryCleaner.Sample(cached: $0.cachedFilesBytes, free: $0.freeMemoryBytes, takenAt: $0.capturedAt) }
     }
 }
