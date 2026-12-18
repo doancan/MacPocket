@@ -134,6 +134,27 @@ import Testing
         #expect(!exists(".codex/sessions/2026/11", in: home))
     }
 
+    /// A session is its transcript and the folder of the same name beside it (tool results, subagents); the
+    /// newer of the two decides, so an open session never loses half of itself.
+    @Test(arguments: [true, false])
+    func aSessionsTranscriptAndFolderStayTogether(transcriptIsFresh: Bool) async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let project = ".claude/projects/-Users-me-app/"
+        try write(project + "gone.jsonl", in: home)
+        try write(project + (transcriptIsFresh ? "live/tool-results/r.txt" : "live.jsonl"), in: home)
+        try age(home)
+        try write(project + (transcriptIsFresh ? "live.jsonl" : "live/subagents/b.jsonl"), in: home)
+
+        let item = try #require(await measure(home: home))
+        // Only the old 40 kB transcript is offered.
+        #expect(item.sizeBytes >= 40_000 && item.sizeBytes < 80_000, "\(item.sizeBytes)")
+        _ = await SystemDataRemover(runCommand: { _, _ in (0, "") }).remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(exists(project + "live.jsonl", in: home))
+        #expect(exists(project + (transcriptIsFresh ? "live/tool-results/r.txt" : "live/subagents/b.jsonl"), in: home))
+        #expect(!exists(project + "gone.jsonl", in: home))
+    }
+
     @Test func thePlanSaysTheMemoryFoldersStay() throws {
         let item = SystemDataItem(id: "ai.codingSessions", group: .aiModels, title: "t", detail: "", safety: .review, regeneration: .doesNotReturn,
                                   paths: ["/Users/me/.claude/projects"], sizeBytes: 1, action: .removeContentsKeepingNested("memory"))

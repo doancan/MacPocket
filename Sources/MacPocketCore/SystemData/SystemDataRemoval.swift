@@ -461,13 +461,20 @@ public actor SystemDataRemover {
                         requests.append(FileTrashRequest(url: child, identity: identity, root: url))
                         continue
                     }
-                    // A recent session or a kept folder inside: only the other entries one level down go.
+                    // A recent session or a kept folder inside: only the other entries one level down go. A
+                    // transcript and its folder are one session; the newer of the two keeps both.
                     guard identity.isDirectory else { continue }
-                    for inner in ((try? FileManager.default.contentsOfDirectory(atPath: child.path)) ?? []).sorted() where !isKept(inner, keptName) {
-                        let entry = child.appending(path: inner)
-                        guard let entryIdentity = try? FileIdentity.read(entry), !entryIdentity.isSymbolicLink else { continue }
-                        if newestModification(of: entry.path, identity: entryIdentity) >= inUseSince { continue }
-                        requests.append(FileTrashRequest(url: entry, identity: entryIdentity, root: child))
+                    let entries = ((try? FileManager.default.contentsOfDirectory(atPath: child.path)) ?? []).sorted()
+                        .filter { !isKept($0, keptName) }
+                        .compactMap { inner -> (name: String, url: URL, identity: FileIdentity)? in
+                            let entry = child.appending(path: inner)
+                            guard let entryIdentity = try? FileIdentity.read(entry), !entryIdentity.isSymbolicLink else { return nil }
+                            return (inner, entry, entryIdentity)
+                        }
+                    let recentSessions = Set(entries.filter { newestModification(of: $0.url.path, identity: $0.identity) >= inUseSince }
+                        .map { sessionName($0.name) })
+                    for entry in entries where !recentSessions.contains(sessionName(entry.name)) {
+                        requests.append(FileTrashRequest(url: entry.url, identity: entry.identity, root: child))
                     }
                 }
             case .removeContents, .removeContentsOlderThan:
@@ -506,7 +513,8 @@ public actor SystemDataRemover {
     static let recentSessionSeconds: TimeInterval = 24 * 3_600
 
     /// The entries `.removeContentsKeepingNested` leaves because they changed recently: a recent child that is not a
-    /// folder, and the recent entries one level inside a recent folder. The scan leaves them out of the size.
+    /// folder, and the recent sessions one level inside a recent folder (a transcript and its folder count as one).
+    /// The scan leaves them out of the size.
     static func recentEntries(of path: String, now: Date) -> Set<String> {
         let since = now.timeIntervalSince1970 - recentSessionSeconds
         func isRecent(_ entry: String) -> (recent: Bool, folder: Bool) {
@@ -520,8 +528,15 @@ public actor SystemDataRemover {
             guard state.recent else { return [] }
             guard state.folder else { return [child] }
             let inner = (try? FileManager.default.contentsOfDirectory(atPath: child)) ?? []
-            return inner.map { child + "/" + $0 }.filter { isRecent($0).recent }
+            let recentSessions = Set(inner.filter { isRecent(child + "/" + $0).recent }.map(sessionName))
+            return inner.filter { recentSessions.contains(sessionName($0)) }.map { child + "/" + $0 }
         })
+    }
+
+    /// A session's transcript (`<id>.jsonl`) and the folder beside it (`<id>/`, tool results and subagents)
+    /// share this name, so they are kept or removed together.
+    static func sessionName(_ entry: String) -> String {
+        entry.hasSuffix(".jsonl") ? String(entry.dropLast(".jsonl".count)) : entry
     }
 
     static func isKept(_ entry: String, _ name: String) -> Bool { entry.caseInsensitiveCompare(name) == .orderedSame }
