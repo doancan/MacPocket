@@ -341,6 +341,14 @@ final class PocketModel {
     let applications = ApplicationWorkspaceModel()
     var error: String?
     var lastUpdate: Date?
+
+    /// `system` while monitoring keeps it current; nil while paused or once the last reading is older than three
+    /// refreshes (a slow read can delay one). For readings recorded over time, where a kept value would look live.
+    func liveSystem(now: Date = Date()) -> SystemSnapshot? {
+        guard !paused, let lastUpdate, now.timeIntervalSince(lastUpdate) <= 3 * refreshSeconds else { return nil }
+        return system
+    }
+
     var unreadableCount = 0
     private(set) var samples: [PocketSample] = []
     var signalStatus: String?
