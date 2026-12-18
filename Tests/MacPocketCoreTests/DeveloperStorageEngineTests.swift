@@ -633,6 +633,27 @@ import Testing
         #expect(try await fixture.settings.read(.gradleUserHome) == nil)
     }
 
+    /// Copying back fills the startup disk, not the drive: its free space is checked against the drive copy before
+    /// ditto writes anything there.
+    @Test func undoDoesNotCopyBackMoreThanTheStartupDiskHolds() async throws {
+        let homeFree: Int64 = 1_000
+        let fixture = try fixture(freeSpace: { path in path.contains("/Volumes/Work Drive") ? 1_000_000_000_000 : homeFree })
+        defer { fixture.cleanUp() }
+        let archives = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures.isEmpty)
+        try await fixture.engine.deleteOldCopy(of: .xcodeArchives, mounted: [fixture.volume])
+        #expect(!FileManager.default.fileExists(atPath: archives.path))
+        let drive = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)
+        let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: try #require(DeveloperStorageMover.fingerprint(of: drive)))
+
+        let failures = await fixture.engine.undo([.xcodeArchives], copyBack: true, mounted: [fixture.volume]).failures
+        #expect(failures[.xcodeArchives] == DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: homeFree).localizedDescription)
+        #expect(!FileManager.default.fileExists(atPath: archives.path), "nothing was copied back")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: archives.deletingLastPathComponent().path).allSatisfy { !$0.contains("partial") })
+        #expect(try await fixture.settings.read(.xcodeArchives) == drive, "the setting stays on the drive")
+        #expect(try fixture.store.load()?.entry(for: .xcodeArchives)?.oldCopyRemoved == true)
+    }
+
     @Test func theOldCopyIsNotOfferedOnceTheToolFellBack() async throws {
         let fixture = try fixture()
         defer { fixture.cleanUp() }
