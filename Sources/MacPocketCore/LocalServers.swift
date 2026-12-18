@@ -231,7 +231,7 @@ public enum LocalServers {
                 group.addTask {
                     if let key, let known = await memory.answer(for: key) { return (index, known) }
                     let answer = await probe(port)
-                    if let key { await memory.remember(answer, for: key) }
+                    if let key, answer != .noAnswer { await memory.remember(answer, for: key) }
                     return (index, answer)
                 }
             }

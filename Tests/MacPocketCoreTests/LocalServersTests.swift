@@ -207,6 +207,18 @@ struct LocalPageProbeTests {
         #expect(listed.map(\.id) == [1, 4], "a listener in a project with no page is left to Ports; one not asked stays")
     }
 
+    @Test func aServerThatDidNotAnswerInTimeStaysListedAndIsAskedAgain() async {
+        let memory = LocalPageProbeMemory()
+        let asked = AskCounter()
+        var probed: [LocalServer] = []
+        for _ in 0..<2 {
+            probed = await LocalServers.probePages([server(1)], memory: memory) { _ in await asked.add(); return .noAnswer }
+        }
+        #expect(await asked.count == 2)
+        #expect(LocalServers.developmentServers(probed, projects: ["/Users/me/Projects/web"]).map(\.id) == [1])
+        #expect(!probed[0].servesPages)
+    }
+
     @Test func eachProcessIsAskedOnce() async {
         let memory = LocalPageProbeMemory()
         let asked = AskCounter()
@@ -226,7 +238,7 @@ struct LocalPageProbeTests {
         let silent = try await CannedServer.start(answer: nil)
         defer { silent.stop() }
         let start = ContinuousClock.now
-        #expect(await LocalPageProbe.probe(port: silent.port) == .noPage)
+        #expect(await LocalPageProbe.probe(port: silent.port) == .noAnswer, "slow is not the same as no page")
         #expect(ContinuousClock.now - start < .seconds(2), "a server that never answers is given up on")
     }
 }

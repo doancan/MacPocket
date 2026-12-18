@@ -5,8 +5,11 @@ import Network
 public enum LocalPageProbe: Equatable, Sendable {
     /// An HTML page, even an error page, or a redirect a browser follows.
     case page
-    /// No answer in time, not HTTP, or HTTP without a page: an API, an editor's bridge, a database.
+    /// Not HTTP, or HTTP without a page: an API, an editor's bridge, a database.
     case noPage
+    /// Nothing came back in time: a server may be busy with its first request, so this says nothing about it and
+    /// is not remembered.
+    case noAnswer
 
     /// Long enough for a local server that is up, short enough that a list of them is not held back.
     public static let timeout: Duration = .milliseconds(300)
@@ -35,13 +38,8 @@ public enum LocalPageProbe: Equatable, Sendable {
     public static func probe(port: Int, timeout: Duration = timeout) async -> LocalPageProbe {
         guard let endpointPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)), port > 0 else { return .noPage }
         let connection = NWConnection(host: "localhost", port: endpointPort, using: .tcp)
-        let exchange = ProbeExchange(connection: connection)
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                exchange.start(request: request(port: port), timeout: timeout) { continuation.resume(returning: $0) }
-            }
-        } onCancel: {
-            exchange.finish(.noPage)
+        return await withCheckedContinuation { continuation in
+            ProbeExchange(connection: connection, once: ResumeOnce(continuation)).start(request: request(port: port), timeout: timeout)
         }
     }
 }
@@ -68,29 +66,28 @@ public actor LocalPageProbeMemory {
     }
 }
 
-/// One probe's connection; whichever of the answer, a failure, the deadline or cancellation comes first ends it,
-/// once.
-// @unchecked Sendable: `completion` is only touched under `lock`, `received` only on `queue`, and NWConnection is
-// safe to use from any thread.
+/// One probe's connection; whichever of the answer, a failure or the deadline comes first ends it, once.
+// @unchecked Sendable: `received` is only touched on `queue`; NWConnection and ResumeOnce are safe from any thread.
 private final class ProbeExchange: @unchecked Sendable {
     private let connection: NWConnection
+    private let once: ResumeOnce<LocalPageProbe>
     private let queue = DispatchQueue(label: "LocalPageProbe")
-    private let lock = NSLock()
-    private var completion: ((LocalPageProbe) -> Void)?
     private var received = Data()
 
-    init(connection: NWConnection) { self.connection = connection }
+    init(connection: NWConnection, once: ResumeOnce<LocalPageProbe>) {
+        self.connection = connection
+        self.once = once
+    }
 
-    func start(request: Data, timeout: Duration, completion: @escaping (LocalPageProbe) -> Void) {
-        lock.withLock { self.completion = completion }
-        connection.stateUpdateHandler = { [weak self] state in
-            guard let self else { return }
+    func start(request: Data, timeout: Duration) {
+        connection.stateUpdateHandler = { [self] state in
             switch state {
             case .ready:
-                connection.send(content: request, completion: .contentProcessed { [weak self] error in
-                    if error != nil { self?.finish(.noPage) } else { self?.receive() }
+                connection.send(content: request, completion: .contentProcessed { [self] error in
+                    if error != nil { finish(.noPage) } else { receive() }
                 })
-            case .failed, .waiting, .cancelled:
+            // Refused or unreachable: an answer, not a reason to wait.
+            case .failed, .waiting:
                 finish(.noPage)
             default:
                 break
@@ -98,12 +95,11 @@ private final class ProbeExchange: @unchecked Sendable {
         }
         connection.start(queue: queue)
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
-        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.finish(.noPage) }
+        queue.asyncAfter(deadline: .now() + seconds) { [self] in finish(.noAnswer) }
     }
 
     private func receive() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: LocalPageProbe.maximumHeadBytes) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: LocalPageProbe.maximumHeadBytes) { [self] data, _, isComplete, error in
             if let data { received.append(data) }
             let text = String(decoding: received, as: UTF8.self)
             if let end = text.range(of: "\r\n\r\n") {
@@ -116,13 +112,9 @@ private final class ProbeExchange: @unchecked Sendable {
         }
     }
 
-    func finish(_ result: LocalPageProbe) {
-        let completion = lock.withLock { () -> ((LocalPageProbe) -> Void)? in
-            defer { self.completion = nil }
-            return self.completion
-        }
-        guard let completion else { return }
+    private func finish(_ result: LocalPageProbe) {
+        connection.stateUpdateHandler = nil
         connection.cancel()
-        completion(result)
+        once.resume(result)
     }
 }
