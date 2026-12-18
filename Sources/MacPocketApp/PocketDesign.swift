@@ -826,9 +826,8 @@ func pocketPercent(_ value: Double, decimals: Bool = false) -> String {
 }
 
 /// A process's per-core CPU sample in the scale chosen in Settings → Monitoring.
-func pocketProcessCPU(_ perCorePercent: Double) -> String {
-    let scale = ProcessCPUScale.load(from: .standard)
-    return pocketPercent(scale.value(perCorePercent, logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount), decimals: true)
+func pocketProcessCPU(_ perCorePercent: Double, scale: ProcessCPUScale = .load(from: .standard)) -> String {
+    pocketPercent(scale.value(perCorePercent, logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount), decimals: true)
 }
 
 /// Human description of `ProcessInfo.ThermalState` names produced by the core.

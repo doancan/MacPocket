@@ -45,6 +45,7 @@ final class PocketStatusItemController: NSObject {
     private var moduleSubscriptions: [PocketModule: Set<AnyCancellable>] = [:]
     /// Advances the keep-awake countdown while monitoring is paused (samples drive `refresh` otherwise).
     private var clock: Timer?
+    private var refreshScheduled = false
     /// Brightness and night mode are observed only once their module is in the menu bar.
     private var observesDisplays = false
     /// Redraws the clock item on the second (with seconds) or on the minute boundary.
@@ -89,7 +90,8 @@ final class PocketStatusItemController: NSObject {
         observe({ [model] in model.awakeSession }) { controller, _ in controller.refresh() }
         // Favorites and events change without a new sample (and samples stop while monitoring is paused).
         observe({ LauncherStore.shared.items.count }) { controller, _ in controller.refresh() }
-        observe({ MenuBarInsights.shared.events.events.count }) { controller, _ in controller.refresh() }
+        // The newest event, not the count: a full log keeps its count when a new event pushes out the oldest.
+        observe({ MenuBarInsights.shared.events.events.last?.id }) { controller, _ in controller.refresh() }
         DefaultsKeyObserver.shared.observe([PocketPreferenceKey.reduceMotion]) { [weak self] in self?.updateAppearance() }
             .store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
@@ -203,6 +205,16 @@ final class PocketStatusItemController: NSObject {
     private func desiredKeys(_ preferences: MenuBarPreferences) -> [String] {
         let items = preferences.items(available: \.isRuntimeAvailable)
         return (items.showsGroupedItem ? [Self.groupedKey] : []) + items.modules.map(\.rawValue)
+    }
+
+    /// A light/dark flip reports from every item at once; one refresh redraws them all.
+    private func scheduleRefresh() {
+        guard !refreshScheduled else { return }
+        refreshScheduled = true
+        Task { @MainActor [weak self] in
+            self?.refreshScheduled = false
+            self?.refresh()
+        }
     }
 
     private func refresh() {
@@ -364,7 +376,7 @@ final class PocketStatusItemController: NSObject {
             item.button?.setAccessibilityHelp(String(localized: "Ayrıntıları göstermek için tıkla"))
             if let button = item.button {
                 appearanceObservations.append(button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
-                    Task { @MainActor in self?.refresh() }
+                    Task { @MainActor in self?.scheduleRefresh() }
                 })
             }
             items[key] = item
