@@ -17,9 +17,11 @@ public struct USBDevice: Identifiable, Equatable, Sendable {
     public let deviceClass: Int
     /// `bInterfaceClass` of the device's interfaces (8 = mass storage, 3 = HID, …).
     public let interfaceClasses: Set<Int>
+    /// The USB version the device declares (`bcdUSB`, 0x0200 = USB 2.0); nil when not published.
+    public let usbVersion: Int?
 
     public init(id: UInt64, parentID: UInt64?, name: String, vendor: String?, vendorID: Int, productID: Int,
-                linkSpeed: Int64?, powerMilliamps: Int?, deviceClass: Int, interfaceClasses: Set<Int>) {
+                linkSpeed: Int64?, powerMilliamps: Int?, deviceClass: Int, interfaceClasses: Set<Int>, usbVersion: Int? = nil) {
         self.id = id
         self.parentID = parentID
         self.name = name
@@ -30,6 +32,7 @@ public struct USBDevice: Identifiable, Equatable, Sendable {
         self.powerMilliamps = powerMilliamps
         self.deviceClass = deviceClass
         self.interfaceClasses = interfaceClasses
+        self.usbVersion = usbVersion
     }
 
     /// Builds a device from an `IOUSBHostDevice` property dictionary.
@@ -47,7 +50,7 @@ public struct USBDevice: Identifiable, Equatable, Sendable {
                   vendor: string("USB Vendor Name", "kUSBVendorString"),
                   vendorID: vendorID, productID: productID, linkSpeed: speed.flatMap { $0 > 0 ? $0 : nil },
                   powerMilliamps: int("UsbPowerSinkAllocation").flatMap { $0 > 0 ? $0 : nil },
-                  deviceClass: int("bDeviceClass") ?? 0, interfaceClasses: interfaceClasses)
+                  deviceClass: int("bDeviceClass") ?? 0, interfaceClasses: interfaceClasses, usbVersion: int("bcdUSB"))
     }
 
     /// Older systems only publish IOKit's speed code.
@@ -66,8 +69,13 @@ public struct USBDevice: Identifiable, Equatable, Sendable {
     public var isHub: Bool { deviceClass == 9 }
     public var isStorage: Bool { interfaceClasses.contains(8) }
 
-    /// Storage on a USB 2 link is limited to ~40 MB/s: usually a slow cable, port or adapter.
-    public var isSlowStorage: Bool { isStorage && (linkSpeed ?? .max) <= 480_000_000 }
+    /// Storage on a USB 2 link is limited to ~40 MB/s: usually a slow cable, port or adapter. A device that declares
+    /// USB 2.0 or older (`bcdUSB` up to 0x0200) runs at that speed on any cable, so it is not flagged. 0x0210 is
+    /// not proof of USB 2 only: USB 3 devices report it on their USB 2 side.
+    public var isSlowStorage: Bool {
+        if let usbVersion, usbVersion <= 0x0200 { return false }
+        return isStorage && (linkSpeed ?? .max) <= 480_000_000
+    }
 
     /// "USB 3 · 5 Gb/s" style label for the negotiated link.
     public var speedTitle: String? {
