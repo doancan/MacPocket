@@ -32,6 +32,21 @@ public enum AIUsageCredentials {
         }.sorted { $0.service < $1.service }
     }
 
+    /// Whether a Claude Code keychain item with this service exists: one attributes-only lookup instead of listing
+    /// every generic password.
+    public static func claudeEntryExists(service: String) -> Bool {
+        #if DEBUG
+        if AIUsageFixtures.requested { return false }
+        #endif
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecReturnAttributes as String: true, kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationContext as String: context]
+        var result: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
+    }
+
     public static func claudeServiceCandidate(directory: String) -> String {
         let digest = SHA256.hash(data: Data(directory.utf8)).map { String(format: "%02x", $0) }.joined()
         return "Claude Code-credentials-" + digest.prefix(8)
@@ -48,7 +63,7 @@ public enum AIUsageCredentials {
                 catch TokenReaderError.notFound { /* macOS can fall back to a profile credential file. */ }
             } else {
                 let candidate = AIUsageCredentials.claudeServiceCandidate(directory: directory)
-                if AIUsageCredentials.claudeEntries().contains(where: { $0.service == candidate }) {
+                if AIUsageCredentials.claudeEntryExists(service: candidate) {
                     return try SecurityCLITokenReader(service: candidate, run: boundedSecurityRead).readClaudeToken()
                 }
             }

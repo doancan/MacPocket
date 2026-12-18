@@ -398,7 +398,7 @@ struct AIUsageAddAccountSheet: View {
             }
         }
         .padding(24).frame(width: 600)
-        .onAppear { entries = AIUsageCredentials.claudeEntries() }
+        .task { entries = await Task.detached(priority: .userInitiated) { AIUsageCredentials.claudeEntries() }.value }
         .onChange(of: provider) { _, _ in selectedPath = ""; keychainID = ""; apiKey = ""; error = nil }
         .onChange(of: selectedPath) { _, _ in keychainID = ""; error = nil }
     }

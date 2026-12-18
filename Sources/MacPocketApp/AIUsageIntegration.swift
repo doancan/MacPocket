@@ -17,7 +17,10 @@ final class AIUsageIntegration: NSObject {
     private let moduleProbe = ModuleServiceProbe("AIUsageIntegration")
     var moduleDiagnosticResources: [String: Int] { ["floatingPanel": floating == nil ? 0 : 1] }
     #endif
-    private var pendingLogins = Set<UUID>()
+    /// Profiles whose login window was opened, and when; checked each time MacPocket becomes active.
+    private var pendingLogins: [UUID: Date] = [:]
+    /// A login not finished by then is not looked for any more.
+    private static let pendingLoginLifetime: TimeInterval = 10 * 60
     private var activationObserver: NSObjectProtocol?
     /// Static, so the main window can hand over its action without creating the AI usage services.
     static var openSettingsWindow: (() -> Void)?
@@ -37,7 +40,7 @@ final class AIUsageIntegration: NSObject {
         service.onAlerts = { [weak self] notices in self?.post(notices) }
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
             object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.finishPendingLogin() }
+                Task { @MainActor in await self?.finishPendingLogin() }
             }
     }
 
@@ -83,26 +86,31 @@ final class AIUsageIntegration: NSObject {
         try text.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
         guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
-        pendingLogins.insert(account.id)
+        pendingLogins[account.id] = .now
     }
-    private func finishPendingLogin() {
-        guard !pendingLogins.isEmpty else { return }
-        let services = AIUsageCredentials.claudeEntries()
-        for id in pendingLogins {
+    private func finishPendingLogin() async {
+        pendingLogins = pendingLogins.filter { Date.now.timeIntervalSince($0.value) < Self.pendingLoginLifetime }
+        for id in Array(pendingLogins.keys) {
             guard var account = service.settings.accounts.first(where: { $0.id == id }),
                   case .claudeProfile(let directory, let existing) = account.source else {
-                pendingLogins.remove(id)
+                pendingLogins[id] = nil
                 continue
             }
             // Bind only this directory's expected namespace. An unrelated new keychain entry
             // is never sufficient evidence of account ownership, including concurrent logins.
             let expected = AIUsageCredentials.claudeServiceCandidate(directory: directory)
-            let resolved = services.first { $0.service == expected }?.service ?? existing
+            // The keychain lookup can wait on securityd, so it runs off the main thread.
+            let found = await Task.detached(priority: .userInitiated) { AIUsageCredentials.claudeEntryExists(service: expected) }.value
+            // The account may have changed or gone while the lookup ran.
+            guard pendingLogins[id] != nil, let current = service.settings.accounts.first(where: { $0.id == id }),
+                  current.source == account.source else { continue }
+            account = current
+            let resolved = found ? expected : existing
             let file = URL(fileURLWithPath: directory).appending(path: ".credentials.json")
             guard resolved != nil || FileManager.default.fileExists(atPath: file.path) else { continue }
             account.source = .claudeProfile(directory: directory, service: resolved)
             service.update(account)
-            pendingLogins.remove(id)
+            pendingLogins[id] = nil
             Task { await service.refresh(manual: true, only: id) }
         }
     }
