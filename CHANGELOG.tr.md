@@ -7,6 +7,138 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.6 — December 18, 2026
+
+### Features
+- Ses Çıkışı, aygıt bağlanınca en çok tercih ettiğin hoparlöre veya mikrofona geçer; hiç kullanmadığın mikrofonları atlayabilir.
+- Bluetooth paneli, bağlı olmayan eşleşmiş aygıta tek tıkla bağlanır; bağlı aygıtın bağlantısını menüsünden ya da İstatistik Çubuğu’ndan keser.
+- Pano Geçmişi’ne yapıştırma yığını eklendi: birkaç şeyi kopyala, sonra her kısayola basışta kopyaladığın sırayla yapıştır.
+- Pano geçmişi sayfadan, menü çubuğundan, panelden ya da Kestirmeler’den 15 dakika, 1 saat veya sonraki kopya için duraklatılabilir.
+- Pano paneli seçili öğeyi ⌘Y ile tam gösterir: uzun metni, görselin tam boyunu ya da kopyalanan tüm dosyaları.
+- Pano Geçmişi, kopyalanan anahtar ve belirteçleri gizlenmiş gösterir, diske hiç kaydetmez ve 2 dakika sonra siler.
+- Uyanık Tut, çalışan süreye Güç Merkezi, Genel Bakış ve menü çubuğundan durdurmadan 15 dakika veya bir saat ekler.
+- Kestirmeler, Mac’i belirli dakika ya da durdurana kadar uyanık tutabilir, bunu durdurabilir ve Görev Yöneticisi’ni ya da Homebrew’u doğrudan açabilir.
+- Ayarlar › Kısayollar her MacPocket kısayolunu araca göre listeler, tuşlar paylaşıldığında ya da macOS kullandığında uyarır ve her birinin ayarlandığı yeri açar.
+- Menü çubuğu paneli; çıkışı değiştirmek, mikrofonu susturmak ve üç uygulamanın sesini ayarlamak için bir Ses sekmesi gösterebilir.
+- Görev Yöneticisi bir süreç bitince bildirim gönderebilir: sağ tık menüsünden Bitince Bildir’i seçin, bildirim sürecin ne kadar çalıştığını da söyler.
+- Pratik Araçlar’a iki rengin WCAG kontrast oranını ölçen ve AA ile AAA eşiklerini işaretleyen bir Kontrast Denetleyici eklendi.
+- Pratik Araçlar’a yazarken eşleşmeleri ve grupları listeleyen, çok uzun süren desenleri durduran bir Regex Test Aracı eklendi.
+- Görev Yöneticisi'nde her sürecin çalışma klasörünü gösteren isteğe bağlı bir Klasör sütunu var; iki `bun` ya da `node` süreci projesinden ayırt edilebilir.
+- Görev Yöneticisi'nin sağ tık menüsü sürecin tam komut satırını kopyalar ve çalışma klasörünü terminalde ya da düzenleyicide açar.
+- Görev Yöneticisi seçili süreci Delete ile sonlandırır (Option-Delete zorla sonlandırır); sağ tık menüsü programın yolunu kopyalar.
+- İsteğe bağlı bir ayar, terminalde başlatılıp iki dakikayı geçen derleme, test ya da paket kurulumu bitince bildirim gönderir.
+- Ekran Kaydı seçtiğin mikrofonu kaydeder; mikrofon izni kapalıysa sesin olmadan başlamak yerine bunu söyler.
+- Ekrandan Al’a, imlecin çevresindeki kenarlar arasını ya da sürüklenen alanı punto ve piksel olarak ölçen bir cetvel eklendi.
+- Ekran Görüntüsü, 1, 3 veya 7 günden eski çekimleri Masaüstü’nden aylık klasörlere ya da Çöp Sepeti’ne taşıyabilir; Geri Al ile geri koyar.
+- Ayarlar › Genel, MacPocket’in kendi kullandığı belleği ve işlemciyi, kaç modülün açık olduğunu gösterir.
+- Yıldızladığın araçlar kenar çubuğunun başında kendi Favoriler bölümünde, yıldızladığın sırayla görünür; sürükleyerek sırala.
+- Simülatörler bir cihazın açık ve koyu ekran görüntüsünü tek adımda alır, ardından cihazın kendi görünümünü geri koyar.
+- Başlangıç Öğeleri programların imzacısını gösterir; imzasız programları, komut dosyalarını, olağan dışı klasörleri ve kalıntıları ayrıca süzer.
+- Stres testi son 10 sonucunu yeniden başlatmadan sonra da saklar; her biri kararlılık, hatalı okuma ve en yüksek sıcaklıkla kopyalanabilir.
+- Hava durumu sıcaklığı, rüzgârı, basıncı, yağışı ve görüşü bölgenin birimleriyle ya da seçilen sistemle gösterir; saatlik tahmin yağış olasılığını da gösterir.
+- Pencere Yerleşimi, bir ekran takılıp çıkarılınca pencereleri bağlı ekranlarla bulundukları yere geri koyar; istersen elle kaydedip geri yükler.
+- Menü çubuğu öğesine sağ tıklayınca öndeki pencere için Pencere Yerleşimi’nin boyut hazır ayarları sunulur.
+- Pencere Yerleşimi, öndeki pencereyi 1280 × 800 gibi tam bir boyuta ya da kendi boyutuna kısayolla veya sayfasından getirir.
+
+### Improved
+- Bağlantı tanısı oturum isteyen ağları fark eder, interneti kopuk saymadan önce ikinci sağlayıcıyı dener, yavaş ya da değiştirilmiş DNS yanıtlarını belirtir.
+- Fan denetimleri sabit ayarın her fandan istediği hızı gösterir; sıcaklığa göre modunda Sessiz, Dengeli ve Serin eğrileri sunar.
+- Portlar ve Projeler, projede çalışıp web sayfası döndüren her yerel sunucuya Aç sunar; Uvicorn, Gunicorn, Laravel, Hugo, Phoenix ve Spring Boot’u tanır.
+- İlk açılış MacPocket’ı ne için kullanacağını sorar, yalnız o araçların gerektirdiği izinleri ister ve çalışan kısayollarını gösterir.
+- Pratik Araçlar’ın zaman damgası dönüştürücüsü saniye seçiliyken milisaniye damgasını okur, bunu söyler ve ondalık virgülü kabul eder.
+- Görev Yöneticisi'nin alt satırı satır ve süreç sayısını kısaca gösterir; neyin okunup neyin okunamadığı ipucunda yazar.
+- Güç Merkezi’ndeki Uyku Engelleri, MacPocket’in kendi Uyanık Tut satırlarında Durdur düğmesi gösterir.
+- Komut Çubuğu uzun bir pano geçmişiyle daha çabuk açılır ve yazarken gecikmez.
+- MacPocket diskte yaklaşık 60 MB daha az yer kaplar; her güncelleme yaklaşık 9 MB daha az indirir.
+- Birden fazla ekranda alan ve pencere görüntüsü tüm ekranları aynı anda dondurur ve seçimi daha çabuk gösterir.
+- Kaydedilen ekran görüntüsü önizlemesi kapanınca artık bellekte kalmıyor; son çekimi sabitlemek onu dosyasından okur.
+- Raf’a öğe eklemek, kaldırmak veya sabitlemek yalnızca yeni dosyaları denetler; uyuyan ya da ağdaki diskteki dosyalar Raf’ı artık takılttırmaz.
+- Ses Mikseri, sayfası kapalıyken ve hiçbir uygulamanın sesi değiştirilmiyorken ses uygulamalarını her saniye okumayı bırakır.
+
+### Changed
+- Uyanık Tut, birbiriyle çelişebilen iki anahtar yerine tek bir ekran seçimi sunar: açık kalsın, birkaç dakika boşta kalınca kapansın ya da macOS ayarına uysun.
+- Hava durumu birimleri artık bölgeyi izler, ABD'deki kullanıcılar °F ve mph görür; Ayarlar'dan Metrik ya da ABD seçilebilir.
+- Sağlık, 0–100 puan yerine kararını ve konuları gösterir; menü çubuğu öğesi dikkat isteyen konuları sayar.
+- Uygulamalar › Uygulama Kalıntıları seçilen öğeleri kalıcı olarak silmek yerine Çöp Kutusu’na taşır ve taşıyamadığı her öğeyi adıyla söyler.
+- Sistem İzleme’nin ilk sekmesinin adı, diğer sayfalardaki gibi Genel Bakış.
+- Gece modu tam ekran videoyu yalnız akşam geçişi başlayınca arar; bu yüzden gündüz video oynarken Duraklatıldı yerine Gündüz gösterir.
+
+### Fixed
+- Projeler, squash ya da rebase ile birleşmiş dalları artık push bekleyen saymaz; bunlar ayrı bir birleşmiş dal rozetiyle gösterilir.
+- APFS bölümleri tek bir kapsayıcıyı paylaşan sürücü, boyutunu ve boş alanını her bölüm için ayrı ayrı değil bir kez gösterir.
+- Disk Temizleyici’nin Otomasyon sekmesi, bildirimler kapalıyken de son otomatik temizliğin sonucunu, başarısız ve uygulaması açık diye atlanan öğelerle gösterir.
+- Bluetooth Pilleri, bağlı aygıt yok demek yerine Bluetooth’un kapalı olduğunu söyler ve ayarlarını açar.
+- Disk Temizleyici, yeniden tarayınca veya satırlarından birini gizleyince açık onayı kapatır; onayladığının yalnız bir kısmını silmez.
+- Disk Temizleyici, otomatik temizlikler ve Kestirmeler aynı öğeyi aynı anda kaldırmaz; sonraki hata göstermek yerine onu atlar.
+- Disk Temizleyici, taranan klasörün yerinde aynı adlı başka bir disk takılıysa hiçbir şey silmez ve bunu söyler.
+- Disk Temizleyici, açamadığı bir klasörü silinecek bir şey kalmadı diye değil, izin hatası olarak bildirir.
+- Panoyu belirli bir süre sonra temizleme, bir görsel kaydedilirken kopyalanan parola gibi geçmişin almadığı sonraki bir kopyayı artık silmiyor.
+- Kodlama oturum kayıtları silinirken son 24 saatte değişen oturumlar kalıyor; terminalde açık bir oturum kaldığı yerden sürdürülebiliyor.
+- Disk Temizleyici, macOS aynı anda başka yerde yer açtığında bir temizlik komutuna öğenin tuttuğundan fazla boşalan alan yazmaz.
+- Disk Temizleyici, bir temizlik komutunun gerçekten açtığı alanı gösterir; disk ölçümü geç güncellendiğinde yer açılmadı demez.
+- Ekranlar, yansıtma değişikliği onaylanmayınca tüm ekranları yansıtmak yerine her ekranın önceki yansıtma durumunu geri getirir.
+- İndirme her sayfada ve menü çubuğu panelinde mavi, yükleme turuncu; yükleme artık hata gibi okunan kırmızı değil.
+- Sürücü kartları boş alanı Finder gibi boşaltılabilir alanla gösterir, Genel Bakış’la uyuşur ve temizleyiciyi yalnız çubuk turuncuya dönünce önerir.
+- Reddedilen çıkarma nedenini söyler, diski tutan uygulama yoksa Spotlight’ı veya Time Machine’i gösterir ve engelleyen uygulama kapanınca kalkar.
+- Çıkarma, macOS bir dakika yanıt vermezse vazgeçer, diskin hâlâ bağlı olabileceğini söyler ve sürücüleri listelemeyi sürdürür.
+- Görev Yöneticisi uzun süreç adlarını 31 karakterde kesmek yerine tam gösterir, sığmayan adları da ortadan kısaltır.
+- Sağlık, dikkat isteyen tek bir konu olduğunda onun yanında Sağlıklı yerine Dikkat der.
+- Kaldırması yönetici parolası isteyen bir Homebrew uygulaması, hata vermek yerine parolayı MacPocket içinde sorar.
+- Uygulama kaldırma Homebrew’u yalnız Homebrew’un kurduğu kopya için kullanır; elle kurulan aynı adlı kopya artık öbürünü kaldırmaz.
+- Uygulama kaldırma önce Homebrew listesini yeniden okur; okuyamazsa cask kaydını geride bırakmak yerine bir mesajla durur.
+- Kurulum dosyaları artık şifreli veya bağlı disk görüntülerini listelemez ve silmeden önce dosyaların adlarını gösterir.
+- Kurulum dosyaları, İndirilenler veya Masaüstü okunamadığında orada hiçbir şey yok demek yerine bunu söyler.
+- İnternet Kontrolü’nde imzalı bir uygulamanın kuralı, Electron ve Chromium uygulamalarının ağ işini yaptığı kendi yardımcı süreçlerini de kapsar.
+- İnternet Kontrolü, filtre açıkken değişen kuralları kapatıp açmaya gerek kalmadan yeni bağlantılara uygular.
+- Kalıntılar, sekme değiştirince seçili öğeleri Çöp’e taşımayı sürdürür; durdurulan taşıma kaç öğenin taşınmadığını söyler ve onları seçili tutar.
+- İngilizce arayüzde Pencere Geçişi'nin görünüm seçeneği On yerine Light yazar, açılmış simülatör de On yerine Running olarak işaretlenir.
+- Bakım yönetici parolasını kendi penceresinde sorar, bu adımları durdurabilir, başarısız olanın nedenini gösterir ve durdurulanı durduruldu diye kaydeder.
+- Bakım, başka bir araca geçince çalışmayı sürdürür: sonuçları ve son çalıştırma tarihleri kaydedilir, bu sırada ikinci bir çalışma başlamaz.
+- Bakım’daki “Başlangıç Diskini Doğrula” mühürlü sistem anlık görüntüsünü değil, dosyalarının bulunduğu birimi denetler.
+- Bir modülün kapatılmadan önce işini bitirmesi gerektiğini söyleyen not, o iş bitince kaybolur.
+- Gece modu, Mac ya da ekran uykudan uyanınca harici ekranlarda sıcak renkleri ve yazılımla karartmayı yeniden uygular.
+- Menü çubuğu, Genel Bakış ve Ağ sayfaları ondalıkları ve yüzdeleri her yerde bölgenizin biçiminde yazar, "1.8 MB/s" ile "54,77 GB" artık bir arada görünmez.
+- Menü Çubuğu Düzenleyici, uygulamalar kapanınca denetimlerini kullanılabilir tutar ve taşıdığın simgenin altında menü çubuğunu artık yeniden dizmez.
+- macOS gizli bir simgeyi göstermeyi reddettiğinde Menü Çubuğu Düzenleyici, işe yaramayacak bir liste yenilemesi önermek yerine bunu söyler.
+- Menü Çubuğu Düzenleyici, aynı adlı iki simgesi olan bir uygulamada doğru simgeyi taşır ve başarılı bir taşımayı başarısız diye bildirmez.
+- Menü Çubuğu Düzenleyici, geç yanıt veren uygulamanın simgelerini listede tutar ve yanıt vermeyenleri adıyla söyler; takılan uygulama listeyi bekletmez.
+- Pano Geçmişi kapalıyken Genel Bakış’ın son satırında boşluk kalmaz: son kutu boş sütunlara yayılır.
+- Sayfalar tek seferde tek eylemi öne çıkarır; başlık düğmeleri Yeniden Tara ve Yeniden Dene gibi tek biçim ve tek yazımı kullanır.
+- Sekme çubukları sekme değiştirince yerinde kalır; sekmelerinin alt başlıkları farklı uzunlukta olan Ağ gibi sayfalarda da.
+- Port Yöneticisi, Trafik, Güç Merkezi ve durdurma mesajları süreç kimliklerini Görev Yöneticisi'ndeki gibi düz sayı olarak gösterir (99.300 değil, 99300).
+- Güç Merkezi’nin zamanlanmış olayları, sistem zamanlayıcıları ve geçmiş olaylar olmadan Güç Zamanlaması’ndaki programı gösterir; Düzenle onu açar.
+- Disk Temizleyici, SwiftUI önizleme aygıtlarını simctl’in sildiği kadar ölçer; yanlış adlı Kestirmeler veri klasörünü incelenecek satır olarak gösterir.
+- Görev Yöneticisi süreç belleğini Bellek kartıyla aynı ölçüyle, ayak iziyle gösterir; sıkıştırılan ve diske atılan sayfaları da sayar.
+- Görev Yöneticisi'nin Sistem kapsamı root'a ve diğer hesaplara ait süreçleri listeler; hep Çalışıyor diyen durumun yerini Tür sütunu alır.
+- Birden çok ekranda, çıkmak için basılı tut mesajı her zaman ana ekranda değil, imlecin olduğu ekranda görünüyor.
+- macOS ekran kaydını durdurduğunda (Paylaşımı Durdur, ekranın çıkarılması) ya da dosya bitti demediğinde kayıt artık “kaydediliyor” durumunda kalmıyor.
+- Ekran görüntüsü geçmişindeki kutular işlemlerini yalnız üzerine gelince değil, sağ tık menüsünde ve VoiceOver’da da sunuyor.
+- Kenar çubuğu ve Komut Çubuğu araması görev yöneticisi dahil Sistem İzleme sekmelerini bulur; kenar çubuğu Güç Merkezi’ni de pil gibi sözcüklerle bulur.
+- “Güvenli Sistem Verisini Temizle” kestirmesi kaldırdıklarını Geçmiş’e yazar, kaldıramadıklarını adlandırır ve Çöp’e taşınanı boşalmış saymaz.
+- “Güvenli Sistem Verisini Temizle” kestirmesi tarama bitemediğinde hiçbir şey silmez.
+- Güç Merkezi uyku engellerini başlıkta ve Uyku Engelleri’nde aynı şekilde süreç olarak sayar.
+- Sistem İzleme'deki bölünen sahne sayısı, son birkaç dakikadaki örneklere göre değil, grafiğin gösterdiği bir dakikadaki artışı gösterir.
+- SSH Yöneticisi yapılandırmadaki tek tırnakları ve ters eğik çizgi kaçışlarını ssh gibi okur; tırnaklı alias’lar ve boşluk ya da # içeren yollar doğru görünür.
+- SSH Yöneticisi kesme işareti veya tırnak içeren bir değeri kaydederken tırnağa alır; ssh dosyayı artık geçersiz tırnak hatasıyla reddetmez.
+- SSH Yöneticisi IdentityFile içindeki ${HOME} değerini çözer; artık anahtar bulunamadı uyarısı vermez.
+- SSH sunucu düzenleyicisinden bir anahtarın izinlerini düzeltmek uyarısını hemen kaldırır ve salt okunur anahtarı salt okunur bırakır.
+- SSH izin denetimi ssh’in kendi kurallarına uyar: bağlantılı config’in hedefini ve Include’ları denetler, okunabilir ya da root’a ait config’i işaretlemez.
+- SSH bağlantı testi RemoteCommand’lı sunucuları başarısız göstermez, açık oturumun port yönlendirmeleriyle çakışmaz ve sunucunun LocalCommand’ını çalıştırmaz.
+- Sağlık değerlendirmesi takas için yalnızca Mac gerçekten takas yaparken uyarır, ağır bir derlemenin geride bıraktığı takas yüzünden günlerce uyarmaz.
+- VoiceOver her sekme çubuğunu her birine Modüller demek yerine neyi değiştirdiğiyle, örneğin Görünüm ya da Filtre diye adlandırır.
+- Geçici dosya temizliği, uygulama ne kadar süredir açık olursa olsun çalışan bir uygulamanın soketini tutan klasörleri bırakıyor.
+- Uygulama kaldırılırken bazı dosyalar silinemezse mesaj her dosyanın adını nedeniyle birlikte gösterir.
+- USB ve Thunderbolt, her portta aynı hızda çalışan USB 2 bellekler ve kart okuyucular için artık yavaş kablo uyarısı göstermez.
+- Ses Mikseri, yoğun bir anın ardından uygulamanın sesini dakikalarca geride bırakmak yerine görüntüyle aynı anda tutar.
+- Ses Mikseri, sesi bir sistem yardımcısı üzerinden çalan Safari ve diğer uygulamaları listeler; böylece ses düzeyleri değiştirilebilir.
+- Yenilikler, diğer alanlarda olduğu gibi Geliştirici, Hava Durumu, Yapay Zekâ Kullanımı, Disk Röntgeni ve Kaldırma notlarında da Aç düğmesi gösterir.
+- Pencere Geçişi, MacPocket kısa süre meşgul kaldıktan sonra ⌘Tab’ı kendiliğinden geri alır, ⌘Tab’ı macOS’a bırakmak zorunda kalınca da bunu söyler.
+- Kablosuna takılı Magic Keyboard, Trackpad ya da Mouse verdiğin adı korur ve pili dolunca şarj simgesini artık göstermez.
+- Ses Mikseri’nin Yenile düğmesi sayfa açıkken artık yanıp sönmez.
+
+### Removed
+- Sistem İzleme’nin bellek kartında artık Önbelleği Boşalt yok; bellek baskısında neyin işe yaradığını söyler, Bakım’daki Belleği Boşalt yerinde duruyor.
+
 ## 1.5.5 — December 18, 2026
 
 ### Features

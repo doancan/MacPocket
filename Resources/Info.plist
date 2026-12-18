@@ -24,19 +24,19 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.5</string>
+	<string>1.5.6</string>
 	<key>CFBundleVersion</key>
-	<string>38</string>
+	<string>39</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>MacPocket, hızlı işlemler için Finder ve System Events’i, SSH bağlantılarını açmak için seçtiğiniz terminali kontrol eder.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>MacPocket, Bluetooth Pilleri’nde tıkladığında eşleşmiş bir aygıta bağlanır ya da bağlantısını keser; başka bir şey yapmaz.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>MacPocket, ses mikserinde seçtiğin uygulamaların sesini yakalayıp ayarladığın seviyede yeniden çalar; ses kaydedilmez ve bu Mac’ten çıkmaz.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>MacPocket, Bluetooth Pilleri’nde tıkladığında eşleşmiş bir aygıta bağlanır ya da bağlantısını keser; başka bir şey yapmaz.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_companion-link._tcp</string>

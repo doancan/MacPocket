@@ -5,6 +5,138 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.6 — December 18, 2026
+
+### Features
+- Sound Output switches to your highest preferred speaker or microphone when devices connect, and can skip microphones you never use.
+- The Bluetooth panel connects a paired accessory that is away in one click, and disconnects a connected one from its menu or the Stats Bar.
+- Clipboard History adds a paste stack: copy several things, then paste them in the order you copied them, one per shortcut press.
+- Clipboard history can pause for 15 minutes, 1 hour or the next copy, from the page, the menu bar, the panel or Shortcuts.
+- The clipboard panel shows the selected item in full with ⌘Y: long text, a full-size image or every copied file.
+- Clipboard History shows copied keys and tokens masked, never saves them to disk and removes them after 2 minutes.
+- Keep Awake adds 15 minutes or an hour to a running timer from Power Center, Overview and the menu bar, without stopping it.
+- Shortcuts can keep the Mac awake for a number of minutes or until stopped, stop it again, and open Task Manager or Homebrew directly.
+- Settings › Shortcuts lists every MacPocket shortcut by tool, warns when keys are shared or taken by macOS, and opens where each is set.
+- The menu bar panel can show an Audio tab to switch the output, mute the microphone and set the volume of three apps.
+- Task Manager can notify you when a process finishes: choose Notify When Finished from its right-click menu, and the notice says how long it ran.
+- Practical Tools has a Contrast Checker that measures the WCAG ratio of two colors and marks the AA and AAA thresholds.
+- Practical Tools has a Regex Tester that lists matches and groups as you type and stops patterns that run too long.
+- Task Manager has an optional Folder column with each process's working folder, so two `bun` or `node` processes can be told apart by project.
+- Task Manager's right-click menu copies a process's full command line and opens its working folder in your terminal or editor.
+- Task Manager ends the selected process with Delete (Option-Delete forces it), and its right-click menu copies the program's path.
+- An optional setting notifies you when a build, test or package install started in a terminal finishes after running for two minutes or more.
+- Screen Recording records the microphone you choose and says when microphone access is off instead of starting without your voice.
+- Grab from Screen adds a ruler that measures the gap between edges around the pointer, or a dragged area, in points and pixels.
+- Screenshot can move captures older than 1, 3 or 7 days off the Desktop into monthly folders or the Trash, with Undo.
+- Settings › General shows how much memory and processor MacPocket itself uses, and how many modules are on.
+- Tools you star get their own Favorites section at the top of the sidebar, in the order you starred them; drag to reorder.
+- Simulators take a light and a dark screenshot of a device in one step and put its own appearance back afterwards.
+- Startup Items shows who signed each program and can list only unsigned programs, scripts, unusual folders and leftovers.
+- The stress test keeps its last 10 results across restarts, and each one can be copied with its stability, bad reads and hottest reading.
+- Weather shows temperature, wind, pressure, rain and visibility in your region's units or a chosen system, and the hourly forecast shows the chance of rain.
+- Window Layout puts windows back where they were for the connected displays when a display is plugged in or out, or saves and restores them on request.
+- Right-clicking a menu bar item offers Window Layout's size presets for the window in front.
+- Window Layout resizes the front window to an exact size such as 1280 × 800 or your own, by shortcut or from its page.
+
+### Improved
+- Connection diagnosis spots networks that want a sign-in, tries a second provider before calling the internet down, and flags slow or rewritten name lookups.
+- Fan controls show the speed a fixed setting asks of each fan and offer Quiet, Balanced and Cool temperature curves.
+- Ports and Projects offer Open for any local server in a project that returns a web page, and name Uvicorn, Gunicorn, Laravel, Hugo, Phoenix and Spring Boot.
+- First run asks what you will use MacPocket for, asks only for the permissions those tools need, and ends with your live shortcuts.
+- Practical Tools’ timestamp converter reads a millisecond timestamp with seconds chosen, says so, and accepts a decimal comma.
+- Task Manager's footer shows rows and processes as one short count, with what could and couldn't be read in its help tag.
+- Sleep Blockers in Power Center has a Stop button on MacPocket's own Keep Awake rows.
+- The Command Bar opens sooner with a long clipboard history and keeps up with typing.
+- MacPocket takes about 60 MB less disk space, and each update downloads about 9 MB less.
+- With several displays, area and window screenshots freeze every display at the same moment and show the selection sooner.
+- A saved screenshot no longer stays in memory after its preview closes; pinning the last capture reads it from its file.
+- Adding, removing or pinning Shelf items checks only new files, so files on a sleeping or network disk no longer make the Shelf stall.
+- Volume Mixer stops reading audio apps every second while its page is closed and no app’s sound is being changed.
+
+### Changed
+- Keep Awake offers one display choice, stays on, turns off after a few idle minutes or follows macOS, instead of two switches that could contradict each other.
+- Weather units now follow your region, so US users see °F and mph; Settings can set Metric or US instead.
+- Health shows its verdict and the issues without a 0–100 score, and its menu bar item counts the issues that need attention.
+- Applications › App Leftovers moves the chosen items to the Trash instead of deleting them for good, and names each item it could not move.
+- System Monitor's first tab is called Overview, like the first tab of every other page.
+- Night mode looks for a full-screen video only once the evening transition starts, so by day it shows Day instead of Paused while a video plays.
+
+### Fixed
+- Projects no longer counts branches merged by squash or rebase as branches to push; they get their own merged-branches badge.
+- A drive whose APFS volumes share one container shows its size and free space once instead of once per volume.
+- The Disk Cleaner’s Automation tab shows what the last automatic clean did, failures and rows skipped for an open app included, even with notifications off.
+- Bluetooth Batteries says Bluetooth is off, with a way to its settings, instead of saying no device is connected.
+- Disk Cleaner closes the open confirmation when you rescan or hide one of its rows, instead of deleting only part of what you confirmed.
+- Disk Cleaner, the automatic cleans and Shortcuts no longer remove the same item at once; the later one skips it instead of reporting a failure.
+- Disk Cleaner deletes nothing when another drive with the same name is mounted where a scanned folder was, and says so.
+- Disk Cleaner reports a folder it cannot open as a permission failure, instead of saying there was nothing left to remove.
+- Clearing the clipboard after a set time no longer empties a later copy that the history skipped, such as a password copied while an image was saved.
+- Removing coding session logs keeps sessions changed in the last 24 hours, so a session open in a terminal can still be resumed.
+- Disk Cleaner no longer credits a cleaning command with more freed space than its item held when macOS frees space elsewhere at the same time.
+- Disk Cleaner reports the space a cleaning command really freed, instead of saying it freed nothing when the disk reading lags.
+- Displays puts back each screen’s own mirroring when a mirroring change is not kept, instead of mirroring every screen.
+- Download is blue and upload orange on every page and in the menu bar panel; upload is no longer red, which read as an error.
+- Drive cards show free space as Finder does, purgeable space included, agree with Overview, and suggest the cleaner only when the bar turns orange.
+- A refused eject says why macOS refused, points at Spotlight or Time Machine when no app holds the disk, and clears once the blocking app quits.
+- Eject gives up after a minute when macOS never answers, says the disk may still be mounted, and keeps listing drives.
+- Task Manager shows long process names in full instead of cutting them at 31 characters, and shortens names that don't fit in the middle.
+- Health says Attention when one issue needs it, instead of Healthy next to that issue.
+- Removing a Homebrew app whose uninstall needs the administrator password asks for it in MacPocket instead of failing.
+- Removing an app uses Homebrew only for the copy Homebrew installed, so a hand-installed copy with the same name no longer removes the other one.
+- Removing an app reads Homebrew’s list again first and stops with a message when it cannot, instead of leaving a cask record behind.
+- Installer files no longer lists encrypted or mounted disk images, and names the files before deleting them.
+- Installer files says when Downloads or Desktop could not be read, instead of reporting that there is nothing there.
+- Internet Control’s rule for a signed app also covers the app’s own helper processes, where Electron and Chromium apps do their networking.
+- Internet Control applies changed rules to new connections while the filter is on, without turning it off and on.
+- Leftovers keeps moving the selected items to the Trash when you switch tabs, and a stopped move says how many were not moved and keeps them selected.
+- Window Switcher's appearance choice says Light instead of On, and a booted simulator is marked Running instead of On.
+- Maintenance asks for the administrator password in its own prompt, can stop those steps, shows why one failed and records a stop as stopped.
+- Maintenance keeps a run going when you open another tool: its results and last-run dates are saved, and a second run can't start meanwhile.
+- Maintenance’s “Verify Startup Disk” checks the volume your files are on, not the sealed system snapshot.
+- The note that a module must finish its work before it can be turned off now goes away once that work ends.
+- Night mode puts the warm colors and software dimming back on external displays after the Mac or a display wakes from sleep.
+- The menu bar, Overview and Network pages write decimals and percentages in your region's format everywhere, instead of mixing "1.8 MB/s" with "54,77 GB".
+- Menu Bar Organizer keeps its controls usable when apps quit, and no longer re-lays out the menu bar under an icon you are moving.
+- When macOS refuses to show a hidden icon, Menu Bar Organizer says so instead of suggesting a list refresh that cannot help.
+- Menu Bar Organizer moves the right icon of an app with two icons of the same name and no longer reports a successful move as failed.
+- Menu Bar Organizer keeps listing a slow app's icons and names the apps that did not answer; one stalled app no longer holds up the list.
+- Overview leaves no empty space in its last row when Clipboard History is off: the last tile spans the free columns.
+- Pages highlight one action at a time and header buttons share one style and title-case wording, such as Scan Again and Try Again.
+- Tab bars stay in place when you switch tabs, also on pages whose tabs have subtitles of different lengths, such as Network.
+- Port Manager, Traffic, Power Center and stop messages show process IDs as plain numbers (99300, not 99.300), the same as Task Manager.
+- Power Center's scheduled events list the same schedule as Power Schedule, without system timers or passed events, and Edit opens Power Schedule.
+- Disk Cleaner sizes SwiftUI preview devices by what simctl deletes, and lists their misnamed Shortcuts data folder as a row to review.
+- Task Manager shows each process's memory footprint, the same measure as the Memory card, instead of resident memory that left out compressed and swapped pages.
+- Task Manager's System scope lists root's and other accounts' processes, and a Type column replaces the status that always said Running.
+- With more than one display, the hold-to-quit message appears on the screen with the pointer instead of always on the main one.
+- Screen recording no longer stays on “recording” or “saving” when macOS stops it (Stop Sharing, a display unplugged) or the file never reports done.
+- Screenshot history tiles offer their actions in a right-click menu and to VoiceOver, not only on hover.
+- Sidebar and Command Bar search find the System Monitor tabs, the task manager among them; the sidebar also finds Power Center by words like battery.
+- The “Clean Safe System Data” shortcut records what it removed in History, names items it could not remove and no longer counts the Trash as freed.
+- The “Clean Safe System Data” shortcut removes nothing when the scan could not finish.
+- Power Center counts sleep blockers by process in its header and on Sleep Blockers alike.
+- System Monitor's split-scene count shows the growth over the minute the chart shows, not over the last few minutes of samples.
+- SSH Manager reads single quotes and backslash escapes in the config as ssh does, so quoted aliases and paths with spaces or # show correctly.
+- SSH Manager quotes a value with an apostrophe or quote when saving, so ssh no longer rejects the file with invalid quotes.
+- SSH Manager resolves ${HOME} in IdentityFile instead of warning about a missing key.
+- Fixing a key’s permissions from SSH’s host editor clears its warning at once and keeps a read-only key read-only.
+- SSH’s permission check follows ssh’s own rules: it checks a symlinked config’s target and Include files, and no longer flags a readable or root-owned config.
+- SSH’s connection test no longer fails hosts with a RemoteCommand, clashes with an open session’s port forwards or runs a host’s LocalCommand.
+- The health verdict warns about swap only while the Mac is actually swapping, not for days after one heavy build left swap in use.
+- VoiceOver names each tab bar by what it switches, such as Appearance or Filter, instead of calling every one Modules.
+- The temporary files clean keeps folders holding a running app's socket, however long the app has been open.
+- When removing an app leaves some files behind, the message names each file next to its reason.
+- USB & Thunderbolt no longer warns about a slow cable for USB 2 flash drives and card readers, which run at that speed on any port.
+- Volume Mixer keeps an app’s sound in step with its video after a busy moment instead of letting it lag for minutes.
+- Volume Mixer lists Safari and other apps that play sound through a system helper, so their volume can be changed.
+- What's New offers an Open button for Developer, Weather, AI Usage, Disk X-Ray and Uninstall notes, as it does for other areas.
+- Window Switcher takes ⌘Tab back by itself after MacPocket was briefly busy, and says so when it has to leave ⌘Tab to macOS.
+- A Magic Keyboard, Trackpad or Mouse on its cable keeps the name you gave it, and shows no charging bolt once its battery is full.
+- Volume Mixer’s Refresh button no longer flickers while the page is open.
+
+### Removed
+- System Monitor's memory card no longer offers Clear Cache; it says what helps under memory pressure, and Maintenance still has Free Up Memory.
+
 ## 1.5.5 — December 18, 2026
 
 ### Features
