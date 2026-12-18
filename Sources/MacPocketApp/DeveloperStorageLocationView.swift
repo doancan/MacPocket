@@ -21,6 +21,7 @@ struct DeveloperStorageLocationView: View {
                 }
                 if let notice = model.notice {
                     PocketMessage(notice.text, tone: notice.tone == .success ? .success : .warning)
+                        .dismissible { model.dismissNotice() }
                 }
                 activityRow
                 if !model.rows.isEmpty {
@@ -45,31 +46,36 @@ struct DeveloperStorageLocationView: View {
             guard !model.isBusy else { return }
             Task { await model.load() }
         }
+        // An operation started here or on an earlier visit: the page shows its result once it has ended.
+        .onChange(of: model.service.operation) { _, operation in
+            guard operation == nil else { return }
+            Task { await model.load() }
+        }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             Task { await model.refreshRunning() }
         }
         .alert(moveTitle, isPresented: $confirmingMove) {
-            Button("Taşı") { Task { await model.moveSelected() } }
+            Button("Taşı") { model.moveSelected() }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(moveMessage)
         }
         .alert("Tüm araçlar eski konumlarına dönsün mü?", isPresented: $confirmingUndoAll) {
-            Button("Hepsini Geri Al") { Task { await model.undo(model.record?.entries.map(\.tool) ?? []) } }
+            Button("Hepsini Geri Al") { model.undo(model.record?.entries.map(\.tool) ?? []) }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(undoAllMessage)
         }
         .alert(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
             Button(row.tool.isRebuildable ? "Kalıcı Olarak Sil" : "Çöp Sepetine Taşı", role: .destructive) {
-                Task { await model.deleteOldCopy(row.tool) }
+                model.deleteOldCopy(row.tool)
             }
             Button("Vazgeç", role: .cancel) {}
         } message: { row in
             Text(deleteMessage(row))
         }
         .alert(undoTitle, isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }), presenting: undoing) { row in
-            Button("Geri Al") { Task { await model.undo([row.tool]) } }
+            Button("Geri Al") { model.undo([row.tool]) }
             Button("Vazgeç", role: .cancel) {}
         } message: { row in
             Text(undoMessage(row))

@@ -21,11 +21,31 @@ final class DeveloperStorageService {
     private(set) var waiting: [DeveloperStorageTool: [String]] = [:]
     private(set) var failures: [DeveloperStorageTool: String] = [:]
     private(set) var recordError: String?
+    /// The move, undo or deletion that runs now. It belongs to the service, not to the page, so leaving the page
+    /// neither loses it nor lets a second one start.
+    private(set) var operation: Operation?
+    /// What the last operation did, until the person dismisses it or starts another.
+    private(set) var lastResult: OperationResult?
+
+    enum Operation: Equatable {
+        case moving(DeveloperStorageTool?)
+        case undoing
+        case deleting(DeveloperStorageTool)
+    }
+
+    struct OperationResult: Equatable {
+        let events: [DeveloperStorageEvent]
+        /// Said when every tool succeeded.
+        let success: String
+        /// The history file that could not be written, if any.
+        let historyError: String?
+    }
 
     @ObservationIgnored private var stopDiskObservation: (@MainActor () -> Void)?
     @ObservationIgnored private var quitObserver: NSObjectProtocol?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var operationTask: Task<Void, Never>?
     @ObservationIgnored private let mountedVolumes: @Sendable () -> [SystemDataExternalVolumes.Volume]
     @ObservationIgnored private let measureWriteSpeed: @Sendable (String) -> Double?
     /// Write speed measurements by volume UUID, finished or in flight. The 256 MB test runs once per drive while
@@ -117,6 +137,70 @@ final class DeveloperStorageService {
             guard !Task.isCancelled else { return }
             self?.refresh()
         }
+    }
+
+    // MARK: Operations
+
+    /// Starts moving the plan's tools; false while another operation runs.
+    @discardableResult
+    func startMove(_ plan: DeveloperStorageMovePlan, to volume: SystemDataExternalVolumes.Volume) -> Bool {
+        run(.moving(nil), success: String(localized: "Seçili araçlar taşındı. Eski kopyalar sen silene kadar yerinde duruyor.")) { engine, service in
+            await engine.move(plan, to: volume) { tool in
+                // Progress may arrive after the move ended; it must not bring the busy state back.
+                Task { @MainActor in
+                    guard case .moving? = service?.operation else { return }
+                    service?.operation = .moving(tool)
+                }
+            }
+        }
+    }
+
+    /// Points the tools back at their old locations; data whose old copy is gone and that the tool cannot rebuild
+    /// is copied back first.
+    @discardableResult
+    func startUndo(_ tools: [DeveloperStorageTool], mounted volumes: [SystemDataExternalVolumes.Volume]) -> Bool {
+        run(.undoing, success: String(localized: "Eski konumlar geri yüklendi. Harici diskteki veriler silinmedi.")) { engine, _ in
+            await engine.undo(tools, copyBack: true, mounted: volumes)
+        }
+    }
+
+    @discardableResult
+    func startDeletingOldCopy(of tool: DeveloperStorageTool, mounted volumes: [SystemDataExternalVolumes.Volume]) -> Bool {
+        run(.deleting(tool), success: String(localized: "Eski kopya silindi.")) { engine, _ in
+            do {
+                try await engine.deleteOldCopy(of: tool, mounted: volumes)
+                return [DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: .done)]
+            } catch {
+                return [DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: .failed(error.localizedDescription))]
+            }
+        }
+    }
+
+    /// Returns once the running operation, and the refresh after it, have finished.
+    func waitForOperation() async { await operationTask?.value }
+
+    func dismissResult() { lastResult = nil }
+
+    /// Runs one operation at a time and holds quitting meanwhile. The result is kept before the record is read
+    /// again, so the page that shows the new state also shows what happened.
+    private func run(_ operation: Operation, success: String,
+                     _ body: @escaping @MainActor (DeveloperStorageEngine, DeveloperStorageService?) async -> [DeveloperStorageEvent]) -> Bool {
+        guard self.operation == nil else { return false }
+        self.operation = operation
+        lastResult = nil
+        PocketOperationState.shared.begin(.developerStorageMove)
+        let engine = engine
+        operationTask = Task { [weak self] in
+            defer { PocketOperationState.shared.end(.developerStorageMove) }
+            let events = await body(engine, self)
+            let historyError = await engine.historyError
+            guard let self else { return }
+            lastResult = OperationResult(events: events, success: success, historyError: historyError)
+            refresh()
+            await waitForRefresh()
+            self.operation = nil
+        }
+        return true
     }
 
     // MARK: Notification

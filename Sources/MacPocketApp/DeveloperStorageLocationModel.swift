@@ -35,11 +35,10 @@ final class DeveloperStorageLocationModel {
     private(set) var rows: [ToolRow] = []
     private(set) var running: Set<String> = []
     // Loading until the first load ends, so the empty state never flashes before the drives are read.
-    private(set) var activity: Activity = .loading
+    private var pageActivity: Activity = .loading
     private(set) var speeds: [String: DeveloperStorageVolumes.Speed] = [:]
     private(set) var speedValues: [String: Double] = [:]
     private(set) var measuringSpeed: String?
-    var notice: Notice?
     var chosenVolumeUUID: String? {
         didSet { if chosenVolumeUUID != oldValue { measureSpeedIfNeeded() } }
     }
@@ -59,6 +58,29 @@ final class DeveloperStorageLocationModel {
     var record: DeveloperStorageRecord? { service.record }
     var isBusy: Bool { activity != .idle && activity != .loading }
 
+    /// A move, undo or deletion runs in the service and outlives the page; the page's own work (loading, the undo
+    /// check) is shown otherwise.
+    var activity: Activity {
+        switch service.operation {
+        case .moving(let tool)?: .moving(tool)
+        case .undoing?: .undoing
+        case .deleting(let tool)?: .deleting(tool)
+        case nil: pageActivity
+        }
+    }
+
+    /// The last operation's result, from whichever page started it.
+    var notice: Notice? {
+        guard let result = service.lastResult else { return nil }
+        var notice = Self.notice(for: result.events, success: result.success)
+        if let problem = result.historyError {
+            notice = Notice(text: notice.text + "\n" + String(localized: "Sonuçlar geçmiş dosyasına yazılamadı: \(problem)"), tone: .warning)
+        }
+        return notice
+    }
+
+    func dismissNotice() { service.dismissResult() }
+
     /// The volume shown on the page: the recorded one while tools live there, otherwise the person's choice.
     var volume: SystemDataExternalVolumes.Volume? {
         let uuid = record.flatMap { $0.isEmpty ? nil : $0.volumeUUID } ?? chosenVolumeUUID
@@ -76,7 +98,7 @@ final class DeveloperStorageLocationModel {
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
-        if activity == .idle { activity = .loading }
+        if pageActivity == .idle { pageActivity = .loading }
         // Only the newest load may finish: the page reloads on appear, on record changes and after every operation.
         func isCurrent() -> Bool { generation == loadGeneration && !Task.isCancelled }
         let otherBuildManages = await Task.detached(priority: .userInitiated) {
@@ -120,8 +142,11 @@ final class DeveloperStorageLocationModel {
                            isPresent: present, entry: candidate.entry)
         }
         selection = selection.filter { tool in rows.contains { $0.tool == tool && isSelectable($0) } }
-        if activity == .loading { activity = .idle }
+        if pageActivity == .loading { pageActivity = .idle }
         measureSpeedIfNeeded()
+        // While an operation copies or deletes these folders, walking them would compete with it and measure a
+        // moving target; the page loads again when the operation ends.
+        guard service.operation == nil else { return }
         measureSizes()
     }
 
@@ -278,30 +303,14 @@ final class DeveloperStorageLocationModel {
 
     // MARK: Actions
 
-    func moveSelected() async {
+    func moveSelected() {
         guard !isBusy, let volume, case .success(let plan)? = plan else { return }
-        activity = .moving(nil)
-        PocketOperationState.shared.begin(.developerStorageMove)
-        defer { PocketOperationState.shared.end(.developerStorageMove) }
-        let events = await service.engine.move(plan, to: volume) { tool in
-            // Progress may arrive after the move ended; it must not bring the busy state back.
-            Task { @MainActor [weak self] in
-                guard let self, case .moving = self.activity else { return }
-                self.activity = .moving(tool)
-            }
-        }
-        selection.subtract(events.filter { $0.outcome == .done }.map(\.tool))
-        await finish(events, success: String(localized: "Seçili araçlar taşındı. Eski kopyalar sen silene kadar yerinde duruyor."))
+        service.startMove(plan, to: volume)
     }
 
-    func undo(_ tools: [DeveloperStorageTool]) async {
+    func undo(_ tools: [DeveloperStorageTool]) {
         guard !isBusy else { return }
-        activity = .undoing
-        PocketOperationState.shared.begin(.developerStorageMove)
-        defer { PocketOperationState.shared.end(.developerStorageMove) }
-        // Data whose old copy is gone and that the tool cannot rebuild is copied back before switching.
-        let events = await service.engine.undo(tools, copyBack: true, mounted: volumes)
-        await finish(events, success: String(localized: "Eski konumlar geri yüklendi. Harici diskteki veriler silinmedi."))
+        service.startUndo(tools, mounted: volumes)
     }
 
     /// What undoing each tool would leave only on the drive, read before the undo confirmation opens.
@@ -313,8 +322,8 @@ final class DeveloperStorageLocationModel {
         // A result from an earlier check must never stand in for this one; a missing result reads as unknown.
         driveOnly = [:]
         guard activity == .idle, let record else { return }
-        activity = .checkingUndo
-        defer { activity = .idle }
+        pageActivity = .checkingUndo
+        defer { pageActivity = .idle }
         let entries = record.entries.filter { tools.contains($0.tool) && Self.leavesDataOnDrive($0) }
         let engine = service.engine
         let volumes = volumes
@@ -333,37 +342,16 @@ final class DeveloperStorageLocationModel {
         !entry.tool.isRebuildable && (!entry.oldCopyRemoved || entry.tool.oldCopyRemovableSubpaths != nil)
     }
 
-    func deleteOldCopy(_ tool: DeveloperStorageTool) async {
+    func deleteOldCopy(_ tool: DeveloperStorageTool) {
         guard !isBusy else { return }
-        activity = .deleting(tool)
-        PocketOperationState.shared.begin(.developerStorageMove)
-        defer { PocketOperationState.shared.end(.developerStorageMove) }
-        let outcome: DeveloperStorageEvent.Outcome
-        do {
-            try await service.engine.deleteOldCopy(of: tool, mounted: volumes)
-            outcome = .done
-        } catch { outcome = .failed(error.localizedDescription) }
-        await finish([DeveloperStorageEvent(date: Date(), tool: tool, action: .removeOldCopy, outcome: outcome)],
-                     success: String(localized: "Eski kopya silindi."))
+        service.startDeletingOldCopy(of: tool, mounted: volumes)
     }
 
-    /// Shows each tool's result, then reloads; the page stays busy until the reload shows the new state.
-    private func finish(_ events: [DeveloperStorageEvent], success: String) async {
-        let allDone = events.allSatisfy { $0.outcome == .done }
-        if allDone {
-            notice = Notice(text: success, tone: .success)
-        } else {
-            notice = Notice(text: events.map(Self.line).joined(separator: "\n"),
-                            tone: events.contains { if case .failed = $0.outcome { true } else { false } } ? .warning : .success)
-        }
-        if let problem = await service.engine.historyError {
-            notice = Notice(text: (notice?.text ?? "") + "\n" + String(localized: "Sonuçlar geçmiş dosyasına yazılamadı: \(problem)"),
-                            tone: .warning)
-        }
-        service.refresh()
-        await service.waitForRefresh()
-        await load()
-        activity = .idle
+    /// Every tool's result, or the success sentence when all of them succeeded.
+    static func notice(for events: [DeveloperStorageEvent], success: String) -> Notice {
+        guard !events.allSatisfy({ $0.outcome == .done }) else { return Notice(text: success, tone: .success) }
+        return Notice(text: events.map(Self.line).joined(separator: "\n"),
+                      tone: events.contains { if case .failed = $0.outcome { true } else { false } } ? .warning : .success)
     }
 
     private static func line(_ event: DeveloperStorageEvent) -> String {
