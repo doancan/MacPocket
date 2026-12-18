@@ -323,7 +323,7 @@ public actor SystemDataScanner {
                                completeness: ScanCompleteness) async -> [SystemDataItem] {
         guard let path = existingCanonicalPath(env.temporaryDirectory) else { return [] }
         let cutoff = env.now().addingTimeInterval(-Double(temporaryAgeDays) * 86_400)
-        let measurement = await StorageWork.run(control) { measureChildren(of: path, olderThan: cutoff, control: control, links: links, excluding: SystemDataToolchainRules.isMetroCacheName) }
+        let measurement = await StorageWork.run(control) { measureChildren(of: path, olderThan: cutoff, control: control, links: links, excluding: TemporaryFolderRules.isLeftAlone) }
         completeness.note(measurement)
         guard measurement.allocatedBytes > 0 else { return [] }
         return [SystemDataItem(id: "temp.user", group: .temporary, title: String(localized: "Geçici dosyalar"),
@@ -333,18 +333,19 @@ public actor SystemDataScanner {
                                action: .removeContentsOlderThan(days: Self.temporaryAgeDays))]
     }
 
-    /// Sum of direct children whose newest change is older than `cutoff`, leaving out the names another row owns.
+    /// Sum of direct children whose newest change is older than `cutoff`, leaving out the children the removal
+    /// leaves (`isLeftAlone` gets the child's path).
     static func measureChildren(of path: String, olderThan cutoff: Date, control: StorageScanControl, links: HardLinkRegistry,
-                                excluding isOwnedElsewhere: (String) -> Bool = { _ in false }) -> StorageMeasurement {
+                                excluding isLeftAlone: (String) -> Bool = { _ in false }) -> StorageMeasurement {
         var total = StorageMeasurement()
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return total }
-        for name in names where !isOwnedElsewhere(name) {
+        for name in names {
             let child = path + "/" + name
             var info = stat()
             guard lstat(child, &info) == 0 else { continue }
             let measurement = measureEntry(child, info: info, control: control, links: links)
             let newest = max(measurement.newestModification, Int64(info.st_mtimespec.tv_sec))
-            if Double(newest) < cutoff.timeIntervalSince1970 { total.add(measurement) }
+            if Double(newest) < cutoff.timeIntervalSince1970, !isLeftAlone(child) { total.add(measurement) }
         }
         return total
     }

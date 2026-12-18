@@ -94,7 +94,8 @@ public enum SystemDataRemovalPlanner {
             return (item.paths.map { String(localized: "\($0) içindekileri sil; alt klasörlerdeki “\(name)” klasörleri kalır") },
                     item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
-            return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
+            let keepsSockets = "# " + String(localized: "Çalışan uygulamaların soketlerini tutan klasörler ve Metro önbellekleri kalır.")
+            return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") } + [keepsSockets], item.paths.contains(where: needsAdmin))
         case .removeIfUntouched(let days):
             return (item.paths.map { remove($0) } + ["# " + String(localized: "Yalnızca \(days) gündür dokunulmadıysa; o arada kullanıldıysa silinmez.")],
                     item.paths.contains(where: needsAdmin))
@@ -474,6 +475,8 @@ public actor SystemDataRemover {
                     if protected.contains(child.path) { continue }
                     guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
                     if let cutoff, newestModification(of: child.path, identity: identity) >= cutoff { continue }
+                    // Decided at this moment, so an app started since the scan keeps its socket too.
+                    if cutoff != nil, TemporaryFolderRules.isLeftAlone(child.path) { continue }
                     requests.append(FileTrashRequest(url: child, identity: identity, root: url))
                 }
             default: break
