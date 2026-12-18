@@ -65,6 +65,52 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(outcome.orphanedImages, ["0000000000000001.png"])
     }
 
+    /// Many large texts stay within the text budget even when the item count allows them; pinned ones stay.
+    func testTextBeyondTheMemoryBudgetDropsOldestUnpinned() {
+        var history = ClipboardHistory()
+        settings.capacity = 1000
+        let largeText = 900_000 // under `maximumTextLength`
+        _ = history.record(.text("pinned " + String(repeating: "p", count: largeText)), at: start, settings: settings)
+        history.setPinned(true, for: history.items[0].id)
+        for index in 0..<120 {
+            _ = history.record(.text("\(index) " + String(repeating: "x", count: largeText)), at: start + Double(index + 1), settings: settings)
+        }
+        let bytes = history.items.reduce(0) { $0 + ($1.content.plainText?.utf8.count ?? 0) }
+        XCTAssertLessThanOrEqual(bytes, ClipboardMemoryBudget.textOnly.textBytes)
+        XCTAssertTrue(history.items.contains { $0.pinned }, "Pinned items are never dropped")
+        XCTAssertTrue(history.items.first?.title.hasPrefix("119 ") == true, "The newest copy is kept")
+        XCTAssertGreaterThan(history.items.count, 50)
+    }
+
+    /// In memory-only mode images count against their own budget; saved to disk they do not.
+    func testImageBudgetAppliesOnlyWhenImagesLiveInMemory() {
+        settings.capacity = 1000
+        settings.maximumImageBytes = 50_000_000
+        let tenMegabytes = 10 * 1_048_576
+        func fill(_ settings: ClipboardSettings) -> ClipboardHistory {
+            var history = ClipboardHistory()
+            for index in 0..<40 {
+                let name = String(format: "%016x", index + 1)
+                _ = history.record(ClipboardCapture(content: image(name, bytes: tenMegabytes)), at: start + Double(index), settings: settings)
+            }
+            return history
+        }
+        settings.saveToDisk = true
+        XCTAssertEqual(fill(settings).items.count, 40)
+        settings.saveToDisk = false
+        let inMemory = fill(settings)
+        XCTAssertEqual(inMemory.items.count, 25, "256 MiB holds 25 images of 10 MiB")
+        XCTAssertEqual(inMemory.items.first?.content, image(String(format: "%016x", 40), bytes: tenMegabytes))
+    }
+
+    func testNewestItemStaysEvenWhenPinnedItemsFillTheBudget() {
+        var history = ClipboardHistory(items: [ClipboardItem(content: .text(String(repeating: "p", count: 70 * 1_048_576)), copiedAt: start, pinned: true)])
+        _ = history.record(.text("newest"), at: start + 1, settings: settings)
+        _ = history.enforceCapacity(settings.capacity, budget: settings.memoryBudget)
+        XCTAssertEqual(history.items.map(\.pinned), [false, true])
+        XCTAssertEqual(history.items.first?.content, .text("newest"))
+    }
+
     func testPruneRemovesOnlyOldUnpinnedItems() {
         var history = ClipboardHistory()
         _ = history.record(.text("eski"), at: start, settings: settings)
