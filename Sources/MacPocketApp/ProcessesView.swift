@@ -81,6 +81,7 @@ struct ProcessesView: View {
     @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage("manager.groupByApp") private var groupByApp = true
     @AppStorage("manager.showGrowth") private var showGrowth = true
+    @AppStorage("manager.showFolder") private var showFolder = false
     @AppStorage("manager.showAllRows") private var showAllRows = false
     /// The processes folded by application and the figures above the table; rebuilt once per sample, not per
     /// body pass.
@@ -294,6 +295,7 @@ struct ProcessesView: View {
             Toggle("Kullanıcı", isOn: $showUser)
             Toggle("İş parçacığı", isOn: $showThreads)
             Toggle("Büyüme", isOn: $showGrowth)
+            Toggle("Klasör", isOn: $showFolder)
             Divider()
             Button("Büyümeyi Sıfırla") {
                 state.growthBaselines = [:]
@@ -308,7 +310,7 @@ struct ProcessesView: View {
 
     private func processTable(_ visible: [ProcessEntry], selected: ProcessEntry?) -> some View {
         ProcessNativeTable(entries: visible, selection: $state.selectedPID, revealRequest: state.revealRequest,
-                           showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, growth: growth,
+                           showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, showFolder: showFolder, growth: growth,
                            icon: { entry in
                                model.appPIDs.contains(entry.pid) ? NSRunningApplication(processIdentifier: entry.pid)?.icon : nil
                            },

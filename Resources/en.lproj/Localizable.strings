@@ -7704,3 +7704,5 @@
 "Çıkış ekle" = "Add Output";
 "Çıkış sırası" = "Output order";
 "Son çekim sabitlenemedi: %@" = "The last capture couldn’t be pinned: %@";
+"Sürecin çalışma klasörü; yalnız senin süreçlerin için okunabilir." = "The process’s working folder; it can be read only for your own processes.";
+"Klasörü Finder’da Göster" = "Show Folder in Finder";
