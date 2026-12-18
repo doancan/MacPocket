@@ -93,6 +93,8 @@ final class ApplicationWorkspaceModel {
     @ObservationIgnored private var additionalRoots: [URL] = []
     /// Application folders outside the standard ones that the inventory was pointed at (tests, `scan(roots:)`).
     @ObservationIgnored var extraUninstallRoots: [URL] = []
+    /// Whether the person owns an app bundle; a root-owned one is removed in the administrator step.
+    @ObservationIgnored var ownsBundle: @MainActor (URL) -> Bool = ApplicationWorkspaceModel.isOwnedByCurrentUser
     private let inventory = ApplicationInventory()
     private let homebrew = HomebrewApplications()
     private let updateScanner: ApplicationUpdateScanner
@@ -305,9 +307,10 @@ final class ApplicationWorkspaceModel {
                 if removed.first?.permissionDenied == true { needsAdministrator.append(candidate) }
                 else { record(removed) }
             }
-            // 2. Everything that needs root in one go: denied user files, /Library items, then a root-owned app last.
+            // 2. Everything that needs root in one go: denied user files and /Library items. A root-owned app joins
+            //    them only when nothing in the batch runs its program; otherwise it waits for their results below.
             var elevated = needsAdministrator + systemLevel
-            if let app = bundle.first, !Self.isOwnedByCurrentUser(app.request.url) { elevated += bundle }
+            if let app = bundle.first, !ownsBundle(app.request.url), !elevated.contains(where: Self.runsTheApplication) { elevated += bundle }
             if !halted, !elevated.isEmpty {
                 try Task.checkCancellation()
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
@@ -315,9 +318,14 @@ final class ApplicationWorkspaceModel {
                 let daemons = elevated.filter { $0.request.url.deletingLastPathComponent().lastPathComponent == "LaunchDaemons" }
                 record(await removal(elevated, mode: mode, prompt: prompt, labels: daemons.compactMap(\.launchdLabel)))
             } else if halted { failures.append(String(localized: "Kalan öğelere dokunulmadı.")) }
-            // 3. The application bundle last, so a failure above never leaves leftovers without their app.
+            // 3. The application bundle last, and only once every system item and launchd job is gone: a daemon
+            //    whose program was deleted with the app keeps being relaunched and failing.
             let bundleDone = elevated.contains { $0.request.applicationBundle }
-            if !halted, !bundle.isEmpty, !bundleDone {
+            let jobs = Set(chosen.filter(Self.runsTheApplication).map(\.request.url.path))
+            let jobSurvived = results.contains { !$0.succeeded && jobs.contains($0.source.path) }
+            if !halted, !bundle.isEmpty, !bundleDone, jobSurvived {
+                failures.append(String(localized: "Uygulama silinmedi çünkü sistem öğeleri kaldırılamadı."))
+            } else if !halted, !bundle.isEmpty, !bundleDone {
                 try Task.checkCancellation()
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
                 // A user-owned bundle can still be refused (App Management, root-owned files inside it): it gets
@@ -347,6 +355,10 @@ final class ApplicationWorkspaceModel {
         if operationFailure == nil, resultMessage == nil { resultMessage = String(localized: "Seçili öğeler artık bu konumda yok.") }
         if operationFailure == nil { selection = nil }
         return operationFailure == nil
+    }
+    /// /Library items and launchd jobs start the app's program; they must be gone before the app is.
+    private static func runsTheApplication(_ candidate: UninstallCandidate) -> Bool {
+        candidate.isSystemLevel || ["LaunchAgents", "LaunchDaemons"].contains(candidate.request.url.deletingLastPathComponent().lastPathComponent)
     }
     /// A root-owned bundle (Xcode, some pkg installers) cannot be deleted by the user even inside a writable
     /// folder.

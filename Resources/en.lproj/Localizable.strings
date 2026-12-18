@@ -4482,6 +4482,7 @@
 "İzin Ver…" = "Grant Access…";
 "Plan, bundle kimliğiyle ve uygulama adıyla birebir eşleşen klasörleri (uygulamaya ait App Group kapsayıcıları dahil) bulur. Yalnız üretici önekini paylaşan klasörler ve başka kurulu uygulamaların verileri eklenmez." = "The plan finds folders that exactly match the bundle identifier and the app name (including the app’s own App Group containers). Folders that only share the vendor prefix, and data of other installed apps, are not added.";
 "Kalan öğelere dokunulmadı." = "The remaining items were left untouched.";
+"Uygulama silinmedi çünkü sistem öğeleri kaldırılamadı." = "The app was kept because its system items couldn’t be removed.";
 "ve %lld öğe daha." = "and %lld more.";
 
 "1 dakika" = "1 minute";
