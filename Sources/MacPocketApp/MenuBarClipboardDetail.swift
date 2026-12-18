@@ -143,6 +143,13 @@ struct ClipboardMenuDetail: View {
     private var footer: some View {
         HStack {
             Text("\(service.history.items.count) öğe").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            ClipboardPauseMenu(service: service)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .font(.caption)
+            if service.pause != nil {
+                Text("Duraklatıldı").font(.caption).foregroundStyle(.secondary).help(ClipboardPauseMenu.status(of: service.pause))
+            }
             if let error = service.lastError {
                 Text(error).font(.caption).foregroundStyle(.orange).lineLimit(1).help(error)
             }

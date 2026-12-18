@@ -38,6 +38,9 @@ final class ClipboardService: ObservableObject {
     @Published private(set) var lastError: String?
     /// Whether macOS lets the history read what other apps copy; anything but `.allowed` pauses recording.
     @Published private(set) var pasteAccess = ClipboardPasteAccess.allowed
+    /// Copies made while set are left out of the history. Never saved: quitting, turning history off or stopping the
+    /// module ends it.
+    @Published private(set) var pause: ClipboardPause?
     /// Set while a settings view records a new shortcut, so pressing it doesn't open the panel.
     var recordingShortcut = false { didSet { registerShortcut() } }
     @Published private(set) var shortcutRegistered = false
@@ -56,6 +59,7 @@ final class ClipboardService: ObservableObject {
     private var searchRevision: UInt64 = 0
     private var searchPreparation: Task<Void, Never>?
     private var pollTimer: Timer?
+    private var pauseEnd: Task<Void, Never>?
     private var clearTimer: Timer?
     /// Fires when the next copied credential is due to leave the history.
     private var secretTimer: Timer?
@@ -173,6 +177,7 @@ final class ClipboardService: ObservableObject {
     }
 
     private func deactivate() {
+        resumeHistory()
         captureGeneration &+= 1
         pollTimer?.invalidate()
         pollTimer = nil
@@ -214,6 +219,27 @@ final class ClipboardService: ObservableObject {
                                                                              object: nil, queue: .main, using: clear))
     }
 
+    // MARK: Pause
+
+    /// Leaves copies out of the history until the pause ends; only while history is recording.
+    func pauseHistory(_ pause: ClipboardPause) {
+        guard moduleRunning, settings.enabled else { return }
+        self.pause = pause
+        pauseEnd?.cancel()
+        guard case .until(let end) = pause else { return }
+        pauseEnd = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self, self.pause == pause else { return }
+            self.resumeHistory()
+        }
+    }
+
+    func resumeHistory() {
+        pauseEnd?.cancel()
+        pauseEnd = nil
+        pause = nil
+    }
+
     // MARK: Capture
 
     func poll() {
@@ -221,6 +247,11 @@ final class ClipboardService: ObservableObject {
         guard count != lastChangeCount else { return }
         lastChangeCount = count
         if count == ownChangeCount { return }
+        if let pause {
+            let (skip, remaining) = pause.handleCopy(at: Date())
+            if remaining == nil { resumeHistory() }
+            if skip { return }
+        }
         // Reading the setting raises no alert. With "ask" every read would show one, so the copy is skipped instead.
         refreshPasteAccess()
         guard pasteAccess.canReadInBackground else { return }
@@ -763,6 +794,6 @@ extension ClipboardService {
     /// sleep observers that `start()` installs.
     func runWithoutSystemHooksForTesting() { moduleRunning = true }
 
-    var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0, "pauseTimer": pauseEnd == nil ? 0 : 1] }
 }
 #endif

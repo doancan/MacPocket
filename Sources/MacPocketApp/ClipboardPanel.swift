@@ -193,6 +193,10 @@ struct ClipboardPanelView: View {
             .labelsHidden()
             .fixedSize()
                 .pocketMenuPicker()
+            ClipboardPauseMenu(service: service)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .font(.title3)
         }
         .padding(.horizontal, PocketSpacing.l)
         .frame(height: 54)
@@ -230,8 +234,15 @@ struct ClipboardPanelView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// While history is paused the line says so (the copies made now are not here); otherwise the keys.
     private var hints: some View {
-        Text("↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · ⌘P sabitle · ⌘⌫ sil · esc kapat")
+        Group {
+            if service.pause != nil {
+                Label(ClipboardPauseMenu.status(of: service.pause), systemImage: "pause.circle.fill")
+            } else {
+                Text("↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · ⌘P sabitle · ⌘⌫ sil · esc kapat")
+            }
+        }
             .font(.caption)
             .foregroundStyle(.primary)
             .lineLimit(1)
