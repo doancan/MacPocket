@@ -143,6 +143,7 @@ public enum WiFiAnalysis {
     /// stands in.
     public static func advice(networks: [WiFiNetworkObservation], current: WiFiNetworkObservation) -> WiFiChannelAdvice? {
         let others = excludingOwn(networks, current: current)
+        if current.band != .ghz2_4, current.widthMHz > 20 { return blockAdvice(others, current: current) }
         let loads = channelLoads(others, band: current.band)
         guard let best = loads.min(by: { $0.load < $1.load || ($0.load == $1.load && $0.channel < $1.channel) }) else { return nil }
         let currentScore = loadAt(current.channel, others, band: current.band)
@@ -152,6 +153,34 @@ public enum WiFiAnalysis {
             && currentScore - best.load >= max(20, currentScore * 0.5)
         return WiFiChannelAdvice(band: current.band, current: current.channel,
                                  recommended: shouldSwitch ? best.channel : current.channel, shouldSwitch: shouldSwitch)
+    }
+
+    /// A wide channel (40/80/160 MHz on 5 or 6 GHz) transmits over its whole block, so blocks of the same width
+    /// are compared, each by the summed load of its 20 MHz channels. A move inside the current block would change
+    /// nothing. On 5 GHz only blocks without radar (DFS) channels are suggested; at 160 MHz there are none.
+    static func blockAdvice(_ others: [WiFiNetworkObservation], current: WiFiNetworkObservation) -> WiFiChannelAdvice {
+        let band = current.band
+        let candidates = candidates(for: band)
+        func block(_ channel: Int) -> [Int] {
+            occupied(WiFiNetworkObservation(ssid: nil, bssid: nil, rssi: current.rssi, channel: channel, band: band,
+                                            widthMHz: current.widthMHz)).map(\.channel)
+        }
+        func score(_ channels: [Int]) -> Double { channels.reduce(0) { $0 + loadAt($1, others, band: band) } }
+        var blocks: [(primary: Int, channels: [Int], score: Double)] = []
+        for channel in candidates {
+            let channels = block(channel)
+            guard !blocks.contains(where: { $0.channels == channels }),
+                  band == .ghz6 || channels.allSatisfy(candidates.contains) else { continue }
+            blocks.append((channel, channels, score(channels)))
+        }
+        let currentBlock = block(current.channel)
+        let currentScore = score(currentBlock)
+        let best = blocks.filter { $0.channels != currentBlock }
+            .min { $0.score < $1.score || ($0.score == $1.score && $0.primary < $1.primary) }
+        // The same thresholds as for one channel: only a genuinely busy block, and a clearly quieter one.
+        let shouldSwitch = best.map { currentScore >= 40 && currentScore - $0.score >= max(20, currentScore * 0.5) } ?? false
+        return WiFiChannelAdvice(band: band, current: current.channel,
+                                 recommended: shouldSwitch ? best?.primary ?? current.channel : current.channel, shouldSwitch: shouldSwitch)
     }
 
     static func loadAt(_ channel: Int, _ networks: [WiFiNetworkObservation], band: WiFiBand) -> Double {
