@@ -205,8 +205,7 @@ struct PocketPageHeading<Accessory: View, Summary: View>: View {
             headingRow
             summary
             if let sections {
-                GlassTabBar(tabs: sections.tabs, selection: sections.selection, tinted: sections.tinted)
-                    .accessibilityLabel(sections.label)
+                GlassTabBar(tabs: sections.tabs, selection: sections.selection, label: sections.label, tinted: sections.tinted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

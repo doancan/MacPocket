@@ -63,8 +63,7 @@ struct SystemDataView: View {
                                            GlassTab(id: .projects, title: "Projeler", symbol: "folder"),
                                            GlassTab(id: .history, title: "Geçmiş", symbol: "clock"),
                                            GlassTab(id: .automation, title: "Otomasyon", symbol: "gearshape.2")],
-                                    selection: $model.tab)
-                            .accessibilityLabel("Görünüm")
+                                    selection: $model.tab, label: "Görünüm")
                         switch model.tab {
                         case .items: SystemDataItemsTab(model: model, searchFocus: $searchFocused)
                         case .projects: SystemDataProjectsTab(model: model)

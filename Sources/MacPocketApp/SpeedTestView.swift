@@ -131,8 +131,7 @@ struct SpeedTestView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Ölçüm seçenekleri", icon: "slider.horizontal.3")
             GlassTabBar(tabs: SpeedTestOptions.Mode.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) },
-                        selection: $model.options.mode)
-                .accessibilityLabel("Ölçüm türü")
+                        selection: $model.options.mode, label: "Ölçüm türü")
                 .frame(maxWidth: 620)
                 .disabled(model.running)
             Text(model.options.mode.detail).font(.subheadline).foregroundStyle(.secondary)

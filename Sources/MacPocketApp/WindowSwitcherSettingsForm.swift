@@ -53,7 +53,7 @@ struct SwitcherSettingsForm: View {
                     GlassTabBar(tabs: [GlassTab(id: SwitcherStyle.thumbnails.rawValue, title: "Küçük resimler", symbol: "rectangle.grid.2x2"),
                                        GlassTab(id: SwitcherStyle.icons.rawValue, title: "Uygulama simgeleri", symbol: "app.dashed"),
                                        GlassTab(id: SwitcherStyle.titles.rawValue, title: "Başlık listesi", symbol: "list.bullet")],
-                                selection: $style)
+                                selection: $style, label: "Görünüm")
                         .frame(maxWidth: 420)
                 }
                 Toggle("Otomatik boyut (pencere sayısına göre küçült)", isOn: $autoSize)

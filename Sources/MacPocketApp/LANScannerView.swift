@@ -529,10 +529,12 @@ struct LANScannerView: View {
 
     private var controls: some View {
         HStack(spacing: PocketSpacing.m) {
-            GlassTabBar(tabs: LANLayout.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: $layout)
+            GlassTabBar(tabs: LANLayout.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: $layout,
+                        label: "Yerleşim")
                 .frame(maxWidth: 220)
             if layout == .list {
-                GlassTabBar(tabs: LANFilter.allCases.map { GlassTab(id: $0, title: $0.title) }, selection: $filter).frame(maxWidth: 330)
+                GlassTabBar(tabs: LANFilter.allCases.map { GlassTab(id: $0, title: $0.title) }, selection: $filter,
+                            label: "Filtre").frame(maxWidth: 330)
                 PocketSearchField("Ad, üretici, IP veya MAC ara", text: $search)
             } else {
                 if model.results.count > 1 {

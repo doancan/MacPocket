@@ -17,8 +17,7 @@ struct SSHManagerView: View {
             }
             GlassTabBar(tabs: SSHSection.allCases.map {
                 GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.icon)
-            }, selection: $runtime.section)
-            .accessibilityLabel("SSH Yöneticisi bölümü")
+            }, selection: $runtime.section, label: "SSH Yöneticisi bölümü")
 
             SSHWorkspaceView(runtime: runtime)
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)

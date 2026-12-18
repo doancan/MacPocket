@@ -71,8 +71,7 @@ struct QuitGuardView: View {
                     .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 Text(title).font(.title3.weight(.semibold))
             }
-            GlassTabBar(tabs: QuitGuardMode.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: mode)
-                .accessibilityLabel(Text(title))
+            GlassTabBar(tabs: QuitGuardMode.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: mode, label: Text(title))
                 .frame(maxWidth: 460)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

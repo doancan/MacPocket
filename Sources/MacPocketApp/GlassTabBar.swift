@@ -51,8 +51,21 @@ struct GlassTab<ID: Hashable>: Identifiable {
 struct GlassTabBar<ID: Hashable>: View {
     let tabs: [GlassTab<ID>]
     @Binding var selection: ID
+    /// What VoiceOver calls the group ("Görünüm, sekme grubu"). Required, so no bar is announced with a wrong name.
+    let label: Text
     /// false: clear, untinted glass lens and monochrome labels, like the system segmented control.
     var tinted = true
+
+    init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: LocalizedStringKey, tinted: Bool = true) {
+        self.init(tabs: tabs, selection: selection, label: Text(label), tinted: tinted)
+    }
+
+    init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: Text, tinted: Bool = true) {
+        self.tabs = tabs
+        _selection = selection
+        self.label = label
+        self.tinted = tinted
+    }
 
     @State private var trackWidth: CGFloat = 0
     /// Pointer x while pressing; nil when idle.
@@ -101,7 +114,7 @@ struct GlassTabBar<ID: Hashable>: View {
             .contentShape(Capsule())
             .highPriorityGesture(dragGesture)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Modüller")
+            .accessibilityLabel(label)
     }
 
     @ViewBuilder private var content: some View {
