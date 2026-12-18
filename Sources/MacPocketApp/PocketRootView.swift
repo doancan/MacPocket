@@ -226,6 +226,7 @@ struct ToolPage: View {
         case .powerSchedule: PowerScheduleView()
         case .startupItems: StartupItemsView()
         case .maintenance: MaintenanceView()
+        case .securityCheckup: SecurityCheckupView()
         case .commandBar: CommandBarSettingsView()
         case .shelf: ShelfSettingsView()
         case .dockPreview: DockPreviewSettingsView()

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AutomaticDownload</key>
+	<true/>
+	<key>AutomaticallyInstallMacOSUpdates</key>
+	<true/>
+	<key>ConfigDataInstall</key>
+	<true/>
+	<key>CriticalUpdateInstall</key>
+	<true/>
+	<key>LastResultCode</key>
+	<integer>2</integer>
+	<key>LastSuccessfulDate</key>
+	<date>2026-12-17T16:23:35Z</date>
+	<key>RecommendedUpdates</key>
+	<array/>
+	<key>SplatEnabled</key>
+	<true/>
+</dict>
+</plist>

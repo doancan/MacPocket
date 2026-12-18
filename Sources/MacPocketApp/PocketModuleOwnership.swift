@@ -41,7 +41,7 @@ extension PocketTool {
         case .textSnippets: [.textSnippets]
         case .menuBarOrganizer: [.menuBarOrganizer]
         case .screenCleaning, .practical, .hiddenSettings, .quickActions, .peripherals, .powerSchedule, .startupItems,
-             .maintenance: []
+             .maintenance, .securityCheckup: []
         }
     }
 }
@@ -105,6 +105,7 @@ enum CatalogTarget: Equatable {
         "power-schedule": .tool(.powerSchedule),
         "startup-items": .tool(.startupItems),
         "maintenance": .tool(.maintenance),
+        "security-checkup": .tool(.securityCheckup),
         "task-manager": .performance(.processes),
         // The former Sistem Raporları tool: Sistem İzleme shows the same data structured.
         "system-reports": .performance(.overview),

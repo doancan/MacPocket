@@ -1,0 +1,57 @@
+system = {
+	type = system
+	handle = 0
+	active count = 1092
+	service count = 429
+	active service count = 175
+	maximum allowed shutdown time = 71 s
+	service stats = {
+		com.apple.launchd.service-stats-default (4096 records)
+	}
+	trial factors = {
+		reload count = 7
+		memory = 0/9
+		active config locked = 0
+	}
+	creator = launchd[1]
+	creator euid = 0
+	auxiliary bootstrapper = com.apple.xpc.smd (complete)
+	security context = {
+		uid unset
+		asid = 0
+	}
+
+	bringup time = 57 ms
+	death port = 0xc03
+	subdomains = {
+		pid/3312
+		pid/3304
+	}
+
+	services = {
+		       0      - 	com.apple.backgroundassets.managed.relay.service
+		       0      - 	com.apple.rpmuxd
+		       0   (pe) 	com.apple.lskdd
+		     645      - 	com.apple.runningboardd
+		       0      - 	com.apple.devicerecoveryd
+		       0      - 	com.apple.RemoteDesktop.PrivilegeProxy
+		       0   (pe) 	com.apple.colorsync.displayservices
+		com.apple.IDSBlastDoorService
+	}
+
+	endpoints = {
+		       0    M   D   com.apple.fpsd.arcadeservice
+		 0x11c03    M   A   com.apple.CARenderServer
+		       0    M   D   com.apple.RemoteDesktop.PrivilegeProxy
+		  0x8303    M   A   com.apple.metadata.mds.xpcs
+	}
+
+	disabled services = {
+		"com.apple.CSCSupportd" => disabled
+		"com.apple.mdmclient.daemon.runatboot" => disabled
+		"com.apple.ftpd" => disabled
+		"com.doancan.MacPocket.FanHelper" => enabled
+	}
+
+	properties = uncorked | audit check done | bootcache hack
+}
