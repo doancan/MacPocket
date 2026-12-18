@@ -72,7 +72,7 @@ struct DeveloperContainersView: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 PocketMessage(message, tone: .warning)
-                Button("Tekrar Dene") { Task { await model.load() } }
+                Button("Yeniden Dene") { Task { await model.load() } }
             }
         case .loaded:
             VStack(alignment: .leading, spacing: PocketSpacing.m) {

@@ -34,7 +34,6 @@ struct NetworkOverviewView: View {
                     Button { Task { await diagnosis.run(on: networkKey) } } label: {
                         Label(diagnosis.measurement == nil ? "Bağlantıyı Tanıla" : "Yeniden Tanıla", systemImage: "waveform.path.ecg")
                     }
-                    .buttonStyle(.pocketPrimary)
                     .disabled(diagnosis.running)
                     .keyboardShortcut("r", modifiers: .command)
                 }

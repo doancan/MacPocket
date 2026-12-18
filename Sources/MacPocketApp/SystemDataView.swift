@@ -51,7 +51,7 @@ struct SystemDataView: View {
                     if model.report == nil, !model.isScanning, model.items.isEmpty {
                         PocketEmptyState(title: "Sistem Verisi neyle doluyor?", systemImage: "scope",
                                          detail: "macOS’un Depolama ayarlarında “Sistem Verisi” dediği alan: önbellekler, günlükler, simülatörler, yedekler ve derleme klasörleri. Tarama bunları tek tek ölçer ve neyin güvenle silinebileceğini söyler.") {
-                            Button("Tara") { model.startScan() }.buttonStyle(.pocketPrimary)
+                            Button("Tara") { model.startScan() }.buttonStyle(.pocketPrimary).keyboardShortcut("r", modifiers: .command)
                         }
                     } else if model.report != nil, !model.isScanning, model.items.isEmpty {
                         PocketEmptyState(title: "Sistem Verisi temiz görünüyor", systemImage: "checkmark.seal",
@@ -122,12 +122,12 @@ struct SystemDataHeadingActions: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Button { model.startScan() } label: {
-                Label(model.report == nil ? "Tara" : "Yeniden Tara", systemImage: "arrow.clockwise")
+            // Before the first scan the page's empty state offers Tara; one prominent action per page.
+            if model.report != nil || !model.items.isEmpty {
+                Button { model.startScan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(model.removing || model.shrinkingID != nil || model.archivingID != nil)
             }
-            .buttonStyle(.pocketPrimary)
-            .keyboardShortcut("r", modifiers: .command)
-            .disabled(model.removing || model.shrinkingID != nil || model.archivingID != nil)
         }
     }
 }

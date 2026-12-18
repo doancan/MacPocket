@@ -292,10 +292,10 @@ struct ApplicationLeftoversActions: View {
             Button("İptal Et", role: .cancel) { model.cancel() }
                 .keyboardShortcut(.cancelAction)
                 .help("Süren işlemi durdur")
-        } else {
-            Button("Tara") { model.scan() }
-                .buttonStyle(.pocketPrimary)
-                .help(model.scanned ? "Yeniden tara" : "Library konumlarını tara")
+        } else if model.scanned {
+            // Before the first scan the page's empty state offers Tara; one prominent action per page.
+            Button { model.scan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
+                .help("Library konumlarını yeniden tara")
         }
     }
 }

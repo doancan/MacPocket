@@ -186,7 +186,8 @@ private struct OverviewHeadingActions: View {
     var body: some View {
         if overview.scanning {
             Button("Durdur") { overview.cancel() }
-        } else {
+        } else if overview.report != nil || !overview.cacheChecked {
+            // Before the first scan the page's empty state offers Tara; one prominent action per page.
             Button {
                 Task {
                     await eject.refresh()
@@ -195,7 +196,6 @@ private struct OverviewHeadingActions: View {
                 }
                 overview.scan()
             } label: { Label(overview.report == nil ? "Tara" : "Yeniden Tara", systemImage: "arrow.clockwise") }
-            .buttonStyle(.pocketPrimary)
             .keyboardShortcut("r", modifiers: .command)
             .disabled(eject.refreshing || eject.ejecting)
             .help("Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku; kategorileri yeniden ölç")

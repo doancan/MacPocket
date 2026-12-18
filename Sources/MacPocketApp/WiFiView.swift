@@ -295,7 +295,7 @@ struct WiFiView: View {
                               subtitle: "Sinyal gücü, parazit ve çevredeki ağların kanal yoğunluğu; modem için kanal önerisi.",
                               icon: "wifi") {
                 Button { Task { await model.scan() } } label: {
-                    Label(model.scanning ? "Taranıyor…" : "Yeniden tara", systemImage: "antenna.radiowaves.left.and.right")
+                    Label(model.scanning ? "Taranıyor…" : "Yeniden Tara", systemImage: "antenna.radiowaves.left.and.right")
                 }
                 .disabled(model.scanning)
             }
@@ -305,7 +305,7 @@ struct WiFiView: View {
                         HStack(spacing: PocketSpacing.m) {
                             PocketMessage("macOS, ağ adlarını ve BSSID’leri yalnız konum izni olan uygulamalara gösterir. İzin vermeden de sinyal ve kanal analizi çalışır.",
                                           tone: .neutral)
-                            Button(model.authorization == .notDetermined ? "Ağ adlarını göster" : "Konum ayarlarını aç") { model.requestNames() }
+                            Button(model.authorization == .notDetermined ? "Ağ Adlarını Göster" : "Konum Ayarlarını Aç") { model.requestNames() }
                         }
                     }
                     if let error = model.scanError { PocketMessage(error, tone: .warning) }

@@ -110,7 +110,7 @@ struct DeveloperSimulatorsView: View {
         case .failed(let message):
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 PocketMessage(message, tone: .warning)
-                Button("Tekrar Dene") { Task { await model.load() } }
+                Button("Yeniden Dene") { Task { await model.load() } }
             }
         case .loaded where model.inventory.groups.isEmpty:
             PocketEmptyState(title: "Simülatör yok", systemImage: "iphone.slash",
