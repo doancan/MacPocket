@@ -49,14 +49,77 @@ public enum OnboardingPermissionState: Equatable, Sendable {
     public var isGranted: Bool { self == .granted }
 }
 
+/// The wizard's pages, declared in the order they are shown. The raw values are what an interrupted run stores to
+/// resume (`OnboardingRecord`), so they never change: a page added later takes the next free number.
 public enum OnboardingStep: Int, CaseIterable, Identifiable, Sendable {
-    case welcome, permissions, preferences, finish
+    case welcome = 0, choices = 4, permissions = 1, preferences = 2, finish = 3
 
     public var id: Int { rawValue }
-    public var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }
-    public var previous: OnboardingStep? { OnboardingStep(rawValue: rawValue - 1) }
+    /// Position in the wizard, from 0.
+    public var position: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+    public var next: OnboardingStep? { position + 1 < Self.allCases.count ? Self.allCases[position + 1] : nil }
+    public var previous: OnboardingStep? { position > 0 ? Self.allCases[position - 1] : nil }
     public var isFirst: Bool { previous == nil }
     public var isLast: Bool { next == nil }
+}
+
+/// Everyday features the wizard offers to switch on. Each belongs to a module; most also have a switch of their own
+/// that starts off, and turning the feature on in the wizard turns both on.
+public enum OnboardingFeature: String, CaseIterable, Identifiable, Sendable {
+    case clipboardHistory, windowSnapping, screenshot, mouseScrolling, textSnippets
+
+    public var id: String { rawValue }
+
+    public var module: PocketModule {
+        switch self {
+        case .clipboardHistory: .clipboard
+        case .windowSnapping: .windowLayout
+        case .screenshot: .screenshot
+        case .mouseScrolling: .mouseScroll
+        case .textSnippets: .textSnippets
+        }
+    }
+
+    /// False when the module itself is the feature (Screenshot works as soon as its module is on).
+    public var hasOwnSwitch: Bool { self != .screenshot }
+}
+
+/// What the person picks on the wizard's "what will you use it for" page: a module preset (nil keeps the current
+/// set) and the everyday features to turn on. Nothing is applied until they continue.
+public struct OnboardingChoices: Equatable, Sendable {
+    public private(set) var preset: PocketModulePreset?
+    public var features: Set<OnboardingFeature>
+
+    /// Starts from the Mac's current state, so continuing without a change changes nothing. `switchedOn` lists the
+    /// features whose own switch is on.
+    public init(modules: Set<PocketModule>, switchedOn: Set<OnboardingFeature>) {
+        preset = PocketModulePreset.matching(modules)
+        features = Set(OnboardingFeature.allCases.filter { feature in
+            modules.contains(feature.module) && (!feature.hasOwnSwitch || switchedOn.contains(feature))
+        })
+    }
+
+    /// Picking a preset keeps only the features its modules include, and turns on those that are the module itself.
+    public mutating func select(_ preset: PocketModulePreset) {
+        self.preset = preset
+        features = Set(OnboardingFeature.allCases.filter { feature in
+            preset.modules.contains(feature.module) && (!feature.hasOwnSwitch || features.contains(feature))
+        })
+    }
+
+    /// The modules to run: the preset's (or the current set), plus the module of every chosen feature, minus the
+    /// modules of features that are the module itself and were turned off.
+    public func modules(current: Set<PocketModule>) -> Set<PocketModule> {
+        let base = preset?.modules ?? current
+        let dropped = OnboardingFeature.allCases.filter { !$0.hasOwnSwitch && !features.contains($0) }.map(\.module)
+        return base.subtracting(dropped).union(features.map(\.module))
+    }
+
+    /// The permissions the chosen modules use, in the wizard's order.
+    public func permissions(current: Set<PocketModule>) -> [OnboardingPermission] {
+        let modules = modules(current: current)
+        return OnboardingPermission.allCases.filter { PermissionUsageMap.usage($0, availableModules: modules).isRelevant }
+    }
 }
 
 /// Whether the wizard still has to be shown, and where an interrupted run (a relaunch for a permission)
