@@ -11,6 +11,23 @@ final class NetworkPolicyTests: XCTestCase {
         XCTAssertEqual(policy.action(for: .init(identifier: "com.example.Other", teamIdentifier: "TEAM1")), .allow)
         XCTAssertEqual(policy.action(for: nil), .allow)
     }
+    /// Electron and Chromium apps network from helpers signed `<app id>.helper` by the same team.
+    func testATeamSignedRuleCoversTheAppsOwnHelpers() {
+        let code = AppNetworkIdentity(identifier: "com.microsoft.VSCode", teamIdentifier: "UBF8T346G9")
+        let policy = AppNetworkPolicy(rules: [.init(identity: code, name: "Visual Studio Code")])
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCode.helper", teamIdentifier: "UBF8T346G9")), .deny)
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCode.helper.Renderer", teamIdentifier: "UBF8T346G9")), .deny)
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCodeInsiders", teamIdentifier: "UBF8T346G9")), .allow)
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCode.helper", teamIdentifier: "OTHERTEAM1")), .allow)
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCode.helper", teamIdentifier: nil, codeHash: "abc")), .allow)
+    }
+
+    func testAnAdHocRuleDoesNotCoverOtherIdentifiers() {
+        let tool = AppNetworkIdentity(identifier: "example", teamIdentifier: nil, codeHash: "abc")
+        let policy = AppNetworkPolicy(rules: [.init(identity: tool, name: "Example")])
+        XCTAssertEqual(policy.action(for: .init(identifier: "example.helper", teamIdentifier: nil, codeHash: "abc")), .allow)
+    }
+
     func testAdHocIdentityRequiresMatchingCodeHash() {
         let identity = AppNetworkIdentity(identifier: "example", teamIdentifier: nil, codeHash: "abc")
         let policy = AppNetworkPolicy(rules: [.init(identity: identity, name: "Example")])

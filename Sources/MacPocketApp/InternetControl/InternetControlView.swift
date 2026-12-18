@@ -27,7 +27,7 @@ struct InternetControlView: View {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension") { NSWorkspace.shared.open(url) }
                     }
                 }
-                Text("Filtre için macOS ağ uzantısı izni gerekir. Yeni kurallar açık bağlantıları geriye dönük kesmez. İmzalı uygulama güncellendiğinde kurallar aynı geliştirici kimliğini izler; ad-hoc imzalı uygulama değiştiğinde yeniden eklenmelidir.")
+                Text("Filtre için macOS ağ uzantısı izni gerekir. Yeni kurallar açık bağlantıları geriye dönük kesmez. İmzalı uygulama güncellendiğinde kurallar aynı geliştirici kimliğini izler ve uygulamanın kendi yardımcı süreçlerini de kapsar; ad-hoc imzalı uygulama değiştiğinde yeniden eklenmelidir. Engellenen uygulamadan başlatılan komut satırı araçları (curl, git gibi) kapsanmaz.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
