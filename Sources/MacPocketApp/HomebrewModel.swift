@@ -171,7 +171,13 @@ final class HomebrewModel {
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var cacheTask: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// Bumped by every read of the lists; a read finishing under an older number is not shown.
     @ObservationIgnored private var generation = 0
+    /// Reads under way; Refresh stays busy until the last one ends.
+    @ObservationIgnored private var readsInFlight = 0
+    @ObservationIgnored private var loadsInFlight = 0
+    /// What the refreshes superseded by a newer one still had to read; the newest reads it too.
+    @ObservationIgnored private var pendingParts: Set<HomebrewDataPart> = []
     @ObservationIgnored private let makeClient: @Sendable () async -> HomebrewClient?
     @ObservationIgnored private let measure: @Sendable (String) async -> DeveloperStorageSize?
     @ObservationIgnored private let defaults: UserDefaults
@@ -249,9 +255,14 @@ final class HomebrewModel {
     func load() async {
         generation += 1
         let current = generation
+        pendingParts.subtract([.packages, .services, .summary, .configuration])
         if phase != .loaded { phase = .loading }
-        refreshing = true
-        defer { if current == generation { refreshing = false } }
+        beginReading()
+        loadsInFlight += 1
+        defer {
+            loadsInFlight -= 1
+            endReading()
+        }
         clearPreviews()
         reclaimable = nil
         if client == nil { client = await makeClient() }
@@ -262,7 +273,7 @@ final class HomebrewModel {
         async let summary = client.summary()
         let inventory: Result<HomebrewInventory, HomebrewCommandError>
         do { inventory = .success(try await client.inventory()) } catch { inventory = .failure(error) }
-        let read = await summary
+        let read = Self.merged(await summary, keeping: self.summary)
         guard current == generation else { return }
         self.summary = read
         switch inventory {
@@ -278,7 +289,10 @@ final class HomebrewModel {
                 phase = .failed(error.localizedDescription)
             }
         }
+        // A cleanup or a setting changed in Terminal shows here only when read again.
         measureCache(read.cachePath)
+        if configuration != nil { await loadConfiguration() }
+        guard current == generation else { return }
         // Refresh reads Discover's popular list again too once it has been shown.
         if popularState != .idle { await loadPopular(force: true) }
         await estimateCleanup()
@@ -290,11 +304,17 @@ final class HomebrewModel {
         reclaimable = try? await client.cleanupPreview()
     }
 
-    /// Reads again only what a change can have changed.
-    private func refresh(_ parts: Set<HomebrewDataPart>) async {
-        guard let client, let inventory else { return await load() }
-        refreshing = true
-        defer { refreshing = false }
+    /// Reads again only what a change can have changed. Only the newest read is shown: a refresh that a newer one
+    /// or ⌘R overtook leaves its parts to that one.
+    private func refresh(_ requested: Set<HomebrewDataPart>) async {
+        // ⌘R is reading everything already; this change's parts are read again after it.
+        guard let client, let inventory, loadsInFlight == 0 else { return await load() }
+        generation += 1
+        let current = generation
+        pendingParts.formUnion(requested)
+        let parts = pendingParts
+        beginReading()
+        defer { endReading() }
         do {
             var packages = inventory.packages, outdated = inventory.outdated, services = inventory.services
             if parts.contains(.packages) {
@@ -303,12 +323,15 @@ final class HomebrewModel {
                 (packages, outdated) = try await (readPackages, readOutdated)
             }
             if parts.contains(.services) { services = try await client.services() }
+            guard current == generation else { return }
             self.inventory = HomebrewInventory(packages: packages, outdated: outdated, services: services)
         } catch {
+            guard current == generation else { return }
             notice = Notice(text: String(localized: "Liste yenilenemedi: \(error.localizedDescription)"), tone: .warning)
         }
         if parts.contains(.summary) {
             let read = Self.merged(await client.summary(), keeping: summary)
+            guard current == generation else { return }
             summary = read
             cacheSize = nil
             measureCache(read.cachePath)
@@ -316,7 +339,20 @@ final class HomebrewModel {
             await estimateCleanup()
         }
         if parts.contains(.configuration), configuration != nil { await loadConfiguration() }
+        guard current == generation else { return }
         if parts.contains(.catalog) { await refreshDiscover() }
+        guard current == generation else { return }
+        pendingParts = []
+    }
+
+    private func beginReading() {
+        readsInFlight += 1
+        refreshing = true
+    }
+
+    private func endReading() {
+        readsInFlight -= 1
+        if readsInFlight == 0 { refreshing = false }
     }
 
     /// A new catalog or tap can add packages: what Discover remembered (the answers, the descriptions, the popular
@@ -345,9 +381,10 @@ final class HomebrewModel {
                         cachePath: read.cachePath ?? old?.cachePath, lastUpdate: read.lastUpdate ?? old?.lastUpdate)
     }
 
+    /// Measures the download cache; the size shown stays until the new one is known.
     private func measureCache(_ path: String?) {
         cacheTask?.cancel()
-        guard let path, cacheSize == nil else { return }
+        guard let path else { return }
         let measure = measure
         cacheTask = Task { [weak self] in
             let size = await measure(path)

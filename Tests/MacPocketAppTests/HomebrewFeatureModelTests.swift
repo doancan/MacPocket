@@ -40,6 +40,17 @@ final class HomebrewFeatureModelTests: XCTestCase {
                              files: files, autoUpdater: autoUpdater)
     }
 
+    /// ⌘R reads Configuration again once it was shown: a tap added in Terminal appears.
+    func testRefreshReadsTheConfigurationAgain() async {
+        let model = makeModel()
+        await model.load()
+        await model.loadConfiguration()
+        XCTAssertEqual(model.configuration?.taps, ["owner/tools"])
+        brew.replaceOutput(of: "tap", with: "owner/tools\nother/tap\n")
+        await model.load()
+        XCTAssertEqual(model.configuration?.taps, ["owner/tools", "other/tap"])
+    }
+
     // MARK: Discover
 
     func testSearchListsBothKindsAndMarksInstalledOnes() async {
