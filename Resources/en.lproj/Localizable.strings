@@ -4510,6 +4510,8 @@
 "Uygulama silinmedi çünkü sistem öğeleri kaldırılamadı." = "The app was kept because its system items couldn’t be removed.";
 "Başka bir kopya da kullanıyor: %@" = "Another copy also uses this: %@";
 "Ada göre eşleşti; başka bir uygulamanın olabilir, sahibini doğrula." = "Matched by name; it may belong to another app, so check who owns it.";
+"Son işlem hatalarla bitti" = "The last operation ended with errors";
+"Sıradaki uygulamaya geçmeden durur; kalan uygulamalar kurulu kalır" = "Stops before the next app; the remaining apps stay installed";
 "ve %lld öğe daha." = "and %lld more.";
 
 "1 dakika" = "1 minute";

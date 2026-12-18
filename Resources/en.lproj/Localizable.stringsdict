@@ -1645,6 +1645,22 @@
 			<string>%lld disk images or installer packages</string>
 		</dict>
 	</dict>
+	<key>Durduruldu; %lld uygulamaya dokunulmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Stopped; %#@count@ left untouched.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app</string>
+			<key>other</key>
+			<string>%lld apps</string>
+		</dict>
+	</dict>
 	<key>Ada göre eşleşen ya da başka bir kopyanın kullandığı %lld öğe silinmez.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
