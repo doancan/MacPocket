@@ -27,18 +27,33 @@ public enum ScreenTextReader {
         return rows.map { $0.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ") }.joined(separator: "\n")
     }
 
-    /// Recognizes text in Turkish and English (plus the system's other supported languages as fallback).
+    /// Recognizes text in Turkish and English first, then the person's other languages Vision supports; Vision also
+    /// detects the language itself, so text in a language not on the list keeps its letters.
     public static func text(in image: CGImage) throws -> String {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
         let supported = (try? request.supportedRecognitionLanguages()) ?? []
-        request.recognitionLanguages = ["tr-TR", "en-US"].filter(supported.contains)
+        request.recognitionLanguages = recognitionLanguages(supported: supported, preferred: Locale.preferredLanguages)
         try VNImageRequestHandler(cgImage: image).perform([request])
         let lines = (request.results ?? []).compactMap { observation -> Line? in
             observation.topCandidates(1).first.map { Line(text: $0.string, box: observation.boundingBox) }
         }
         return arrange(lines)
+    }
+
+    /// Turkish and English, then each preferred language Vision supports (matched by language code), without repeats.
+    static func recognitionLanguages(supported: [String], preferred: [String]) -> [String] {
+        func code(_ identifier: String) -> String { Locale(identifier: identifier).language.languageCode?.identifier ?? identifier }
+        var languages = ["tr-TR", "en-US"].filter(supported.contains)
+        for language in preferred {
+            let wanted = code(language)
+            guard !languages.contains(where: { code($0) == wanted }),
+                  let match = supported.first(where: { $0 == language }) ?? supported.first(where: { code($0) == wanted }) else { continue }
+            languages.append(match)
+        }
+        return languages
     }
 
     /// QR codes and other barcodes' contents.

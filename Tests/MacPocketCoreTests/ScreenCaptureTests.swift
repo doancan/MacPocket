@@ -34,6 +34,21 @@ final class ScreenTextVisionTests: XCTestCase {
         XCTAssertEqual(text.trimmingCharacters(in: .whitespacesAndNewlines), "Merhaba Dünya 2026")
     }
 
+    /// Text in other Latin-script languages keeps its letters instead of being "corrected" into Turkish or English.
+    func testRecognizesGermanTextOnDevice() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let text = try ScreenTextReader.text(in: image("Größe Straße Brötchen"))
+        XCTAssertEqual(text.trimmingCharacters(in: .whitespacesAndNewlines), "Größe Straße Brötchen")
+    }
+
+    func testRecognitionLanguagesPutTurkishAndEnglishFirstThenThePersonsOthers() {
+        let supported = ["en-US", "fr-FR", "de-DE", "tr-TR", "ja-JP"]
+        XCTAssertEqual(ScreenTextReader.recognitionLanguages(supported: supported, preferred: ["de-AT", "en-GB", "ja-JP", "xx-YY"]),
+                       ["tr-TR", "en-US", "de-DE", "ja-JP"])
+        XCTAssertEqual(ScreenTextReader.recognitionLanguages(supported: supported, preferred: []), ["tr-TR", "en-US"])
+        XCTAssertEqual(ScreenTextReader.recognitionLanguages(supported: ["en-US"], preferred: ["tr-TR"]), ["en-US"])
+    }
+
     func testReadsAQRCode() throws {
         let filter = try XCTUnwrap(CIFilter(name: "CIQRCodeGenerator"))
         filter.setValue(Data("https://example.com/macpocket".utf8), forKey: "inputMessage")
