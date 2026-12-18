@@ -34,6 +34,7 @@ import MacPocketTestSupport
 final class FakeMenuBarScan: @unchecked Sendable {
     // Written only by the test on the main actor before the scan that reads it.
     var items: [ManagedMenuBarItem] = []
+    var unanswered: Set<pid_t> = []
 }
 
 /// Runs scheduled work only when the test says so.
@@ -131,7 +132,7 @@ final class FakeMenuBarScan: @unchecked Sendable {
         environment.accessibilityTrusted = { [unowned self] in trusted }
         scan.items = scanned
         let scan = scan
-        environment.scanItems = { _ in scan.items }
+        environment.scanItems = { _ in MenuBarItemScan(items: scan.items, unanswered: scan.unanswered) }
         environment.press = { [unowned self] in pressed.append($0.id); return true }
         environment.mover = MenuBarItemMover(poster: poster, sleep: { _ in await Task.yield() })
         return environment
@@ -534,6 +535,53 @@ final class FakeMenuBarScan: @unchecked Sendable {
         XCTAssertEqual(poster.posted.first?.location, CGPoint(x: 1_015, y: 12), "the item itself is grabbed")
         XCTAssertNil(organizer.moveFailure)
         organizer.stopForModule()
+    }
+
+    func testAnAppThatDoesNotAnswerKeepsItsItemsAndIsNamed() async {
+        trusted = true
+        let visible = item("org.example.Visible", x: 1_000, pid: 1_002)
+        scanned = [visible]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        XCTAssertEqual(icons(organizer), [visible.id])
+        scan.items = []
+        scan.unanswered = [1_002]
+        await organizer.refresh()
+        XCTAssertEqual(icons(organizer), [visible.id], "a stalled app's icon stays listed")
+        XCTAssertEqual(organizer.unansweredApps, ["org.example.Visible"])
+        scan.unanswered = []
+        await organizer.refresh()
+        XCTAssertTrue(icons(organizer).isEmpty, "an app that answers with no icon has no row")
+        XCTAssertTrue(organizer.unansweredApps.isEmpty)
+        organizer.stopForModule()
+    }
+
+    /// Rows with a real icon; stand-ins for hidden apps are left out.
+    private func icons(_ organizer: MenuBarOrganizerService) -> [String] {
+        organizer.items.filter { !$0.isPlaceholder }.map(\.id)
+    }
+
+    func testTheScannerCountsAStalledAppAndEveryAppPastTheDeadline() {
+        let apps = (1...4).map { MenuBarRunningApplication(pid: Int32($0), name: "App \($0)", url: nil, launchedAt: nil, bundleID: "org.example.\($0)") }
+        let deadline = ContinuousClock.now + .seconds(60)
+        var asked: [Int32] = []
+        let scan = MenuBarItemScanner.read(apps: apps, until: deadline) { app, _ in
+            asked.append(app.pid)
+            switch app.pid {
+            case 1: return [self.item("org.example.1", x: 500, pid: 1)]
+            case 2: return nil
+            default: return []
+            }
+        }
+        XCTAssertEqual(asked, [1, 2, 3, 4])
+        XCTAssertEqual(scan.items.map(\.processID), [1])
+        XCTAssertEqual(scan.unanswered, [2])
+        let late = MenuBarItemScanner.read(apps: apps, until: ContinuousClock.now - .seconds(1)) { _, _ in
+            XCTFail("nothing is read past the deadline")
+            return []
+        }
+        XCTAssertEqual(late.unanswered, [1, 2, 3, 4])
     }
 
     func testACancelledMoveIsNotReportedAsAFailure() async {

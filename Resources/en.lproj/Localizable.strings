@@ -7796,3 +7796,4 @@
 "%@ aygıtına bağlanılıyor" = "Connecting to %@";
 "macOS kaydı durdurdu: %@. Kaydedilen kısım dosyada." = "macOS stopped the recording: %@. The part recorded is in the file.";
 "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir." = "The recording ended before its file was closed; the file may be incomplete.";
+"Zamanında yanıt vermeyen uygulamalar: %@. Simgeleri son okunan hâliyle listeleniyor." = "These apps did not answer in time: %@. Their icons are listed as last read.";

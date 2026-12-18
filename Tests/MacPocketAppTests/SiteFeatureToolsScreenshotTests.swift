@@ -82,7 +82,7 @@ final class SiteMenuBarOrganizerShotTests: SiteFeatureShotCase {
         environment.schedule = { _, _ in FakeMenuBarScheduler.Work(delay: 0) {} }
         environment.makeHotKey = { _ in FakeHotKey() }
         environment.accessibilityTrusted = { true }
-        environment.scanItems = { _ in scanned }
+        environment.scanItems = { _ in MenuBarItemScan(items: scanned) }
         environment.mover = MenuBarItemMover(poster: FakeEventPoster()) { _ in }
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: MenuBarOrganizerService.enabledKey)

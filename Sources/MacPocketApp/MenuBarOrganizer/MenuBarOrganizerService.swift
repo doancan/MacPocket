@@ -47,6 +47,8 @@ struct MenuBarRunningApplication: Sendable {
     /// Counts changes to `itemError`, so a scan clears only a message that was there before it started.
     private var itemErrorChanges = 0
     @Published private(set) var scanning = false
+    /// Apps whose items the last scan could not read in time; their rows are the ones read before.
+    @Published private(set) var unansweredApps: [String] = []
     /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
     @Published private(set) var scanned = false
     @Published private(set) var permissionGranted: Bool
@@ -186,6 +188,7 @@ struct MenuBarRunningApplication: Sendable {
         enabled = false
         mode = settings.collapsed ? .collapsed : .expanded
         items = []
+        unansweredApps = []
         scanned = false
     }
 
@@ -546,7 +549,10 @@ struct MenuBarRunningApplication: Sendable {
         scansStarted += 1
         scanning = true
         let token = generation
-        let apps = environment.runningApplications()
+        // Apps that showed items last time go first, so a stalled app late in the list can't push them out.
+        let hadItems = Set(items.filter { !$0.isPlaceholder }.map(\.processID))
+        let running = environment.runningApplications()
+        let apps = running.filter { hadItems.contains($0.pid) } + running.filter { !hadItems.contains($0.pid) }
         let groupsByID = Dictionary(uniqueKeysWithValues: Set(apps.map(\.bundleID)).map { ($0, settings.group(of: $0)) })
         let blocked = currentlyBlocked
         let errorChangesAtStart = itemErrorChanges
@@ -556,9 +562,11 @@ struct MenuBarRunningApplication: Sendable {
             guard let self, generation == token else { return }
             scanInFlight = nil
             scanning = false
-            freshItemIDs = Set(result.map(\.id))
-            items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
-                               blocked: blocked, stillRunning: environment.stillRunning)
+            freshItemIDs = Set(result.items.map(\.id))
+            items = Self.merge(scanned: result.items, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
+                               blocked: blocked, unanswered: result.unanswered, stillRunning: environment.stillRunning)
+            unansweredApps = apps.filter { result.unanswered.contains($0.pid) }.map(\.name)
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             scanned = true
             // A message set while this scan ran (a refused reveal) is about the bar now; the scan can't answer it.
             if itemErrorChanges == errorChangesAtStart { itemError = nil }
@@ -569,14 +577,15 @@ struct MenuBarRunningApplication: Sendable {
     /// Restricted items disappear from AX: keep the last handle while its process lives, and add a stand-in
     /// row for a blocked app with no handle at all (for example after a collapsed launch), so it can still be
     /// opened or moved back to the visible group. An app the bar shows right now that the scan did not find has
-    /// no icon, so it gets no row.
+    /// no icon, so it gets no row. An app that did not answer keeps the items it had, in any group.
     static func merge(scanned: [ManagedMenuBarItem], previous: [ManagedMenuBarItem], apps: [MenuBarRunningApplication],
-                      groups: (String) -> MenuBarItemGroup, blocked: Set<String>,
+                      groups: (String) -> MenuBarItemGroup, blocked: Set<String>, unanswered: Set<pid_t> = [],
                       stillRunning: (ManagedMenuBarItem) -> Bool) -> [ManagedMenuBarItem] {
         let current = Set(scanned.map(\.id))
         let scannedProcesses = Set(scanned.map(\.processID))
         let remembered = previous.filter {
-            !$0.isPlaceholder && groups($0.bundleID) != .visible && !current.contains($0.id) && !scannedProcesses.contains($0.processID) && stillRunning($0)
+            !$0.isPlaceholder && (groups($0.bundleID) != .visible || unanswered.contains($0.processID))
+                && !current.contains($0.id) && !scannedProcesses.contains($0.processID) && stillRunning($0)
         }
         let covered = scannedProcesses.union(remembered.map(\.processID))
         let standIns = apps.filter { !covered.contains($0.pid) && blocked.contains($0.bundleID) }.map {
@@ -805,7 +814,7 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
     var sleep: @MainActor (Duration) async throws -> Void
     var makeHotKey: @MainActor (@escaping @MainActor () -> Void) -> any MenuBarHotKeyRegistering
     var accessibilityTrusted: @MainActor () -> Bool
-    var scanItems: @Sendable ([MenuBarRunningApplication]) -> [ManagedMenuBarItem]
+    var scanItems: @Sendable ([MenuBarRunningApplication]) -> MenuBarItemScan
     var press: @MainActor (ManagedMenuBarItem) -> Bool
     var mover: MenuBarItemMover
 
@@ -835,44 +844,77 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
     }
 }
 
+/// One scan of the menu bar extras: the items found and the apps that did not answer in time.
+struct MenuBarItemScan: Sendable {
+    var items: [ManagedMenuBarItem]
+    /// Processes whose items could not be read: Accessibility timed out, or the scan ran out of time first.
+    var unanswered: Set<pid_t> = []
+}
+
 /// Reads every app's menu bar extras through Accessibility, bounded in time and count.
 enum MenuBarItemScanner {
-    nonisolated static func read(apps: [MenuBarRunningApplication]) -> [ManagedMenuBarItem] {
-        var found: [ManagedMenuBarItem] = []
-        let deadline = ContinuousClock.now + .seconds(5)
+    /// Per-message limit: a stalled app costs at most this per attribute, not the system's ~6 s.
+    private static let messagingTimeout: Float = 0.12
+    static let budget = Duration.seconds(5)
+
+    nonisolated static func read(apps: [MenuBarRunningApplication]) -> MenuBarItemScan {
+        read(apps: apps, until: ContinuousClock.now + budget, readApp: readItems)
+    }
+
+    /// Reads `apps` in order until `deadline`. `readApp` answers nil for an app that did not answer; an app the
+    /// deadline cut off is counted the same, so the caller can keep what it knew about it.
+    nonisolated static func read(apps: [MenuBarRunningApplication], until deadline: ContinuousClock.Instant,
+                                 readApp: (MenuBarRunningApplication, ContinuousClock.Instant) -> [ManagedMenuBarItem]?) -> MenuBarItemScan {
+        var scan = MenuBarItemScan(items: [])
         for app in apps {
-            guard !Task.isCancelled, ContinuousClock.now < deadline else { break }
-            let root = AXUIElementCreateApplication(app.pid)
-            AXUIElementSetMessagingTimeout(root, 0.12)
-            var bar: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(root, kAXExtrasMenuBarAttribute as CFString, &bar) == .success,
-                  let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { continue }
-            let menuBar = unsafeDowncast(bar, to: AXUIElement.self)
-            var children: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(menuBar, kAXChildrenAttribute as CFString, &children) == .success,
-                  let elements = children as? [AXUIElement] else { continue }
-            for (index, element) in elements.prefix(100).enumerated() {
-                guard !Task.isCancelled, ContinuousClock.now < deadline else { break }
-                func attribute(_ key: String) -> CFTypeRef? {
-                    var value: CFTypeRef?
-                    AXUIElementCopyAttributeValue(element, key as CFString, &value)
-                    return value
-                }
-                var position = CGPoint.zero, size = CGSize.zero
-                if let p = attribute(kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID() {
-                    AXValueGetValue(unsafeDowncast(p, to: AXValue.self), .cgPoint, &position)
-                }
-                if let s = attribute(kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID() {
-                    AXValueGetValue(unsafeDowncast(s, to: AXValue.self), .cgSize, &size)
-                }
-                guard size.width > 0, size.height > 0 else { continue }
-                let title = (attribute(kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    ?? (attribute(kAXDescriptionAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    ?? app.name
-                found.append(.init(id: "\(app.pid)-\(index)", application: app.name, bundleID: app.bundleID, processID: app.pid, launchedAt: app.launchedAt,
-                                   title: title, applicationURL: app.url, element: element, frame: CGRect(origin: position, size: size)))
+            guard !Task.isCancelled, ContinuousClock.now < deadline else {
+                scan.unanswered.insert(app.pid)
+                continue
             }
+            if let items = readApp(app, deadline) { scan.items += items } else { scan.unanswered.insert(app.pid) }
         }
-        return found.sorted { $0.frame.minX < $1.frame.minX }
+        scan.items.sort { $0.frame.minX < $1.frame.minX }
+        return scan
+    }
+
+    /// One app's extras; nil when it timed out or the deadline passed while reading it.
+    private nonisolated static func readItems(_ app: MenuBarRunningApplication, deadline: ContinuousClock.Instant) -> [ManagedMenuBarItem]? {
+        let root = AXUIElementCreateApplication(app.pid)
+        AXUIElementSetMessagingTimeout(root, messagingTimeout)
+        var bar: CFTypeRef?
+        let barResult = AXUIElementCopyAttributeValue(root, kAXExtrasMenuBarAttribute as CFString, &bar)
+        if barResult == .cannotComplete { return nil }
+        guard barResult == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        let menuBar = unsafeDowncast(bar, to: AXUIElement.self)
+        // Elements read from the app carry the system's timeout, not the app element's.
+        AXUIElementSetMessagingTimeout(menuBar, messagingTimeout)
+        var children: CFTypeRef?
+        let childrenResult = AXUIElementCopyAttributeValue(menuBar, kAXChildrenAttribute as CFString, &children)
+        if childrenResult == .cannotComplete { return nil }
+        guard childrenResult == .success, let elements = children as? [AXUIElement] else { return [] }
+        var found: [ManagedMenuBarItem] = []
+        for (index, element) in elements.prefix(100).enumerated() {
+            guard !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
+            AXUIElementSetMessagingTimeout(element, messagingTimeout)
+            func attribute(_ key: String) -> CFTypeRef? {
+                var value: CFTypeRef?
+                AXUIElementCopyAttributeValue(element, key as CFString, &value)
+                return value
+            }
+            var position = CGPoint.zero, size = CGSize.zero
+            if let p = attribute(kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID() {
+                AXValueGetValue(unsafeDowncast(p, to: AXValue.self), .cgPoint, &position)
+            }
+            if let s = attribute(kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID() {
+                AXValueGetValue(unsafeDowncast(s, to: AXValue.self), .cgSize, &size)
+            }
+            guard size.width > 0, size.height > 0 else { continue }
+            let title = (attribute(kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? (attribute(kAXDescriptionAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? app.name
+            found.append(.init(id: "\(app.pid)-\(index)", application: app.name, bundleID: app.bundleID, processID: app.pid, launchedAt: app.launchedAt,
+                               title: title, applicationURL: app.url, element: element, frame: CGRect(origin: position, size: size)))
+        }
+        return found
     }
 }
