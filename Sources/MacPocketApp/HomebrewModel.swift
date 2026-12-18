@@ -178,6 +178,8 @@ final class HomebrewModel {
     @ObservationIgnored private var loadsInFlight = 0
     /// What the refreshes superseded by a newer one still had to read; the newest reads it too.
     @ObservationIgnored private var pendingParts: Set<HomebrewDataPart> = []
+    /// Bumped by every change; a dry run or doctor report started under an older number describes Homebrew as it was.
+    @ObservationIgnored private var changeGeneration = 0
     @ObservationIgnored private let makeClient: @Sendable () async -> HomebrewClient?
     @ObservationIgnored private let measure: @Sendable (String) async -> DeveloperStorageSize?
     @ObservationIgnored private let defaults: UserDefaults
@@ -431,6 +433,7 @@ final class HomebrewModel {
         let command = operation.commandLine(brew: client.executable)
         run = Run(operation: operation, title: title(of: operation), command: command, state: .running)
         log.reset()
+        changeGeneration += 1
         // A dry run shown before this change may no longer be what a cleanup or autoremove would do.
         clearPreviews()
         // The doctor's warnings and the repairs it offers describe the install as it was before this change.
@@ -535,8 +538,10 @@ final class HomebrewModel {
         guard let client, !doctorRunning else { return }
         doctorRunning = true
         defer { doctorRunning = false }
+        let generation = changeGeneration
         do {
             let report = try await client.doctor()
+            guard generation == changeGeneration else { return }
             doctorReport = report
             let record = DoctorRecord(date: now(), warningCount: report.warnings.count)
             lastDoctor = record
@@ -553,7 +558,11 @@ final class HomebrewModel {
         guard let client, !previewing else { return }
         previewing = true
         defer { previewing = false }
-        do { cleanupPreview = try await client.cleanupPreview() } catch .cancelled { return } catch {
+        let generation = changeGeneration
+        do {
+            let preview = try await client.cleanupPreview()
+            if generation == changeGeneration { cleanupPreview = preview }
+        } catch .cancelled { return } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
     }
@@ -563,7 +572,11 @@ final class HomebrewModel {
         guard let client, !previewing else { return }
         previewing = true
         defer { previewing = false }
-        do { autoremovePreview = try await client.autoremovePreview() } catch .cancelled { return } catch {
+        let generation = changeGeneration
+        do {
+            let preview = try await client.autoremovePreview()
+            if generation == changeGeneration { autoremovePreview = preview }
+        } catch .cancelled { return } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
     }
