@@ -33,15 +33,17 @@ final class StorageOverviewModel: ObservableObject {
     @Published private(set) var cacheChecked = false
 
     func loadIfNeeded() {
-        // Free space is cheap to read and changes between visits; only the cached category scan is loaded
-        // once.
-        if let current = try? VolumeCapacity.read() { volume = current }
-        guard !loaded else { scanIfStale(); return }
+        // Free space changes between visits and is read on each one; only the cached category scan is loaded once.
+        let firstVisit = !loaded
         loaded = true
         let cache = cache
         Task { [weak self] in
-            let cached = await Task.detached(priority: .utility) { cache.load() }.value
+            // Off the main thread: sizing purgeable data can take hundreds of milliseconds with many snapshots.
+            let current = await Task.detached(priority: .userInitiated) { try? VolumeCapacity.read() }.value
             guard let self else { return }
+            if let current, self.volume != current { self.volume = current }
+            guard firstVisit else { self.scanIfStale(); return }
+            let cached = await Task.detached(priority: .utility) { cache.load() }.value
             // A report of another home folder or volume describes a different disk: showing it would mislead.
             if self.report == nil, let cached, self.volume.map({ cached.describes(home: self.home, volume: $0) }) ?? true {
                 self.report = cached
