@@ -27,12 +27,16 @@ final class NetworkTrafficModel: ObservableObject {
     private var rows: [NetworkTrafficRow] = []
     private var identities: [Int32: ProcessIdentity] = [:]
     private let readSample: Sampler
+    private let readStamp: (pid_t) -> ProcessStamp?
 
-    init(readSample: @escaping Sampler = { try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10) }) {
+    init(readSample: @escaping Sampler = { try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10) },
+         readStamp: @escaping (pid_t) -> ProcessStamp? = DarwinProcessLineageReader.stamp(of:)) {
         self.readSample = readSample
+        self.readStamp = readStamp
     }
 
     struct ProcessIdentity {
+        let stamp: ProcessStamp?
         let name: String
         /// The outermost `.app` the executable lives in, if any.
         let appPath: String?
@@ -77,9 +81,14 @@ final class NetworkTrafficModel: ObservableObject {
             let samples = NetworkTraffic.parse(result.output)
             let live = Set(samples.map(\.pid))
             identities = identities.filter { live.contains($0.key) }
-            for sample in samples where identities[sample.pid] == nil { identities[sample.pid] = Self.identity(of: sample) }
+            // The start time tells a reused PID from the process seen before; a reused one gets a new identity.
+            let stamps = Dictionary(samples.compactMap { sample in readStamp(sample.pid).map { (sample.pid, $0) } },
+                                    uniquingKeysWith: { first, _ in first })
+            for sample in samples where identities[sample.pid] == nil || identities[sample.pid]?.stamp != stamps[sample.pid] {
+                identities[sample.pid] = Self.identity(of: sample, stamp: stamps[sample.pid])
+            }
             let named = samples.map { NetworkTrafficSample(pid: $0.pid, name: identities[$0.pid]?.name ?? $0.name,
-                                                           bytesIn: $0.bytesIn, bytesOut: $0.bytesOut) }
+                                                           bytesIn: $0.bytesIn, bytesOut: $0.bytesOut, stamp: stamps[$0.pid]) }
             rows = tracker.update(named, at: Date())
             let quittable = Self.quittableAppPaths(NSWorkspace.shared.runningApplications, ownPID: getpid())
             if quittable != quittableAppPaths { quittableAppPaths = quittable }
@@ -124,7 +133,7 @@ final class NetworkTrafficModel: ObservableObject {
         application.activationPolicy == .regular && application.processIdentifier != ownPID
     }
 
-    private static func identity(of sample: NetworkTrafficSample) -> ProcessIdentity {
+    private static func identity(of sample: NetworkTrafficSample, stamp: ProcessStamp?) -> ProcessIdentity {
         let running = NSRunningApplication(processIdentifier: sample.pid)
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(sample.pid, &buffer, UInt32(buffer.count))
@@ -132,7 +141,7 @@ final class NetworkTrafficModel: ObservableObject {
         let appPath = path.flatMap(outermostApp)
         let appName = appPath.map { FileManager.default.displayName(atPath: $0).replacingOccurrences(of: ".app", with: "") }
         let name = running?.localizedName ?? path.map { ($0 as NSString).lastPathComponent } ?? sample.name
-        return ProcessIdentity(name: name, appPath: appPath, appName: appName)
+        return ProcessIdentity(stamp: stamp, name: name, appPath: appPath, appName: appName)
     }
 
     private static func outermostApp(_ path: String) -> String? {

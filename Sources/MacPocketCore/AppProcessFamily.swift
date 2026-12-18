@@ -141,9 +141,19 @@ public struct DarwinProcessLineageReader: ProcessLineageReading {
         }
     }
 
-    /// The stamp of one running process, or nil when it is gone. One `proc_pidinfo` call, cheap on any thread.
+    /// The stamp of one running process, or nil when it is gone. One `proc_pidinfo` call, cheap on any thread;
+    /// another user's process (a root daemon) refuses that call, so its start time comes from `sysctl`, which any
+    /// process can read.
     public static func stamp(of pid: pid_t) -> ProcessStamp? {
-        ProcessMonitor.readBSD(pid: pid).map { stamp(pid: pid, info: $0) }
+        if let info = ProcessMonitor.readBSD(pid: pid) { return stamp(pid: pid, info: info) }
+        guard pid > 0 else { return nil }
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&name, u_int(name.count), &info, &size, nil, 0) == 0, size == MemoryLayout<kinfo_proc>.stride,
+              info.kp_proc.p_pid == pid else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        return ProcessStamp(pid: pid, startSeconds: UInt64(clamping: start.tv_sec), startMicroseconds: UInt64(clamping: start.tv_usec))
     }
 
     private static func stamp(pid: pid_t, info: proc_bsdinfo) -> ProcessStamp {
