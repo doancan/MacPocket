@@ -285,14 +285,14 @@ public actor SystemDataScanner {
     static func measure(_ probe: SystemDataProbe, env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness) async -> SystemDataItem? {
         let paths = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
-        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags)
+        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags, now: env.now())
     }
 
     /// Measures already-resolved folders as one item described by `probe`.
     static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness,
                         flags: @escaping SystemDataProtection.FlagReader,
-                        projectPath: String? = nil) async -> SystemDataItem? {
+                        projectPath: String? = nil, now: Date = Date()) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
@@ -302,6 +302,7 @@ public actor SystemDataScanner {
                 var excluded = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
                 if case .removeContentsKeepingNested(let name) = probe.action {
                     excluded.formUnion(SystemDataRemover.keptNestedEntries(of: path, name: name))
+                    excluded.formUnion(SystemDataRemover.recentEntries(of: path, now: now))
                 }
                 return DirectorySizer.measure(path, control: control, links: links, excluding: excluded)
             }
