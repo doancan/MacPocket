@@ -118,6 +118,7 @@ extension ConnectionVerdict {
         case .dnsFailing: String(localized: "İnternet var, alan adları çözülemiyor")
         case .weakWiFi: String(localized: "Wi-Fi sinyali zayıf")
         case .slow: String(localized: "Bağlantı yavaş")
+        case .signInRequired: String(localized: "Bu ağ oturum açmanı istiyor")
         }
     }
 }

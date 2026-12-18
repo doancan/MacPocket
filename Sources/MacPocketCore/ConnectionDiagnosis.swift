@@ -40,6 +40,35 @@ public struct ConnectionProbe: Sendable, Equatable {
     }
 }
 
+/// What fetching Apple's connectivity check page over plain HTTP showed.
+public enum WebCheck: Sendable, Equatable {
+    /// The page came back as published: the web is reachable without signing in.
+    case open
+    /// Something else answered in its place, as a hotel or airport network does until you sign in; the address it
+    /// sent the request to, when it named a web one.
+    case signInRequired(URL?)
+    /// No usable answer; says nothing on its own.
+    case noAnswer
+    case notChecked
+
+    /// Reads a response: status line, headers and the start of the body.
+    public static func classify(_ response: String) -> WebCheck {
+        let parts = response.components(separatedBy: "\r\n\r\n")
+        let lines = parts[0].components(separatedBy: "\r\n")
+        let status = lines.first?.split(separator: " ")
+        guard let status, status.count >= 2, status[0].hasPrefix("HTTP/"), let code = Int(status[1]) else { return .noAnswer }
+        if (300..<400).contains(code) {
+            let location = lines.dropFirst().first { $0.lowercased().hasPrefix("location:") }
+                .map { $0.dropFirst("location:".count).trimmingCharacters(in: .whitespaces) }
+            let url = location.flatMap(URL.init(string:)).flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+            return .signInRequired(url)
+        }
+        guard code == 200 else { return .noAnswer }
+        let body = parts.dropFirst().joined(separator: "\r\n\r\n")
+        return body.contains("<TITLE>Success</TITLE>") ? .open : .signInRequired(nil)
+    }
+}
+
 /// Everything the diagnosis looks at, measured in one pass.
 public struct ConnectionMeasurement: Sendable, Equatable {
     /// macOS has an active network interface (Wi-Fi joined or a cable with a link).
@@ -52,6 +81,12 @@ public struct ConnectionMeasurement: Sendable, Equatable {
     /// The system resolver answering a lookup.
     public var dns: ConnectionProbe
     public var wifiRSSI: Int?
+    /// The web, fetched over plain HTTP the way a sign-in network intercepts it.
+    public var web: WebCheck = .notChecked
+    /// A second public provider answered on TCP 443; nil when it was not tried (the first one answered).
+    public var secondProviderReached: Bool?
+    /// The resolver returned an address for a name that does not exist.
+    public var dnsAnswersMadeUpNames = false
 
     public init(hasLink: Bool, gateway: String?, router: ConnectionProbe?, internet: ConnectionProbe,
                 dns: ConnectionProbe, wifiRSSI: Int?) {
@@ -66,7 +101,15 @@ public struct ConnectionMeasurement: Sendable, Equatable {
 
 /// Where the problem is, from the user's point of view.
 public enum ConnectionVerdict: String, Sendable, CaseIterable {
-    case healthy, noLink, routerUnreachable, noInternet, dnsFailing, weakWiFi, slow
+    case healthy, noLink, routerUnreachable, noInternet, dnsFailing, weakWiFi, slow, signInRequired
+}
+
+/// Worth saying about name lookups while the verdict stays healthy.
+public enum DNSConcern: Sendable, Equatable {
+    /// Slower than a resolver usually answers, though not slow enough for the `slow` verdict.
+    case slowLookups(milliseconds: Double)
+    /// A name that does not exist got an address: some providers and some unwanted software rewrite such answers.
+    case answersMadeUpNames
 }
 
 /// What a hop's ping says about it.
@@ -91,7 +134,18 @@ public enum ConnectionDiagnosis {
     /// The public address by IP: a network that blocks ping still resolves names, so silence there is not an outage.
     public static func internetReply(_ measurement: ConnectionMeasurement) -> PingReply {
         if measurement.internet.reachable { return .answered }
-        return measurement.dns.reachable ? .ignoresPing : .noReply
+        return measurement.dns.reachable || measurement.secondProviderReached == true ? .ignoresPing : .noReply
+    }
+
+    /// What to mention about name lookups; nothing once the verdict already blames them.
+    public static func dnsConcerns(_ measurement: ConnectionMeasurement) -> [DNSConcern] {
+        guard let milliseconds = measurement.dns.milliseconds else { return [] }
+        var concerns: [DNSConcern] = []
+        if milliseconds > noticeableDNSMilliseconds && milliseconds <= slowDNSMilliseconds {
+            concerns.append(.slowLookups(milliseconds: milliseconds))
+        }
+        if measurement.dnsAnswersMadeUpNames { concerns.append(.answersMadeUpNames) }
+        return concerns
     }
 
     /// A Wi-Fi signal at or below this is weak enough to explain a slow or lossy first hop.
@@ -100,13 +154,17 @@ public enum ConnectionDiagnosis {
     static let slowRouterMilliseconds = 30.0
     static let slowInternetMilliseconds = 150.0
     static let slowDNSMilliseconds = 500.0
+    /// From here each new site waits noticeably for its name; the verdict stays healthy and the DNS step turns amber.
+    static let noticeableDNSMilliseconds = 150.0
     static let lossyThreshold = 0.25
 
     /// Walks the path outwards (link → router → internet → names) and stops at the first broken hop, so the
     /// verdict names the place to fix rather than every symptom downstream of it.
     public static func verdict(_ measurement: ConnectionMeasurement) -> ConnectionVerdict {
         guard measurement.hasLink else { return .noLink }
-        let internetUp = measurement.internet.reachable
+        // A sign-in page in place of the web explains every symptom after it.
+        if case .signInRequired = measurement.web { return .signInRequired }
+        let internetUp = measurement.internet.reachable || measurement.secondProviderReached == true
         let namesUp = measurement.dns.reachable
         if !internetUp && !namesUp {
             // Many routers ignore ping, so the router is blamed only when nothing beyond it answers either.
@@ -154,6 +212,10 @@ public enum ConnectionAutoDiagnosis {
 /// seconds.
 public enum ConnectionDiagnostics {
     public static let internetHost = "1.1.1.1"
+    /// Asked only when `internetHost` gives no echo, so one provider blocking ping is not taken for an outage.
+    public static let secondProviderHost = "8.8.8.8"
+    /// The page macOS itself fetches to tell whether a network wants a sign-in; it answers "Success" over plain HTTP.
+    public static let webCheckURL = URL(string: "http://captive.apple.com/hotspot-detect.html")
 
     public static func measure(hasLink: Bool, wifiRSSI: Int?) async -> ConnectionMeasurement {
         guard hasLink else {
@@ -163,17 +225,35 @@ public enum ConnectionDiagnostics {
         let gateway = await LANScanner.currentNetwork()?.gateway
         async let router = routerProbe(gateway)
         async let internet = ping(internetHost)
-        async let dns = resolveTwice()
-        return await ConnectionMeasurement(hasLink: true, gateway: gateway, router: router, internet: internet, dns: dns,
-                                           wifiRSSI: wifiRSSI)
+        async let lookups = resolveTwice()
+        async let web = checkWeb()
+        var measurement = await ConnectionMeasurement(hasLink: true, gateway: gateway, router: router, internet: internet,
+                                                      dns: lookups.probe, wifiRSSI: wifiRSSI)
+        measurement.web = await web
+        measurement.dnsAnswersMadeUpNames = await lookups.answeredMadeUpName
+        if !measurement.internet.reachable {
+            measurement.secondProviderReached = await PlainTCP.connects(host: secondProviderHost, port: 443, timeout: 3)
+        }
+        return measurement
     }
 
     /// The first lookup can include waking the resolver; the faster of two is the resolver's real speed.
-    private static func resolveTwice() async -> ConnectionProbe {
+    private static func resolveTwice() async -> (probe: ConnectionProbe, answeredMadeUpName: Bool) {
         let first = await resolve()
-        guard first.reachable else { return first }
+        guard first.probe.reachable else { return first }
         let second = await resolve()
-        return (second.milliseconds ?? .infinity) < (first.milliseconds ?? .infinity) ? second : first
+        let faster = (second.probe.milliseconds ?? .infinity) < (first.probe.milliseconds ?? .infinity) ? second.probe : first.probe
+        return (faster, first.answeredMadeUpName || second.answeredMadeUpName)
+    }
+
+    /// Fetches `webCheckURL` over plain HTTP, never following a redirect: where it would lead is the answer.
+    static func checkWeb(timeout: TimeInterval = 4) async -> WebCheck {
+        guard let url = webCheckURL, let host = url.host else { return .noAnswer }
+        let request = "GET \(url.path) HTTP/1.1\r\nHost: \(host)\r\nUser-Agent: CaptiveNetworkSupport\r\nConnection: close\r\n\r\n"
+        guard let response = await PlainTCP.exchange(host: host, port: 80, request: Data(request.utf8), timeout: timeout) else {
+            return .noAnswer
+        }
+        return WebCheck.classify(String(decoding: response, as: UTF8.self))
     }
 
     private static func routerProbe(_ gateway: String?) async -> ConnectionProbe? {
@@ -191,12 +271,13 @@ public enum ConnectionDiagnostics {
 
     /// Times one lookup of a name that cannot exist. Any answer, "no such name" included, proves the resolver
     /// is reachable, and a never-seen name cannot come from a cache, so the time is a real round trip.
-    static func resolve(timeout: TimeInterval = 4) async -> ConnectionProbe {
+    static func resolve(timeout: TimeInterval = 4) async -> (probe: ConnectionProbe, answeredMadeUpName: Bool) {
         let name = "macpocket-\(UInt32.random(in: .min ... .max)).invalid-check.apple.com"
         let start = ContinuousClock.now
         // getaddrinfo cannot be cancelled, so the lookup and the deadline race and whichever finishes first
         // answers.
-        let answered = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        // nil: no answer in time; true: an address came back for the made-up name; false: "no such name".
+        let answer = await withCheckedContinuation { (continuation: CheckedContinuation<Bool?, Never>) in
             let once = ResumeOnce(continuation)
             DispatchQueue.global(qos: .utility).async {
                 var hints = addrinfo()
@@ -204,14 +285,14 @@ public enum ConnectionDiagnostics {
                 var result: UnsafeMutablePointer<addrinfo>?
                 let status = getaddrinfo(name, nil, &hints, &result)
                 if let result { freeaddrinfo(result) }
-                once.resume(status == 0 || status == EAI_NONAME)
+                once.resume(status == 0 ? true : status == EAI_NONAME ? false : nil)
             }
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) { once.resume(false) }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) { once.resume(nil) }
         }
-        guard answered else { return .unreachable }
+        guard let answer else { return (.unreachable, false) }
         let elapsed = ContinuousClock.now - start
         let milliseconds = Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15
-        return ConnectionProbe(milliseconds: milliseconds, loss: 0)
+        return (ConnectionProbe(milliseconds: milliseconds, loss: 0), answer)
     }
 }
 

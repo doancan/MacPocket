@@ -397,6 +397,7 @@ extension ConnectionVerdict {
         case .dnsFailing: String(localized: "İnternet var, alan adları çözülemiyor")
         case .weakWiFi: String(localized: "Wi-Fi sinyali zayıf")
         case .slow: String(localized: "Bağlantı yavaş")
+        case .signInRequired: String(localized: "Bu ağ oturum açmanı istiyor")
         }
     }
 
@@ -409,6 +410,7 @@ extension ConnectionVerdict {
         case .dnsFailing: String(localized: "DNS sunucusu yanıt vermiyor. Sistem Ayarları › Ağ › Ayrıntılar › DNS’e 1.1.1.1 ekleyebilirsin.")
         case .weakWiFi: String(localized: "Modeme yaklaş, aradaki engelleri azalt veya Wi-Fi Analizi’nden daha boş bir kanal seç.")
         case .slow: String(localized: "Gecikme veya paket kaybı yüksek. Ağı yoğun kullanan uygulamaları Trafik sekmesinden kontrol et.")
+        case .signInRequired: String(localized: "Web sayfaları yerine ağın giriş sayfası geliyor; otel, havalimanı ve kafe ağları böyle çalışır. Giriş sayfasını açıp oturum aç ya da koşulları kabul et.")
         }
     }
 
@@ -421,13 +423,14 @@ extension ConnectionVerdict {
         case .dnsFailing: "character.magnify"
         case .weakWiFi: "wifi.exclamationmark"
         case .slow: "tortoise.fill"
+        case .signInRequired: "person.badge.key.fill"
         }
     }
 
     var tone: PocketTone {
         switch self {
         case .healthy: .success
-        case .weakWiFi, .slow: .warning
+        case .weakWiFi, .slow, .signInRequired: .warning
         case .noLink, .routerUnreachable, .noInternet, .dnsFailing: .critical
         }
     }
@@ -437,7 +440,7 @@ extension ConnectionVerdict {
         switch self {
         case .noLink: .mac
         case .routerUnreachable, .weakWiFi: .router
-        case .noInternet, .slow: .internet
+        case .noInternet, .slow, .signInRequired: .internet
         case .dnsFailing: .dns
         case .healthy: nil
         }
@@ -482,7 +485,7 @@ struct ConnectionVerdictCard: View {
                 ProgressView().controlSize(.large).frame(width: PocketIconSize.page, height: PocketIconSize.page)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Ölçülüyor…").font(.title3.weight(.semibold))
-                    Text("Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor. Yaklaşık 3 saniye sürer.")
+                    Text("Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor, Apple’ın bağlantı denetim sayfası isteniyor. Yaklaşık 3 saniye sürer.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } else if let verdict, let measurement {
@@ -491,6 +494,16 @@ struct ConnectionVerdictCard: View {
                     Text(verbatim: ConnectionPath.title(verdict, in: measurement)).font(.title3.weight(.semibold))
                     Text(verbatim: ConnectionPath.advice(verdict, in: measurement))
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    ForEach(ConnectionPath.notes(in: measurement), id: \.self) { note in
+                        Label(note, systemImage: "exclamationmark.triangle.fill")
+                            .font(.callout).foregroundStyle(PocketTone.warning.readableTextColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let page = ConnectionPath.signInPage(in: measurement) {
+                        Button { NSWorkspace.shared.open(page) } label: { Label("Giriş Sayfasını Aç", systemImage: "safari") }
+                            .buttonStyle(.borderedProminent).padding(.top, PocketSpacing.xxs)
+                            .help(page.absoluteString)
+                    }
                     if let measuredAt {
                         Text("Ölçüm \(measuredAt.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary)
                     }
@@ -499,7 +512,7 @@ struct ConnectionVerdictCard: View {
                 PocketIconTile(symbol: "stethoscope", tint: .gray, size: PocketIconSize.page).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Henüz ölçülmedi").font(.title3.weight(.semibold))
-                    Text("Bu sekme her oturumda ilk açıldığında ve son ölçüm \(ConnectionAutoDiagnosis.staleMinutes) dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır. Başka veri gönderilmez.")
+                    Text("Bu sekme her oturumda ilk açıldığında ve son ölçüm \(ConnectionAutoDiagnosis.staleMinutes) dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır ve Apple’ın bağlantı denetim sayfası (captive.apple.com) istenir; 1.1.1.1 yanıt vermezse Google’ın 8.8.8.8 adresine bir bağlantı açılır. Başka veri gönderilmez.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -719,8 +732,29 @@ enum ConnectionPath {
         switch hop {
         case .router where ConnectionDiagnosis.routerReply(measurement) != .answered: return .unknown
         case .internet where ConnectionDiagnosis.internetReply(measurement) != .answered: return .unknown
+        case .dns where !ConnectionDiagnosis.dnsConcerns(measurement).isEmpty: return .warning
         default: return .ok
         }
+    }
+
+    /// Lines under the verdict about name lookups: slower than usual, or answering names that do not exist.
+    static func notes(in measurement: ConnectionMeasurement) -> [String] {
+        ConnectionDiagnosis.dnsConcerns(measurement).map { concern in
+            switch concern {
+            case .slowLookups(let milliseconds):
+                let time = milliseconds.formatted(.number.precision(.fractionLength(0)))
+                return String(localized: "Alan adı sorguları her zamankinden yavaş (\(time) ms). Web siteleri açılmaya başlamadan önce biraz bekleyebilir.")
+            case .answersMadeUpNames:
+                return String(localized: "DNS sunucun var olmayan bir ada da adres döndürdü. Bazı servis sağlayıcıları ve istenmeyen yazılımlar bunu yapar; yanlış yazılan adresler beklenmedik bir sayfaya gidebilir.")
+            }
+        }
+    }
+
+    /// The page that leads to the network's sign-in: where the check was redirected, or the check page itself,
+    /// which the network answers with its sign-in page.
+    static func signInPage(in measurement: ConnectionMeasurement) -> URL? {
+        guard case .signInRequired(let redirect) = measurement.web else { return nil }
+        return redirect ?? ConnectionDiagnostics.webCheckURL
     }
 
     /// The verdict's advice, worded for what was actually measured.

@@ -144,6 +144,52 @@ final class ConnectionDiagnosisTests: XCTestCase {
         XCTAssertTrue(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(120), running: false, visible: true, now: now))
     }
 
+    // MARK: Web check, second provider, resolver answers
+
+    func testAPortalThatRedirectsIsASignInNetworkEvenWhenPingAndNamesWork() {
+        var m = measurement(router: probe(3), internet: probe(14), dns: probe(20))
+        m.web = .signInRequired(URL(string: "http://portal.hotel.example/login"))
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .signInRequired)
+        m.web = .open
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .healthy)
+        m.web = .noAnswer
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .healthy, "a web check that got no answer blames nothing on its own")
+    }
+
+    func testTheWebCheckReadsApplesSuccessPage() {
+        let success = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+        XCTAssertEqual(WebCheck.classify(success), .open)
+        XCTAssertEqual(WebCheck.classify("HTTP/1.1 302 Found\r\nLocation: http://portal.hotel.example/login?x=1\r\n\r\n"),
+                       .signInRequired(URL(string: "http://portal.hotel.example/login?x=1")))
+        XCTAssertEqual(WebCheck.classify("HTTP/1.1 200 OK\r\n\r\n<html>Welcome to Airport Wi-Fi</html>"), .signInRequired(nil),
+                       "a portal that answers in place of the page")
+        XCTAssertEqual(WebCheck.classify("HTTP/1.1 302 Found\r\nLocation: javascript:alert(1)\r\n\r\n"), .signInRequired(nil),
+                       "only a web address is offered to open")
+        XCTAssertEqual(WebCheck.classify("HTTP/1.1 503 Service Unavailable\r\n\r\n"), .noAnswer)
+        XCTAssertEqual(WebCheck.classify(""), .noAnswer)
+    }
+
+    func testASecondProviderKeepsABlockedFirstOneFromReadingAsAnOutage() {
+        var m = measurement(router: probe(3), internet: probe(nil), dns: probe(nil))
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .noInternet)
+        m.secondProviderReached = true
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .dnsFailing, "the internet answers elsewhere; names are what fail")
+        XCTAssertEqual(ConnectionDiagnosis.internetReply(m), .ignoresPing)
+    }
+
+    func testDNSConcernsKeepTheHealthyVerdict() {
+        var m = measurement(router: probe(3), internet: probe(14), dns: probe(228))
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .healthy)
+        XCTAssertEqual(ConnectionDiagnosis.dnsConcerns(m), [.slowLookups(milliseconds: 228)])
+        m.dns = probe(120)
+        XCTAssertEqual(ConnectionDiagnosis.dnsConcerns(m), [])
+        m.dnsAnswersMadeUpNames = true
+        XCTAssertEqual(ConnectionDiagnosis.dnsConcerns(m), [.answersMadeUpNames])
+        m.dns = probe(800)
+        XCTAssertEqual(ConnectionDiagnosis.verdict(m), .slow)
+        XCTAssertEqual(ConnectionDiagnosis.dnsConcerns(m), [.answersMadeUpNames], "past the slow limit the verdict already says so")
+    }
+
     // MARK: Resolvers
 
     func testDNSServersKeepOrderAndDropBlanksAndRepeats() {
