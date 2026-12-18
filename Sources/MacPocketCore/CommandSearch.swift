@@ -37,6 +37,10 @@ public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
 
 /// Search tolerates Turkish keyboard variants without changing the text shown or copied to the user.
 public enum CommandSearch {
+    /// A clipboard item's text is searched by its first characters only: a history holds up to a thousand items,
+    /// every keystroke scans every entry, and a long text is still found by its beginning.
+    public static let maximumClipboardTextCharacters = 512
+
     public static func normalize(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .replacingOccurrences(of: "ı", with: "i")
@@ -58,6 +62,31 @@ public enum CommandSearch {
             return (score + (pinned.contains(entry.id) ? 35 : 0) + (recency[entry.id] ?? 0), index, entry)
         }.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 > $1.0 }
             .prefix(max(0, min(limit, 200))).map(\.2)
+    }
+}
+
+/// Search entries kept per key between Command Bar openings: normalizing a long clipboard history costs enough to
+/// delay the panel. Each entry remembers what it was built from, so an item that changes under the same key (marked
+/// as a secret, a cleaned link, a new source app) is built again.
+public struct CommandSearchCache<Key: Hashable & Sendable, Source: Equatable & Sendable>: Sendable {
+    private var entries: [Key: (source: Source, entry: CommandSearchEntry)] = [:]
+
+    public init() {}
+
+    /// The entries for `elements` in order; only elements that are new or whose source changed are built. Keys no
+    /// longer present are dropped.
+    public mutating func entries<Element>(for elements: some Sequence<Element>, key: (Element) -> Key, source: (Element) -> Source,
+                                          make: (Element) -> CommandSearchEntry) -> [CommandSearchEntry] {
+        var next: [Key: (source: Source, entry: CommandSearchEntry)] = [:]
+        let result = elements.map { element in
+            let id = key(element), current = source(element)
+            if let kept = next[id] ?? entries[id], kept.source == current { next[id] = kept; return kept.entry }
+            let entry = make(element)
+            next[id] = (current, entry)
+            return entry
+        }
+        entries = next
+        return result
     }
 }
 

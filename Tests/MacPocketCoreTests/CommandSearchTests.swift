@@ -44,3 +44,51 @@ final class CommandSearchTests: XCTestCase {
         }
     }
 }
+
+final class CommandSearchCacheTests: XCTestCase {
+    private struct Item { let id: Int; var text: String; var secret = false }
+
+    private func entry(_ item: Item) -> CommandSearchEntry {
+        CommandSearchEntry(id: "clipboard:\(item.id)", title: item.secret ? "Key · ••••" : item.text, keywords: item.text, kind: .clipboard)
+    }
+
+    private struct Source: Equatable { let text: String; let secret: Bool }
+
+    func testEntriesAreBuiltOncePerKeyAndKeysThatLeaveAreDropped() {
+        var cache = CommandSearchCache<Int, Source>()
+        var built = 0
+        let make: (Item) -> CommandSearchEntry = { built += 1; return self.entry($0) }
+        let source: (Item) -> Source = { Source(text: $0.text, secret: $0.secret) }
+        let items = (0..<1000).map { Item(id: $0, text: "text \($0)") }
+        XCTAssertEqual(cache.entries(for: items, key: \.id, source: source, make: make).count, 1000)
+        XCTAssertEqual(built, 1000)
+
+        built = 0
+        // A new copy arrives at the front and the oldest one leaves the history.
+        let next = [Item(id: 1000, text: "new")] + items.prefix(999)
+        XCTAssertEqual(cache.entries(for: next, key: \.id, source: source, make: make).map(\.id), next.map { "clipboard:\($0.id)" })
+        XCTAssertEqual(built, 1)
+
+        built = 0
+        _ = cache.entries(for: [items[999]], key: \.id, source: source, make: make)
+        XCTAssertEqual(built, 1, "an entry that left the history is built again when it comes back")
+    }
+
+    func testAnItemMarkedSecretUnderTheSameIDIsBuiltAgain() {
+        var cache = CommandSearchCache<Int, Source>()
+        let source: (Item) -> Source = { Source(text: $0.text, secret: $0.secret) }
+        var item = Item(id: 7, text: "sk-live-1234567890")
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.title, "sk-live-1234567890")
+        item.secret = true
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.title, "Key · ••••")
+        item.text = "https://example.com/clean"
+        XCTAssertEqual(cache.entries(for: [item], key: \.id, source: source, make: entry).first?.subtitle, "")
+        XCTAssertEqual(CommandSearch.results(cache.entries(for: [item], key: \.id, source: source, make: entry), query: "clean").count, 1)
+    }
+
+    func testAToolIsFoundByThePageNameAfterLongKeywords() {
+        let keywords = Array(repeating: "ayar", count: 200).joined(separator: " ") + " Ağ Yönetimi"
+        let entries = [CommandSearchEntry(id: "tool", title: "DNS", keywords: keywords, kind: .tool)]
+        XCTAssertEqual(CommandSearch.results(entries, query: "ag yonetimi").map(\.id), ["tool"])
+    }
+}
