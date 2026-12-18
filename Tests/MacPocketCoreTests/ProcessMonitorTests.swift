@@ -4,6 +4,36 @@ import XCTest
 @testable import MacPocketCore
 
 final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
+    /// The kernel name stops at 31 bytes, so long names were shown cut with no ellipsis and two processes sharing
+    /// the first 31 bytes looked the same.
+    func testAClippedKernelNameIsReplacedByTheExecutableName() {
+        let path = "/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine"
+        XCTAssertEqual(ProcessMonitor.displayName(kernelName: "com.apple.Virtualization.Virtua", executablePath: path, pid: 7),
+                       "com.apple.Virtualization.VirtualMachine")
+        XCTAssertEqual(ProcessMonitor.displayName(kernelName: "Safari", executablePath: "/Applications/Safari.app/Contents/MacOS/Safari", pid: 7),
+                       "Safari")
+        // A name the process chose itself stays, even when the executable is called something else.
+        XCTAssertEqual(ProcessMonitor.displayName(kernelName: "a-very-long-name-set-by-the-app1", executablePath: "/usr/bin/python3", pid: 7),
+                       "a-very-long-name-set-by-the-app1")
+        XCTAssertEqual(ProcessMonitor.displayName(kernelName: "", executablePath: "", pid: 7), "PID 7")
+    }
+
+    func testALongRunningProcessIsListedWithItsFullName() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let executable = folder.appendingPathComponent("com.example.a-process-name-longer-than-the-kernel-keeps")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: executable)
+        let child = Process()
+        child.executableURL = executable
+        child.arguments = ["30"]
+        try child.run()
+        defer { child.terminate() }
+        let snapshot = try await ProcessMonitor().snapshot()
+        let entry = try XCTUnwrap(snapshot.processes.first { $0.pid == child.processIdentifier })
+        XCTAssertEqual(entry.name, executable.lastPathComponent)
+    }
+
     func testCPUSamplingUsesIntervalsAndPermitsMultipleCores() {
         XCTAssertEqual(ProcessMonitor.cpuPercentage(
             previousCounter: 100, currentCounter: 600,

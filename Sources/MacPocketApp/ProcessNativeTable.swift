@@ -202,10 +202,13 @@ struct ProcessNativeTable: NSViewRepresentable {
             label.font = numeric ? Self.numberFont : Self.textFont
             label.alignment = numeric ? .right : .left
             label.textColor = .secondaryLabelColor
+            label.lineBreakMode = .byTruncatingTail
             cell.barFraction = 0
             switch key {
             case "name":
                 label.stringValue = entry.name
+                // Reverse-DNS names differ at the end ("com.apple.appkit.xpc.openAndSavePanelService").
+                label.lineBreakMode = .byTruncatingMiddle
                 label.textColor = .labelColor
                 cell.toolTip = entry.command.isEmpty ? entry.name : "\(entry.name)\n\(entry.command)"
                 let appIcon = applicationIcon(entry)

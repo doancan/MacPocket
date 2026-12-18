@@ -178,10 +178,7 @@ public actor ProcessMonitor {
             freshExecutables[pid] = cached
             let executable = cached.path
             let identity = Self.identity(pid: pid, info: bsd, executablePath: executable)
-            let rawName = Self.name(info: bsd)
-            let name = rawName.isEmpty
-                ? (executable.isEmpty ? "PID \(pid)" : URL(fileURLWithPath: executable).lastPathComponent)
-                : rawName
+            let name = Self.displayName(kernelName: Self.name(info: bsd), executablePath: executable, pid: pid)
 
             var cpuPercent = 0.0
             var cpuAvailable = false
@@ -397,6 +394,19 @@ public actor ProcessMonitor {
             executablePath: executablePath
         )
     }
+
+    /// The kernel keeps at most 31 bytes of a name (`pbi_name` is 2 × MAXCOMLEN), so
+    /// "com.apple.Virtualization.VirtualMachine" arrives as "com.apple.Virtualization.Virtua". A clipped name is
+    /// replaced by the executable's file name when that begins with it.
+    static func displayName(kernelName: String, executablePath: String, pid: Int32) -> String {
+        let fileName = executablePath.isEmpty ? "" : URL(fileURLWithPath: executablePath).lastPathComponent
+        if kernelName.isEmpty { return fileName.isEmpty ? "PID \(pid)" : fileName }
+        let clipped = kernelName.utf8.count >= kernelNameCapacity
+        return clipped && fileName.count > kernelName.count && fileName.hasPrefix(kernelName) ? fileName : kernelName
+    }
+
+    /// Bytes `pbi_name` can hold before its terminating zero.
+    static let kernelNameCapacity = 2 * Int(MAXCOMLEN) - 1
 
     private static func name(info: proc_bsdinfo) -> String {
         var copy = info
