@@ -239,7 +239,10 @@ final class QuitGuardHUD {
         state.progress = progress ?? 0
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        guard let screen = NSScreen.main else { return }
+        // MacPocket is never the active app here, so `NSScreen.main` is the primary display; the pointer's screen is
+        // where the person is looking.
+        let pointer = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) ?? NSScreen.main else { return }
         let size = NSSize(width: 340, height: 64)
         panel.setFrame(NSRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height - 24,
                               width: size.width, height: size.height), display: false)
