@@ -1,0 +1,8 @@
+gui/501/com.apple.RemoteDesktop.agent = {
+	active count = 0
+	path = /System/Library/LaunchAgents/com.apple.RemoteDesktop.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/MacOS/ARDAgent
+}

@@ -34,6 +34,7 @@ Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --fi
 | `MACPOCKET_LIVE_SHRINK_RUN=/path` | **Really compresses** that folder in place |
 | `MACPOCKET_REAL_SYSTEM_CHECK=1` | Read-only scanners against the real home folder |
 | `MACPOCKET_USB_EJECT_IMAGE_TESTS=1` | Eject tests against isolated HFS+ and APFS disk images (the APFS one covers the container that lives on the physical disk) |
+| `MACPOCKET_LIVE_SECURITY=1` | Reads this Mac's FileVault, System Integrity Protection, Gatekeeper, firewall, update, XProtect, sharing and Time Machine state with the same read-only commands as Security Status |
 | `MACPOCKET_LIVE_HOMEBREW=1` | Reads this Mac's Homebrew with read-only commands (lists, doctor, cleanup and autoremove dry runs); never changes it |
 | `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
 | `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |

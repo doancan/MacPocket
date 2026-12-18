@@ -337,6 +337,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld öğe kalıcı olarak siliniyor…</string>
 	</dict>
+	<key>%lld öğe dikkat istiyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe dikkat istiyor</string>
+	</dict>
 	<key>%lld öğe okunamadı</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

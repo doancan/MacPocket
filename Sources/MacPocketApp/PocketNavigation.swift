@@ -164,6 +164,7 @@ enum PocketTool: String, CaseIterable, Identifiable {
     case peripherals = "USB ve Thunderbolt"
     case powerSchedule = "Güç Zamanlaması"
     case startupItems = "Başlangıç Öğeleri", maintenance = "Bakım"
+    case securityCheckup = "Güvenlik Durumu"
     case commandBar = "Komut Çubuğu"
     case shelf = "Dosya Rafı"
     case menuBarOrganizer = "Menü Çubuğu Düzenleyici"

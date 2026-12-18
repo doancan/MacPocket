@@ -212,6 +212,7 @@ extension PocketTool {
         case .powerSchedule: String(localized: "Güç Zamanlaması")
         case .startupItems: String(localized: "Başlangıç Öğeleri")
         case .maintenance: String(localized: "Bakım")
+        case .securityCheckup: String(localized: "Güvenlik Durumu")
         }
     }
 }
