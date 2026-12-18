@@ -135,6 +135,24 @@ public struct FileTrashResult: Identifiable, Sendable {
     }
 }
 
+extension FileTrashResult {
+    /// Items that could not be removed, in one message: how many, the first `shown` as "name: reason", and how
+    /// many more. Nil when there are none.
+    public static func failureSummary(_ failures: [(name: String, reason: String)], shown: Int = 3) -> String? {
+        guard let first = failures.first else { return nil }
+        if failures.count == 1 { return "\(first.name): \(first.reason)" }
+        var lines = [String(localized: "\(failures.count) öğe kaldırılamadı:")]
+        lines += failures.prefix(shown).map { "\($0.name): \($0.reason)" }
+        if failures.count > shown { lines.append(String(localized: "… ve \(failures.count - shown) öğe daha")) }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The failed results of a removal, named by the item's file name.
+    public static func failures(in results: [FileTrashResult]) -> [(name: String, reason: String)] {
+        results.compactMap { result in result.error.map { (result.source.lastPathComponent, $0) } }
+    }
+}
+
 /// Removes validated items, either recoverably (Trash) or for good.
 public actor FileTrashService {
     private let move: @Sendable (URL) throws -> URL

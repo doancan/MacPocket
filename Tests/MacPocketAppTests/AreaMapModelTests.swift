@@ -396,6 +396,51 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// A partial failure says how many items stayed and which, not only the first few reasons.
+    func testAPartialFailureCountsAndNamesTheItemsThatStayed() async throws {
+        let root = try fixture()
+        var paths: Set<String> = []
+        for (index, name) in ["bad-a", "bad-b", "bad-c", "bad-d", "bad-e", "ok-a", "ok-b", "ok-c"].enumerated() {
+            paths.insert(try write(root.appendingPathComponent("files/\(name).bin"), megabytes: 0.2, byte: UInt8(index + 1)).path)
+        }
+        let trash = FileTrashService(move: { $0 }, delete: { url in
+            if url.lastPathComponent.hasPrefix("bad") { throw POSIXError(.EACCES) }
+            try FileManager.default.removeItem(at: url)
+        })
+        let model = AreaMapModel(defaults: defaults, trashService: trash)
+        model.scan(root)
+        await model.waitUntilIdle()
+        model.select(paths)
+        XCTAssertEqual(model.selection.count, 8)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        let failure = try XCTUnwrap(model.failure)
+        XCTAssertTrue(failure.contains("5 öğe kaldırılamadı"), failure)
+        XCTAssertTrue(failure.contains("bad-a.bin: "), "the first item is named with its reason: \(failure)")
+        XCTAssertTrue(failure.contains("2 öğe daha"), "the items not shown are counted: \(failure)")
+        XCTAssertEqual(model.selection.count, 5, "the items that stayed are still selected")
+    }
+
+    func testChangingTheSelectionDuringThePromptSaysNothingWasRemoved() async throws {
+        defaults.set(true, forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        let gate = AsyncStream<RemovalAuthentication>.makeStream()
+        let model = AreaMapModel(defaults: defaults, authenticate: { _ in
+            for await outcome in gate.stream { return outcome }
+            return .cancelled
+        })
+        let root = try standardFixture()
+        model.scan(root)
+        await model.waitUntilIdle()
+        let file = root.appendingPathComponent("b/other.bin")
+        model.toggle(file.path)
+        model.removeSelection(mode: .deletePermanently)
+        model.toggle(file.path)
+        gate.continuation.yield(.approved)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertNotNil(model.failure, "an approved prompt that removes nothing says why")
+    }
+
     func testACheckThatCannotRunDoesNotBlockRemoval() async throws {
         let run = try await removeOneFile(requireAuthentication: true, outcome: .unavailable)
         XCTAssertFalse(FileManager.default.fileExists(atPath: run.file.path))

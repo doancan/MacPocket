@@ -42,6 +42,17 @@ final class FileServicesTests: XCTestCase {
         XCTAssertThrowsError(try request.validate()) { XCTAssertEqual($0 as? FileServiceError, .changed) }
     }
 
+    func testTheFailureSummaryCountsAndNamesWhatStayed() {
+        XCTAssertNil(FileTrashResult.failureSummary([]))
+        XCTAssertEqual(FileTrashResult.failureSummary([("a.bin", "denied")]), "a.bin: denied")
+        let five = ["a", "b", "c", "d", "e"].map { (name: "\($0).bin", reason: "changed") }
+        let lines = FileTrashResult.failureSummary(five)?.components(separatedBy: "\n")
+        XCTAssertEqual(lines?.count, 5)
+        XCTAssertEqual(lines?.first, "5 öğe kaldırılamadı:")
+        XCTAssertEqual(lines?[1], "a.bin: changed")
+        XCTAssertEqual(lines?.last, "… ve 2 öğe daha")
+    }
+
     func testReplacedParentSymlinkCannotEscapeApprovedScope() throws {
         let root = try fixture()
         let folder = root.appendingPathComponent("folder")
