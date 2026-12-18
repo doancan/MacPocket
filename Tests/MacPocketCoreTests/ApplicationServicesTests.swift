@@ -204,6 +204,29 @@ final class ApplicationServicesTests: XCTestCase {
         XCTAssertEqual(casks[0].applicationNames, ["Example.app"])
     }
 
+    func testInstalledHomebrewParserPlacesAppsInTheirInstallFolder() throws {
+        let output = #"{"casks":[{"token":"example","artifacts":[{"app":["Example.app",{"target":"Renamed.app"}]},{"app":["Sub/Tool.app"]}]},{"token":"other","artifacts":[{"app":["Other.app",{"target":"/Applications/Utilities/Other.app"}]}]}]}"#
+        let casks = try HomebrewApplications.decodeInstalled(output) { token in token == "example" ? "/Users/me/Applications" : "/Applications" }
+        XCTAssertEqual(casks[0].applicationPaths, ["/Users/me/Applications/Renamed.app", "/Users/me/Applications/Tool.app"])
+        XCTAssertEqual(casks[1].applicationPaths, ["/Applications/Utilities/Other.app"])
+    }
+
+    func testTheInstallFolderComesFromTheCaskConfiguration() {
+        XCTAssertEqual(HomebrewApplications.applicationDirectory(configuration: #"{"default":{"appdir":"/Applications"},"explicit":{"appdir":"~/Applications"}}"#,
+                                                                 home: "/Users/me"), "/Users/me/Applications")
+        XCTAssertEqual(HomebrewApplications.applicationDirectory(configuration: #"{"default":{"appdir":"/Applications"},"explicit":{}}"#, home: "/Users/me"), "/Applications")
+        XCTAssertEqual(HomebrewApplications.applicationDirectory(configuration: nil, home: "/Users/me"), "/Applications")
+        XCTAssertEqual(HomebrewApplications.applicationDirectory(configuration: "not json", home: "/Users/me"), "/Applications")
+    }
+
+    func testOnlyTheCopyHomebrewInstalledBelongsToTheCask() {
+        let cask = HomebrewCask(token: "foo", name: "Foo", installedVersion: "1", currentVersion: "1", applicationNames: ["Foo.app"],
+                                outdated: false, pinned: false, applicationPaths: ["/Users/me/Applications/Foo.app"])
+        // A hand-installed copy with the same name in /Applications is not the cask's: removing it must not run brew.
+        XCTAssertNil(HomebrewApplications.cask(managing: "/Applications/Foo.app", in: [cask], resolve: { $0 }))
+        XCTAssertEqual(HomebrewApplications.cask(managing: "/Users/me/Applications/Foo.app", in: [cask], resolve: { $0 })?.token, "foo")
+    }
+
     func testInvalidUpdateTokensAreRejectedBeforeLaunchingHomebrew() async {
         for token in ["--help", "../other", "app;touch x", "a b", "$(id)"] {
             do { _ = try await HomebrewApplications().upgrade(token); XCTFail("Accepted invalid token") }

@@ -142,7 +142,8 @@ final class ApplicationWorkspaceModel {
             measureFootprints()
         }
         catch { failure = error.localizedDescription }
-        if casks.isEmpty { casks = (try? await homebrew.installed()) ?? [] }
+        // Read again on every load: a list that failed once (brew busy at login) must not stay empty all session.
+        if let installed = try? await homebrew.installed() { casks = installed }
     }
     func chooseApplicationFolder() {
         guard !busy, !checkingUpdates, updatingToken == nil else { return }
@@ -210,9 +211,7 @@ final class ApplicationWorkspaceModel {
     }
     func cancelUpdateCheck() { updateTask?.cancel() }
     func cask(for app: InstalledApplication) -> HomebrewCask? {
-        let parent = app.url.deletingLastPathComponent().standardizedFileURL
-        guard parent.path == "/Applications" || parent.path == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path else { return nil }
-        return casks.first { cask in cask.applicationNames.contains { URL(fileURLWithPath: $0).lastPathComponent == app.url.lastPathComponent } }
+        HomebrewApplications.cask(managing: app.url.path, in: casks)
     }
     /// Installed application bundle that a Homebrew cask manages, used for icons in the updates list.
     func application(for cask: HomebrewCask) -> InstalledApplication? {
@@ -277,6 +276,13 @@ final class ApplicationWorkspaceModel {
             let scope = uninstallScope(home: plan.home, systemLibrary: plan.systemLibrary)
             for candidate in chosen { try scope.validate(candidate) }
             var removedByHomebrew = false
+            if chosen.contains(where: \.request.applicationBundle) {
+                // Decided from Homebrew's list as it is now: removing a cask's app by hand leaves its record, and
+                // brew later installs it again.
+                do { casks = try await homebrew.installed() }
+                catch HomebrewError.unavailable { casks = [] }
+                catch { throw UninstallError.homebrewUnreadable(error.localizedDescription) }
+            }
             if let cask = cask(for: plan.application), chosen.contains(where: \.request.applicationBundle) {
                 try await requireStopped(plan.application, validateBundle: true)
                 updatingToken = cask.token
