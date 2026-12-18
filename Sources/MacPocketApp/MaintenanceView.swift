@@ -23,7 +23,7 @@ final class MaintenanceModel: ObservableObject {
         let seconds: Double
     }
 
-    private static let lastRunKey = "MacPocket.maintenance.lastRun"
+    static let lastRunKey = "MacPocket.maintenance.lastRun"
     private static let selectionKey = "MacPocket.maintenance.selection"
 
     init() {

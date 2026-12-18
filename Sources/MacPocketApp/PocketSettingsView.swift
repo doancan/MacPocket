@@ -466,7 +466,7 @@ private struct PocketAdvancedSettings: View {
         .confirmationDialog("Tüm ayarlar sıfırlansın mı?", isPresented: $confirmReset) {
             Button("Ayarları Sıfırla", role: .destructive, action: resetSettings)
         } message: {
-            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi ve güç geçmişi korunur.")
+            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi, geçmişler ve kurulum bilgileri korunur.")
         }
         .confirmationDialog("Güç geçmişi temizlensin mi?", isPresented: $confirmClearHistory) {
             Button("Geçmişi Temizle", role: .destructive) {

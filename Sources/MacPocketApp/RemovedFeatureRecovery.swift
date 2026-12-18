@@ -8,7 +8,7 @@ import MacPocketCore
 /// reversible and an older build may still read it.
 @MainActor
 enum RemovedFeatureRecovery {
-    private static let focusPendingKey = "MacPocket.focus.pending"
+    static let focusPendingKey = "MacPocket.focus.pending"
 
     private struct FocusPending: Decodable {
         var hidDesktopIcons = false

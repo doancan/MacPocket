@@ -1,5 +1,6 @@
 import Foundation
 import CoreFoundation
+import MacPocketShared
 
 // MARK: - Language
 
@@ -99,8 +100,24 @@ public enum SettingsTransfer {
     public static let keyPrefixes = ["MacPocket.", "switcher."]
     public static let maximumFileBytes = 8 * 1024 * 1024
 
+    /// What this Mac records about itself rather than how the person set MacPocket up: the setup wizard and
+    /// What's New progress, histories, last results, and the markers that undo a change after a crash. Reset keeps
+    /// them (the wizard would open again and the histories vanish), and export leaves them out, so another Mac
+    /// doesn't take over this one's histories or resume its Keep Awake session.
+    /// The keys owned by the app target are spelled out here; `SettingsLocalStateTests` checks them against the app.
+    public static let localStateKeys: Set<String> = [
+        OnboardingRecord.completedKey, OnboardingRecord.resumeKey,
+        "MacPocket.whatsNew.card", "MacPocket.whatsNew.lastSeenBuild", "MacPocket.whatsNew.lastSeenVersion",
+        "MacPocket.whatsNew.relaunchedByUpdate",
+        SpeedTestHistory.storageKey, "MacPocket.forgottenProcesses.history",
+        HomebrewAutoUpdateState.key, "MacPocket.developer.homebrew.lastDoctor",
+        SystemDataAutomationState.key, SystemDataSummary.key, "MacPocket.areaMap.lastSizes", "MacPocket.maintenance.lastRun",
+        AwakeResume.recordKey, "MacPocket.network.outageLog", "MacPocket.lan.known",
+        "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
+    ]
+
     public static func isTransferable(_ key: String) -> Bool {
-        keyPrefixes.contains { key.hasPrefix($0) && key.count > $0.count }
+        keyPrefixes.contains { key.hasPrefix($0) && key.count > $0.count } && !localStateKeys.contains(key)
     }
 
     /// Only transferable keys whose values can be represented are kept.
