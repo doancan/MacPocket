@@ -69,7 +69,7 @@ final class DeveloperRenderTests: XCTestCase {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let model = SimulatorPanelModel(controller: SimulatorController(runner: FixtureSimctl(), lastUsedFallback: { _ in nil }),
-                                        defaults: UserDefaults(suiteName: "DeveloperRenderTests") ?? .standard)
+                                        defaults: temporaryDefaults())
         await model.load()
         XCTAssertEqual(model.inventory.devices.count, 5)
         let selection = Binding.constant(DeveloperTab.simulators)

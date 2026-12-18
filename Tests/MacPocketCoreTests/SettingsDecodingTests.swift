@@ -1,21 +1,15 @@
 import Foundation
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketCore
 
 /// Settings saved by an earlier version must survive an update that adds, renames or retypes an option.
 final class SettingsDecodingTests: XCTestCase {
     private var defaults: UserDefaults!
-    private var suiteName: String!
 
     override func setUp() {
         super.setUp()
-        suiteName = "SettingsDecodingTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        defaults = temporaryDefaults()
     }
 
     func testAMissingKeyKeepsTheOtherStoredValues() throws {

@@ -154,7 +154,7 @@ actor RecordingSleepController: SleepControlling {
     }
 
     func testBatteryProtectionEndsTheSessionAndSaysWhy() async throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "KeepAwakeBattery." + UUID().uuidString))
+        let defaults = temporaryDefaults()
         defaults.set(20, forKey: AwakeBatteryGuard.key)
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
         _ = await model.startAwake(duration: nil)
@@ -170,7 +170,7 @@ actor RecordingSleepController: SleepControlling {
     }
 
     func testBatteryFloorStillEndsTheSessionWhileMonitoringIsPaused() async throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "KeepAwakeBattery." + UUID().uuidString))
+        let defaults = temporaryDefaults()
         defaults.set(20, forKey: AwakeBatteryGuard.key)
         let draining = PowerSnapshot(source: "Battery Power", batteryPresent: true, chargePercent: 15, isCharging: false, lowPowerMode: false)
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences,

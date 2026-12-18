@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketTestSupport
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
@@ -9,9 +10,7 @@ final class WhatsNewModelTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() async throws {
-        let suite = "WhatsNewModelTests.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        defaults = temporaryDefaults()
     }
 
     static func fixtureNotes() throws -> ReleaseNotes {

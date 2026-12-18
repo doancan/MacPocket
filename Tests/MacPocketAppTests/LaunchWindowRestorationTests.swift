@@ -1,24 +1,24 @@
 import Foundation
+import MacPocketTestSupport
 import Testing
 @testable import MacPocketApp
 
 @MainActor
 struct LaunchWindowRestorationTests {
-    private func defaults(showWindowAtLaunch: Bool?) throws -> UserDefaults {
-        let name = "LaunchWindowRestorationTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
-        if let showWindowAtLaunch { defaults.set(showWindowAtLaunch, forKey: PocketPreferenceKey.showWindowAtLaunch) }
-        return defaults
+    private func ignoresSavedWindowState(showWindowAtLaunch: Bool?) throws -> Bool {
+        let store = try TemporaryDefaults()
+        defer { #expect(throws: Never.self) { try store.remove() } }
+        if let showWindowAtLaunch { store.defaults.set(showWindowAtLaunch, forKey: PocketPreferenceKey.showWindowAtLaunch) }
+        return PocketLaunch.ignoresSavedWindowState(in: store.defaults)
     }
 
     @Test func savedWindowStateIsIgnoredWhenTheWindowStaysHiddenAtLaunch() throws {
-        #expect(PocketLaunch.ignoresSavedWindowState(in: try defaults(showWindowAtLaunch: false)),
+        #expect(try ignoresSavedWindowState(showWindowAtLaunch: false),
                 "A restart must not bring back a window the setting keeps closed")
     }
 
     @Test func savedWindowStateIsRestoredWhenTheWindowOpensAtLaunch() throws {
-        #expect(!PocketLaunch.ignoresSavedWindowState(in: try defaults(showWindowAtLaunch: true)))
-        #expect(!PocketLaunch.ignoresSavedWindowState(in: try defaults(showWindowAtLaunch: nil)), "The setting is on by default")
+        #expect(try !ignoresSavedWindowState(showWindowAtLaunch: true))
+        #expect(try !ignoresSavedWindowState(showWindowAtLaunch: nil), "The setting is on by default")
     }
 }

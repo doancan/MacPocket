@@ -136,13 +136,15 @@ import Testing
 }
 
 @Suite struct DeveloperSettingStoreTests {
-    @Test func preferencesWriteReadBackAndRemoveInAThrowawayDomain() {
-        let domain = "com.doancan.MacPocket.tests.devstorage.\(UUID().uuidString)"
-        defer { removePreferences(domain) }
+    @Test func preferencesWriteReadBackAndRemoveInAThrowawayDomain() throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let domain = preferencesDomain(in: root)
         let store = PreferenceSettingStore { _ in domain }
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == nil)
         store.write(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation", value: "/Volumes/W/DD")
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == "/Volumes/W/DD")
+        #expect(FileManager.default.fileExists(atPath: domain + ".plist"), "the domain's file sits in the temporary folder")
         store.write(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation", value: nil)
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == nil)
     }
@@ -453,7 +455,6 @@ import Testing
         }
 
         func cleanUp() {
-            removePreferences(domain)
             try? FileManager.default.removeItem(at: root)
         }
     }
@@ -466,7 +467,7 @@ import Testing
         try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
         let volumeRoot = root.appending(path: "Volumes/Work Drive")
         try FileManager.default.createDirectory(at: volumeRoot, withIntermediateDirectories: true)
-        let domain = "com.doancan.MacPocket.tests.devstorage.\(UUID().uuidString)"
+        let domain = preferencesDomain(in: root)
         let launchd = FakeLaunchd()
         let go = FakeGo(file: root.appending(path: "home/Library/Application Support/go/env"))
         let settings = DeveloperSettings(
@@ -937,15 +938,9 @@ private func makeTree(_ folder: URL) throws -> URL {
     return folder
 }
 
-private func removePreferences(_ domain: String) {
-    let name = domain as CFString
-    for key in (CFPreferencesCopyKeyList(name, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String]) ?? [] {
-        CFPreferencesSetAppValue(key as CFString, nil, name)
-    }
-    CFPreferencesAppSynchronize(name)
-    let file = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Preferences/\(domain).plist")
-    try? FileManager.default.removeItem(at: file)
-}
+/// A preferences domain stored inside `root`: an absolute-path domain keeps its plist there, so removing the
+/// folder removes it, rather than leaving a file in ~/Library/Preferences.
+private func preferencesDomain(in root: URL) -> String { root.appending(path: "preferences").path }
 
 private final class RunningSet: @unchecked Sendable {
     // Only touched from the serialized test and the engine's calls into it.

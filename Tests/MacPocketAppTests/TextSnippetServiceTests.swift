@@ -1,23 +1,21 @@
 import Foundation
 import MacPocketCore
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
 
 @MainActor
 final class TextSnippetServiceTests: XCTestCase {
     private var folder: URL!
-    private var suiteName: String!
     private var defaults: UserDefaults!
 
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "text-snippets-\(UUID().uuidString)", directoryHint: .isDirectory)
-        suiteName = "MacPocket.textSnippets.tests.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults = temporaryDefaults()
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
-        defaults.removePersistentDomain(forName: suiteName)
     }
 
     private func makeService() -> TextSnippetService {

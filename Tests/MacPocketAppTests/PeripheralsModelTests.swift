@@ -1,4 +1,5 @@
 import Synchronization
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketCore
 @testable import MacPocketApp
@@ -42,11 +43,7 @@ private actor ThunderboltReportStub {
         return false
     }
 
-    private func isolatedDefaults() -> UserDefaults {
-        let name = "PeripheralsModelTests.\(UUID().uuidString)"
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
-        return UserDefaults(suiteName: name) ?? .standard
-    }
+    private func isolatedDefaults() -> UserDefaults { temporaryDefaults() }
 
     /// A Thunderbolt SSD adds no USB device; the registry change alone must refresh the port cards.
     func testThunderboltOnlyPlugInRefreshesPorts() async {

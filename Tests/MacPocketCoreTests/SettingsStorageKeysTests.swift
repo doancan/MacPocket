@@ -2,6 +2,7 @@ import Foundation
 import MacPocketCore
 import Synchronization
 import XCTest
+import MacPocketTestSupport
 
 /// Settings listeners reload only when a key in `storageKeys` changes. A key `load` reads but the list misses would
 /// make that setting stop applying live, so every read of each `load` is checked against its list.
@@ -18,18 +19,8 @@ final class SettingsStorageKeysTests: XCTestCase {
         }
     }
 
-    private var suites: [String] = []
-
     private func recordingDefaults() throws -> RecordingDefaults {
-        let name = "MacPocket.storageKeys.\(UUID().uuidString)"
-        suites.append(name)
-        return try XCTUnwrap(RecordingDefaults(suiteName: name))
-    }
-
-    override func tearDown() {
-        for name in suites { UserDefaults().removePersistentDomain(forName: name) }
-        suites = []
-        super.tearDown()
+        try XCTUnwrap(RecordingDefaults(suiteName: temporaryDefaultsStore().suiteName))
     }
 
     private func assertReads(_ defaults: RecordingDefaults, within keys: [String], _ load: () -> Void,

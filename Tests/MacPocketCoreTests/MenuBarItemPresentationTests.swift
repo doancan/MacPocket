@@ -1,4 +1,5 @@
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 
 /// Per-item parts (icon, label, value), the item's own symbol and label, density, speed unit, visibility rules and
@@ -257,7 +258,7 @@ final class MenuBarItemPresentationTests: XCTestCase {
     }
 
     func testNewOptionsRoundTripThroughStorage() throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: "MenuBarItemPresentationTests." + UUID().uuidString))
+        let defaults = temporaryDefaults()
         defaults.set(MenuBarPreferences.schemaVersion, forKey: MenuBarPreferences.schemaKey)
         var preferences = MenuBarPreferences()
         var network = preferences.settings(for: .network)
