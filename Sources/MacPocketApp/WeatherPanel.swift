@@ -21,12 +21,14 @@ struct WeatherDetail: View {
                     VStack(alignment: .leading, spacing: PocketSpacing.l) {
                         WeatherLocationPicker(service: service)
                         Divider()
+                        WeatherUnitPicker(service: service)
+                        Divider()
                         WeatherSourcePicker(service: service, initiallyExpanded: true)
                     }.padding(.vertical, PocketSpacing.xs)
                 }.frame(height: scrollHeight)
             } else if let hour = selectedHour, let snapshot = service.snapshot {
                 ScrollView {
-                    WeatherHourDetailView(hour: hour, snapshot: snapshot) { settings = true }
+                    WeatherHourDetailView(hour: hour, snapshot: snapshot, units: service.units) { settings = true }
                         .padding(.vertical, PocketSpacing.xs)
                 }.frame(height: scrollHeight).weatherAuditTarget("weather.hour-detail")
                 Divider()
@@ -52,7 +54,7 @@ struct WeatherDetail: View {
             if settings {
                 Button { settings = false } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
                     .buttonStyle(.plain).help("Hava Durumuna Dön").accessibilityLabel("Hava Durumuna Dön").weatherAuditTarget("weather.back")
-                Text("Konum ve Kaynaklar").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Hava Durumu Ayarları").font(.headline).accessibilityAddTraits(.isHeader)
             } else if selectedHour != nil {
                 Button { selectedHourID = nil } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
                     .buttonStyle(.plain).help("Saat Ayrıntısını Kapat").accessibilityLabel("Saat Ayrıntısını Kapat").weatherAuditTarget("weather.hour-close")
@@ -130,10 +132,11 @@ struct WeatherDetail: View {
         HStack(alignment: .center, spacing: PocketSpacing.l) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    Text(snapshot.current.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) } ?? "—")
+                    Text(snapshot.current.temperature.map { MenuBarFormatter.number(units.temperature($0), fractionDigits: 0) } ?? "—")
                         .pocketScaledFont(size: 58, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    Text(verbatim: "°C").font(.title.weight(.light)).foregroundStyle(.secondary)
-                }.accessibilityElement(children: .ignore).accessibilityLabel("Sıcaklık: \(temperature(snapshot.current.temperature)) Celsius")
+                    Text(verbatim: units.temperatureSymbol).font(.title.weight(.light)).foregroundStyle(.secondary)
+                }.accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Sıcaklık: \(snapshot.current.temperature.map { units.temperatureText($0) } ?? "—")")
                 Text(verbatim: snapshot.current.conditions ?? snapshot.current.icon?.name ?? "—")
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
                 if let apparent = snapshot.current.apparent {
@@ -148,9 +151,9 @@ struct WeatherDetail: View {
         HStack(spacing: 0) {
             metric("Nem", symbol: "humidity", value: snapshot.current.humidity.map { MenuBarFormatter.percent($0, decimals: false) } ?? "—")
             Divider().frame(height: 28).padding(.horizontal, PocketSpacing.s)
-            metric("Rüzgâr", symbol: "wind", value: snapshot.current.windSpeed.map { String(localized: "\(MenuBarFormatter.number($0 * 3.6, fractionDigits: 1)) km/sa") } ?? "—")
+            metric("Rüzgâr", symbol: "wind", value: snapshot.current.windSpeed.map { units.speedText($0) } ?? "—")
             Divider().frame(height: 28).padding(.horizontal, PocketSpacing.s)
-            metric("Basınç", symbol: "barometer", value: snapshot.current.pressure.map { String(localized: "\(MenuBarFormatter.number($0, fractionDigits: 0)) hPa") } ?? "—")
+            metric("Basınç", symbol: "barometer", value: snapshot.current.pressure.map { units.pressureText($0) } ?? "—")
         }.padding(PocketSpacing.s)
             .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: PocketRadius.medium))
     }
@@ -182,13 +185,14 @@ struct WeatherDetail: View {
                                         Text(WeatherDateText.hour(hour.time, in: snapshot.timeZone)).font(.caption2).foregroundStyle(.secondary)
                                         WeatherConditionSymbol(symbol: hour.symbol, size: 17).frame(height: 20)
                                         Text(temperature(hour.temperature)).font(.callout.weight(.semibold)).monospacedDigit()
+                                        rainChance(hour)
                                     }.frame(width: 42).padding(.vertical, 6)
                                         .background(selectedHourID == hour.id ? Color.accentColor.opacity(0.13) : index == 0 ? Color.primary.opacity(0.045) : .clear,
                                                     in: RoundedRectangle(cornerRadius: PocketRadius.small))
                                         .contentShape(RoundedRectangle(cornerRadius: PocketRadius.small))
                                 }.buttonStyle(.plain).id(hour.id)
                                     .accessibilityLabel(WeatherDateText.dayAndTime(hour.time, in: snapshot.timeZone))
-                                    .accessibilityValue(temperature(hour.temperature) + "C")
+                                    .accessibilityValue(hourAccessibilityValue(hour))
                                     .accessibilityAddTraits(selectedHourID == hour.id ? .isSelected : [])
                                     .help("Saatin Tahminini Göster").weatherAuditTarget("weather.hour." + String(hour.id))
                             }
@@ -224,9 +228,10 @@ struct WeatherDetail: View {
                 HStack(spacing: PocketSpacing.s) {
                     Text(dayName(day, snapshot: snapshot)).font(.callout.weight(.medium)).frame(width: 42, alignment: .leading)
                     WeatherConditionSymbol(symbol: day.icon?.symbol ?? "thermometer.medium", size: 14).frame(width: 24)
-                    Text(temperature(day.low)).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing)
+                    // Wide enough for three-digit Fahrenheit highs.
+                    Text(temperature(day.low)).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                     WeatherTemperatureRange(low: day.low, high: day.high, minimum: minimum, maximum: maximum)
-                    Text(temperature(day.high)).frame(width: 30, alignment: .trailing)
+                    Text(temperature(day.high)).frame(width: 36, alignment: .trailing)
                 }.font(.callout).monospacedDigit().frame(height: 23).accessibilityElement(children: .combine)
             }
             if [.metNorway, .openWeather].contains(service.activeSource) {
@@ -277,7 +282,30 @@ struct WeatherDetail: View {
             actions()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, PocketSpacing.xl)
     }
-    private func temperature(_ value: Double?) -> String { value.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°" } ?? "—" }
+    private var units: WeatherUnits { service.units }
+    private func temperature(_ value: Double?) -> String { value.map { units.temperatureText($0, showsUnit: false) } ?? "—" }
+
+    /// Below this a chance of rain is not worth a line in the hourly strip; the hour's details still show it.
+    static let shownRainChance = 20.0
+
+    /// The hour's chance of rain under its temperature, or an empty line of the same height so the cells stay aligned.
+    private func rainChance(_ hour: WeatherHour) -> some View {
+        let chance = hour.precipitationProbability.flatMap { $0 >= Self.shownRainChance ? $0 : nil }
+        // The drop carries the color; the number stays secondary text so it keeps its contrast on both appearances.
+        return HStack(spacing: 1) {
+            Image(systemName: "drop.fill").imageScale(.small).foregroundStyle(.blue)
+            Text(verbatim: chance.map { MenuBarFormatter.percent($0, decimals: false) } ?? " ").foregroundStyle(.secondary)
+        }
+        .font(.caption2.weight(.medium)).monospacedDigit()
+        .opacity(chance == nil ? 0 : 1)
+        .accessibilityHidden(true)
+    }
+
+    private func hourAccessibilityValue(_ hour: WeatherHour) -> String {
+        let temperature = hour.temperature.map { units.temperatureText($0) } ?? "—"
+        guard let chance = hour.precipitationProbability, chance >= Self.shownRainChance else { return temperature }
+        return String(localized: "\(temperature), yağış olasılığı \(MenuBarFormatter.percent(chance, decimals: false))")
+    }
     private func dayName(_ day: WeatherDay, snapshot: WeatherSnapshot) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.timeZone

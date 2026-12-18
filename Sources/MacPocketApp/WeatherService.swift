@@ -18,6 +18,13 @@ final class WeatherService {
     private(set) var configuredKeys: Set<WeatherSource>
     private(set) var credentialError: String?
     private(set) var nextRefreshAt: Date?
+    /// Automatic, metric or imperial; the forecast itself stays metric and is converted for display.
+    var unitChoice: WeatherUnitChoice {
+        didSet { if unitChoice != oldValue { defaults.set(unitChoice.rawValue, forKey: WeatherUnitChoice.defaultsKey) } }
+    }
+    /// The units every weather surface shows, from the choice and the region (read when shown, so a region change
+    /// applies at the next redraw).
+    var units: WeatherUnits { WeatherUnits.resolve(unitChoice, locale: .current) }
     private let defaults: UserDefaults
     private let credentials: any WeatherCredentialStoring
     private let client: @Sendable (WeatherSource, WeatherLocation, String, String?) async throws -> WeatherSnapshot
@@ -52,6 +59,7 @@ final class WeatherService {
         basket = .restored(defaults.data(forKey: Self.basketKey))
         configuredKeys = Set(WeatherSource.catalog.filter { $0.requiresAPIKey && credentials.contains($0) })
         location = restoredLocation
+        unitChoice = WeatherUnitChoice(stored: defaults.string(forKey: WeatherUnitChoice.defaultsKey))
     }
 
     var activeSource: WeatherSource { basket.active }

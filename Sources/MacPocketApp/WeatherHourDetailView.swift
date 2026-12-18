@@ -4,6 +4,7 @@ import SwiftUI
 struct WeatherHourDetailView: View {
     let hour: WeatherHour
     let snapshot: WeatherSnapshot
+    let units: WeatherUnits
     let chooseSource: () -> Void
 
     private struct Field: Identifiable {
@@ -19,7 +20,7 @@ struct WeatherHourDetailView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                         Text(WeatherDateText.time(hour.time, in: snapshot.timeZone)).font(.title2.weight(.semibold)).monospacedDigit()
-                        Text(hour.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°C" } ?? "—")
+                        Text(hour.temperature.map { units.temperatureText($0) } ?? "—")
                             .pocketScaledFont(size: 38, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit()
                     }
                     Spacer()
@@ -56,23 +57,23 @@ struct WeatherHourDetailView: View {
             if let value { fields.append(.init(id: id, title: title, value: format(value), note: note)) }
         }
         let percent: (Double) -> String = { MenuBarFormatter.percent($0, decimals: false) }
-        let degrees: (Double) -> String = { MenuBarFormatter.number($0, fractionDigits: 1) + "°C" }
-        let speed: (Double) -> String = { String(localized: "\(MenuBarFormatter.number($0 * 3.6, fractionDigits: 1)) km/sa") }
-        let millimeters: (Double) -> String = { String(localized: "\(MenuBarFormatter.number($0, fractionDigits: 1)) mm") }
+        let degrees: (Double) -> String = { units.temperatureText($0, fractionDigits: 1) }
+        let speed: (Double) -> String = { units.speedText($0) }
+        let millimeters: (Double) -> String = { units.precipitationText($0) }
         add("probability", String(localized: "Yağış Olasılığı"), hour.precipitationProbability, format: percent)
         add("precipitation", String(localized: "Yağış Miktarı"), hour.precipitation, format: millimeters, note: precipitationPeriod)
         add("rain-probability", String(localized: "Yağmur Olasılığı"), hour.rainProbability, format: percent)
         add("snow-probability", String(localized: "Kar Olasılığı"), hour.snowProbability, format: percent)
         add("intensity", hour.intensityIsRainOnly == true ? String(localized: "Yağmur Şiddeti") : String(localized: "Yağış Şiddeti"), hour.precipitationIntensity,
-            format: { String(localized: "\(MenuBarFormatter.number($0, fractionDigits: 1)) mm/sa") })
+            format: { units.precipitationRateText($0) })
         add("apparent", String(localized: "Hissedilen"), hour.apparent, format: degrees)
         add("humidity", String(localized: "Nem"), hour.humidity, format: percent)
         add("wind", String(localized: "Rüzgâr"), hour.windSpeed, format: speed)
         add("gust", String(localized: "Rüzgâr Hamlesi"), hour.windGust, format: speed)
         add("direction", String(localized: "Rüzgâr Yönü"), hour.windDirection, format: direction)
-        add("pressure", String(localized: "Basınç"), hour.pressure, format: { String(localized: "\(MenuBarFormatter.number($0, fractionDigits: 0)) hPa") })
+        add("pressure", String(localized: "Basınç"), hour.pressure, format: { units.pressureText($0) })
         add("cloud", String(localized: "Bulut Örtüsü"), hour.cloudCover, format: percent)
-        add("visibility", String(localized: "Görüş Mesafesi"), hour.visibility, format: { String(localized: "\(MenuBarFormatter.number($0 / 1_000, fractionDigits: 1)) km") })
+        add("visibility", String(localized: "Görüş Mesafesi"), hour.visibility, format: { units.distanceText($0) })
         add("uv", String(localized: "UV İndeksi"), hour.uvIndex, format: { MenuBarFormatter.number($0, fractionDigits: 1) })
         add("clear-sky-uv", String(localized: "UV · Açık Gökyüzü"), hour.clearSkyUVIndex, format: { MenuBarFormatter.number($0, fractionDigits: 1) })
         add("dew", String(localized: "Çiy Noktası"), hour.dewPoint, format: degrees)

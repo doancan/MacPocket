@@ -143,7 +143,7 @@ final class PocketStatusItemController: NSObject {
             guard running else { WeatherService.shared.releaseForModuleStop(); return }
             // The menu bar shows only the forecast and its place; loading/refresh bookkeeping does not redraw it.
             let task = Task { @MainActor [weak self] in
-                for await _ in Observations({ (WeatherService.shared.snapshot, WeatherService.shared.location) }) {
+                for await _ in Observations({ (WeatherService.shared.snapshot, WeatherService.shared.location, WeatherService.shared.unitChoice) }) {
                     guard let self else { return }
                     self.refresh()
                 }
@@ -261,6 +261,7 @@ final class PocketStatusItemController: NSObject {
             let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
                                                    binaryUnits: preferences.binaryUnits,
                                                    weather: module == .weather ? WeatherService.shared.snapshot : nil,
+                                                   weatherUnits: module == .weather ? WeatherService.shared.units : .metric,
                                                    // Only the AI Usage item reads it; building it formats every account.
                                                    aiUsage: module == .aiUsage ? AIUsageService.shared.menuBarReading : nil,
                                                    external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))

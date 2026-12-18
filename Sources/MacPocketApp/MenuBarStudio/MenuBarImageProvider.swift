@@ -26,8 +26,13 @@ struct MenuBarImageProvider {
         var external = MenuBarExternalReadings.reading(for: module, model: model, settings: settings)
         if demo, external?.fraction == nil, let sample = Self.sampleReading(module) { external = sample }
         let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                               weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil, external: external)
+                                               weather: weather(module), weatherUnits: weatherUnits(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil, external: external)
         return MenuBarRenderer.module(module, settings: settings, reading: reading, snapshot: model.system, history: history)
+    }
+
+    /// Only the weather item reads them, and only it may create the weather service.
+    private func weatherUnits(_ module: MenuBarModule) -> WeatherUnits {
+        module == .weather && module.isModuleAvailable ? WeatherService.shared.units : .metric
     }
 
     /// The forecast for the weather item only: other items never create the weather service.
@@ -59,7 +64,7 @@ struct MenuBarImageProvider {
     func thresholdValue(_ module: MenuBarModule) -> Double? {
         let settings = preferences.settings(for: module)
         return MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                        weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
+                                        weather: weather(module), weatherUnits: weatherUnits(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
                                         external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings)).thresholdValue
     }
 
@@ -67,7 +72,7 @@ struct MenuBarImageProvider {
     func readingText(_ module: MenuBarModule) -> String {
         let settings = preferences.settings(for: module)
         let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                               weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
+                                               weather: weather(module), weatherUnits: weatherUnits(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
                                                external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
         return reading.lines.joined(separator: " · ")
     }

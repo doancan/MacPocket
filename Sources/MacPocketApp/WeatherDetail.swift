@@ -4,6 +4,37 @@ import MapKit
 import SwiftUI
 import MacPocketShared
 
+/// Automatic (the region's units, named in the title), metric or US units for every weather surface.
+@MainActor
+struct WeatherUnitPicker: View {
+    @Bindable var service: WeatherService
+
+    var body: some View {
+        HStack {
+            Label("Ölçü Birimleri", systemImage: "ruler")
+            Spacer(minLength: 4)
+            Picker("Ölçü Birimleri", selection: $service.unitChoice) {
+                ForEach(WeatherUnitChoice.allCases) { choice in
+                    Text(verbatim: title(choice)).tag(choice)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+        }
+    }
+
+    private func title(_ choice: WeatherUnitChoice) -> String {
+        let units = WeatherUnits.resolve(choice, locale: .current)
+        let examples = "\(units.temperatureSymbol), \(units.speedSymbol)"
+        return switch choice {
+        case .automatic: String(localized: "Bölgeye göre (\(examples))")
+        case .metric: String(localized: "Metrik (\(examples))")
+        case .imperial: String(localized: "ABD (\(examples))")
+        }
+    }
+}
+
 @MainActor
 struct WeatherLocationPicker: View {
     var service: WeatherService = .shared
