@@ -44,6 +44,8 @@ final class ShelfService: ObservableObject {
     private var transfers: [UUID: (ShelfPromiseTransfer, Int)] = [:]
     private var imageTasks: [UUID: Task<Void, Never>] = [:]
     private var scopedURLs: [UUID: URL] = [:]
+    private var fileStates = ShelfFileStates()
+    private var fileStateTask: Task<Void, Never>?
     private var mouseMonitor: Any?
     private var dragBaseline = 0
     private var dragSamples: [(TimeInterval, CGFloat)] = []
@@ -68,28 +70,31 @@ final class ShelfService: ObservableObject {
         moduleRunning = true
         registerShortcut()
         syncMouseMonitor()
-        if loaded { refreshRows(); return }
+        if loaded { refreshFileStates(); return }
         loading = true
         let url = archiveURL
         loadTask = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) { () -> Result<ShelfCollection, Error> in
+            let result = await Task.detached(priority: .utility) { () -> Result<(ShelfCollection, [UUID: ShelfFileState]), Error> in
                 do {
-                    guard FileManager.default.fileExists(atPath: url.path) else { return .success(ShelfCollection()) }
+                    guard FileManager.default.fileExists(atPath: url.path) else { return .success((ShelfCollection(), [:])) }
                     let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
                     guard ((attributes[.size] as? NSNumber)?.intValue ?? Int.max) <= 32 * 1_024 * 1_024 else { throw CocoaError(.fileReadTooLarge) }
-                    return .success(try ShelfArchive.decode(Data(contentsOf: url)))
+                    let contents = try ShelfArchive.decode(Data(contentsOf: url))
+                    return .success((contents, ShelfFileStates.resolveAll(contents.items)))
                 } catch { return .failure(error) }
             }.value
             guard let self, !Task.isCancelled, moduleRunning else { return }
             switch result {
-            case .success(let contents): shelf = contents
-            loaded = true
+            case .success(let (contents, states)):
+                shelf = contents
+                fileStates.merge(states, items: contents.items)
+                loaded = true
             case .failure:
                 message = String(localized: "Raf geçmişi okunamadı. Tekrar yüklemeyi dene; kayıtlı dosya korunuyor.")
             }
             loading = false
             loadTask = nil
-            refreshRows()
+            rebuildRows()
         }
     }
 
@@ -104,6 +109,8 @@ final class ShelfService: ObservableObject {
         loadTask?.cancel()
         loadTask = nil
         loading = false
+        fileStateTask?.cancel()
+        fileStateTask = nil
         hotKey.unregister()
         shortcutRegistered = false
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
@@ -123,12 +130,35 @@ final class ShelfService: ObservableObject {
     func toggle() { panel.isVisible ? close() : show() }
     func show(focus: Bool = true) {
         guard moduleRunning else { return }
-        refreshRows()
+        refreshFileStates()
         panel.show(focus: focus)
     }
     func close() { panel.close() }
 
-    func refreshRows() {
+    /// Resolves every file again off the main thread (a file on a sleeping disk can take seconds), then updates
+    /// the rows; the rows from the last known states stay meanwhile.
+    func refreshFileStates() {
+        rebuildRows()
+        fileStateTask?.cancel()
+        let items = shelf.items
+        fileStateTask = Task { [weak self] in
+            let fresh = await Task.detached(priority: .userInitiated) { ShelfFileStates.resolveAll(items) }.value
+            guard let self, !Task.isCancelled, moduleRunning else { return }
+            fileStates.merge(fresh, items: shelf.items)
+            fileStateTask = nil
+            rebuildRows()
+        }
+    }
+
+    /// Checks the selected files again before acting on them: they may have moved since the last refresh.
+    func refreshSelection() {
+        fileStates.refresh(selection, in: shelf.items)
+        rebuildRows()
+    }
+
+    /// Rows from the known file states; only files the shelf has not seen yet are resolved.
+    private func rebuildRows() {
+        fileStates.update(for: shelf.items)
         rows = shelf.items.map { item in
             let url: URL?
             let symbol: String
@@ -137,11 +167,12 @@ final class ShelfService: ObservableObject {
             let unavailable: Bool
             switch item.content {
             case .file(let file):
-                url = file.resolvedURL()
+                let state = fileStates[item.id]
+                url = state?.url
                 unavailable = url == nil
                 title = url?.lastPathComponent ?? file.originalURL.lastPathComponent
                 detail = url?.deletingLastPathComponent().path ?? String(localized: "Dosya taşınmış, değiştirilmiş veya erişilemiyor")
-                symbol = unavailable ? "exclamationmark.triangle" : ((try? FileIdentity.read(url!))?.isDirectory == true ? "folder" : "doc")
+                symbol = unavailable ? "exclamationmark.triangle" : (state?.isDirectory == true ? "folder" : "doc")
                 if let url, scopedURLs[item.id] == nil, url.startAccessingSecurityScopedResource() { scopedURLs[item.id] = url }
             case .text(let text):
                 url = nil
@@ -179,7 +210,7 @@ final class ShelfService: ObservableObject {
         message = result.rejected > 0
             ? String(localized: "Bazı öğeler eklenemedi. Raf en fazla 100 öğe, metinler en fazla 256 KB olabilir.")
             : (result.duplicates > 0 ? String(localized: "Zaten rafta olan öğeler yeniden eklenmedi.") : nil)
-        refreshRows()
+        rebuildRows()
         save()
         return result
     }
@@ -361,7 +392,7 @@ final class ShelfService: ObservableObject {
         for item in removed { scopedURLs.removeValue(forKey: item.id)?.stopAccessingSecurityScopedResource() }
         let urls = removed.compactMap { item -> URL? in if case .file(let file) = item.content { return file.originalURL }; return nil }
         Self.discardManaged(urls, root: filesDirectory)
-        refreshRows()
+        rebuildRows()
         save()
     }
 
@@ -375,7 +406,7 @@ final class ShelfService: ObservableObject {
         }
     }
 
-    func togglePins() { message = nil; shelf.togglePins(selection); refreshRows(); save() }
+    func togglePins() { message = nil; shelf.togglePins(selection); rebuildRows(); save() }
     var selectedRows: [ShelfRow] { rows.filter { selection.contains($0.id) } }
     var canUseSelection: Bool { !selection.isEmpty && selectedRows.allSatisfy { !$0.unavailable } }
 
@@ -389,7 +420,7 @@ final class ShelfService: ObservableObject {
     }
 
     func copySelection(to pasteboard: NSPasteboard = .general) {
-        refreshRows()
+        refreshSelection()
         guard canUseSelection else { return }
         let selected = shelf.items.filter { selection.contains($0.id) }
         let allURLs = selected.allSatisfy { if case .text = $0.content { return false }; return true }
@@ -401,12 +432,12 @@ final class ShelfService: ObservableObject {
     }
 
     func revealSelection() {
-        refreshRows()
+        refreshSelection()
         let urls = selectedRows.compactMap(\.url).filter(\.isFileURL)
         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
     }
     func previewSelection() {
-        refreshRows()
+        refreshSelection()
         guard canUseSelection else { return }
         panel.preview(selectedRows.compactMap(\.url).filter(\.isFileURL))
     }

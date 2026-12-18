@@ -125,7 +125,7 @@ enum ShelfRuntimeAudit {
             try Data("temporary fixture".utf8).write(to: missing)
             shelf.addFiles([missing])
             try FileManager.default.removeItem(at: missing)
-            shelf.refreshRows()
+            shelf.refreshSelection()
             checks["shelfShowsUnavailableFile"] = shelf.selectedRows.first?.unavailable == true
             pasteboard.clearContents()
             pasteboard.setString("clipboard sentinel", forType: .string)

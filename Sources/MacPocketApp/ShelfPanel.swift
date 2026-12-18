@@ -112,7 +112,7 @@ struct ShelfView: View {
                     Button("Kopyala") { service.copySelection() }.disabled(!service.canUseSelection)
                     Button("Finder’da Göster") { service.revealSelection() }
                         .disabled(!service.selectedRows.contains { $0.url?.isFileURL == true })
-                    Button("Dosya Durumunu Yenile") { service.refreshRows() }
+                    Button("Dosya Durumunu Yenile") { service.refreshFileStates() }
                     Divider()
                     Button("Seçilenleri Raftan Kaldır", role: .destructive) { service.removeSelection() }.disabled(service.selection.isEmpty)
                     Button("Sabitlenmeyenleri Temizle…", role: .destructive) {
@@ -332,7 +332,7 @@ private struct ShelfShareButton: NSViewRepresentable {
         var picker: NSSharingServicePicker?
         @objc func share(_ sender: NSButton) {
             guard let service else { return }
-            service.refreshRows()
+            service.refreshSelection()
             guard service.canUseSelection else { return }
             let items = service.shareItems
             guard items.count == service.selection.count else { return }
