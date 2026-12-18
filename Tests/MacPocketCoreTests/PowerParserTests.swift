@@ -114,15 +114,6 @@ final class PowerParserTests: XCTestCase {
     2026-10-30 08:00:01 +0300 Wake Requests       \t[*process=dasd request=Maintenance deltaSecs=1800]
     """
 
-    static let schedule = """
-    Repeating power events:
-      wakepoweron at 8:00AM weekdays only
-      sleep at 11:00PM every day
-    Scheduled power events:
-     [0]  wake at 10/30/2026 08:00:00 by 'com.apple.alarm.user-visible-Weekly Usage Report'
-     [1]  wakeorpoweron at 11/01/26 09:00:00 by 'pmset'
-    """
-
     // MARK: settings
 
     func testCustomDesktopProfile() {
@@ -287,37 +278,6 @@ final class PowerParserTests: XCTestCase {
         XCTAssertFalse(PMLogParser.isCandidate(lines[0]))
         XCTAssertFalse(PMLogParser.isCandidate(lines[1]))
         XCTAssertTrue(PMLogParser.isCandidate(lines[2]))
-    }
-
-    // MARK: schedule
-
-    func testScheduleParse() {
-        let events = PMScheduleParser.parse(Self.schedule)
-        XCTAssertEqual(events.count, 4)
-        XCTAssertEqual(events.filter(\.repeating).count, 2)
-        XCTAssertEqual(events[0].type, "wakepoweron")
-        XCTAssertEqual(events[0].when, "8:00AM weekdays only")
-        XCTAssertEqual(events[0].typeTitle, "Uyan veya aç")
-        XCTAssertEqual(events[2].owner, "com.apple.alarm.user-visible-Weekly Usage Report")
-        XCTAssertNotNil(events[2].date)
-        let year = events[3].date.map { Calendar(identifier: .gregorian).component(.year, from: $0) }
-        XCTAssertEqual(year, 2026)
-        XCTAssertEqual(events[3].owner, "pmset")
-        XCTAssertTrue(PMScheduleParser.parse("").isEmpty)
-    }
-
-    /// pmset keeps listing one-shot events whose time has passed; they are history, not schedule. Repeating
-    /// events and ones whose date couldn't be read stay.
-    func testPastOneShotEventsAreNotUpcoming() throws {
-        let events = PMScheduleParser.parse(Self.schedule)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "MM/dd/yyyy HH:mm:ss"
-        let now = try XCTUnwrap(formatter.date(from: "10/31/2026 12:00:00"))
-        let upcoming = PMScheduleParser.upcoming(events, now: now)
-        XCTAssertEqual(upcoming.map(\.type), ["wakepoweron", "sleep", "wakeorpoweron"], "the 30 Oct wake has passed")
-        let unreadable = PMScheduleParser.parse("Scheduled power events:\n [0]  wake at sometime by 'x'")
-        XCTAssertEqual(PMScheduleParser.upcoming(unreadable, now: now).count, 1, "an unparsed date is kept, not hidden")
     }
 
     // MARK: timeline

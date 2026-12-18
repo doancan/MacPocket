@@ -251,13 +251,15 @@ struct PowerOverviewPanel: View {
             // Live samples arrive every 2 s; only this child reads them.
             PowerLiveSensors(model: model)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: PocketSpacing.l) { PowerTopEnergyCard(center: center); PowerScheduleCard(center: center) }
+                HStack(alignment: .top, spacing: PocketSpacing.l) { PowerTopEnergyCard(center: center); PowerScheduleCard(center: center, edit: editSchedule) }
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: PocketSpacing.l) { PowerTopEnergyCard(center: center); PowerScheduleCard(center: center) }
+                VStack(spacing: PocketSpacing.l) { PowerTopEnergyCard(center: center); PowerScheduleCard(center: center, edit: editSchedule) }
             }
             if let ups = center.overview?.upsSources, !ups.isEmpty { upsCard(ups) }
         }
     }
+
+    private func editSchedule() { model.navigation.open(PocketTool.powerSchedule) }
 
 
 
@@ -449,45 +451,48 @@ private struct PowerTopEnergyCard: View {
         }
 }
 
-/// Own view so only changes to what it reads re-evaluate it, not the whole overview panel.
+/// Own view so only changes to what it reads re-evaluate it, not the whole overview panel. Shows the same schedule
+/// Güç Zamanlaması edits, in its words, and opens it to make a change.
 private struct PowerScheduleCard: View {
     var center: PowerCenterModel
+    let edit: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Zamanlanmış güç olayları", icon: "calendar.badge.clock")
-            if let error = center.scheduleError {
-                PocketMessage(error, error: true)
-            } else if let events = center.schedule {
-                if events.isEmpty {
+            PocketSectionHeader("Zamanlanmış güç olayları", icon: "calendar.badge.clock") {
+                Button("Düzenle", action: edit).buttonStyle(.link).help("Güç Zamanlaması’nı aç")
+            }
+            if let schedule = center.schedule {
+                let repeating = [schedule.powerOn, schedule.powerOff].compactMap { $0 }
+                if repeating.isEmpty && schedule.scheduled.isEmpty {
                     Text("Zamanlanmış uyanma, uyku veya kapanma yok.").font(.callout).foregroundStyle(.secondary)
                 } else {
-                    ForEach(events) { event in
-                        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-                            Image(systemName: event.repeating ? "repeat" : "clock")
-                                .foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                                Text(event.typeTitle).font(.callout.weight(.medium))
-                                if let owner = event.owner {
-                                    Text(owner).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            }
-                            Spacer()
-                            Text(event.date.map { $0.formatted(.dateTime.locale(pocketLocale).day().month().hour().minute()) } ?? event.when)
-                                .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
+                    ForEach(repeating, id: \.kind) { event in
+                        row(event.kind, repeating: true, when: "\(event.days.summary) \(event.timeText)")
+                    }
+                    ForEach(schedule.scheduled) { event in
+                        row(event.kind, repeating: false,
+                            when: event.date.formatted(.dateTime.locale(pocketLocale).day().month().hour().minute()))
                     }
                 }
             } else {
                 ProgressView().controlSize(.small)
             }
-            Text("Olaylar Sistem Ayarları veya `pmset schedule` ile eklenir.")
-                .font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
+    }
+
+    private func row(_ kind: PowerEventKind, repeating: Bool, when: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
+            Image(systemName: repeating ? "repeat" : kind.symbol)
+                .foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
+            Text(kind.title).font(.callout.weight(.medium))
+            Spacer()
+            Text(verbatim: when).font(.callout).monospacedDigit().foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// Sensors and fan control: the only part of the overview panel that follows every system sample.

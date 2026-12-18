@@ -153,7 +153,6 @@ final class PowerLiveSystemTests: XCTestCase {
 
         let thermal = try await PowerCommandReader.thermal()
         XCTAssertFalse(thermal.notes.isEmpty && thermal.values.isEmpty)
-        _ = try await PowerCommandReader.schedule() // may be legitimately empty
     }
 
     func testStreamingLogReaderFindsEventsWithBoundedOutput() async throws {

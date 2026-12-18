@@ -300,7 +300,7 @@ public enum PowerInspector {
 // MARK: - Fixed read-only pmset commands
 
 public enum PMReadCommand: String, CaseIterable, Sendable {
-    case custom, live, assertions, thermal, schedule
+    case custom, live, assertions, thermal
 
     public var arguments: [String] {
         switch self {
@@ -308,7 +308,6 @@ public enum PMReadCommand: String, CaseIterable, Sendable {
         case .live: ["-g"]
         case .assertions: ["-g", "assertions"]
         case .thermal: ["-g", "therm"]
-        case .schedule: ["-g", "sched"]
         }
     }
 }
@@ -336,7 +335,6 @@ public enum PowerCommandReader {
 
     public static func assertions() async throws -> PMAssertionReport { PMAssertionParser.parse(try await read(.assertions)) }
     public static func thermal() async throws -> PMThermalReport { PMThermalParser.parse(try await read(.thermal)) }
-    public static func schedule() async throws -> [PMScheduledEvent] { PMScheduleParser.parse(try await read(.schedule)) }
 
     /// Streams `pmset -g log` (tens of MB, mostly assertion churn) and keeps only the newest `limit`
     /// sleep/wake/display events. Memory stays bounded regardless of log size.

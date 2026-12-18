@@ -47,4 +47,21 @@ import XCTest
         await center.refreshAssertionsAndThermal()
         XCTAssertEqual(thermalReads.withLock { $0 }, 1)
     }
+
+    /// The card reads the schedule Güç Zamanlaması edits (IOKit), so the system's invisible timers stay hidden and the
+    /// two screens list the same events.
+    func testTheScheduleCardReadsTheSameScheduleAsPowerSchedule() async {
+        let now = Date()
+        let snapshot = PowerScheduleSnapshot(
+            repeating: ["RepeatingPowerOn": ["eventtype": "wakepoweron", "time": 480, "weekdays": 31]],
+            scheduled: [["eventtype": "wake", "time": now.addingTimeInterval(3_600), "scheduledby": "MacPocket"],
+                        ["eventtype": "wake", "time": now.addingTimeInterval(60), "UserVisible": false,
+                         "scheduledby": "com.apple.alarm.user-invisible-com.apple.osanalytics"]],
+            now: now)
+        let center = PowerCenterModel(readers: .init(assertions: { PMAssertionParser.parse("") }, thermal: { PMThermalParser.parse("") },
+                                                     schedule: { snapshot }))
+        await center.loadSchedule()
+        XCTAssertEqual(center.schedule?.powerOn, RepeatingPowerEvent(kind: .wakeOrPowerOn, minutes: 480, days: .weekdays))
+        XCTAssertEqual(center.schedule?.scheduled.map(\.owner), ["MacPocket"], "the analytics timer is not the user's")
+    }
 }
