@@ -316,6 +316,23 @@ final class ForgottenGuardServiceTests: XCTestCase {
         XCTAssertEqual(sampler.samples, before, "nothing is read while off")
     }
 
+    func testAPauseShowsUntilItEndsAndThenClearsItself() async {
+        let service = service()
+        service.pause(.oneHour)
+        XCTAssertEqual(service.activePauseEnd, clock.now + 3_600)
+        clock.advance(3_599)
+        service.endExpiredPause()
+        XCTAssertNotNil(service.settings.pausedUntil, "not over yet")
+        clock.advance(1)
+        XCTAssertNil(service.activePauseEnd)
+        service.endExpiredPause()
+        XCTAssertNil(service.settings.pausedUntil, "Sürdür is no longer offered anywhere")
+        service.pause(.oneHour)
+        clock.advance(3_600)
+        await service.tick()
+        XCTAssertNil(service.settings.pausedUntil, "the next pass clears an expired pause too")
+    }
+
     func testPauseEndsTomorrowMorning() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Istanbul") ?? .gmt

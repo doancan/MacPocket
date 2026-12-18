@@ -119,7 +119,7 @@ struct ForgottenSettingsSections: View {
 
     @ViewBuilder private var pauseRow: some View {
         HStack {
-            if let until = service.settings.pausedUntil, until > Date() {
+            if let until = service.activePauseEnd {
                 Label(String(localized: "\(until.formatted(date: .abbreviated, time: .shortened)) saatine kadar duraklatıldı"),
                       systemImage: "pause.circle")
                 Spacer()
