@@ -192,6 +192,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld klasör arşivlendi; %@ kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.</string>
 	</dict>
+	<key>Sağlık: %lld konu dikkat istiyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Sağlık: %lld konu dikkat istiyor</string>
+	</dict>
 	<key>%lld konu dikkat istiyor.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

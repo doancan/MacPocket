@@ -42,11 +42,18 @@ public struct HealthIssue: Equatable, Sendable, Identifiable {
     public var id: Kind { kind }
 }
 
+/// What needs attention, most serious first. There is no score: a number moved by thresholds says less than the
+/// verdict and the issues themselves.
 public struct HealthReport: Equatable, Sendable {
-    /// 0…100; 100 when nothing is wrong.
-    public let score: Int
     /// Most serious first.
     public let issues: [HealthIssue]
+
+    public init(issues: [HealthIssue]) {
+        self.issues = issues.sorted { $0.severity > $1.severity }
+    }
+
+    /// The most serious issue's severity; nil when nothing is wrong.
+    public var worstSeverity: HealthIssue.Severity? { issues.first?.severity }
 }
 
 /// The rate memory is written to swap, from the kernel's cumulative swap-out counter: a moving one-minute window, so
@@ -72,12 +79,9 @@ public struct SwapActivity: Sendable {
     }
 }
 
-/// Scores the Mac's state from one snapshot. Thresholds follow what macOS itself reports (memory pressure
+/// Judges the Mac's state from one snapshot. Thresholds follow what macOS itself reports (memory pressure
 /// level, thermal state) and sustained load, never a momentary CPU spike.
 public enum SystemHealth {
-    public static let warningPenalty = 12
-    public static let criticalPenalty = 25
-
     /// A volume's fullness on `StatusScale.diskUsedPercent`; available space includes purgeable space.
     public static func diskLevel(availableBytes: Int64, totalBytes: Int64) -> MenuBarLevel {
         guard totalBytes > 0 else { return .normal }
@@ -119,8 +123,7 @@ public enum SystemHealth {
             if days < 7 { issues.append(HealthIssue(kind: .diskFillingSoon, severity: .critical, value: days)) }
             else if days < 30 { issues.append(HealthIssue(kind: .diskFillingSoon, severity: .warning, value: days)) }
         }
-        let penalty = issues.reduce(0) { $0 + ($1.severity == .critical ? criticalPenalty : warningPenalty) }
-        return HealthReport(score: max(0, 100 - penalty), issues: issues.sorted { $0.severity > $1.severity })
+        return HealthReport(issues: issues)
     }
 }
 

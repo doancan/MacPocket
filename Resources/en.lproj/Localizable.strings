@@ -4923,8 +4923,8 @@
 "Olaylar" = "Events";
 "Sağlık" = "Health";
 "Sağlık ayrıntılarını göster" = "Show health details";
-"Sağlık puanı" = "Health score";
-"Sağlık puanı %lld" = "Health score %lld";
+"Dikkat isteyen konular" = "Issues needing attention";
+"Sağlık: her şey yolunda" = "Health: all is well";
 "Sistem ısıyı düşürmek için işlemciyi yavaşlatıyor olabilir." = "macOS may be slowing the processor to cool down.";
 "Sorunlu" = "Needs Attention";
 "Mac diske takas ediyor" = "The Mac is swapping to disk";

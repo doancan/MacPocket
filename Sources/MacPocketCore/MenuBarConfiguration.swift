@@ -122,7 +122,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .display: [.displayBrightness]
         case .clock: [.clockTime, .clockTimeSeconds, .clockWeekdayTime, .clockDateTime]
         case .clipboard: [.clipboardCount]
-        case .overview, .health: [.healthScore]
+        case .overview, .health: [.healthIssues]
         case .timeline: [.eventCount]
         case .launcher: [.favoriteCount]
         }
@@ -168,7 +168,10 @@ public enum MenuBarValue: String, Codable, Sendable, CaseIterable, Identifiable 
     case weatherTemperature, weatherApparent
     case aiQuota
     case awakeRemaining, bluetoothLowest, displayBrightness
-    case clipboardCount, healthScore, eventCount, favoriteCount
+    case clipboardCount
+    /// How many things need attention. Stored as "healthScore", the name from when Health showed a score.
+    case healthIssues = "healthScore"
+    case eventCount, favoriteCount
     case clockTime, clockTimeSeconds, clockWeekdayTime, clockDateTime
 
     public var id: String { rawValue }
@@ -231,7 +234,7 @@ public enum MenuBarValue: String, Codable, Sendable, CaseIterable, Identifiable 
         case .clockWeekdayTime: String(localized: "Gün ve saat")
         case .clockDateTime: String(localized: "Tarih ve saat")
         case .clipboardCount, .favoriteCount: String(localized: "Öğe sayısı")
-        case .healthScore: String(localized: "Sağlık puanı")
+        case .healthIssues: String(localized: "Dikkat isteyen konular")
         case .eventCount: String(localized: "Olay sayısı")
         }
     }
@@ -471,7 +474,7 @@ extension MenuBarValue {
         case .diskActivity, .diskReadWrite, .networkUpDown, .networkCombined, .networkDownload, .networkUpload, .powerSource, .powerWatts, .memorySwap, .weatherTemperature, .weatherApparent,
              .awakeRemaining, .displayBrightness,
              .clockTime, .clockTimeSeconds, .clockWeekdayTime, .clockDateTime, .clipboardCount,
-             .healthScore, .eventCount, .favoriteCount: nil
+             .healthIssues, .eventCount, .favoriteCount: nil
         }
     }
 
@@ -679,7 +682,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         case .display: Self(showLabel: false, showIcon: true, value: .displayBrightness)
         case .clock: Self(showLabel: false, showIcon: false, value: .clockTime)
         case .clipboard: Self(style: .icon, showLabel: false, showIcon: true, value: .clipboardCount)
-        case .overview, .health: Self(style: .icon, showLabel: false, showIcon: true, value: .healthScore)
+        case .overview, .health: Self(style: .icon, showLabel: false, showIcon: true, value: .healthIssues)
         case .timeline: Self(style: .icon, showLabel: false, showIcon: true, value: .eventCount)
         case .launcher: Self(style: .icon, showLabel: false, showIcon: true, value: .favoriteCount)
         default: Self(value: module.valueOptions[0])
@@ -1268,7 +1271,7 @@ public enum MenuBarFormatter {
         switch settings.value {
         case .weatherTemperature, .weatherApparent, .aiQuota, .awakeRemaining, .bluetoothLowest, .displayBrightness,
              .clockTime, .clockTimeSeconds, .clockWeekdayTime, .clockDateTime, .clipboardCount,
-             .healthScore, .eventCount, .favoriteCount: return pending()
+             .healthIssues, .eventCount, .favoriteCount: return pending()
         case .gpuUtilization, .gpuRenderer:
             guard let gpu = s.gpu else { return pending() }
             let value = settings.value == .gpuRenderer ? (gpu.rendererPercent ?? gpu.utilizationPercent) : gpu.utilizationPercent

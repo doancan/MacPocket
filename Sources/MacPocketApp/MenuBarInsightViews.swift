@@ -184,7 +184,7 @@ private struct MenuBarLink<Content: View>: View {
     }
 }
 
-/// Score ring and the most serious issue; opens the Health page.
+/// The verdict and the most serious issue; opens the Health page.
 private struct HealthSummary: View {
     let report: HealthReport
     /// nil when the Health page is not available; the summary is then not a link.
@@ -193,7 +193,7 @@ private struct HealthSummary: View {
     var body: some View {
         MenuBarLink(open: open, hint: "Sağlık ayrıntılarını göster") {
             HStack(spacing: PocketSpacing.m) {
-                HealthGauge(score: report.score).frame(width: 44, height: 44)
+                HealthMark(report: report).font(.title)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(report.verdict).font(.headline)
                     Text(report.issues.first.map(\.title) ?? String(localized: "Her şey yolunda"))
@@ -207,24 +207,20 @@ private struct HealthSummary: View {
     }
 }
 
-private struct HealthGauge: View {
-    let score: Int
+/// The verdict as a symbol in its colour; the verdict text next to it carries the meaning for VoiceOver.
+private struct HealthMark: View {
+    let report: HealthReport
     var body: some View {
-        Gauge(value: Double(score), in: 0...100) {
-            EmptyView()
-        } currentValueLabel: {
-            Text("\(score)").font(.callout.weight(.semibold)).monospacedDigit()
-        }
-        .gaugeStyle(.accessoryCircularCapacity)
-        .tint(HealthReport.color(score))
-        .accessibilityLabel("Sağlık puanı")
-        .accessibilityValue("\(score) / 100")
+        Image(systemName: report.symbol)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, report.color)
+            .accessibilityHidden(true)
     }
 }
 
 // MARK: - Health
 
-/// "Why is my Mac slow?": the score, then each issue with what it means and one action that addresses it.
+/// "Why is my Mac slow?": the verdict, then each issue with what it means and one action that addresses it.
 struct HealthMenuDetail: View {
     var model: PocketModel
     @Environment(\.menuBarPageLinks) private var navigation
@@ -235,7 +231,7 @@ struct HealthMenuDetail: View {
             if let system = model.system {
                 let report = MenuBarInsights.shared.health(system, processes: model.processes)
                 HStack(spacing: PocketSpacing.m) {
-                    HealthGauge(score: report.score).frame(width: 52, height: 52)
+                    HealthMark(report: report).font(.largeTitle)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(report.verdict).font(.title3.weight(.semibold))
                         Text(report.issues.isEmpty ? String(localized: "Mac’i yavaşlatan bir şey görünmüyor.")
@@ -281,14 +277,28 @@ struct HealthMenuDetail: View {
 
 extension HealthReport {
     var verdict: String {
-        switch score {
-        case 85...: String(localized: "Sağlıklı")
-        case 60..<85: String(localized: "Dikkat")
-        default: String(localized: "Sorunlu")
+        switch worstSeverity {
+        case nil: String(localized: "Sağlıklı")
+        case .warning: String(localized: "Dikkat")
+        case .critical: String(localized: "Sorunlu")
         }
     }
 
-    static func color(_ score: Int) -> Color { score >= 85 ? .green : score >= 60 ? .orange : .red }
+    var symbol: String {
+        switch worstSeverity {
+        case nil: "checkmark.circle.fill"
+        case .warning: "exclamationmark.triangle.fill"
+        case .critical: "exclamationmark.octagon.fill"
+        }
+    }
+
+    var color: Color {
+        switch worstSeverity {
+        case nil: .green
+        case .warning: .orange
+        case .critical: .red
+        }
+    }
 }
 
 extension MenuBarAttention {
