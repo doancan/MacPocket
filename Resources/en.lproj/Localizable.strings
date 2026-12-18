@@ -7629,3 +7629,36 @@
 "Öneriyi kapat" = "Close suggestion";
 "Başlangıç diskinde %@ boş kaldı. En çok yer açacak olanlar: %@. Seçip harici diske taşıyabilirsin." = "Only %1$@ left on the startup disk. These would free the most room: %2$@. Select them to move them to the external drive.";
 "⌘Tab yeniden macOS’un uygulama değiştiricisini açıyor. Pencere Geçişi ayarlarında Yeniden Dene ile geri alabilirsin." = "⌘Tab opens the macOS app switcher again. Press Try Again in Window Switcher settings to take it back.";
+
+/* Settings › Shortcuts */
+"Alanlar Arasında Geç" = "Switch Between Spaces";
+"Aynı tuşlar: %@" = "Same keys as: %@";
+"Bildirim Merkezi" = "Notification Center";
+"Bu kısayollar MacPocket arka plandayken de çalışır. Birini değiştirmek için Göster ile atandığı yere git." = "These shortcuts work while MacPocket is in the background too. To change one, use Show to go where it is set.";
+"Dock’u Gizle veya Göster" = "Hide or Show the Dock";
+"Dosya Rafı’nı aç" = "Open File Shelf";
+"Ekran görüntüsü: %@" = "Screenshot: %@";
+"Ekran kaydını başlat veya durdur" = "Start or stop screen recording";
+"Ekrandaki metni oku" = "Read text on screen";
+"Ekrandan renk al" = "Pick a color on screen";
+"Finder Araması" = "Finder Search";
+"Giriş Kaynağı" = "Input Source";
+"Gizli menü çubuğu simgelerini göster" = "Show hidden menu bar icons";
+"Her yerde çalışan kısayollar" = "Shortcuts that work everywhere";
+"Klavye Kısayolları" = "Keyboard Shortcuts";
+"Komut Çubuğu’nu aç" = "Open Command Bar";
+"Kısayolları atandıkları yerde değiştir" = "Change shortcuts where they are set";
+"MacPocket penceresinde" = "In the MacPocket window";
+"Masaüstüne Geç" = "Switch to Desktop";
+"Masaüstünü Göster" = "Show Desktop";
+"Mikrofonu sessize al veya aç" = "Mute or unmute the microphone";
+"Pano Geçmişi’ni aç" = "Open Clipboard History";
+"Pencere kısayolları yalnızca MacPocket öndeyken çalışır ve değiştirilemez." = "Window shortcuts work only while MacPocket is in front and can’t be changed.";
+"Pencereler arasında geç" = "Switch between windows";
+"SSH Hızlı Bağlan’ı aç" = "Open SSH Quick Connect";
+"Sonraki ses çıkışına geç" = "Switch to the next sound output";
+"Uygulama Pencereleri" = "Application Windows";
+"macOS bu kısayolu kabul etmedi; başka bir uygulama kullanıyor olabilir." = "macOS didn’t accept this shortcut; another app may be using it.";
+"macOS’un “%@” kısayoluyla aynı" = "Same as the macOS “%@” shortcut";
+"İzlemeyi Duraklat veya Sürdür" = "Pause or Resume Monitoring";
+"Şu an açık bir genel kısayol yok. Bir aracın sayfasında kısayol atayınca burada listelenir." = "No shortcut that works everywhere is on right now. Assign one on a tool’s page and it is listed here.";

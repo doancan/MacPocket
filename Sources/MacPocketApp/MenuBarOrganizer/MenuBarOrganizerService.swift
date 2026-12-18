@@ -810,7 +810,7 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
             },
             schedule: { MenuBarTimerWork(after: $0, action: $1) },
             sleep: sleep,
-            makeHotKey: { PocketGlobalHotKey(action: $0) },
+            makeHotKey: { PocketGlobalHotKey(owner: .menuBarOrganizer, action: $0) },
             accessibilityTrusted: { AXIsProcessTrusted() },
             scanItems: { MenuBarItemScanner.read(apps: $0) },
             press: { item in item.element.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false },

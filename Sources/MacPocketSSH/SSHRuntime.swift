@@ -242,3 +242,11 @@ public struct SSHCommands: Commands {
         HostCommandMenu(model: runtime.model, openMainWindow: { runtime.open(.servers) })
     }
 }
+
+extension SSHRuntime {
+    /// The Quick Connect shortcut (virtual key code and modifiers) as the recorder stored it, for MacPocket's
+    /// shortcuts overview; nil when it was cleared.
+    public static var quickConnectShortcut: (keyCode: Int, modifiers: NSEvent.ModifierFlags)? {
+        KeyboardShortcuts.getShortcut(for: .quickConnect).map { ($0.carbonKeyCode, $0.modifiers) }
+    }
+}

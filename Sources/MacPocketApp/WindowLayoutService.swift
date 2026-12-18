@@ -53,7 +53,7 @@ final class WindowLayoutService: ObservableObject {
         let conflicts = Set(settings.conflicts)
         var refused: [WindowLayoutAction] = []
         for action in WindowLayoutAction.allCases {
-            let hotKey = hotKeys[action] ?? PocketGlobalHotKey { [weak self] in self?.perform(action) }
+            let hotKey = hotKeys[action] ?? PocketGlobalHotKey(owner: .windowLayout(action)) { [weak self] in self?.perform(action) }
             hotKeys[action] = hotKey
             guard active, !conflicts.contains(action), let combo = settings.shortcut(for: action) else {
                 hotKey.unregister()

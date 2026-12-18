@@ -47,7 +47,7 @@ final class ShelfService: ObservableObject {
     private var mouseMonitor: Any?
     private var dragBaseline = 0
     private var dragSamples: [(TimeInterval, CGFloat)] = []
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.toggle() }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .shelf) { [weak self] in self?.toggle() }
     private lazy var panel = ShelfPanelController(service: self)
     private static let shortcutKey = "MacPocket.shelf.shortcut"
     private let directory: URL = {

@@ -59,7 +59,7 @@ final class CommandBarService: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var refreshGeneration = UUID()
     private var previousApplication: NSRunningApplication?
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.toggle() }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .commandBar) { [weak self] in self?.toggle() }
     private lazy var panel = CommandBarPanelController(service: self)
     private var recent = UserDefaults.standard.stringArray(forKey: "MacPocket.commandBar.recent") ?? []
     @Published private(set) var pinned = Set(UserDefaults.standard.stringArray(forKey: "MacPocket.commandBar.pinned") ?? [])

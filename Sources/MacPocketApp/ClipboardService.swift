@@ -86,7 +86,7 @@ final class ClipboardService: ObservableObject {
         return cache
     }()
     private var observers: [NSObjectProtocol] = []
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.togglePanel() }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .clipboard) { [weak self] in self?.togglePanel() }
     private lazy var panel = ClipboardPanelController(service: self)
 
     private static let pollInterval: TimeInterval = 0.4

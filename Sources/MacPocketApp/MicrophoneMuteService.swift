@@ -25,7 +25,7 @@ final class MicrophoneMuteService: ObservableObject {
 
     private let defaults: UserDefaults
     private let controller: MicrophoneMuteController
-    private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.toggle() }
+    private lazy var hotKey = PocketGlobalHotKey(owner: .microphone) { [weak self] in self?.toggle() }
     private let systemObservers = AudioPropertyObservers()
     /// After the module stops with a disconnected device still muted: put it back when it returns.
     private let pendingObservers = AudioPropertyObservers()
