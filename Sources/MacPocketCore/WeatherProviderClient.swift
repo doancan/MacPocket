@@ -23,9 +23,9 @@ public enum WeatherProviderClient {
             return request
         }
         if source.isOpenMeteo {
-            var parameters = [("latitude", lat), ("longitude", lon), ("timezone", location.timeZone), ("forecast_days", "7"), ("wind_speed_unit", "ms"),
-                ("current", "temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code,is_day"),
-                ("hourly", "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,cloud_cover,visibility,uv_index,weather_code,is_day"),
+            var parameters = [("latitude", lat), ("longitude", lon), ("timezone", "auto"), ("timeformat", "unixtime"), ("forecast_days", "7"), ("wind_speed_unit", "ms"),
+                ("current", "temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,weather_code,is_day"),
+                ("hourly", "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,visibility,uv_index,weather_code,is_day"),
                 ("daily", "temperature_2m_min,temperature_2m_max,weather_code")]
             if let model = source.model { parameters.append(("models", model)) }
             return [request("https://api.open-meteo.com/v1/forecast", parameters)]
@@ -227,7 +227,7 @@ private struct WeatherProviderDecoder {
             zone = root["timezone"] as? String ?? zone
             let c = object(root["current"]), h = object(root["hourly"]), d = object(root["daily"])
             current = self.current(number(c["temperature_2m"]), apparent: number(c["apparent_temperature"]), humidity: number(c["relative_humidity_2m"]),
-                pressure: number(c["surface_pressure"]), wind: number(c["wind_speed_10m"]), icon: wmo(c["weather_code"], night: number(c["is_day"]) == 0))
+                pressure: number(c["pressure_msl"]), wind: number(c["wind_speed_10m"]), icon: wmo(c["weather_code"], night: number(c["is_day"]) == 0))
             func item(_ object: Object, _ field: String, _ index: Int) -> Any? {
                 guard let values = object[field] as? [Any], values.indices.contains(index) else { return nil }
                 return values[index]
@@ -237,7 +237,7 @@ private struct WeatherProviderDecoder {
                 hours.append(detailed(.init(night: number(item(h, "is_day", i)) == 0 ? 1 : 0, time: time, temperature: number(item(h, "temperature_2m", i)), icon: wmo(item(h, "weather_code", i))),
                     apparent: number(item(h, "apparent_temperature", i)), humidity: number(item(h, "relative_humidity_2m", i)),
                     wind: number(item(h, "wind_speed_10m", i)), gust: number(item(h, "wind_gusts_10m", i)), direction: number(item(h, "wind_direction_10m", i)),
-                    pressure: number(item(h, "surface_pressure", i)), cloud: number(item(h, "cloud_cover", i)),
+                    pressure: number(item(h, "pressure_msl", i)), cloud: number(item(h, "cloud_cover", i)),
                     probability: number(item(h, "precipitation_probability", i)), precipitation: number(item(h, "precipitation", i)), hours: 1, timing: .preceding,
                     visibility: number(item(h, "visibility", i)), uv: number(item(h, "uv_index", i)), dew: number(item(h, "dew_point_2m", i))))
             }
@@ -386,13 +386,13 @@ private struct WeatherProviderDecoder {
                 return icon(token)
             }
             let c = object(nearest["values"])
-            current = self.current(number(c["temperature"]), apparent: number(c["temperatureApparent"]), humidity: number(c["humidity"]), pressure: number(c["pressureSurfaceLevel"]), wind: number(c["windSpeed"]), icon: symbol(c))
+            current = self.current(number(c["temperature"]), apparent: number(c["temperatureApparent"]), humidity: number(c["humidity"]), pressure: number(c["pressureSeaLevel"]), wind: number(c["windSpeed"]), icon: symbol(c))
             hours = values.compactMap { h in
                 guard let time = instant(h["time"]) else { return nil }
                 let values = object(h["values"])
                 return detailed(.init(night: nil, time: time, temperature: number(values["temperature"]), icon: symbol(values)),
                     apparent: number(values["temperatureApparent"]), humidity: number(values["humidity"]), wind: number(values["windSpeed"]), gust: number(values["windGust"]),
-                    direction: number(values["windDirection"]), pressure: number(values["pressureSurfaceLevel"]), cloud: number(values["cloudCover"]),
+                    direction: number(values["windDirection"]), pressure: number(values["pressureSeaLevel"]), cloud: number(values["cloudCover"]),
                     probability: number(values["precipitationProbability"]), intensity: number(values["rainIntensity"]), rainOnly: true,
                     visibility: number(values["visibility"]).map { $0 * 1_000 }, uv: number(values["uvIndex"]), dew: number(values["dewPoint"]))
             }
