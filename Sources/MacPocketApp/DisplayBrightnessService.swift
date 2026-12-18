@@ -97,6 +97,8 @@ final class DisplayBrightnessService: ObservableObject {
     private var warmth: (red: Float, green: Float, blue: Float) = (1, 1, 1)
     private var keyTap: BrightnessKeyTap?
     private var observers: [NSObjectProtocol] = []
+    private var wakeObservers: [NSObjectProtocol] = []
+    private var wakeCheck: DispatchWorkItem?
     private var detectionGeneration = UUID()
     private var scheduleTimer: Timer?
     /// Until when a manual change wins over the schedule. A date, not a minute of the day, so a Mac asleep
@@ -118,6 +120,10 @@ final class DisplayBrightnessService: ObservableObject {
         moduleRunning = false
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
+        wakeObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
+        wakeObservers = []
+        wakeCheck?.cancel()
+        wakeCheck = nil
         scheduleTimer?.invalidate()
         scheduleTimer = nil
         pendingWrites.values.forEach { $0.cancel() }
@@ -142,6 +148,13 @@ final class DisplayBrightnessService: ObservableObject {
                                                                 object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.configureTap() }
         })
+        // A display that sleeps (or the Mac waking) can come back with its gamma table reset, without a screen
+        // parameter change: the night warmth and software dimming would be gone until the next change.
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
+            wakeObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restoreGammaAfterWake() }
+            })
+        }
         Task { await refreshDisplays(); applySchedule() }
         configureTap()
         let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.applySchedule() } }
@@ -218,6 +231,22 @@ final class DisplayBrightnessService: ObservableObject {
         for display in displays {
             if gammaHolds(display.id) { warmthUnsupported.remove(display.id) } else { warmthUnsupported.insert(display.id) }
         }
+    }
+
+    /// Writes the gamma table again on every display whose table no longer holds MacPocket's. Checked at wake and
+    /// once more a moment later, as ColorSync may load the display profile after the wake is announced.
+    private func restoreGammaAfterWake() {
+        guard moduleRunning else { return }
+        rewriteResetGamma()
+        wakeCheck?.cancel()
+        let check = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.rewriteResetGamma() } }
+        wakeCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: check)
+    }
+
+    private func rewriteResetGamma() {
+        guard moduleRunning else { return }
+        for display in displays where originalGamma[display.id] != nil && !gammaHolds(display.id) { applyGamma(display.id) }
     }
 
     /// Whether the display's current gamma table is the one MacPocket last wrote.
@@ -817,6 +846,6 @@ struct GammaTable {
 
 #if DEBUG
 extension DisplayBrightnessService {
-    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": scheduleTimer?.isValid == true ? 1 : 0, "tap": tapActive ? 1 : 0, "writes": pendingWrites.count] }
+    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": scheduleTimer?.isValid == true ? 1 : 0, "tap": tapActive ? 1 : 0, "writes": pendingWrites.count, "wakeObservers": wakeObservers.count] }
 }
 #endif
