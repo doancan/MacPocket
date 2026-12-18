@@ -232,4 +232,42 @@ private final class EjectLog: @unchecked Sendable {
         await model.refresh()
         XCTAssertFalse(model.isEjected(unmounted), "a replugged drive starts fresh")
     }
+    // @unchecked Sendable: `users` is only written by the test between awaited model calls.
+    private final class UsageFixture: @unchecked Sendable {
+        var users: [DiskUser] = []
+    }
+
+    private func ejectFixture(failing error: USBEjectError, usage: UsageFixture) async -> (USBEjectModel, EjectDrive) {
+        let reader = DiskListFixture()
+        let drive = EjectDrive(id: "disk99", identity: "fixture", name: "Fixture", connection: "USB", capacity: 1000,
+                               volumes: [EjectVolume(id: "disk99s1", name: "Fixture", mountPath: "/Volumes/Fixture")])
+        await reader.set([drive])
+        let model = USBEjectModel(loadDrives: { await reader.load() }, observeChanges: { _ in nil },
+                                  ejectDrive: { _ in throw error },
+                                  readUsage: { _ in DiskUsageReport(users: usage.users, limited: false) })
+        await model.refresh()
+        return (model, drive)
+    }
+
+    func testABusyRefusalWithNoAppInSightPointsAtSystemServices() async {
+        let usage = UsageFixture()
+        let (model, drive) = await ejectFixture(failing: .busy, usage: usage)
+        await model.eject([drive.id])
+        let failure = model.failures[drive.id] ?? ""
+        XCTAssertTrue(failure.contains("Spotlight"), failure)
+        XCTAssertFalse(model.isEjected(drive))
+    }
+
+    func testTheRefusalGoesOnceTheAppThatBlockedTheEjectQuits() async {
+        let usage = UsageFixture()
+        usage.users = [DiskUser(pid: 42, command: "Preview", files: ["/Volumes/Fixture/a.pdf"])]
+        let (model, drive) = await ejectFixture(failing: .busy, usage: usage)
+        await model.eject([drive.id])
+        XCTAssertNotNil(model.failures[drive.id])
+        XCTAssertEqual(model.usage[drive.id]?.users.map(\.pid), [42])
+        usage.users = []
+        await model.applicationQuit()
+        XCTAssertNil(model.failures[drive.id])
+        XCTAssertEqual(model.usage[drive.id]?.users.isEmpty, true)
+    }
 }

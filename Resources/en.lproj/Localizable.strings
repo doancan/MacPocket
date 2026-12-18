@@ -2671,6 +2671,10 @@
 "Uygulamaya Git" = "Go to App";
 "Yalnız bu oturumda erişilebilen süreçler gösterilir. Açık dosyaları kaydedip ilgili uygulamayı kapatarak yeniden deneyebilirsin." = "Only processes accessible in this session are shown. Save open files and close the relevant app before trying again.";
 "macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene." = "macOS reported that the disk is in use. Save open files and try again.";
+"Disk kullanımda. Açık dosyaları kaydedip onları kullanan uygulamayı kapat, sonra yeniden dene." = "The disk is in use. Save the open files and quit the app using them, then try again.";
+"Başka bir uygulama diski yalnız kendisi kullanacak biçimde açmış (örneğin Disk İzlencesi). O uygulamayı kapatıp yeniden dene." = "Another app opened the disk for its own exclusive use (for example Disk Utility). Quit that app and try again.";
+"macOS bu diskin çıkarılmasına izin vermedi." = "macOS didn’t allow this disk to be ejected.";
+"Disk kullanımda, ama açık dosyası olan bir uygulama görünmüyor. Büyük olasılıkla Spotlight diski dizinliyor ya da Time Machine kullanıyor; birkaç saniye sonra yeniden dene." = "The disk is in use, but no app with an open file shows up. Spotlight is probably indexing it or Time Machine is using it; try again in a few seconds.";
 "Çıkar" = "Eject";
 
 /* Weather and location preferences */
