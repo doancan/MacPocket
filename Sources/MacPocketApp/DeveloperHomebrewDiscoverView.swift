@@ -35,9 +35,9 @@ struct HomebrewDiscoverSection: View {
     private var controls: some View {
         HStack(spacing: PocketSpacing.m) {
             GlassTabBar(tabs: [GlassTab(id: HomebrewKindFilter.all, title: "Tümü"), GlassTab(id: .formulae, title: "Formüller"),
-                               GlassTab(id: .casks, title: "Cask’ler")], selection: $model.discoverKind, tinted: false)
+                               GlassTab(id: .casks, title: "Cask’ler")], selection: $model.discoverKind,
+                        label: "Paket türü", tinted: false)
                 .frame(maxWidth: 330)
-                .accessibilityLabel("Paket türü")
             Picker("Dönem", selection: Binding(get: { model.popularPeriod }, set: { period in Task { await model.choosePopularPeriod(period) } })) {
                 ForEach(HomebrewAnalyticsPeriod.allCases) { Text($0.title).tag($0) }
             }

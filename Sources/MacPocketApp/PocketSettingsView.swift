@@ -211,7 +211,8 @@ private struct PocketAppearanceSettings: View {
         Form {
             Section {
 LabeledContent("Görünüm") {
-                    GlassTabBar(tabs: PocketAppearance.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $appearance)
+                    GlassTabBar(tabs: PocketAppearance.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $appearance,
+                                label: "Görünüm")
                         .frame(maxWidth: 300)
                 }
                 Picker("Renk teması", selection: $theme) {
@@ -240,11 +241,13 @@ LabeledContent("Görünüm") {
 
             Section {
                 LabeledContent("Kenar çubuğu simgeleri") {
-                    GlassTabBar(tabs: PocketSidebarIconStyle.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $sidebarIcons)
+                    GlassTabBar(tabs: PocketSidebarIconStyle.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $sidebarIcons,
+                                label: "Kenar çubuğu simgeleri")
                         .frame(maxWidth: 300)
                 }
                 LabeledContent("Kart yoğunluğu") {
-                    GlassTabBar(tabs: PocketDensity.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $density)
+                    GlassTabBar(tabs: PocketDensity.allCases.map { GlassTab(id: $0, title: $0.localizedTitle) }, selection: $density,
+                                label: "Kart yoğunluğu")
                         .frame(maxWidth: 220)
                 }
                 Text("Sıkı yoğunluk kart ve sayfa boşluklarını azaltır; küçük ekranlarda daha çok bilgi gösterir.")

@@ -89,9 +89,8 @@ struct HomebrewInstalledSection: View {
         return HStack(spacing: PocketSpacing.m) {
             GlassTabBar(tabs: [GlassTab(id: HomebrewPackageKind.formula, text: Text("Formüller (\(inventory?.formulaCount ?? 0))")),
                                GlassTab(id: .cask, text: Text("Cask’ler (\(inventory?.caskCount ?? 0))"))],
-                        selection: $model.kind, tinted: false)
+                        selection: $model.kind, label: "Tür", tinted: false)
                 .frame(maxWidth: 330)
-                .accessibilityLabel("Tür")
             if model.kind == .formula {
                 Picker("Göster", selection: $model.requestFilter) {
                     Text("Tümü").tag(HomebrewModel.RequestFilter.all)

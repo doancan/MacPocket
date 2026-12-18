@@ -41,8 +41,8 @@ struct PowerSettingsPanel: View {
                 HStack(spacing: PocketSpacing.s) {
                     if center.profiles.count > 1 {
                         GlassTabBar(tabs: center.profiles.map { GlassTab(id: $0.profile, title: $0.profile.title) },
-                                    selection: Binding(get: { profile?.profile ?? .ac }, set: { selectedProfile = $0 }))
-                        .accessibilityLabel("Güç kaynağı")
+                                    selection: Binding(get: { profile?.profile ?? .ac }, set: { selectedProfile = $0 }),
+                                    label: "Güç kaynağı")
                         .frame(width: 220)
                     } else if let profile {
                         Text(profile.profile.title)

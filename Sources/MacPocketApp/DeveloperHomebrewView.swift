@@ -126,8 +126,7 @@ private struct HomebrewSectionPicker: View {
             GlassTab(id: .installed, title: "Kurulu", symbol: "shippingbox"),
             GlassTab(id: .services, title: "Servisler", symbol: "gearshape.2"),
             GlassTab(id: .configuration, title: "Yapılandırma", symbol: "slider.horizontal.3"),
-        ], selection: $model.section, tinted: false)
-        .accessibilityLabel("Homebrew bölümü")
+        ], selection: $model.section, label: "Homebrew bölümü", tinted: false)
     }
 }
 
