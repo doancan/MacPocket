@@ -2,22 +2,45 @@ import MacPocketCore
 import SwiftUI
 import MacPocketShared
 
+/// One draft for the app session: it outlives the page, so switching Network tabs or pages keeps unsaved edits.
 @MainActor
 final class HostsModel: ObservableObject {
+    static var shared: HostsModel {
+        if let created { return created }
+        let model = HostsModel()
+        created = model
+        return model
+    }
+    private(set) static var created: HostsModel?
+
+    /// The file as it was read; the draft's edits are made on it.
     @Published private(set) var saved = HostsFile(parsing: "")
     @Published var draft = HostsFile(parsing: "")
     @Published private(set) var error: String?
     @Published private(set) var notice: String?
     @Published private(set) var saving = false
     @Published private(set) var hasBackup = false
+    /// Another app or command wrote the file while there were unsaved edits; saving them would drop its lines.
+    @Published private(set) var changedOnDisk = false
+    /// Asks whether to load the file's new contents or save over them.
+    @Published var conflictPresented = false
+    private let path: String
+
+    init(path: String = HostsFile.path) { self.path = path }
 
     var isDirty: Bool { draft.text != saved.text }
 
+    /// Reads the file. Unsaved edits are kept; when the file changed under them, `changedOnDisk` says so.
     func load() {
         do {
-            let text = try String(contentsOfFile: HostsFile.path, encoding: .utf8)
-            saved = HostsFile(parsing: text)
-            draft = saved
+            let text = try String(contentsOfFile: path, encoding: .utf8)
+            if isDirty {
+                changedOnDisk = text != saved.text
+            } else {
+                saved = HostsFile(parsing: text)
+                draft = saved
+                changedOnDisk = false
+            }
             error = nil
         } catch {
             self.error = String(localized: "Hosts dosyası okunamadı: \(error.localizedDescription)")
@@ -25,21 +48,52 @@ final class HostsModel: ObservableObject {
         hasBackup = FileManager.default.fileExists(atPath: HostsWriter.backupPath)
     }
 
-    func save() async { await write(draft.text, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi.")) }
+    /// Drops the unsaved edits and shows the file as it is now.
+    func reloadFromDisk() {
+        draft = saved
+        changedOnDisk = false
+        load()
+    }
+
+    func save() async {
+        if changedOnDisk { conflictPresented = true; return }
+        await write(draft.text, replacing: saved.text, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi."))
+    }
+
+    /// Saves the edits over whatever the file holds now, after the person chose to.
+    func saveOverChanges() async {
+        guard let current = currentText() else { return }
+        await write(draft.text, replacing: current, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi."))
+    }
 
     func restoreBackup() async {
         guard let text = HostsWriter.backupText else { error = HostsWriteError.noBackup.localizedDescription; return }
-        await write(text, success: String(localized: "Önceki hali geri yüklendi."))
+        guard let current = currentText() else { return }
+        await write(text, replacing: current, success: String(localized: "Önceki hali geri yüklendi."))
     }
 
-    private func write(_ text: String, success: String) async {
+    private func currentText() -> String? {
+        do {
+            return try String(contentsOfFile: path, encoding: .utf8)
+        } catch {
+            self.error = String(localized: "Hosts dosyası okunamadı: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private func write(_ text: String, replacing base: String, success: String) async {
         saving = true
         defer { saving = false }
         do {
-            try await HostsWriter.write(text)
+            try await HostsWriter.write(text, replacing: base)
+            draft = saved
             load()
             notice = success
         } catch HostsWriteError.cancelled {
+            notice = nil
+        } catch HostsWriteError.changedOnDisk {
+            changedOnDisk = true
+            conflictPresented = true
             notice = nil
         } catch {
             self.error = error.localizedDescription
@@ -60,7 +114,7 @@ final class HostsModel: ObservableObject {
 }
 
 struct HostsView: View {
-    @StateObject private var model = HostsModel()
+    @ObservedObject private var model = HostsModel.shared
     @State private var search = ""
     @State private var address = ""
     @State private var hostnames = ""
@@ -80,7 +134,7 @@ struct HostsView: View {
                         }
                         .help("MacPocket’in son kaydetmeden önce aldığı yedeği geri yükle")
                     }
-                    Button("Vazgeç") { model.draft = model.saved }.disabled(!model.isDirty)
+                    Button("Vazgeç") { model.reloadFromDisk() }.disabled(!model.isDirty)
                     Button { Task { await model.save() } } label: { Label("Kaydet", systemImage: "checkmark") }
                         .buttonStyle(.pocketPrimary)
                         .disabled(!model.isDirty || model.saving)
@@ -91,7 +145,10 @@ struct HostsView: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
                     if let error = model.error { PocketMessage(error, tone: .warning) }
                     if let notice = model.notice, !model.isDirty { PocketMessage(notice, tone: .success) }
-                    if model.isDirty {
+                    if model.isDirty && model.changedOnDisk {
+                        PocketMessage("Hosts dosyası sen düzenlerken başka bir uygulama tarafından değiştirildi. Kaydetmeden önce dosyadaki hali yükleyebilir ya da değişikliklerinle üzerine yazabilirsin.",
+                                      tone: .warning)
+                    } else if model.isDirty {
                         PocketMessage("Kaydedilmemiş değişiklikler var. Kaydederken macOS yönetici parolasını sorar; önceki dosya yedeklenir.",
                                       tone: .accent)
                     }
@@ -114,6 +171,13 @@ struct HostsView: View {
         }
         .pocketPage()
         .onAppear { model.load() }
+        .alert("Hosts dosyası değişti", isPresented: $model.conflictPresented) {
+            Button("Dosyadaki hali yükle") { model.reloadFromDisk() }
+            Button("Yine de kaydet", role: .destructive) { Task { await model.saveOverChanges() } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Sen düzenlerken başka bir uygulama ya da komut hosts dosyasını değiştirdi. Değişikliklerini kaydedersen onun eklediği satırlar silinir; dosyadaki hali yüklersen kaydedilmemiş değişikliklerin silinir.")
+        }
     }
 
     private func matches(_ entry: HostsEntry) -> Bool {

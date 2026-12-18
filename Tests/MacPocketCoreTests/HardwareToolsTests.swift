@@ -307,15 +307,49 @@ final class HostsFileTests: XCTestCase {
 
     func testWriterCommandRejectsUnsafePathsAndDigests() throws {
         let digest = String(repeating: "ab", count: 32)
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a b", sha256: digest))
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a;rm", sha256: digest))
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: "ab; rm -rf /"))
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: String(repeating: "AB", count: 32)))
-        let command = try HostsWriter.command(source: "/var/folders/x/T/macpocket-hosts-1.txt", sha256: digest)
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a b", sha256: digest, base: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a;rm", sha256: digest, base: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: "ab; rm -rf /", base: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: String(repeating: "AB", count: 32), base: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: digest, base: "x ] || true; [ x"))
+        let base = String(repeating: "cd", count: 32)
+        let command = try HostsWriter.command(source: "/var/folders/x/T/macpocket-hosts-1.txt", sha256: digest, base: base)
         XCTAssertFalse(command.contains("\""))
         XCTAssertFalse(command.contains("\\"))
         XCTAssertTrue(command.contains("[ ! -L /var/folders/x/T/macpocket-hosts-1.txt ]"), "A link in place of the file is refused")
         XCTAssertTrue(command.contains("= \(digest) ]"), "The root copy must match what MacPocket wrote")
+        XCTAssertTrue(command.hasPrefix("[ $(/usr/bin/openssl dgst -sha256 -r < /etc/hosts | /usr/bin/cut -c 1-64) = \(base) ] || exit \(HostsWriter.changedOnDiskStatus);"),
+                      "The file must still be the one the edits were made on")
+    }
+
+    /// Another tool (a VPN client, Docker, an editor) changed the file after the page read it: saving must not
+    /// throw those lines away.
+    func testWriterRefusesAFileChangedSinceItWasRead() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocket-hosts-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("source.txt"), hosts = directory.appendingPathComponent("hosts")
+        let backup = directory.appendingPathComponent("backup")
+        let read = "127.0.0.1\tlocalhost\n", changed = read + "192.168.65.2\thost.docker.internal\n"
+        let text = read + "10.0.0.1\tnas.local\n"
+        try changed.write(to: hosts, atomically: true, encoding: .utf8)
+        try text.write(to: source, atomically: true, encoding: .utf8)
+
+        XCTAssertThrowsError(try HostsWriter.ensureUnchanged(since: read, path: hosts.path)) {
+            XCTAssertEqual($0 as? HostsWriteError, .changedOnDisk)
+        }
+        XCTAssertNoThrow(try HostsWriter.ensureUnchanged(since: changed, path: hosts.path))
+
+        // The same check runs as root after the password prompt, for a change made while the prompt was open.
+        let command = try HostsWriter.command(source: source.path, sha256: HostsWriter.sha256(text), base: HostsWriter.sha256(read))
+            .replacingOccurrences(of: HostsWriter.backupPath, with: backup.path)
+            .replacingOccurrences(of: "/etc/hosts", with: hosts.path)
+            .replacingOccurrences(of: HostsWriter.rootTemporaryTemplate, with: directory.path + "/root.XXXXXX")
+            .replacingOccurrences(of: "/usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder", with: ":")
+        let result = try await BoundedProcess.run("/bin/sh", ["-c", command], timeout: 10)
+        XCTAssertEqual(Int(result.status), HostsWriter.changedOnDiskStatus)
+        XCTAssertEqual(try String(contentsOf: hosts, encoding: .utf8), changed, "The other tool's lines stay")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backup.path))
     }
 
     /// The user's temporary file can be changed during the password prompt: root copies it to a file of its own,
@@ -337,7 +371,7 @@ final class HostsFileTests: XCTestCase {
             } else {
                 try written.write(to: source, atomically: true, encoding: .utf8)
             }
-            let command = try HostsWriter.command(source: source.path, sha256: HostsWriter.sha256(text))
+            let command = try HostsWriter.command(source: source.path, sha256: HostsWriter.sha256(text), base: HostsWriter.sha256("old\n"))
                 .replacingOccurrences(of: HostsWriter.backupPath, with: backup.path)
                 .replacingOccurrences(of: "/etc/hosts", with: hosts.path)
                 .replacingOccurrences(of: HostsWriter.rootTemporaryTemplate, with: directory.path + "/root.XXXXXX")

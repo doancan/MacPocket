@@ -239,12 +239,15 @@ public enum HostsWriteError: Error, LocalizedError, Equatable, Sendable {
     case cancelled
     case failed(code: Int, message: String)
     case noBackup
+    /// The file changed after it was read (another app or command wrote it); nothing was written.
+    case changedOnDisk
 
     public var errorDescription: String? {
         switch self {
         case .cancelled: String(localized: "Yönetici onayı iptal edildi; hosts dosyası değişmedi.")
         case let .failed(code, message): String(localized: "Hosts dosyası yazılamadı (\(code)): \(message)")
         case .noBackup: String(localized: "Henüz MacPocket yedeği yok.")
+        case .changedOnDisk: String(localized: "Hosts dosyası açıldıktan sonra başka bir uygulama tarafından değiştirildi; kaydedilmedi.")
         }
     }
 }
@@ -255,35 +258,57 @@ public enum HostsWriter {
     /// Where root keeps its own copy of the new file until it is checked; a folder only root can write to.
     static let rootTemporaryTemplate = "/private/etc/macpocket-hosts.XXXXXX"
 
-    /// The shell command run as root. `source` is a file MacPocket wrote, but in the user's temporary folder,
+    /// The root command's exit status when `/etc/hosts` is no longer the file the edits were made on.
+    public static let changedOnDiskStatus = 75
+
+    /// The shell command run as root. It first checks that `/etc/hosts` still has the digest `base` of the text
+    /// the edits were made on, so lines another tool added since (a VPN client, Docker, an editor) are never
+    /// silently replaced. `source` is a file MacPocket wrote, but in the user's temporary folder,
     /// where any of the user's processes could change it while the password prompt is open. Root therefore
     /// copies it into a file of its own (refusing a link), writes nothing unless that copy has the digest
     /// MacPocket computed before the prompt, and then writes only the copy. `cat >` keeps the file's owner and
     /// mode; the previous file is backed up first and the DNS cache flushed so the change applies at once.
     /// The command holds no double quotes or backslashes, as `AdministratorShell` requires.
-    public static func command(source: String, sha256: String) throws -> String {
+    public static func command(source: String, sha256: String, base: String) throws -> String {
         guard source.range(of: #"^/[A-Za-z0-9/._-]+$"#, options: .regularExpression) != nil
         else { throw HostsWriteError.failed(code: -1, message: source) }
-        guard sha256.utf8.count == 64, sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
-        else { throw HostsWriteError.failed(code: -1, message: sha256) }
-        return "copy=$(/usr/bin/mktemp \(rootTemporaryTemplate)) || exit 1; trap '/bin/rm -f $copy' EXIT; "
+        for digest in [sha256, base] where !isDigest(digest) { throw HostsWriteError.failed(code: -1, message: digest) }
+        return "[ $(/usr/bin/openssl dgst -sha256 -r < /etc/hosts | /usr/bin/cut -c 1-64) = \(base) ] || exit \(changedOnDiskStatus); "
+            + "copy=$(/usr/bin/mktemp \(rootTemporaryTemplate)) || exit 1; trap '/bin/rm -f $copy' EXIT; "
             + "[ ! -L \(source) ] && [ -f \(source) ] && /bin/cat \(source) > $copy"
             + " && [ $(/usr/bin/openssl dgst -sha256 -r < $copy | /usr/bin/cut -c 1-64) = \(sha256) ]"
             + " && /bin/cp -p /etc/hosts \(backupPath) && /bin/cat $copy > /etc/hosts"
             + " && /usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder"
     }
 
+    private static func isDigest(_ text: String) -> Bool {
+        text.utf8.count == 64 && text.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    /// Throws `changedOnDisk` when the file no longer holds `base`, before any password prompt.
+    static func ensureUnchanged(since base: String, path: String = HostsFile.path) throws {
+        let current: String
+        do {
+            current = try String(contentsOfFile: path, encoding: .utf8)
+        } catch {
+            throw HostsWriteError.failed(code: -1, message: error.localizedDescription)
+        }
+        guard current == base else { throw HostsWriteError.changedOnDisk }
+    }
+
     static func sha256(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Writes `text` to `/etc/hosts` after the system administrator prompt.
-    public static func write(_ text: String) async throws {
+    /// Writes `text` to `/etc/hosts` after the system administrator prompt, only while the file still holds
+    /// `base`, the text the edits were made on; otherwise throws `changedOnDisk`.
+    public static func write(_ text: String, replacing base: String) async throws {
+        try ensureUnchanged(since: base)
         let source = FileManager.default.temporaryDirectory
             .appendingPathComponent("macpocket-hosts-\(UUID().uuidString).txt")
         try text.write(to: source, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: source) }
-        try await run(try command(source: source.path, sha256: sha256(text)))
+        try await run(try command(source: source.path, sha256: sha256(text), base: sha256(base)))
     }
 
     public static var backupText: String? { try? String(contentsOfFile: backupPath, encoding: .utf8) }
@@ -294,7 +319,7 @@ public enum HostsWriter {
         } catch AdministratorShell.Failure.cancelled {
             throw HostsWriteError.cancelled
         } catch let AdministratorShell.Failure.failed(code, message) {
-            throw HostsWriteError.failed(code: code, message: message)
+            throw code == changedOnDiskStatus ? HostsWriteError.changedOnDisk : HostsWriteError.failed(code: code, message: message)
         }
     }
 }
