@@ -101,7 +101,7 @@ final class ScreenGrabService: ObservableObject {
     #endif
     private(set) var moduleRunning = false
 
-    enum Action: String, CaseIterable, Codable { case text, code, color }
+    enum Action: String, CaseIterable, Codable { case text, code, color, ruler }
 
     struct Settings: DefaultedSettings, Equatable {
         var shortcuts: [Action: KeyCombo] = [
@@ -127,6 +127,7 @@ final class ScreenGrabService: ObservableObject {
     @Published private(set) var message: String?
     var recordingShortcut = false { didSet { registerShortcuts() } }
     private var hotKeys: [Action: PocketGlobalHotKey] = [:]
+    private var ruler: ScreenRulerOverlay?
 
     private init() {
         settings = Settings.stored(in: .standard, key: Settings.storageKey)
@@ -134,6 +135,7 @@ final class ScreenGrabService: ObservableObject {
 
     func stopForModule() {
         moduleRunning = false
+        ruler?.close()
         hotKeys.values.forEach { $0.unregister() }
         hotKeys = [:]
     }
@@ -158,6 +160,28 @@ final class ScreenGrabService: ObservableObject {
         switch action {
         case .text, .code: Task { await grab(action) }
         case .color: pickColor()
+        case .ruler: Task { await measure() }
+        }
+    }
+
+    /// Freezes every screen and opens the ruler over them; the pictures are dropped when it closes.
+    private func measure() async {
+        guard ruler == nil, !busy else { return }
+        guard CGPreflightScreenCaptureAccess() else {
+            CGRequestScreenCaptureAccess()
+            message = String(localized: "Ekranda ölçmek için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let screens = try await ScreenshotService.freezeScreens()
+            guard moduleRunning, ruler == nil, !screens.isEmpty else { return }
+            let overlay = ScreenRulerOverlay(screens: screens)
+            ruler = overlay
+            overlay.begin { [weak self] in self?.ruler = nil }
+        } catch {
+            message = String(localized: "Ekran görüntüsü alınamadı: \(error.localizedDescription)")
         }
     }
 
@@ -226,7 +250,7 @@ struct ScreenGrabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "Ekrandan Al",
-                              subtitle: "Ekranın herhangi bir yerinden metni oku, QR kodunu çöz ya da rengi al; sonuç doğrudan panoya gelir. Her şey bu Mac’te işlenir.",
+                              subtitle: "Ekranın herhangi bir yerinden metni oku, QR kodunu çöz, rengi al ya da ölç; sonuç doğrudan panoya gelir. Her şey bu Mac’te işlenir.",
                               icon: "text.viewfinder")
             if let message = service.message {
                 HStack(alignment: .top) {
@@ -235,12 +259,18 @@ struct ScreenGrabView: View {
                         .accessibilityLabel("Mesajı kapat")
                 }
             }
-            HStack(spacing: PocketSpacing.m) {
-                actionTile(.text, title: "Metni oku", detail: "Bir alan seç; içindeki yazı Türkçe ve İngilizce tanınır.", symbol: "text.viewfinder",
-                           tint: PocketTheme.brand)
-                actionTile(.code, title: "QR kodunu oku", detail: "QR ve barkodların içeriğini çöz.", symbol: "qrcode.viewfinder",
-                           tint: Color(hex: 0x7B5CFF))
-                actionTile(.color, title: "Renk al", detail: "Büyüteçle bir piksel seç.", symbol: "eyedropper", tint: Color(hex: 0xE8458B))
+            // Four tiles side by side when they fit, else two rows of two.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: PocketSpacing.m) {
+                    textTile
+                    codeTile
+                    colorTile
+                    rulerTile
+                }
+                Grid(horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.m) {
+                    GridRow { textTile; codeTile }
+                    GridRow { colorTile; rulerTile }
+                }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -277,6 +307,25 @@ struct ScreenGrabView: View {
         .pocketPage()
     }
 
+    private var textTile: some View {
+        actionTile(.text, title: "Metni oku", detail: "Bir alan seç; içindeki yazı Türkçe ve İngilizce tanınır.", symbol: "text.viewfinder",
+                   tint: PocketTheme.brand)
+    }
+
+    private var codeTile: some View {
+        actionTile(.code, title: "QR kodunu oku", detail: "QR ve barkodların içeriğini çöz.", symbol: "qrcode.viewfinder",
+                   tint: Color(hex: 0x7B5CFF))
+    }
+
+    private var colorTile: some View {
+        actionTile(.color, title: "Renk al", detail: "Büyüteçle bir piksel seç.", symbol: "eyedropper", tint: Color(hex: 0xE8458B))
+    }
+
+    private var rulerTile: some View {
+        actionTile(.ruler, title: "Cetvel", detail: "Kenarlar arasını ya da sürüklediğin alanı punto ve piksel olarak ölç.",
+                   symbol: "ruler", tint: Color(hex: 0xF28C28))
+    }
+
     private func actionTile(_ action: ScreenGrabService.Action, title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String,
                             tint: Color) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
@@ -288,6 +337,7 @@ struct ScreenGrabView: View {
             }
             Text(title).font(.headline)
             Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true)
             Button { service.perform(action) } label: { Text("Başlat").frame(maxWidth: .infinity) }
                 .disabled(service.busy)
         }

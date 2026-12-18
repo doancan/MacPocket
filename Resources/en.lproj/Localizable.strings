@@ -1621,7 +1621,7 @@
 "Ekrandaki metni oku, QR kodunu çöz, rengi HEX/RGB/HSL/SwiftUI olarak al; hepsi bu Mac’te, kısayolla." = "Read text on screen, decode QR codes, take colors as HEX/RGB/HSL/SwiftUI; all on this Mac, with shortcuts.";
 "Ekrandan Al" = "Grab from Screen";
 "Ekrandan okumak için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene." = "Give MacPocket Screen Recording access to read from the screen, then try again.";
-"Ekranın herhangi bir yerinden metni oku, QR kodunu çöz ya da rengi al; sonuç doğrudan panoya gelir. Her şey bu Mac’te işlenir." = "Read text, decode a QR code or take a color from anywhere on screen; the result goes straight to the clipboard. Everything is processed on this Mac.";
+"Ekranın herhangi bir yerinden metni oku, QR kodunu çöz, rengi al ya da ölç; sonuç doğrudan panoya gelir. Her şey bu Mac’te işlenir." = "Read text, decode a QR code, take a color or measure anywhere on screen; the result goes straight to the clipboard. Everything is processed on this Mac.";
 "HEX" = "HEX";
 "HSL" = "HSL";
 "Henüz renk alınmadı." = "No colors taken yet.";
@@ -1633,6 +1633,11 @@
 "QR ve barkodların içeriğini çöz." = "Decode the contents of QR codes and barcodes.";
 "RGB" = "RGB";
 "Renk al" = "Take Color";
+"Cetvel" = "Ruler";
+"Kenarlar arasını ya da sürüklediğin alanı punto ve piksel olarak ölç." = "Measure between edges, or an area you drag, in points and pixels.";
+"Ekranda ölçmek için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene." = "Give MacPocket Screen Recording access to measure on screen, then try again.";
+"Sürükle: alanı ölç    ⌘C: boyutu kopyala    Esc: kapat" = "Drag: measure an area    ⌘C: copy the size    Esc: close";
+"Ekranda ölç" = "Measure on screen";
 "Renkler" = "Colors";
 "Seçilen alanda kod bulunamadı" = "No code found in the selected area";
 "Seçilen alanda metin bulunamadı" = "No text found in the selected area";

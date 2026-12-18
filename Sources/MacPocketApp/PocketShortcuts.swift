@@ -81,6 +81,7 @@ extension PocketShortcutOwner {
         case .text: String(localized: "Ekrandaki metni oku")
         case .code: String(localized: "QR kodunu oku")
         case .color: String(localized: "Ekrandan renk al")
+        case .ruler: String(localized: "Ekranda ölç")
         }
         return Self(id: "screen-grab." + action.rawValue, title: title, destination: .tool(.screenGrab),
                     order: ScreenGrabService.Action.allCases.firstIndex(of: action) ?? 0)

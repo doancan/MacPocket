@@ -166,7 +166,7 @@ final class ScreenshotService: ObservableObject {
             case .previousArea:
                 try await capturePreviousArea()
             case .area, .window, .allInOne, .scrolling:
-                let screens = try await freezeScreens()
+                let screens = try await Self.freezeScreens()
                 let selection = try await select(on: screens, mode: mode)
                 try await handle(selection, screens: screens, mode: mode)
             }
@@ -350,7 +350,8 @@ final class ScreenshotService: ObservableObject {
     // MARK: ScreenCaptureKit
 
     /// Every display at the same moment: one content query, then all displays captured side by side.
-    private func freezeScreens() async throws -> [FrozenScreen] {
+    /// Also used by the screen ruler (Grab from Screen), which measures on the same frozen pictures.
+    static func freezeScreens() async throws -> [FrozenScreen] {
         let screens = NSScreen.screens.compactMap { screen in screen.displayID.map { (display: $0, frame: screen.frame) } }
         try Task.checkCancellation()
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
