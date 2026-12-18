@@ -22,6 +22,15 @@ final class NetworkPolicyTests: XCTestCase {
         XCTAssertEqual(policy.action(for: .init(identifier: "com.microsoft.VSCode.helper", teamIdentifier: nil, codeHash: "abc")), .allow)
     }
 
+    /// `com.x.app.ce` is another app of the same team: the person's Allow for it wins over a Deny for `com.x.app`.
+    func testARuleForTheExactAppComesBeforeAParentAppsRule() {
+        let parent = AppNetworkIdentity(identifier: "com.x.app", teamIdentifier: "TEAM1")
+        let sibling = AppNetworkIdentity(identifier: "com.x.app.ce", teamIdentifier: "TEAM1")
+        let policy = AppNetworkPolicy(rules: [.init(identity: parent, name: "App"), .init(identity: sibling, name: "App CE", action: .allow)])
+        XCTAssertEqual(policy.action(for: sibling), .allow)
+        XCTAssertEqual(policy.action(for: .init(identifier: "com.x.app.helper", teamIdentifier: "TEAM1")), .deny)
+    }
+
     func testAnAdHocRuleDoesNotCoverOtherIdentifiers() {
         let tool = AppNetworkIdentity(identifier: "example", teamIdentifier: nil, codeHash: "abc")
         let policy = AppNetworkPolicy(rules: [.init(identity: tool, name: "Example")])

@@ -29,20 +29,24 @@ public struct AppNetworkPolicy: Codable, Equatable, Sendable {
     public init(rules: [AppNetworkRule] = []) { self.rules = rules }
     /// Unknown applications and missing attribution pass. A rule never matches solely by a display name or
     /// PID. A team-signed rule also covers the app's own helpers, signed `<identifier>.<something>` by the same
-    /// team: Electron and Chromium apps do their networking there. An ad hoc rule stays exact.
+    /// team: Electron and Chromium apps do their networking there. A rule for the exact identifier comes first,
+    /// so an app the person allowed is not blocked by another app's rule whose identifier is a prefix of it. An
+    /// ad hoc rule stays exact.
     public func action(for identity: AppNetworkIdentity?) -> AppNetworkAction {
         guard let identity else { return .allow }
-        let matches = rules.filter { rule in
-            guard rule.enabled else { return false }
-            if let team = rule.identity.teamIdentifier {
-                guard !team.isEmpty, team == identity.teamIdentifier else { return false }
-                return identity.identifier == rule.identity.identifier || identity.identifier.hasPrefix(rule.identity.identifier + ".")
-            }
-            guard rule.identity.identifier == identity.identifier else { return false }
-            guard let hash = rule.identity.codeHash, !hash.isEmpty else { return false }
-            return hash == identity.codeHash
-        }
+        let exact = rules.filter { $0.enabled && $0.identity.identifier == identity.identifier && Self.signatureMatches($0.identity, identity) }
+        let matches = exact.isEmpty ? rules.filter { rule in
+            rule.enabled && rule.identity.teamIdentifier != nil && identity.identifier.hasPrefix(rule.identity.identifier + ".")
+                && Self.signatureMatches(rule.identity, identity)
+        } : exact
         return matches.contains(where: { $0.action == .deny }) ? .deny : .allow
+    }
+
+    /// The same developer team, or for an ad hoc rule the same code.
+    private static func signatureMatches(_ rule: AppNetworkIdentity, _ identity: AppNetworkIdentity) -> Bool {
+        if let team = rule.teamIdentifier { return !team.isEmpty && team == identity.teamIdentifier }
+        guard let hash = rule.codeHash, !hash.isEmpty else { return false }
+        return hash == identity.codeHash
     }
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= 262_144 else { throw PolicyError.invalid }
