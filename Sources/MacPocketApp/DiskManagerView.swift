@@ -498,15 +498,13 @@ extension DiskHealthAssessment {
 }
 
 extension VolumeCapacity {
-    /// Under 15% free the disk is getting tight; the card points at the cleaner.
-    static let lowSpaceFraction = 0.15
-
+    /// The card points at the cleaner exactly when its bar turns from green: both read the same free space.
     var suggestsCleaning: Bool {
-        totalBytes > 0 && Double(availableBytes) < Double(totalBytes) * Self.lowSpaceFraction
+        totalBytes > 0 && SystemHealth.diskLevel(availableBytes: importantAvailableBytes, totalBytes: totalBytes) != .normal
     }
 }
 
-private struct VolumeCapacityRow: View {
+struct VolumeCapacityRow: View {
     let volume: DriveDetails.MountedCapacity
     let showName: Bool
 
@@ -514,21 +512,23 @@ private struct VolumeCapacityRow: View {
         let capacity = volume.capacity
         let total = Double(max(1, capacity.totalBytes))
         let used = min(1, max(0, Double(capacity.usedBytes) / total))
-        // Purgeable space counts as free here, as in the health verdict, so this bar agrees with the Overview.
-        let level = SystemHealth.diskLevel(availableBytes: capacity.availableBytes + capacity.purgeableBytes, totalBytes: capacity.totalBytes)
+        // Free space is Finder's figure, purgeable space included, as on the Overview, in the System Monitor and in
+        // the health verdict.
+        let free = capacity.importantAvailableBytes
+        let level = SystemHealth.diskLevel(availableBytes: free, totalBytes: capacity.totalBytes)
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.xs) {
                 if showName { Text(verbatim: capacity.name).font(.callout.weight(.medium)).lineLimit(1) }
-                Text("\(pocketDiskBytes(capacity.availableBytes)) boş").font(.callout.weight(.semibold)).monospacedDigit()
+                Text("\(pocketDiskBytes(free)) boş").font(.callout.weight(.semibold)).monospacedDigit()
                 if let note = pocketDiskLevelNote(level) {
                     Text(verbatim: "· \(note)").font(.callout).foregroundStyle(PocketTone(status: level).readableTextColor)
                 }
                 if capacity.purgeableBytes > 0 {
-                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır."))
+                    InfoButton(text: String(localized: "Finder’daki gibi, \(pocketDiskBytes(capacity.purgeableBytes)) boşaltılabilir alan dahil: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; o zamana kadar hemen kullanılabilen \(pocketDiskBytes(capacity.availableBytes)). Çubukta taralı görünür ve Disk Temizleyici’nin temizleyebileceği alandan ayrıdır."))
                         .font(.caption)
                 }
                 Spacer(minLength: PocketSpacing.s)
-                Text("\(pocketDiskBytes(capacity.usedBytes)) / \(pocketDiskBytes(capacity.totalBytes))")
+                Text("\(pocketDiskBytes(max(0, capacity.totalBytes - free))) / \(pocketDiskBytes(capacity.totalBytes))")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             DriveCapacityBar(used: used, purgeable: min(used, Double(capacity.purgeableBytes) / total),
@@ -538,8 +538,8 @@ private struct VolumeCapacityRow: View {
     }
 }
 
-/// Used space as a solid bar whose last part, the purgeable share, is hatched: the bar's filled length matches
-/// "used" and the free text beside it matches the rest.
+/// Used space as a solid bar followed by the purgeable share, hatched: the solid length matches "used" and the
+/// hatched and empty parts together match the free text, as Finder counts it.
 private struct DriveCapacityBar: View {
     let used: Double
     let purgeable: Double

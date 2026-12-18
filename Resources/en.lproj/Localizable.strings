@@ -5448,7 +5448,7 @@
 "Disk Temizleyici" = "Disk Cleaner";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
-"%@ boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar. It is separate from what MacPocket’s Disk Cleaner can clean.";
+"Finder’daki gibi, %@ boşaltılabilir alan dahil: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; o zamana kadar hemen kullanılabilen %@. Çubukta taralı görünür ve Disk Temizleyici’nin temizleyebileceği alandan ayrıdır." = "As in Finder, this includes %1$@ of purgeable space: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room; until then %2$@ is available right away. It shows hatched in the bar and is separate from what Disk Cleaner can clean.";
 "/Library, /opt, /usr/local ve /Users/Shared: tüm kullanıcılar için kurulan bileşenler ve paylaşılan dosyalar." = "/Library, /opt, /usr/local and /Users/Shared: components installed for all users and shared files.";
 "APFS kapsayıcısının bildirdiği, bu bölümlerin gerçekten kapladığı alan; tahmin değil." = "What the APFS container reports these volumes really occupy; not an estimate.";
 "Açıklanamayan" = "Unexplained";

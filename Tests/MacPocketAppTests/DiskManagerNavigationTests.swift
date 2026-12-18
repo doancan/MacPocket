@@ -31,12 +31,12 @@ final class DiskManagerNavigationTests: XCTestCase {
         }
     }
 
-    func testTheStartupDriveSuggestsCleaningBelowFifteenPercentFree() {
+    func testTheStartupDriveSuggestsCleaningOnceItIsNinetyPercentFull() {
         func capacity(free: Int64) -> VolumeCapacity {
-            VolumeCapacity(name: "Macintosh HD", totalBytes: 1_000, availableBytes: free, importantAvailableBytes: free + 100)
+            VolumeCapacity(name: "Macintosh HD", totalBytes: 1_000, availableBytes: free - 50, importantAvailableBytes: free)
         }
-        XCTAssertTrue(capacity(free: 149).suggestsCleaning)
-        XCTAssertFalse(capacity(free: 150).suggestsCleaning)
+        XCTAssertTrue(capacity(free: 99).suggestsCleaning)
+        XCTAssertFalse(capacity(free: 101).suggestsCleaning)
         XCTAssertFalse(VolumeCapacity(name: "Empty", totalBytes: 0, availableBytes: 0, importantAvailableBytes: 0).suggestsCleaning,
                        "a volume that reported no size says nothing")
     }
