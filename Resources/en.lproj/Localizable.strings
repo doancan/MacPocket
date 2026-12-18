@@ -7588,3 +7588,6 @@
 "“%@” projesinin konteynerleri yeniden başlatılsın mı?" = "Restart the containers of “%@”?";
 "“%@” yeniden başlatıldı." = "Restarted “%@”.";
 "“%@” yeniden başlatılsın mı?" = "Restart “%@”?";
+"Kalıcı" = "Permanent";
+"Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@." = "%lld items can’t go to the Trash and are deleted for good: %@.";
+"%lld öğe kalıcı olarak silindi; %@ boşaldı." = "%1$lld items deleted for good; %2$@ freed.";

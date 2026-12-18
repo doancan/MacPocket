@@ -197,6 +197,25 @@ import Testing
         #expect(cacheOnly.question == "Seçilen öğeler Çöp’e taşınsın mı?")
     }
 
+    /// Commands delete for good whatever the mode. In Trash mode a plan holding one may not be confirmed with
+    /// Return as if it were recoverable, and the Trash warning stays the Trash row's own.
+    @Test func aCommandRowMakesATrashModeConfirmationPermanent() {
+        let home = URL(fileURLWithPath: "/Users/me")
+        let command = item("docker", paths: [], action: .run(SystemDataCommand("/usr/local/bin/docker", ["image", "prune", "--force"])))
+        let cache = item("cache", paths: ["/Users/me/Library/Caches/Homebrew"], action: .removeFolder)
+        let mixed = SystemDataRemovalPlanner.preview(items: [command, cache], mode: .moveToTrash, home: home)
+        #expect(mixed.isPermanent, "the confirmation must treat the selection as permanent")
+        #expect(!mixed.emptiesTrash, "there is no Trash row to warn about")
+        #expect(mixed.movesToTrash, "the cache row still goes to the Trash")
+        #expect(mixed.question == "Bazı öğeler kalıcı silinecek")
+        #expect(mixed.lines.first { $0.id == "docker" }?.alwaysPermanent == true)
+        #expect(mixed.lines.first { $0.id == "cache" }?.alwaysPermanent == false)
+
+        let commandOnly = SystemDataRemovalPlanner.preview(items: [command], mode: .moveToTrash, home: home)
+        #expect(commandOnly.isPermanent && !commandOnly.movesToTrash)
+        #expect(commandOnly.question == "Seçilen öğeler kalıcı olarak silinsin mi?")
+    }
+
     /// A row with nothing left to remove freed nothing; calling it removed would put its size in the "freed"
     /// total and the history.
     @Test func aRowWithNothingLeftToRemoveIsReportedAsNotRemoved() async throws {

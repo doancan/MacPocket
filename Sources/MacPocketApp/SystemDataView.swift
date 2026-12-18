@@ -943,6 +943,9 @@ struct SystemDataConfirmation: View {
                                 HStack {
                                     Text(verbatim: line.title).font(.callout.weight(.semibold))
                                     PocketStatusBadge(text: line.safety.localizedTitle, tone: line.safety.tone)
+                                    if preview.mode == .moveToTrash && line.alwaysPermanent {
+                                        PocketStatusBadge(text: "Kalıcı", tone: .warning)
+                                    }
                                     Text(line.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
                                     Spacer()
                                     Text(verbatim: byteText(line.sizeBytes)).monospacedDigit()
@@ -965,6 +968,13 @@ struct SystemDataConfirmation: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 if preview.emptiesTrash {
                     Label("Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                // Said here too, so a folded list of operations does not hide it.
+                let commands = preview.permanentInTrashMode.filter { !$0.emptiesTrash }
+                if !commands.isEmpty {
+                    Label("Çöp’e taşınamayan \(commands.count) öğe kalıcı olarak silinir: \(commands.map(\.title).joined(separator: ", ")).",
+                          systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.orange)
                 }
                 if preview.networkBytes > 0 {
