@@ -118,15 +118,16 @@ public struct SystemDataRemovalOutcome: Sendable, Equatable, Identifiable {
     public let itemID: String
     public let title: String
     public let status: Status
-    /// What the removal freed: for a command what the disk measured around it (the scanned size when free
-    /// space cannot be read), otherwise the scanned size. Zero for an item that was not removed.
+    /// What the removal freed: for a command what left the row's folders around it, else what the disk gained
+    /// (the scanned size when neither can be read), otherwise the scanned size. Zero for an item that was not removed.
     public let sizeBytes: Int64
     /// Why the item was skipped or failed.
     public let error: String?
     /// True when `sizeBytes` was read off the disk around the removal rather than taken from the scan.
     public let measured: Bool
     public var succeeded: Bool { status == .removed }
-    /// A command that reported success while the disk, read before and after, did not gain any space.
+    /// A command that reported success while neither the disk nor the row's folders, read before and after,
+    /// changed.
     public var freedNothing: Bool { status == .removed && measured && sizeBytes == 0 }
 
     public init(itemID: String, title: String, status: Status, sizeBytes: Int64, error: String?, measured: Bool = false) {
@@ -189,6 +190,7 @@ public actor SystemDataRemover {
     private let runningProcesses: @Sendable (Set<String>) -> Set<String>
     private let bootedSimulators: @Sendable () async -> Int?
     private let freeSpace: @Sendable () -> Int64?
+    private let measurePaths: @Sendable ([String]) async -> Int64?
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
     private let isInstallFolder: @Sendable (String) -> Bool
     private let keptOldCopies: @Sendable () -> [String]
@@ -199,6 +201,8 @@ public actor SystemDataRemover {
     ///   - runningProcesses: which of the given process names are running now (`SystemDataBusyTools`).
     ///   - bootedSimulatorCount: how many simulators are booted right now, nil when that cannot be told.
     ///   - freeSpace: free bytes on the startup disk now, nil when unreadable; measures what a command freed.
+    ///   - measurePaths: the allocated size of a row's folders now (a missing one counts as empty), nil when a
+    ///     walk could not finish; measures what a command removed from the folders it was scanned for.
     ///   - reprove: decides a Safe row again right before it is removed: true when its rule still holds, false
     ///     when it no longer does, nil when that cannot be told.
     ///   - isInstallFolder: true for a folder software is installed in; a row reaching one is never removed, also
@@ -211,6 +215,7 @@ public actor SystemDataRemover {
                 bootedSimulatorCount: @escaping @Sendable () async -> Int? = SystemDataRemover.liveBootedSimulatorCount,
                 freeSpace: @escaping @Sendable () -> Int64? = { (try? VolumeCapacity.read())?.availableBytes },
                 reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = SystemDataReproof.live,
+                measurePaths: @escaping @Sendable ([String]) async -> Int64? = SystemDataRemover.liveMeasurePaths,
                 isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
                 keptOldCopies: @escaping @Sendable () -> [String] = DeveloperStorageRecordStore.liveKeptOldCopies,
                 now: @escaping @Sendable () -> Date = { Date() }) {
@@ -220,6 +225,7 @@ public actor SystemDataRemover {
         self.runningProcesses = runningProcesses
         self.bootedSimulators = bootedSimulatorCount
         self.freeSpace = freeSpace
+        self.measurePaths = measurePaths
         self.reprove = reprove
         self.isInstallFolder = isInstallFolder
         self.keptOldCopies = keptOldCopies
@@ -233,6 +239,22 @@ public actor SystemDataRemover {
               let result = try? await BoundedProcess.run(executable, ["simctl", "list", "devices", "booted", "-j"], timeout: 15),
               result.status == 0 else { return nil }
         return SystemDataParsers.simulatorDevices(Data(result.output.utf8)).filter(\.isBooted).count
+    }
+
+    static let measureSeconds: TimeInterval = 60
+
+    public static let liveMeasurePaths: @Sendable ([String]) async -> Int64? = { paths in
+        let control = StorageScanControl(maximumDuration: measureSeconds)
+        return await StorageWork.run(control) {
+            var total: Int64 = 0
+            let links = HardLinkRegistry()
+            for path in paths where FileManager.default.fileExists(atPath: path) {
+                let measurement = DirectorySizer.measure(path, control: control, links: links)
+                guard measurement.complete else { return nil }
+                total += measurement.allocatedBytes
+            }
+            return total
+        }
     }
 
     /// True for a runtime delete, which would shut a booted simulator down under the person.
@@ -354,6 +376,7 @@ public actor SystemDataRemover {
             }
             // A row of unknown size (local snapshots) frees space after its command returns, so it is not measured.
             let freeBefore = item.sizeKnown ? freeSpace() : nil
+            let pathsBefore = item.sizeKnown && !item.paths.isEmpty ? await measurePaths(item.paths) : nil
             var result: CommandResult
             if command.asAdministrator, administratorPrompt == nil {
                 result = (1, "administrator permission is not available")   // never started: nothing may ask for a password
@@ -365,9 +388,15 @@ public actor SystemDataRemover {
             }
             // A cancelled password dialog is a decision, not a failure of the tool.
             if result.status == 0 {
-                // A tool can report success and free nothing; the disk says what it did. Without a reading on
-                // both sides the scanned size stands.
-                let freed = freeBefore.flatMap { before in freeSpace().map { max(0, $0 - before) } }
+                // A tool can report success and free nothing; the row's own folders and the disk say what it
+                // did. What left the folders comes first: the free-space reading can lag (APFS settles late) or
+                // move for other reasons (another app writes, files removed just before settle). The disk decides
+                // when the folders cannot be read or did not shrink. Without a reading on both sides of either,
+                // the scanned size stands.
+                let diskGain = freeBefore.flatMap { before in freeSpace().map { max(0, $0 - before) } }
+                var folderShrink: Int64?
+                if let pathsBefore, let pathsAfter = await measurePaths(item.paths) { folderShrink = max(0, pathsBefore - pathsAfter) }
+                let freed = folderShrink.flatMap { $0 > 0 ? $0 : nil } ?? diskGain ?? folderShrink
                 finish(item, .removed, freedBytes: freed)
             } else if result.message.contains(AdministratorRemover.cancelledMarker) {
                 skip(item, FileRemovalError.administratorDeclined)
