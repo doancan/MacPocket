@@ -189,6 +189,25 @@ struct HistoryChart: View {
 
 /// The heaviest processes, each with the actions of a task manager in its context menu. Terminating goes
 /// through the model, which revalidates the process's identity and owner and refuses system processes.
+/// What the popover's top-process list shows when it has no rows to list.
+enum TopProcessListPlaceholder: Equatable {
+    /// Rows are listed.
+    case none
+    /// Every process was measured and none is using the disk.
+    case noDiskActivity
+    /// Monitoring is paused, so no process sample is coming.
+    case paused
+    /// The first process sample is still on its way.
+    case measuring
+
+    static func resolve(rowsEmpty: Bool, isDisk: Bool, processesEmpty: Bool, diskMeasured: Bool, paused: Bool) -> Self {
+        guard rowsEmpty else { return .none }
+        if paused { return .paused }
+        if isDisk, !processesEmpty, diskMeasured { return .noDiskActivity }
+        return .measuring
+    }
+}
+
 private struct TopProcessList: View {
     enum Metric { case cpu, memory, disk }
     var model: PocketModel
@@ -204,19 +223,35 @@ private struct TopProcessList: View {
         case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
         case .disk: Array(processes.filter { diskRate($0) != nil }.sorted { diskRate($0) ?? 0 > diskRate($1) ?? 0 }.prefix(5))
         }
+        let placeholder = TopProcessListPlaceholder.resolve(rowsEmpty: sorted.isEmpty, isDisk: metric == .disk,
+                                                           processesEmpty: processes.isEmpty,
+                                                           diskMeasured: diskActivity?.measured == true, paused: model.paused)
         VStack(alignment: .leading, spacing: PocketSpacing.xs + 1) {
             SectionTitle(title: title, trailing: trailingNote)
-            if sorted.isEmpty, metric == .disk, !processes.isEmpty, diskActivity?.measured == true {
+            switch placeholder {
+            case .noDiskActivity:
                 Text("Şu an diskten okuyan ya da diske yazan süreç yok.")
                     .font(.callout).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            } else if sorted.isEmpty {
+            case .paused:
+                HStack(spacing: PocketSpacing.s) {
+                    Text("İzleme duraklatıldı; süreçler ölçülmüyor").font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: PocketSpacing.s)
+                    Button("Sürdür") {
+                        model.paused = false
+                        // Without this the list would wait for the next tick of the monitoring interval.
+                        Task { await model.refresh() }
+                    }
+                    .controlSize(.small)
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
+            case .measuring:
                 HStack(spacing: PocketSpacing.s) {
                     ProgressView().controlSize(.mini)
                     Text("Süreçler ölçülüyor…").font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 60)
-            } else {
+            case .none:
                 ForEach(sorted) { process in
                     HStack(spacing: PocketSpacing.s) {
                         ProcessIcon(command: process.command)

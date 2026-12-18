@@ -5319,6 +5319,7 @@
 "macOS şu an bellek baskısı altında; bellek yükü bu durumda takas (swap) kullanımına yol açacağı için başlamaz. Önce bazı uygulamaları kapat ya da bellek yükünü kapat." = "macOS is under memory pressure right now; the memory workload won’t start because it would push the Mac into swap. Quit some apps first, or turn the memory workload off.";
 "· CoreMark®, Embedded Microprocessor Benchmark Consortium’un (EEMBC) tescilli markasıdır." = "· CoreMark® is a registered trademark of the Embedded Microprocessor Benchmark Consortium (EEMBC).";
 "İzleme duraklatıldı; sensörler gösterilmiyor" = "Monitoring paused; sensors hidden";
+"İzleme duraklatıldı; süreçler ölçülmüyor" = "Monitoring paused; processes aren’t measured";
 "İşlemci, GPU, bellek ve disk ölçümü; uzun süreli yük testi." = "CPU, GPU, memory and disk measurement; sustained load test.";
 "Puansız" = "Not scored";
 "· %@ boş" = "· %@ free";
