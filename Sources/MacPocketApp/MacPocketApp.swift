@@ -106,6 +106,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         LaunchDestination.migrateMergedPages()
         PocketNotificationCenter.shared.install()
         DeveloperStorageService.shared.start()
+        FanControlService.resumeSavedProfile()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
         switcherCommandListener = try? SwitcherCLIListener(portName: SwitcherCLITransport.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket")) { request in

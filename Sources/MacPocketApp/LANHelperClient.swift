@@ -26,7 +26,7 @@ final class LANHelperClient {
     }
 
     func discover(_ network: LANNetworkInfo) async throws -> [String: String] {
-        if verifiesInstallation { try FanControlService.shared.prepareNetworkHelper() }
+        if verifiesInstallation { try PrivilegedHelperRegistration.requireEnabled() }
         _ = try LANHelperScanRequest(cidr: network.subnet.description, interface: network.viaInterface)
         if connection == nil {
             let connection = NSXPCConnection(machServiceName: machServiceName, options: .privileged)

@@ -102,10 +102,22 @@ final class FanControlService: ObservableObject {
         self.temperatures = temperatures
         helperOverride = helper
         connectorOverride = connector
-        profile = defaults.data(forKey: Self.profileKey)
-            .flatMap { try? JSONDecoder().decode(FanProfile.self, from: $0) } ?? .system
+        profile = Self.storedProfile(in: defaults)
         refreshAvailability()
         if profile != .system { start() }
+    }
+
+    private static func storedProfile(in defaults: UserDefaults) -> FanProfile {
+        defaults.data(forKey: profileKey).flatMap { try? JSONDecoder().decode(FanProfile.self, from: $0) } ?? .system
+    }
+
+    /// A manual profile is a standing choice, but the helper hands the fans back to macOS when the app quits.
+    /// Launch creates the service so the choice applies again right away, instead of whenever a page or a
+    /// network scan first touches it. Under the system profile nothing is created and the helper isn't asked.
+    static func resumeSavedProfile(defaults: UserDefaults = .standard,
+                                   make: @MainActor () -> FanControlService = { shared }) {
+        guard storedProfile(in: defaults) != .system else { return }
+        _ = make()
     }
 
     /// Whether the window showing the fan status is visible; a hidden window only needs the loop while a manual
@@ -149,15 +161,6 @@ final class FanControlService: ObservableObject {
         }
         refreshAvailability()
         if availability == .needsApproval { openLoginItems() }
-    }
-
-    /// Installation and authorization belong to the wizard; scans only reuse that service.
-    func prepareNetworkHelper() throws {
-        refreshAvailability()
-        guard daemon.status == .enabled else {
-            throw NSError(domain: "MacPocket.Helper", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                String(localized: "Kurulum sihirbazındaki yardımcı servis şu anda etkin değil. Servis durumunu kurulum ekranından kontrol et.")])
-        }
     }
 
     #if DEBUG

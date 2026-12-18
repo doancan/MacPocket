@@ -55,4 +55,13 @@ import XCTest
         guard case .unavailable = service.availability else { return XCTFail("registration failure must be shown") }
         XCTAssertNil(service.message, "the card already explains why; an old warning beside it contradicts it")
     }
+
+    func testNetworkScanNeedsTheEnabledHelperAndDoesNotStartFanControl() throws {
+        let registration = RegistrationFixture()
+        registration.status = .requiresApproval
+        XCTAssertThrowsError(try PrivilegedHelperRegistration.requireEnabled(registration))
+        registration.status = .enabled
+        XCTAssertNoThrow(try PrivilegedHelperRegistration.requireEnabled(registration))
+        XCTAssertEqual(registration.calls, [])
+    }
 }
