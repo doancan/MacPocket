@@ -838,10 +838,10 @@ final class PocketModel {
             }
         }
         await refresh()
-        if exited { return String(localized: "\(entry.name) · PID \(entry.pid) sonlandı.") }
+        if exited { return String(localized: "\(entry.name) · PID \(String(entry.pid)) sonlandı.") }
         return route == .quitRequest
             ? String(localized: "\(entry.name) hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir.")
-            : String(localized: "PID \(entry.pid) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
+            : String(localized: "PID \(String(entry.pid)) hâlâ çalışıyor. Listeyi yeniden kontrol et.")
     }
 }
 

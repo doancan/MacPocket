@@ -137,7 +137,7 @@ struct ProcessesView: View {
             residualRow
             footer(visibleCount: visible.count, total: total)
             if let pid = model.terminatingPID {
-                PocketMessage(String(localized: "PID \(pid): istek gönderildi; çıkış bekleniyor."), tone: .accent)
+                PocketMessage(String(localized: "PID \(String(pid)): istek gönderildi; çıkış bekleniyor."), tone: .accent)
             } else if let terminationStatus {
                 PocketMessage(terminationStatus, tone: .accent)
             }

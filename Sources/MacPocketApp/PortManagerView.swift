@@ -200,7 +200,7 @@ struct PortManagerView: View {
                 let owner = server.owner
                 let consequence = pendingConsequence ?? ""
                 let subject = server.stopSubject.map { "\($0) · " } ?? ""
-                Text("\(subject)PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(consequence) Sistem için kritik süreçler sonlandırılmaz.")
+                Text("\(subject)PID \(String(owner.pid)) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(consequence) Sistem için kritik süreçler sonlandırılmaz.")
             }
         }
     }
@@ -323,7 +323,7 @@ struct PortOwnerRow: View {
                 HStack(spacing: PocketSpacing.s) {
                     Text(application?.localizedName ?? owner.command).font(.body.weight(.medium))
                     if let kind = server.kind { DevServerTag(kind: kind) }
-                    Text("PID \(owner.pid)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text("PID \(String(owner.pid))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
                 if let folder = server.workingDirectory {
                     Label { Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath) } icon: { Image(systemName: "folder") }

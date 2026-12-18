@@ -31,14 +31,14 @@ enum LocalServerStopping {
         let owner = server.owner
         await model.refresh(includeProcesses: true)
         guard let entry = model.processes.first(where: { $0.pid == owner.pid }) else {
-            return (.gone, String(localized: "PID \(owner.pid) artık çalışmıyor veya başka bir kullanıcıya ait."))
+            return (.gone, String(localized: "PID \(String(owner.pid)) artık çalışmıyor veya başka bir kullanıcıya ait."))
         }
         guard server.stamp != nil else {
-            return (.unidentified, String(localized: "PID \(owner.pid) sürecinin kimliği okunamadı; durdurulmadı."))
+            return (.unidentified, String(localized: "PID \(String(owner.pid)) sürecinin kimliği okunamadı; durdurulmadı."))
         }
         guard LocalServers.isSameProcess(listed: server.stamp, startSeconds: entry.identity.startSeconds,
                                          startMicroseconds: entry.identity.startMicroseconds) else {
-            return (.reused, String(localized: "PID \(owner.pid) artık başka bir süreç; durdurulmadı. Liste yenilendi."))
+            return (.reused, String(localized: "PID \(String(owner.pid)) artık başka bir süreç; durdurulmadı. Liste yenilendi."))
         }
         return (.signalled, await model.terminate(entry, force: force))
     }

@@ -421,7 +421,7 @@ private struct LocalhostCard: View {
 
     @ViewBuilder private var confirmationMessage: some View {
         if let server = pending {
-            Text("PID \(server.owner.pid) · port \(server.owner.ports.map(String.init).joined(separator: ", ")). \(pendingConsequence)")
+            Text("PID \(String(server.owner.pid)) · port \(server.owner.ports.map(String.init).joined(separator: ", ")). \(pendingConsequence)")
         }
     }
 

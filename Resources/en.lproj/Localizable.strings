@@ -34,7 +34,7 @@
 "%@ · %@ · %lld dosya" = "%1$@ · %2$@ · %3$lld files";
 "%@ · %@. Kaydedilmemiş işler için uygulamanın kendi onayı açılabilir." = "%@ · %@. The app may ask you to save unsaved work first.";
 "%@ · %lld sn" = "%1$@ · %2$lld s";
-"%@ · PID %d sonlandı." = "%@ · PID %d has quit.";
+"%@ · PID %@ sonlandı." = "%@ · PID %@ has quit.";
 "%@ · dolmasına %@" = "%@ · %@ until full";
 "%@ öndeyken kısayollar devre dışı." = "Shortcuts are paused while %@ is in front.";
 "%@, işlemci %@" = "%1$@, CPU %2$@";
@@ -178,7 +178,7 @@
 "Bağlanınca otomatik başlat" = "Start automatically when connected";
 "Bağlı" = "Connected";
 "Bağlı disk bulunamadı." = "No connected disks found.";
-"Başka kullanıcıya ait süreç sonlandırılamaz (PID %d)." = "A process owned by another user can’t be quit (PID %d).";
+"Başka kullanıcıya ait süreç sonlandırılamaz (PID %@)." = "A process owned by another user can’t be quit (PID %@).";
 "Başlangıç" = "Started";
 "Başlangıç diski" = "Startup Disk";
 "Başlangıç diskinde yalnız %@ boş alan kaldı. Disk Analizi veya Temizlik ile yer açabilirsin." = "Only %@ of your startup disk is free. Use Disk Analysis or Cleanup to make room.";
@@ -533,7 +533,7 @@
 "Konum" = "Location";
 "Kopyala" = "Copy";
 "Korunan süreç" = "Protected process";
-"Korunan süreç sonlandırılamaz (PID %d)." = "A protected process can’t be quit (PID %d).";
+"Korunan süreç sonlandırılamaz (PID %@)." = "A protected process can’t be quit (PID %@).";
 "Korunuyor" = "Protected";
 "Koyu" = "Dark";
 "Koşul sürdükçe her uyarı en çok saatte bir gönderilir." = "While a condition lasts, each alert is sent at most once an hour.";
@@ -635,7 +635,7 @@
 "Nasıl çalışır" = "How It Works";
 "Normal" = "Normal";
 "Normal sonlandırma isteği (SIGTERM) gönderir" = "Sends a normal quit request (SIGTERM)";
-"Uygulamaya çıkış isteği gönderilemedi (PID %d)." = "Couldn’t ask the app to quit (PID %d).";
+"Uygulamaya çıkış isteği gönderilemedi (PID %@)." = "Couldn’t ask the app to quit (PID %@).";
 "%@ hâlâ açık; kaydedilmemiş belgeler için onay bekliyor olabilir." = "%@ is still open; it may be waiting for you to save documents.";
 "Uygulamaya çıkış isteği gönderilir; kaydedilmemiş belgeler için soru sorabilir." = "The app is asked to quit; it may ask about unsaved documents.";
 "Uygulamadan çıkmasını ister; kaydedilmemiş belgeler için soru sorabilir" = "Asks the app to quit; it may ask about unsaved documents";
@@ -662,9 +662,8 @@
 "Otomatik kapanmaya geçmeden önce uykuda geçen saniye." = "Seconds spent asleep before powering off automatically.";
 "Otomatik, düşük güç veya yüksek güç modu (destekleyen Mac’lerde)." = "Automatic, low power or high power mode (on supported Macs).";
 "Oturum açıldığında MacPocket’ı başlat" = "Open MacPocket at login";
-"PID %d" = "PID %d";
-"PID %d hâlâ çalışıyor. Listeyi yeniden kontrol et." = "PID %d is still running. Check the list again.";
-"PID %d: istek gönderildi; çıkış bekleniyor." = "PID %d: request sent, waiting for it to quit.";
+"PID %@ hâlâ çalışıyor. Listeyi yeniden kontrol et." = "PID %@ is still running. Check the list again.";
+"PID %@: istek gönderildi; çıkış bekleniyor." = "PID %@: request sent, waiting for it to quit.";
 "PID yalnız Açık dosyalar tanılamasında kullanılabilir." = "A PID can only be used with the Open Files diagnostic.";
 "Paket" = "Package";
 "Paket içindeki tek bir öğe taşınmaz; paketin bütünlüğü bozulur." = "A single item inside a package can’t be moved; it would break the package.";
@@ -774,7 +773,7 @@
 "Son kontrol %@" = "Last checked %@";
 "Son kullanılan" = "Recently used";
 "Sonlandır" = "Quit";
-"Sonlandırma isteği gönderilemedi (PID %d, hata %d)." = "Couldn’t send the quit request (PID %d, error %d).";
+"Sonlandırma isteği gönderilemedi (PID %@, hata %@)." = "Couldn’t send the quit request (PID %@, error %@).";
 "Standart Applications konumlarına ek olarak bu klasördeki uygulamalar incelenir." = "Apps in this folder are inspected in addition to the standard Applications locations.";
 "Standart konumlar dışındaki bir uygulama klasörünü envantere ekle" = "Add an app folder outside the standard locations to the inventory";
 "Stil" = "Style";
@@ -787,12 +786,12 @@
 "Süresiz" = "Indefinitely";
 "Süreç" = "Process";
 "Süreç ara" = "Search processes";
-"Süreç artık çalışmıyor (PID %d)." = "The process is no longer running (PID %d).";
-"Süreç bu izleyicide seçilmeden sonlandırılamaz (PID %d)." = "A process must be selected in this monitor before it can be quit (PID %d).";
+"Süreç artık çalışmıyor (PID %@)." = "The process is no longer running (PID %@).";
+"Süreç bu izleyicide seçilmeden sonlandırılamaz (PID %@)." = "A process must be selected in this monitor before it can be quit (PID %@).";
 "Süreç enerji sayaçları okunamadı." = "Couldn’t read process energy counters.";
 "Süreç gücü" = "Process power";
-"Süreç kimliği değişti; listeyi yenileyip yeniden seçin (PID %d)." = "The process identity changed; refresh the list and select it again (PID %d).";
-"Süreç kimliği doğrulanamadı (PID %d)." = "Couldn’t verify the process identity (PID %d).";
+"Süreç kimliği değişti; listeyi yenileyip yeniden seçin (PID %@)." = "The process identity changed; refresh the list and select it again (PID %@).";
+"Süreç kimliği doğrulanamadı (PID %@)." = "Couldn’t verify the process identity (PID %@).";
 "Süreç listesi" = "Process list";
 "Süreç listesi her yenileme aralığında güncellenir." = "The process list updates every refresh interval.";
 "Süreç listesi okunamadı (%d)." = "Couldn’t read the process list (%d).";
@@ -1403,8 +1402,8 @@
 "Durdur…" = "Stop…";
 "Kendi kullanıcının süreçlerinden hiçbiri bağlantı beklemiyor." = "None of your processes is waiting for connections.";
 "Otomatik yenile" = "Auto refresh";
-"PID %d artık çalışmıyor veya başka bir kullanıcıya ait." = "PID %d is no longer running or belongs to another user.";
-"%@PID %d · port %@. %@ Sistem için kritik süreçler sonlandırılmaz." = "%1$@PID %2$d · port %3$@. %4$@ Processes critical to the system aren’t stopped.";
+"PID %@ artık çalışmıyor veya başka bir kullanıcıya ait." = "PID %@ is no longer running or belongs to another user.";
+"%@PID %@ · port %@. %@ Sistem için kritik süreçler sonlandırılmaz." = "%1$@PID %2$@ · port %3$@. %4$@ Processes critical to the system aren’t stopped.";
 "%@ durur; içinde çalışan tüm konteynerler kapanır ve yazılmamış veriler kaybolabilir." = "%@ stops; every container running in it shuts down and unsaved data can be lost.";
 "%@ durur; çalışan konteyner yok." = "%@ stops; no containers are running.";
 "%@ ve %lld tane daha" = "%1$@ and %2$lld more";
@@ -1452,7 +1451,7 @@
 "Çıkarılacak: %@. Bu disklerdeki açık dosyaları önce kaydet." = "To eject: %@. Save open files on these disks first.";
 "Çıkarılamayan: %@." = "Couldn’t eject: %@.";
 "%@ kullanıyor" = "in use by %@";
-"kullanımda, PID %d" = "in use, PID %d";
+"kullanımda, PID %@" = "in use, PID %@";
 "yanıt vermedi" = "did not respond";
 "yerine başka bir disk takıldı" = "a different disk was connected in its place";
 "zaten çıkarılmıştı" = "was already ejected";
@@ -6576,7 +6575,7 @@
 "Bu diskte dosya sahipliği yok sayılıyor, depo kimin bilinemiyor." = "This drive ignores file ownership, so who owns the repository can’t be told.";
 "Deponun git ayarları okunamadı." = "The repository’s git settings couldn’t be read.";
 "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur." = "The loaded model is unloaded from memory; unfinished responses are lost.";
-"PID %d artık başka bir süreç; durdurulmadı. Liste yenilendi." = "PID %d is now a different process; it wasn’t stopped. The list was refreshed.";
+"PID %@ artık başka bir süreç; durdurulmadı. Liste yenilendi." = "PID %@ is now a different process; it wasn’t stopped. The list was refreshed.";
 "%@ ağ adresi" = "%@ network address";
 "Aynı ağdaki telefon veya bilgisayardan bu adresi aç ya da QR kodunu kamerayla okut." = "Open this address on a phone or computer on the same network, or scan the QR code with its camera.";
 "%@ için QR kodu" = "QR code for %@";
@@ -6594,7 +6593,7 @@
 "%@ tarayıcıda aç" = "Open %@ in browser";
 "Localhost" = "Localhost";
 "Süreçlerin komut satırı okunamadı; sunucu türleri gösterilmiyor." = "The processes’ command lines couldn’t be read, so server kinds aren’t shown.";
-"PID %d sürecinin kimliği okunamadı; durdurulmadı." = "The identity of PID %d couldn’t be read; it wasn’t stopped.";
+"PID %@ sürecinin kimliği okunamadı; durdurulmadı." = "The identity of PID %@ couldn’t be read; it wasn’t stopped.";
 "%@ ağ adresini göster" = "Show %@ network address";
 "Flutter sürümü: %@" = "Flutter version: %@";
 "FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir." = "No project pins this Flutter version from the FVM cache and it is not the global default; it is removed with “fvm remove” and FVM downloads it again if a project needs it.";
@@ -6884,7 +6883,7 @@
 "Git projelerinin bulunduğu bir klasör seç." = "Choose a folder that holds git projects.";
 "Portlar’da Aç" = "Open in Ports";
 "Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler" = "Network › Ports: every process waiting for connections on this Mac";
-"PID %d · port %@. %@" = "PID %d · port %@. %@";
+"PID %@ · port %@. %@" = "PID %@ · port %@. %@";
 "Sunucuyu durdur" = "Stop the server";
 "%@ durdur" = "Stop %@";
 

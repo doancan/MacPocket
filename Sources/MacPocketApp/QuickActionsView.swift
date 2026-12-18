@@ -249,7 +249,7 @@ final class QuickActionService: ObservableObject {
         guard let pid = (nsError.userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? NSNumber)?.int32Value,
               pid > 0 else { return EjectRefusal(errorDescription: nsError.localizedDescription) }
         if let name = appName(pid) { return EjectRefusal(errorDescription: String(localized: "\(name) kullanıyor")) }
-        return EjectRefusal(errorDescription: String(localized: "kullanımda, PID \(pid)"))
+        return EjectRefusal(errorDescription: String(localized: "kullanımda, PID \(String(pid))"))
     }
 
     /// The volume UUID when the file system has one, else the mount's own identifier; both outlive a path being
