@@ -9,6 +9,8 @@ final class PocketModuleRuntime: ObservableObject {
     static let shared = PocketModuleRuntime()
     @Published private(set) var available = Set(PocketModule.allCases.filter { $0.isAvailable() })
     @Published private(set) var message: String?
+    /// The module whose refusal `message` explains, so the message can go once that module's work ends.
+    private var refusedModule: PocketModule?
     private var lifecycle: ModuleLifecycle?
     private var observer: AnyCancellable?
     private var shuttingDown = false
@@ -158,7 +160,7 @@ final class PocketModuleRuntime: ObservableObject {
         for module in change.turningOff where lifecycle?.setAvailable(module, false) == false {
             refused = refused ?? module
         }
-        message = refused.map(Self.busyMessage)
+        showRefusal(of: refused)
         refreshAvailability()
         return PocketModuleChange(from: before, to: available)
     }
@@ -168,20 +170,28 @@ final class PocketModuleRuntime: ObservableObject {
 
     func setAvailable(_ module: PocketModule, _ enabled: Bool) {
         guard !shuttingDown else { return }
-        if lifecycle?.setAvailable(module, enabled) == false {
-            message = Self.busyMessage(module)
-        } else {
-            message = nil
-        }
+        showRefusal(of: lifecycle?.setAvailable(module, enabled) == false ? module : nil)
         refreshAvailability()
     }
 
     private func reconcile() {
         guard !shuttingDown else { return }
         if let rejected = lifecycle?.reconcile(), let module = PocketModule.allCases.first(where: rejected.contains) {
-            message = Self.busyMessage(module)
+            showRefusal(of: module)
         }
         refreshAvailability()
+    }
+
+    /// Drops the "finish first" message once the work that refused the switch has ended, so it does not stay up
+    /// until another switch is flipped. Called when the module list is shown again.
+    func clearFinishedRefusal() {
+        guard let refusedModule, lifecycle?.isBusy(refusedModule) != true else { return }
+        showRefusal(of: nil)
+    }
+
+    private func showRefusal(of module: PocketModule?) {
+        refusedModule = module
+        message = module.map(Self.busyMessage)
     }
 
     private func refreshAvailability() {

@@ -107,6 +107,14 @@ struct PocketModuleSettings: View {
                 Label(message, systemImage: "info.circle")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("modules.message")
+                    // The services do not announce when their work ends; while the message is up, look every couple
+                    // of seconds (a few property reads) and take it down once the module could be turned off.
+                    .task {
+                        while !Task.isCancelled {
+                            try? await Task.sleep(for: .seconds(2))
+                            runtime.clearFinishedRefusal()
+                        }
+                    }
             }
             HStack(spacing: PocketSpacing.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
