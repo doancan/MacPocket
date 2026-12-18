@@ -110,10 +110,8 @@ struct MixerInventory: Sendable {
             guard let pid = value(object, kAudioProcessPropertyPID, as: pid_t.self), pid > 0, pid != getpid(),
                   let identity = processIdentity(pid) else { continue }
             let bundle = string(object, kAudioProcessPropertyBundleID) ?? ""
-            // Exact process first; longest app prefix next. Helpers cannot be assigned to a shorter sibling
-            // prefix.
-            guard let owner = running.first(where: { $0.pid == pid })
-                    ?? running.first(where: { bundle == $0.bundleID || bundle.hasPrefix($0.bundleID + ".") }) else { continue }
+            guard let owner = owner(pid: pid, bundleID: bundle, responsiblePID: DarwinProcessLineageReader.responsiblePID(of: pid),
+                                    running: running) else { continue }
             let playing = value(object, kAudioProcessPropertyIsRunningOutput, as: UInt32.self) == 1
             let sourceDevices: [AudioObjectID] = array(object, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput) ?? []
             var row = grouped[owner.bundleID] ?? (owner, [], false, [])
@@ -127,6 +125,16 @@ struct MixerInventory: Sendable {
                      launchTime: row.0.launchTime, playing: row.2, sourceDevices: row.3.sorted())
         }.sorted { ($0.playing ? 0 : 1, $0.name) < ($1.playing ? 0 : 1, $1.name) }
         return Self(apps: apps, devices: devices, defaultUID: devices.first { $0.device.objectID == defaultID }?.device.uid)
+    }
+
+    /// The running app a process's sound belongs to: the app itself first, then the app whose bundle ID prefixes
+    /// the process's (longest first, so a helper is never given to a shorter sibling prefix), then the app macOS
+    /// holds responsible for it: Safari plays media from WebKit's GPU process, an XPC service with its own
+    /// bundle ID.
+    static func owner(pid: pid_t, bundleID: String, responsiblePID: pid_t?, running: [MixerRunningApp]) -> MixerRunningApp? {
+        running.first { $0.pid == pid }
+            ?? running.first { bundleID == $0.bundleID || bundleID.hasPrefix($0.bundleID + ".") }
+            ?? responsiblePID.flatMap { responsible in running.first { $0.pid == responsible } }
     }
 
     static func processesStillMatch(_ processes: [MixerProcess]) -> Bool {
