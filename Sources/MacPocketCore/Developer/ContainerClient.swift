@@ -99,7 +99,7 @@ public struct DockerProcessRunner: DockerRunning {
 
 /// Reads containers and changes their state through the docker command line tool.
 public struct ContainerClient: Sendable {
-    static let listTimeout: TimeInterval = 15
+    public static let listTimeout: TimeInterval = 15
     /// `docker stats --no-stream` samples for about two seconds.
     static let usageTimeout: TimeInterval = 20
     static let logsTimeout: TimeInterval = 20
@@ -109,9 +109,9 @@ public struct ContainerClient: Sendable {
 
     public init(runner: any DockerRunning) { self.runner = runner }
 
-    /// Every container, running or not.
-    public func containers() async throws(ContainerCommandError) -> [DockerContainer] {
-        let result = try await runner.run(ContainerParsers.listArguments, timeout: Self.listTimeout)
+    /// Every container, running or not. Port Yöneticisi passes a short `timeout`: it reads the list on every refresh.
+    public func containers(timeout: TimeInterval = listTimeout) async throws(ContainerCommandError) -> [DockerContainer] {
+        let result = try await runner.run(ContainerParsers.listArguments, timeout: timeout)
         if let error = ContainerCommandError.classify(status: result.status, errorOutput: result.errorOutput) { throw error }
         guard let containers = ContainerParsers.containers(result.output) else { throw .malformed }
         return containers
