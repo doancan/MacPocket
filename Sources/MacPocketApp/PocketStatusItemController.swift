@@ -98,6 +98,13 @@ final class PocketStatusItemController: NSObject {
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateAppearance() }
             }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    MenuBarExternalReadings.resetClockFormatters()
+                    self?.refresh()
+                }
+            }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .pocketQuickLook)
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.showPopover(for: nil) }
@@ -541,6 +548,9 @@ final class PocketStatusItemController: NSObject {
 @MainActor enum MenuBarExternalReadings {
     /// The clock item redraws every second with seconds on; a new formatter each time costs more than the drawing.
     private static let clockFormatters = ClockFormatterCache()
+
+    /// After a change in System Settings › Language & Region the clock must use the new format.
+    static func resetClockFormatters() { clockFormatters.removeAll() }
 
     static func reading(for module: MenuBarModule, model: PocketModel, settings: MenuBarModuleSettings, now: Date = Date()) -> MenuBarReading? {
         switch module {
