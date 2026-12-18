@@ -55,6 +55,11 @@ final class StatsBarDetailRenderTests: XCTestCase {
         ])
     }
 
+    /// Paused monitoring with no process sample yet: the list says so instead of measuring forever.
+    func testPausedCPUPopoverRenders() throws {
+        try render(.cpu, height: 760, name: "stats-bar-cpu-paused", paused: true)
+    }
+
     /// Settings › Monitoring, where the high temperature alert sits with the other alerts.
     func testMonitoringSettingsRender() throws {
         let directory = try PageRenderHarness.outputDirectory()
@@ -76,7 +81,8 @@ final class StatsBarDetailRenderTests: XCTestCase {
 
     /// The model reads only the fixtures: opening a page that lists processes refreshes it, which must not
     /// bring this Mac's own readings into the image.
-    private func render(_ module: MenuBarModule, height: CGFloat, processes: [ProcessEntry] = [], name: String? = nil) throws {
+    private func render(_ module: MenuBarModule, height: CGFloat, processes: [ProcessEntry] = [], name: String? = nil,
+                        paused: Bool = false) throws {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let snapshot = SiteScreenshotTests.snapshot(step: 3)
@@ -92,6 +98,7 @@ final class StatsBarDetailRenderTests: XCTestCase {
         model.suppressResourceAlerts = true
         model.system = snapshot
         model.processes = processes
+        model.paused = paused
         for dark in [false, true] {
             let variant = PageRenderHarness.Variant(name: dark ? "dark" : "light", width: PocketMenuBarView.width, height: height,
                                                     dark: dark, scale: 1)
