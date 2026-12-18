@@ -133,3 +133,26 @@ public enum WindowArrangementPlan {
         }
     }
 }
+
+/// When an arrangement is read and when windows are put back. macOS has already moved the windows when it reports a
+/// display change, so only a read from a steady setup is kept.
+public enum WindowArrangementTiming {
+    public enum AfterSettling: Equatable, Sendable {
+        case restoreThenResume
+        case resume
+    }
+
+    /// Once the displays have settled, windows go back whenever the setup has an arrangement, also when it is the
+    /// same setup as before (sleep, a monitor turned off and on): macOS may have moved them meanwhile, and windows
+    /// already in place are left alone.
+    public static func afterSettling(hasSavedArrangement: Bool) -> AfterSettling {
+        hasSavedArrangement ? .restoreThenResume : .resume
+    }
+
+    /// A read is kept only when no display change began while it ran, the displays are the ones it started with and
+    /// it found windows.
+    public static func keepsRead(startedIn started: UInt64, finishedIn finished: UInt64, setupAtStart: String, setupNow: String,
+                                 windowCount: Int) -> Bool {
+        started == finished && setupAtStart == setupNow && windowCount > 0
+    }
+}

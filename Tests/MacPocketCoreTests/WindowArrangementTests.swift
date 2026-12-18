@@ -76,4 +76,24 @@ final class WindowArrangementTests: XCTestCase {
         changed.arrangementExcludedBundleIDs = ["com.apple.Terminal"]
         XCTAssertEqual(try JSONDecoder().decode(WindowLayoutSettings.self, from: JSONEncoder().encode(changed)), changed)
     }
+
+    func testAfterTheDisplaysSettleWindowsGoBackWheneverTheSetupHasAnArrangement() {
+        // A new setup, and the same setup after sleep or a monitor power cycle: macOS may have moved windows either way.
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: true), .restoreThenResume)
+        XCTAssertEqual(WindowArrangementTiming.afterSettling(hasSavedArrangement: false), .resume)
+    }
+
+    func testAReadIsKeptOnlyWhenNothingChangedWhileItRan() {
+        XCTAssertTrue(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 3, setupAtStart: "A", setupNow: "A", windowCount: 4))
+        XCTAssertFalse(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 4, setupAtStart: "A", setupNow: "A", windowCount: 4),
+                       "a display change during the read")
+        XCTAssertFalse(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 3, setupAtStart: "A", setupNow: "B", windowCount: 4),
+                       "displays changed before the notification arrived")
+        XCTAssertFalse(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 3, setupAtStart: "A", setupNow: "A", windowCount: 0),
+                       "an empty read never replaces an arrangement")
+    }
+
+    func testTheArrangementsStayOnThisMac() {
+        XCTAssertFalse(SettingsTransfer.isTransferable(WindowArrangementStore.storageKey))
+    }
 }

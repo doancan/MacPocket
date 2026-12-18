@@ -106,9 +106,10 @@ final class WindowArrangementService: ObservableObject {
         let excluded = excluded
         let windows = await Task.detached(priority: .utility) { Self.readWindows(apps) }.value
             .filter { !excluded.contains($0.bundleID) }
-        guard started == generation, setup == WindowArrangementSetup.key(Self.displays()) else { return nil }
-        // An empty read (no windows open, or every app busy) never replaces a useful arrangement.
-        guard !windows.isEmpty else { return 0 }
+        guard WindowArrangementTiming.keepsRead(startedIn: started, finishedIn: generation, setupAtStart: setup,
+                                                setupNow: WindowArrangementSetup.key(Self.displays()), windowCount: windows.count) else {
+            return started == generation ? 0 : nil
+        }
         store.save(WindowArrangement(setup: setup, windows: windows, savedAt: Date()))
         store.save(to: defaults)
         return windows.count
@@ -131,9 +132,9 @@ final class WindowArrangementService: ObservableObject {
         settling = Task { [weak self] in
             try? await Task.sleep(for: Self.settleDelay)
             guard !Task.isCancelled, let self else { return }
-            let previous = self.currentSetup
             self.refreshSetup()
-            if self.currentSetup != previous, let saved = self.saved, AXIsProcessTrusted() {
+            if WindowArrangementTiming.afterSettling(hasSavedArrangement: self.saved != nil) == .restoreThenResume,
+               let saved = self.saved, AXIsProcessTrusted() {
                 let moved = await self.restore(saved)
                 if moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
                 try? await Task.sleep(for: Self.resumeDelay)
