@@ -170,13 +170,13 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         return true
     }
 
-    /// Shows macOS's prompt. While the permission is missing every refresh asks again
-    /// (`BluetoothRefreshSchedule.logitechDue`), so a grant in System Settings shows up within a minute.
     func openBluetoothSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") else { return }
         NSWorkspace.shared.open(url)
     }
 
+    /// Shows macOS's prompt. While the permission is missing every refresh asks again
+    /// (`BluetoothRefreshSchedule.logitechDue`), so a grant in System Settings shows up within a minute.
     func requestLogitechAccess() {
         LogitechBatteryReader.requestAccess()
         Task { await refresh(forceProfile: true) }
