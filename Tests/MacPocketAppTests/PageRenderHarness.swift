@@ -41,9 +41,11 @@ enum PageRenderHarness {
     /// The test runner carries no translations, so pages would show the Turkish source text with dates, lists and
     /// numbers in the Mac's language ("Son açılış Dec 15 at 13:23"). The app's table for the language
     /// `pocketLocale` formats in is installed for the rest of the run, so text and formats agree.
-    /// `MACPOCKET_RENDER_LANGUAGE=tr|en` picks the language; it is installed before `pocketLocale` is first read.
+    /// `MACPOCKET_RENDER_LANGUAGE=tr|en` (or the site images' `MACPOCKET_SITE_LANGUAGE`) picks the language; it is
+    /// installed before `pocketLocale` is first read.
     private static func matchLanguage() throws {
-        let requested = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_LANGUAGE"]
+        let environment = ProcessInfo.processInfo.environment
+        let requested = environment["MACPOCKET_RENDER_LANGUAGE"] ?? environment["MACPOCKET_SITE_LANGUAGE"]
         if let language {
             guard requested == nil || requested == language else {
                 throw XCTSkip("Page images are already drawn in \(language) in this run.")
