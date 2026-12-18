@@ -5,6 +5,8 @@ import SwiftUI
 /// honest line about why not.
 struct FanControlCard: View {
     @ObservedObject private var service = FanControlService.shared
+    /// The monitor's fan readings, refreshed with every sample; the helper is asked only for what it controls.
+    let sensorFans: [FanSnapshot]
     let isWindowVisible: @MainActor () -> Bool
     @State private var repairing = false
 
@@ -25,6 +27,7 @@ struct FanControlCard: View {
             PocketSectionHeader("Fanlar", icon: "fan") {
                 if service.availability == .ready, service.profile != .system { Text("Manuel") }
             }
+            if !showsControls { speeds }
             content
             if let message = service.message { PocketMessage(message, tone: .warning) }
         }
@@ -70,6 +73,31 @@ struct FanControlCard: View {
         }
     }
 
+    private var showsControls: Bool {
+        service.availability == .ready && service.reading == .loaded && !service.fans.isEmpty
+    }
+
+    /// The speeds alone, while the controls can't be shown (helper missing, waiting for approval, unreachable).
+    private var speeds: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            ForEach(Array(sensorFans.enumerated()), id: \.offset) { index, fan in
+                speedRow(number: index + 1, rpm: fan.rpm, range: nil)
+            }
+        }
+    }
+
+    private func speedRow(number: Int, rpm: Double, range: ClosedRange<Double>?) -> some View {
+        HStack {
+            Text("Fan \(number)").foregroundStyle(.secondary)
+            Spacer()
+            Text("\(Int(rpm.rounded())) rpm").monospacedDigit().fontWeight(.semibold)
+            if let range {
+                Text("(\(Int(range.lowerBound))–\(Int(range.upperBound)))")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+    }
+
     private func helperPrompt(_ text: LocalizedStringKey, button: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -102,13 +130,9 @@ struct FanControlCard: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             ForEach(service.fans) { fan in
-                HStack {
-                    Text("Fan \(fan.id + 1)").foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(Int(fan.rpm.rounded())) rpm").monospacedDigit().fontWeight(.semibold)
-                    Text("(\(Int(fan.range.lowerBound))–\(Int(fan.range.upperBound)))")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
+                // The helper's reading is fresh only while a manual profile is polled; the monitor's always is.
+                speedRow(number: fan.id + 1, rpm: sensorFans.indices.contains(fan.id) ? sensorFans[fan.id].rpm : fan.rpm,
+                         range: fan.range)
             }
             Picker("Fan modu", selection: mode) {
                 ForEach(Mode.allCases) { Text($0.title).tag($0) }

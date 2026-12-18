@@ -11,6 +11,8 @@ func pocketCelsius(_ celsius: Double) -> String {
 /// Main-window card: temperature groups, every raw sensor on demand, and SMC power readings.
 struct PocketSensorsCard: View {
     let system: SystemSnapshot?
+    /// Off where a fan card next to this one already shows the speeds.
+    var showsFans = true
     @ObservedObject private var history = MenuBarHistory.shared
 
     var body: some View {
@@ -26,13 +28,13 @@ struct PocketSensorsCard: View {
                     if let watts = system.powerInputWatts {
                         row("DC giriş gücü", powerWatts(watts), help: "SMC (PDTR) değeri. Neyi ölçtüğü modele göre değişir; Sistem gücüyle doğrudan karşılaştırılamaz.")
                     }
-                    if let fans = system.fans {
+                    if showsFans, let fans = system.fans {
                         ForEach(Array(fans.enumerated()), id: \.offset) { index, fan in
                             row("Fan \(index + 1)", MenuBarFormatter.number(fan.rpm, fractionDigits: 0) + " " + MenuBarFormatter.rpmUnit)
                         }
                     }
                     if let readings = system.temperatures {
-                        if system.systemPowerWatts != nil || system.powerInputWatts != nil || system.fans?.isEmpty == false {
+                        if system.systemPowerWatts != nil || system.powerInputWatts != nil || (showsFans && system.fans?.isEmpty == false) {
                             Divider().gridCellColumns(2)
                         }
                         ForEach(TemperatureSummary.groups(readings)) { summary in

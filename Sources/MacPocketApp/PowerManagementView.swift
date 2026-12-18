@@ -495,8 +495,10 @@ private struct PowerLiveSensors: View {
     var model: PocketModel
 
     var body: some View {
-        PocketSensorsCard(system: model.system)
-        if model.system?.fans?.isEmpty == false { FanControlCard(isWindowVisible: { model.mainWindowVisible }) }
+        let fans = model.system?.fans ?? []
+        // The fan card shows the speeds next to its controls, so the sensor card leaves them out here.
+        PocketSensorsCard(system: model.system, showsFans: fans.isEmpty)
+        if !fans.isEmpty { FanControlCard(sensorFans: fans, isWindowVisible: { model.mainWindowVisible }) }
     }
 }
 
