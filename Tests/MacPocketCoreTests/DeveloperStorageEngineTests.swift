@@ -144,6 +144,7 @@ import Testing
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == nil)
         store.write(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation", value: "/Volumes/W/DD")
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == "/Volumes/W/DD")
+        #expect(FileManager.default.fileExists(atPath: domain + ".plist"), "the domain's file sits in the temporary folder")
         store.write(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation", value: nil)
         #expect(store.read(domain: DeveloperStorageTool.xcodeDomain, key: "IDECustomDerivedDataLocation") == nil)
     }
