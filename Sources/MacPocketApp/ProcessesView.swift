@@ -75,6 +75,8 @@ struct ProcessesView: View {
     @State private var confirmTermination = false
     /// The last termination's outcome; this page's own, so another tool's stop never shows here.
     @State private var terminationStatus: String?
+    /// Why "Notify When Finished" could not start, or that it did.
+    @State private var finishWatchMessage: String?
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage("manager.groupByApp") private var groupByApp = true
@@ -140,6 +142,9 @@ struct ProcessesView: View {
                 PocketMessage(String(localized: "PID \(String(pid)): istek gönderildi; çıkış bekleniyor."), tone: .accent)
             } else if let terminationStatus {
                 PocketMessage(terminationStatus, tone: .accent)
+            }
+            if let finishWatchMessage {
+                PocketMessage(finishWatchMessage, tone: .accent)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -310,6 +315,8 @@ struct ProcessesView: View {
                            sortKey: state.sortKey, sortAscending: state.sortAscending,
                            canSignal: canSignal,
                            requestTermination: requestTermination,
+                           isWatchedForFinish: { ProcessFinishWatcher.shared.isWatching($0) },
+                           toggleFinishWatch: toggleFinishWatch,
                            sort: { key, ascending in
                                state.sortKey = key
                                state.sortAscending = ascending
@@ -528,6 +535,22 @@ struct ProcessesView: View {
     // MARK: - Actions
 
     private func canSignal(_ entry: ProcessEntry) -> Bool { entry.canTerminate && model.terminatingPID == nil }
+
+    private func toggleFinishWatch(_ entry: ProcessEntry) {
+        let watcher = ProcessFinishWatcher.shared
+        if watcher.isWatching(entry) {
+            watcher.stopWatching(entry)
+            finishWatchMessage = nil
+            return
+        }
+        Task {
+            finishWatchMessage = switch await watcher.watch(entry) {
+            case nil: String(localized: "\(entry.name) bitince bildirim gönderilecek.")
+            case .notificationsOff: String(localized: "Bildirimler kapalı; bildirimi görmek için Sistem Ayarları’nda MacPocket’a izin ver.")
+            case .processGone: String(localized: "Süreç artık çalışmıyor.")
+            }
+        }
+    }
 
     private func requestTermination(_ entry: ProcessEntry, force: Bool) {
         pendingEntry = entry

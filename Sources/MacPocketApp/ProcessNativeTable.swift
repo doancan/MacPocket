@@ -20,6 +20,9 @@ struct ProcessNativeTable: NSViewRepresentable {
     let sortAscending: Bool
     let canSignal: (ProcessEntry) -> Bool
     let requestTermination: (ProcessEntry, Bool) -> Void
+    /// Whether "Notify When Finished" is on for a row, and turning it on or off.
+    var isWatchedForFinish: (ProcessEntry) -> Bool = { _ in false }
+    var toggleFinishWatch: (ProcessEntry) -> Void = { _ in }
     let sort: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -164,6 +167,10 @@ struct ProcessNativeTable: NSViewRepresentable {
             menu.addItem(item(String(localized: "Sonlandır"), #selector(terminate(_:)), entry, enabled: signal))
             menu.addItem(item(String(localized: "Zorla Sonlandır"), #selector(forceTerminate(_:)), entry, enabled: signal))
             menu.addItem(.separator())
+            let watch = item(String(localized: "Bitince Bildir"), #selector(toggleFinishWatch(_:)), entry, enabled: true)
+            watch.state = parent.isWatchedForFinish(entry) ? .on : .off
+            menu.addItem(watch)
+            menu.addItem(.separator())
             if !entry.command.isEmpty {
                 menu.addItem(item(String(localized: "Finder’da Göster"), #selector(reveal(_:)), entry, enabled: true))
             }
@@ -182,6 +189,7 @@ struct ProcessNativeTable: NSViewRepresentable {
         private func entry(of item: NSMenuItem) -> ProcessEntry? { parent.entries.first { Int($0.pid) == item.tag } }
         @objc private func terminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, false) } }
         @objc private func forceTerminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, true) } }
+        @objc private func toggleFinishWatch(_ item: NSMenuItem) { entry(of: item).map { parent.toggleFinishWatch($0) } }
         @objc private func reveal(_ item: NSMenuItem) {
             guard let entry = entry(of: item) else { return }
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.command)])
