@@ -132,7 +132,7 @@ enum BenchmarkFormat {
 
     /// Locale-aware with thousands separators: "31.069", "5.685", "7,56".
     static func grouped(_ value: Double, digits: Int) -> String {
-        value.formatted(.number.precision(.fractionLength(digits)).grouping(.automatic))
+        value.formatted(.number.precision(.fractionLength(digits)).grouping(.automatic).locale(pocketLocale))
     }
 
     static func value(_ measurement: BenchmarkMeasurement) -> String {

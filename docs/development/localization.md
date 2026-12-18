@@ -46,3 +46,6 @@ build works while the two files' `Unreleased` sections or a fragment are out of 
 - Never concatenate translated fragments; use format strings so word order can change.
 - Keep format specifiers (`%@`, `%d`) identical between languages.
 - Remove translations of deleted features in the same change.
+- Numbers, percentages and sizes follow the app language with the user's region (`AppLocale.current`, called
+  `pocketLocale` in the app): format them with `MenuBarFormatter`, `pocketPercent` or a `FormatStyle` with that
+  locale, never with `String(format:)` or a translated separator.

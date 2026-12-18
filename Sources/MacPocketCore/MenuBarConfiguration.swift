@@ -1122,23 +1122,29 @@ public struct MenuBarReading: Equatable, Sendable {
 }
 
 public enum MenuBarFormatter {
-    /// Follows the app language: Turkish "%12,5" (prefix, comma), English "12.5%".
+    /// The locale every reading is formatted with: the app language with the user's region, the same rule as
+    /// the rest of the app, so "1,8 MB/s" and "17,32 GB" never sit side by side with "1.8 MB/s". Tests pin it.
+    @TaskLocal public static var locale: Locale = AppLocale.current
+
+    /// A 0…100 reading in the locale's percent format: "%12,5" in Turkey, "12.5%" in the US, "12,5 %" in Germany.
     public static func percent(_ value: Double, decimals: Bool) -> String {
-        let clamped = min(100, max(0, value))
-        return percentText(number(clamped, fractionDigits: decimals ? 1 : 0))
+        percentValue(min(100, max(0, value)), fractionDigits: decimals ? 1 : 0)
     }
 
-    /// Places an already formatted number in the language's percent pattern ("#" marks the number);
-    /// the Turkish default puts the sign first.
-    public static func percentText(_ number: String) -> String {
-        String(localized: "MenuBar.percentPattern", defaultValue: "%#").replacingOccurrences(of: "#", with: number)
+    /// Like `percent(_:decimals:)` without the 0…100 clamp, for per-process CPU that can pass 100.
+    public static func percentValue(_ value: Double, fractionDigits: Int) -> String {
+        (unsigned(value, fractionDigits: fractionDigits) / 100).formatted(.percent.precision(.fractionLength(fractionDigits)).locale(locale))
     }
 
+    /// A plain number without grouping (readings stay narrow), with the locale's decimal separator.
     public static func number(_ value: Double, fractionDigits: Int) -> String {
-        let formatted = String(format: "%.\(fractionDigits)f", value)
-        // A small negative value rounds to "-0" (−0.3 °C); a zero reading carries no sign.
-        let unsigned = formatted.hasPrefix("-") && Double(formatted) == 0 ? String(formatted.dropFirst()) : formatted
-        return unsigned.replacingOccurrences(of: ".", with: String(localized: "MenuBar.decimalSeparator", defaultValue: ","))
+        unsigned(value, fractionDigits: fractionDigits).formatted(.number.precision(.fractionLength(fractionDigits)).grouping(.never).locale(locale))
+    }
+
+    /// A small negative value rounds to "-0" (−0.3 °C); a reading that rounds to zero carries no sign.
+    private static func unsigned(_ value: Double, fractionDigits: Int) -> Double {
+        let scale = pow(10, Double(max(0, fractionDigits)))
+        return (value * scale).rounded() == 0 ? 0 : value
     }
 
     /// Compact size, e.g. "512 MB", "1,2 GB", "18 GB". One decimal below 10 of a unit.

@@ -614,8 +614,6 @@
 "Maksimum kapasite" = "Maximum capacity";
 "Mantıksal çekirdek" = "Logical cores";
 "Masaüstü" = "Desktop";
-"MenuBar.decimalSeparator" = ".";
-"MenuBar.percentPattern" = "#%";
 "MenuBar.shortLabel.disk" = "DISK";
 "MenuBar.shortLabel.memory" = "RAM";
 "MenuBar.shortLabel.network" = "NET";

@@ -759,20 +759,8 @@ struct PocketAppIcon: View {
 
 // MARK: - Formatting
 
-/// Formatters follow the language the app is running in (Settings → General → Language),
-/// not the system region, so numbers and units match the surrounding copy.
-/// The app language with the user's region. When it is `Locale.current` (the app-domain `AppleLocale` is kept
-/// aligned, see `AppLanguage.alignLocale`), SwiftUI resolves `Text` literals from the cached string table:
-/// ~0.2 µs per literal instead of ~30 µs (Turkish) or ~300 µs (English) for any other environment locale.
-let pocketLocale: Locale = {
-    let language = Bundle.main.preferredLocalizations.first ?? "tr"
-    let current = Locale.current
-    if current.language.languageCode?.identifier == language { return current }
-    // Not aligned yet (first launch after a change): correct language and region, slower literal lookups.
-    var components = Locale.Components(locale: current)
-    components.languageComponents.languageCode = Locale.LanguageCode(language)
-    return Locale(components: components)
-}()
+/// See `AppLocale.current`: the app language with the user's region, shared with the core formatters.
+let pocketLocale: Locale = AppLocale.current
 
 /// A clock time as 24-hour "HH:mm" with a two-digit hour, whatever the system 12/24-hour setting is.
 func pocketClockTime(_ date: Date, calendar: Calendar = .current, timeZone: TimeZone = .current) -> String {
@@ -821,7 +809,7 @@ func pocketBytes(_ value: Int64) -> String {
 }
 
 func pocketPercent(_ value: Double, decimals: Bool = false) -> String {
-    (value / 100).formatted(.percent.precision(.fractionLength(decimals ? 1 : 0)).locale(pocketLocale))
+    MenuBarFormatter.percentValue(value, fractionDigits: decimals ? 1 : 0)
 }
 
 /// A process's per-core CPU sample in the scale chosen in Settings → Monitoring.

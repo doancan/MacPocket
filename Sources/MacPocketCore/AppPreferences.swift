@@ -4,6 +4,23 @@ import MacPocketShared
 
 // MARK: - Language
 
+/// The locale numbers, dates and units are formatted with: the app language with the user's region (an English
+/// app on a Turkish-region Mac prints "%11" and "17,32 GB", like the rest of macOS does). When it is
+/// `Locale.current` (the app-domain `AppleLocale` is kept aligned, see `AppLanguage.alignLocale`), SwiftUI
+/// resolves `Text` literals from the cached string table: ~0.2 µs per literal instead of ~30 µs (Turkish) or
+/// ~300 µs (English) for any other environment locale.
+public enum AppLocale {
+    public static let current: Locale = {
+        let language = Bundle.main.preferredLocalizations.first ?? "tr"
+        let current = Locale.current
+        if current.language.languageCode?.identifier == language { return current }
+        // Not aligned yet (first launch after a change): correct language and region, slower literal lookups.
+        var components = Locale.Components(locale: current)
+        components.languageComponents.languageCode = Locale.LanguageCode(language)
+        return Locale(components: components)
+    }()
+}
+
 /// The app-wide language choice. "System" follows the macOS language order; the others pin the app
 /// to one localization by writing the app-domain `AppleLanguages` default, which macOS reads at launch.
 public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {

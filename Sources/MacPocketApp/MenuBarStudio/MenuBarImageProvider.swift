@@ -41,8 +41,8 @@ struct MenuBarImageProvider {
         }
         switch module {
         case .awake: return sample(MenuBarFormatter.duration(minutes: 42), 0.6, "cup.and.saucer.fill")
-        case .bluetooth: return sample(MenuBarFormatter.percentText("72"), 0.72, "battery.75percent")
-        case .display: return sample(MenuBarFormatter.percentText("68"), 0.68, "sun.max.fill")
+        case .bluetooth: return sample(MenuBarFormatter.percent(72, decimals: false), 0.72, "battery.75percent")
+        case .display: return sample(MenuBarFormatter.percent(68, decimals: false), 0.68, "sun.max.fill")
         default: return nil
         }
     }

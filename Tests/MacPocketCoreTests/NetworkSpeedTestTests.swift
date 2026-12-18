@@ -93,7 +93,7 @@ final class SpeedTestParserTests: XCTestCase {
     }
 }
 
-final class SpeedTestHistoryTests: XCTestCase {
+final class SpeedTestHistoryTests: TurkishFormattingTestCase {
     private func result(_ download: Double?, at seconds: TimeInterval) -> SpeedTestResult {
         SpeedTestResult(date: Date(timeIntervalSince1970: seconds), downloadBitsPerSecond: download, uploadBitsPerSecond: nil,
                         responsivenessRPM: nil, baseRTTMilliseconds: nil, interface: nil, endpoint: nil, transferredBytes: 0, mode: .parallel)
