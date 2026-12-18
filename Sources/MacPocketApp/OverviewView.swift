@@ -590,8 +590,8 @@ private struct NetworkTile: View {
         DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: OverviewDestination.network.tint, open: open,
                       destinationName: destinationName, valueOpens: true) {
             HStack(alignment: .top, spacing: PocketSpacing.l) {
-                reading("İndirme", symbol: "arrow.down", value: down, color: Color.green)
-                reading("Yükleme", symbol: "arrow.up", value: up, color: Color.red)
+                reading("İndirme", symbol: "arrow.down", value: down, color: PocketTheme.download)
+                reading("Yükleme", symbol: "arrow.up", value: up, color: PocketTheme.upload)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(OverviewText.spokenNetwork(down: down, up: up))

@@ -208,8 +208,8 @@ struct NetworkThroughputCard: View {
     let history: [MenuBarSample]
     let openTraffic: () -> Void
 
-    private static let downloadColor = Color.green
-    private static let uploadColor = Color.red
+    private static let downloadColor = PocketTheme.download
+    private static let uploadColor = PocketTheme.upload
 
     var body: some View {
         let down = MenuBarFormatter.rate(network?.receivedBytesPerSecond, binary: pocketBinaryUnits)

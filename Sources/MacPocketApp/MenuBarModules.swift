@@ -677,13 +677,13 @@ private struct NetworkDetail: View {
         let network = model.system?.network
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             HStack(spacing: PocketSpacing.s) {
-                rate(title: "Alma", symbol: "arrow.down", value: network?.receivedBytesPerSecond, color: module.tint)
-                rate(title: "Gönderme", symbol: "arrow.up", value: network?.sentBytesPerSecond, color: .pink)
+                rate(title: "Alma", symbol: "arrow.down", value: network?.receivedBytesPerSecond, color: PocketTheme.download)
+                rate(title: "Gönderme", symbol: "arrow.up", value: network?.sentBytesPerSecond, color: PocketTheme.upload)
             }
 
             HistoryChart(series: [
-                .init(name: String(localized: "Alma"), color: module.tint, values: history.samples.compactMap { s in s.networkDown.map { (s.date, $0) } }),
-                .init(name: String(localized: "Gönderme"), color: .pink, values: history.samples.compactMap { s in s.networkUp.map { (s.date, $0) } }),
+                .init(name: String(localized: "Alma"), color: PocketTheme.download, values: history.samples.compactMap { s in s.networkDown.map { (s.date, $0) } }),
+                .init(name: String(localized: "Gönderme"), color: PocketTheme.upload, values: history.samples.compactMap { s in s.networkUp.map { (s.date, $0) } }),
             ], height: 76, axisLabel: { MenuBarFormatter.rate($0, binary: binary) })
             .menuBarSection()
 

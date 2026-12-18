@@ -130,6 +130,10 @@ enum PocketTheme {
     static let power = Color(hex: 0xFF8A00)
     /// Keep Awake's coffee-cup color, wherever the feature shows its own icon.
     static let keepAwake = Color(hex: 0xA0703C)
+    /// Download and upload, wherever a page or the menu bar shows both: one pair everywhere, neither of which
+    /// reads as good or bad. Always shown with its arrow, so color is never the only cue.
+    static let download = Color.blue
+    static let upload = Color.orange
 }
 
 /// Each module has its own color identity, as in System Settings.
