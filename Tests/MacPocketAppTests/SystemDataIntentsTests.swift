@@ -85,6 +85,8 @@ final class SystemDataIntentsTests: XCTestCase {
         let result = await SystemDataIntentRunner.freeSafeItems(environment: environment,
                                                                  remover: SystemDataRemover(trash: trash, runCommand: { _, _ in (1, "unused") }, reprove: { _ in true }),
                                                                  mode: .moveToTrash, runningBundleIDs: [], store: store, remember: true, publish: { _ in })
+        XCTAssertEqual(result.removedCount, 1, "the failed row is not counted")
+        XCTAssertEqual(result.tally.trashedCount, 1)
         XCTAssertEqual(result.tally.freedBytes, 0, "moved to the Trash is not freed")
         XCTAssertGreaterThan(result.tally.trashedBytes, 0)
         XCTAssertTrue(result.dialog.contains(String(localized: "Geçici dosyalar")), result.dialog)
