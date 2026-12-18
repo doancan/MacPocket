@@ -324,4 +324,29 @@ final class PowerParserTests: XCTestCase {
         XCTAssertEqual(merged.map(\.date), merged.map(\.date).sorted(by: >))
         XCTAssertEqual(PowerTimeline.merge(log: events, local: [], limit: 2).count, 2)
     }
+
+    func testDesktopTimelineShowsNoChargeAlthoughTheLogReportsZeroPercent() throws {
+        // Without a battery the log still writes "Using AC (Charge:0%)".
+        let desktop = """
+        2026-10-29 22:10:31 +0300 Sleep               \tEntering Sleep state due to 'Idle Sleep':TCPKeepAlive=active Using AC (Charge:0%)          \t1 secs
+        2026-10-30 07:58:44 +0300 Wake                \tWake from Deep Idle [CDNVA] : due to EC.LidOpen/Lid Open Using AC (Charge:0%)          \t
+        """
+        let events = PMLogParser.parse(desktop)
+        XCTAssertEqual(events.count, 2)
+        let local = [PowerHistoryEntry(id: UUID(), date: Date(timeIntervalSince1970: 0), source: "AC Power", chargePercent: 0,
+                                       charging: false, lowPower: false, thermalState: "nominal", event: "Uyku")]
+        XCTAssertTrue(PowerTimeline.merge(log: events, local: local, hasBattery: false).allSatisfy { $0.chargePercent == nil })
+        XCTAssertEqual(PowerTimeline.merge(log: events, local: [], hasBattery: true).compactMap(\.chargePercent), [0, 0])
+    }
+
+    func testDayCountsCoverTheLastTwentyFourHoursOfEveryEvent() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func item(_ kind: PMLogEventKind, hoursAgo: Double) -> PowerTimelineItem {
+            PowerTimelineItem(id: UUID().uuidString, date: now.addingTimeInterval(-hoursAgo * 3600), kind: kind, detail: nil,
+                              chargePercent: nil, origin: .system)
+        }
+        let items = [item(.sleep, hoursAgo: 1), item(.sleep, hoursAgo: 23), item(.sleep, hoursAgo: 25),
+                     item(.wake, hoursAgo: 2), item(.darkWake, hoursAgo: 3), item(.displayOff, hoursAgo: 1)]
+        XCTAssertEqual(PowerTimeline.dayCounts(items, now: now), .init(sleep: 2, wake: 1, darkWake: 1))
+    }
 }

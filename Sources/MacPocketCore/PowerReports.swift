@@ -404,13 +404,13 @@ public struct PowerTimelineItem: Identifiable, Equatable, Sendable {
 public enum PowerTimeline {
     /// Merges system log events with local "Uyku"/"Uyanma" records, newest first. A local record within
     /// `tolerance` of a system event of the same kind is a duplicate; the system event (with its reason)
-    /// wins.
-    public static func merge(log: [PMLogEvent], local: [PowerHistoryEntry], tolerance: TimeInterval = 120,
-                             limit: Int = 200) -> [PowerTimelineItem] {
+    /// wins. Without a battery the log still writes "Charge:0%", so no charge is kept then.
+    public static func merge(log: [PMLogEvent], local: [PowerHistoryEntry], hasBattery: Bool = true,
+                             tolerance: TimeInterval = 120, limit: Int = 200) -> [PowerTimelineItem] {
         var items = log.map { event in
             PowerTimelineItem(id: "s-\(event.id)", date: event.date, kind: event.kind,
                               detail: event.reason ?? (event.kind == .start ? nil : event.message),
-                              chargePercent: event.chargePercent, origin: .system)
+                              chargePercent: hasBattery ? event.chargePercent : nil, origin: .system)
         }
         for entry in local {
             let kind: PMLogEventKind
@@ -425,9 +425,24 @@ public enum PowerTimeline {
             }
             guard !duplicate else { continue }
             items.append(PowerTimelineItem(id: "l-\(entry.id.uuidString)", date: entry.date, kind: kind,
-                                           detail: String(localized: "MacPocket kaydı"), chargePercent: entry.chargePercent.map { Int($0.rounded()) },
+                                           detail: String(localized: "MacPocket kaydı"),
+                                           chargePercent: hasBattery ? entry.chargePercent.map { Int($0.rounded()) } : nil,
                                            origin: .local))
         }
         return Array(items.sorted { $0.date > $1.date }.prefix(limit))
+    }
+
+    public struct DayCounts: Equatable, Sendable {
+        public let sleep: Int
+        public let wake: Int
+        public let darkWake: Int
+    }
+
+    /// Sleeps, wakes and background wakes in the 24 hours before `now`, counted over every event so a list
+    /// filter never changes them.
+    public static func dayCounts(_ items: [PowerTimelineItem], now: Date) -> DayCounts {
+        let lastDay = items.filter { $0.date > now.addingTimeInterval(-86_400) && $0.date <= now }
+        return DayCounts(sleep: lastDay.count { $0.kind == .sleep }, wake: lastDay.count { $0.kind == .wake },
+                         darkWake: lastDay.count { $0.kind == .darkWake })
     }
 }

@@ -332,8 +332,12 @@ struct PowerHistoryPanel: View {
         .task { if center.logEvents == nil, !center.logLoading { center.loadLog() } }
     }
 
-    private var items: [PowerTimelineItem] {
-        PowerTimeline.merge(log: center.logEvents ?? [], local: model.powerHistory).filter { item in
+    private var allItems: [PowerTimelineItem] {
+        PowerTimeline.merge(log: center.logEvents ?? [], local: model.powerHistory, hasBattery: center.hasBattery)
+    }
+
+    private func filtered(_ items: [PowerTimelineItem]) -> [PowerTimelineItem] {
+        items.filter { item in
             switch filter {
             case .all: true
             case .sleepWake: [.sleep, .wake, .darkWake, .start, .shutdown, .restart, .failure].contains(item.kind)
@@ -361,12 +365,13 @@ struct PowerHistoryPanel: View {
                 PocketProgressRow(message: "Sistem güç günlüğü (pmset -g log) okunuyor; bu birkaç saniye sürebilir…")
             }
             if let error = center.logError { PocketMessage(error, error: true) }
-            let rows = items
-            let lastDay = rows.filter { $0.date > Date().addingTimeInterval(-86_400) }
+            let all = allItems
+            let rows = filtered(all)
+            let lastDay = PowerTimeline.dayCounts(all, now: Date())
             HStack(spacing: PocketSpacing.l) {
-                PocketStatusBadge(text: "24 saatte \(lastDay.filter { $0.kind == .sleep }.count) uyku" as LocalizedStringKey, systemImage: "moon.fill", tone: .neutral)
-                PocketStatusBadge(text: "\(lastDay.filter { $0.kind == .wake }.count) uyanma" as LocalizedStringKey, systemImage: "sun.max.fill", tone: .neutral)
-                PocketStatusBadge(text: "\(lastDay.filter { $0.kind == .darkWake }.count) arka plan uyanması" as LocalizedStringKey, systemImage: "moon.haze", tone: .neutral)
+                PocketStatusBadge(text: "24 saatte \(lastDay.sleep) uyku" as LocalizedStringKey, systemImage: "moon.fill", tone: .neutral)
+                PocketStatusBadge(text: "\(lastDay.wake) uyanma" as LocalizedStringKey, systemImage: "sun.max.fill", tone: .neutral)
+                PocketStatusBadge(text: "\(lastDay.darkWake) arka plan uyanması" as LocalizedStringKey, systemImage: "moon.haze", tone: .neutral)
             }
             if rows.isEmpty && !center.logLoading {
                 ContentUnavailableView("Kayıtlı olay yok", systemImage: "clock",
