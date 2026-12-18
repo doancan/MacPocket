@@ -34,6 +34,11 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private var stream: SCStream?
     private var output: SCRecordingOutput?
     private var file: URL?
+    /// Ends the saving state when the recording output never reports that the file is written.
+    private var finishWait: Task<Void, Never>?
+    /// Why macOS stopped the recording (Stop Sharing, a display unplugged, the screen locked); nil when the person did.
+    private var systemStopReason: String?
+    private static let finishLimit: Duration = .seconds(10)
     private lazy var hotKey = PocketGlobalHotKey(owner: .recorder) { [weak self] in Task { await self?.toggle() } }
     private let hud = RecordingHUD()
 
@@ -74,6 +79,9 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         guard moduleRunning, !isRecording, !transitioning, output == nil else { return }
         transitioning = true
         defer { transitioning = false }
+        // A wait left from the last recording must never finish this one.
+        finishWait?.cancel()
+        finishWait = nil
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             message = String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
@@ -110,7 +118,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             recordingConfiguration.outputFileType = .mov
             recordingConfiguration.videoCodecType = settings.codec == .hevc ? .hevc : .h264
             let recording = SCRecordingOutput(configuration: recordingConfiguration, delegate: self)
-            let stream = SCStream(filter: filter, configuration: configuration, delegate: nil)
+            let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
             try stream.addRecordingOutput(recording)
             self.stream = stream
             output = recording
@@ -131,16 +139,19 @@ final class ScreenRecorderService: NSObject, ObservableObject {
 
     func stop() async {
         guard let stream, !transitioning else { return }
-        let finishing = output.map(ObjectIdentifier.init)
+        let finishing = output
         transitioning = true
         isSaving = true
         hud.hide()
         do {
             try await stream.stopCapture()
-            if output.map(ObjectIdentifier.init) == finishing { startedAt = nil }
+            // The delegate may already have reported the file during stopCapture; then there is nothing to wait for.
+            guard let finishing, output === finishing else { return }
+            startedAt = nil
             // Keep the output and file alive until its delegate confirms that writing finished.
+            waitForFile(finishing)
         } catch {
-            guard output.map(ObjectIdentifier.init) == finishing else { return }
+            guard let finishing, output === finishing else { return }
             message = String(localized: "Kayıt tamamlanamadı: \(error.localizedDescription)")
             self.stream = nil
             output = nil
@@ -151,8 +162,33 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
     }
 
-    private func recordingFinished(_ recording: ObjectIdentifier, failure: String?) async {
+    /// macOS stopped the stream: the recording output may or may not report the file, so the wait is bounded.
+    private func streamStopped(_ stopped: ObjectIdentifier, reason: String) {
+        guard let stream, ObjectIdentifier(stream) == stopped, let output, !transitioning else { return }
+        systemStopReason = reason
+        hud.hide()
+        startedAt = nil
+        transitioning = true
+        isSaving = true
+        waitForFile(output)
+    }
+
+    /// The task holds the output itself, so its identifier can't be reused by a later recording while it waits.
+    private func waitForFile(_ recording: SCRecordingOutput) {
+        finishWait?.cancel()
+        finishWait = Task { [weak self] in
+            try? await Task.sleep(for: Self.finishLimit)
+            guard !Task.isCancelled else { return }
+            await self?.recordingFinished(ObjectIdentifier(recording), failure: nil, writerConfirmed: false)
+        }
+    }
+
+    private func recordingFinished(_ recording: ObjectIdentifier, failure: String?, writerConfirmed: Bool = true) async {
         guard output.map(ObjectIdentifier.init) == recording else { return }
+        finishWait?.cancel()
+        finishWait = nil
+        let stopReason = systemStopReason
+        systemStopReason = nil
         let activeStream = stream
         let finishedFile = file
         stream = nil
@@ -162,13 +198,20 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         transitioning = false
         isSaving = false
         hud.hide()
-        if let failure {
-            message = String(localized: "Kayıt tamamlanamadı: \(failure)")
-        } else if let finishedFile, FileManager.default.fileExists(atPath: finishedFile.path) {
-            message = nil
+        let fileExists = finishedFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        switch RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason) {
+        case .failed(let reason):
+            message = String(localized: "Kayıt tamamlanamadı: \(reason)")
+        case .saved(let stopReason):
+            message = stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
             lastFile = finishedFile
-            PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle")
-        } else {
+            if let finishedFile { PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle") }
+        case .mayBeIncomplete:
+            // The file is there, but the writer never said it closed it: offer it without calling it saved.
+            lastFile = finishedFile
+            message = String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
+            PocketToast.show(message ?? "", symbol: "exclamationmark.triangle")
+        case .missing:
             message = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
         }
         try? await activeStream?.stopCapture()
@@ -181,6 +224,33 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         panel.directoryURL = folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         settings.folder = url.path
+    }
+}
+
+/// How a recording ended, from what the recording output reported and what is on disk.
+enum RecordingOutcome: Equatable {
+    case failed(String)
+    /// Written and closed by the recording output; the reason is set when macOS stopped the stream.
+    case saved(stopReason: String?)
+    /// A file exists, but the wait for the recording output ran out before it confirmed the file was closed.
+    case mayBeIncomplete
+    case missing
+
+    init(failure: String?, fileExists: Bool, writerConfirmed: Bool, stopReason: String?) {
+        if let failure { self = .failed(failure) }
+        else if !fileExists { self = .missing }
+        else if !writerConfirmed { self = .mayBeIncomplete }
+        else { self = .saved(stopReason: stopReason) }
+    }
+}
+
+extension ScreenRecorderService: SCStreamDelegate {
+    /// Stop Sharing in the menu bar, the recorded display unplugged, the screen locked or the permission revoked.
+    nonisolated func stream(_ stream: SCStream, didStopWithError error: any Error) {
+        // The sentence it goes into adds its own full stop.
+        let reason = error.localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let identity = ObjectIdentifier(stream)
+        Task { @MainActor in self.streamStopped(identity, reason: reason) }
     }
 }
 
