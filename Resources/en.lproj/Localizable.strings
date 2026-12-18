@@ -7885,3 +7885,4 @@
 "MenuBar.shortLabel.sound" = "SOUND";
 "Ses çıkışı" = "Sound output";
 "%lld öğe durdurulduğu için taşınmadı." = "%lld items weren’t moved because the removal was stopped.";
+"Liste onaydan sonra değişti; hiçbir şey silinmedi. Yeniden seçip onayla." = "The list changed after you confirmed; nothing was deleted. Select and confirm again.";

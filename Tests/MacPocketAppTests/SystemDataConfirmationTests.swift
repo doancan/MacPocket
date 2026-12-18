@@ -74,4 +74,24 @@ final class SystemDataConfirmationTests: XCTestCase {
         XCTAssertFalse(s.page.items.contains { $0.id == "pkg.homebrew" }, "the removal itself went through")
         XCTAssertNotNil(s.page.errorMessage)
     }
+
+    /// A rescan empties the list and refills it; a confirmation opened before it must not act on what is there so far.
+    func testARescanClosesTheOpenConfirmation() async throws {
+        let s = try await scannedPage()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        s.page.requestRemoval(of: [s.item])
+        s.page.startScan()
+        XCTAssertNil(s.page.pendingPreview)
+        await s.page.confirmRemoval()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: s.item.paths[0]), "nothing is removed without a new confirmation")
+    }
+
+    /// A row hidden while the confirmation is open withdraws it instead of being dropped from the removal quietly.
+    func testHidingAPreviewedRowClosesTheConfirmation() async throws {
+        let s = try await scannedPage()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        s.page.requestRemoval(of: [s.item])
+        s.page.hide(s.item)
+        XCTAssertNil(s.page.pendingPreview)
+    }
 }
