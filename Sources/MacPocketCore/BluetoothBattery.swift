@@ -56,9 +56,14 @@ public enum BluetoothBatteryParser {
         return .other
     }
 
-    /// "85%" or "85" → 85.
+    /// "85%", "%85", "85 %" (with any space, as the user's number format writes it) or 85 → 85, clamped to 0…100.
     static func percent(_ value: Any?) -> Int? {
-        let number = (value as? String).map { Int($0.trimmingCharacters(in: CharacterSet(charactersIn: "% "))) } ?? (value as? NSNumber)?.intValue
+        let number: Int?
+        if let text = value as? String {
+            number = text.firstMatch(of: /-?\d+/).flatMap { Int($0.output) }
+        } else {
+            number = (value as? NSNumber)?.intValue
+        }
         return number.map { min(100, max(0, $0)) }
     }
 

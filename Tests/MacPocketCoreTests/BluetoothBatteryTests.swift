@@ -177,6 +177,17 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(levels?.right, 0)
     }
 
+    /// macOS writes the level in the user's number format: "%85" in Turkish, "85 %" with a (narrow) no-break space
+    /// in French or German.
+    func testProfilerLevelsAreReadInEveryPercentFormat() {
+        for (text, expected) in [("%100", 100), ("100%", 100), ("100\u{00A0}%", 100), ("85\u{202F}%", 85), (" 85 % ", 85),
+                                 ("%\u{00A0}42", 42), ("-3%", 0)] {
+            XCTAssertEqual(BluetoothBatteryParser.percent(text), expected, text)
+        }
+        XCTAssertNil(BluetoothBatteryParser.percent("—"))
+        XCTAssertEqual(BluetoothBatteryParser.percent(NSNumber(value: 77)), 77)
+    }
+
     /// Without Input Monitoring the reader stops before opening any device, so it is asked again every refresh:
     /// a permission granted in System Settings shows up within a minute, not after the five-minute cache.
     func testLogitechIsAskedAgainWhilePermissionIsMissing() {
