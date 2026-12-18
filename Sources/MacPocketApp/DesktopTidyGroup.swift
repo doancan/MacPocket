@@ -8,8 +8,7 @@ struct DesktopTidyGroup: View {
     @ObservedObject var service: ScreenshotService
     @ObservedObject private var tidy = DesktopTidyService.shared
     @State private var confirming = false
-    /// Set while the dialog asks about a settings change that would move files: cancelling undoes the change.
-    @State private var undoSettingOnCancel: (() -> Void)?
+    @State private var settingQuestion = DesktopTidySettingQuestion()
 
     var body: some View {
         SettingsGroup(title: "Masaüstü düzeni") {
@@ -57,15 +56,17 @@ struct DesktopTidyGroup: View {
         }
         .onChange(of: service.settings.tidyAction) { tidy.settingsChanged() }
         .onChange(of: service.settings.tidyFolder) { tidy.settingsChanged() }
+        // Any way the dialog closes without "Şimdi Topla" (Vazgeç, esc, the window or panel closing) counts as Vazgeç.
+        .onChange(of: confirming) { _, open in
+            if !open { settingQuestion.dismiss() }
+        }
+        .onDisappear { settingQuestion.dismiss() }
         .confirmationDialog(confirmationTitle, isPresented: $confirming) {
             Button("Şimdi Topla") {
-                undoSettingOnCancel = nil
+                settingQuestion.confirm()
                 tidy.runNow()
             }
-            Button("Vazgeç", role: .cancel) {
-                undoSettingOnCancel?()
-                undoSettingOnCancel = nil
-            }
+            Button("Vazgeç", role: .cancel) { settingQuestion.dismiss() }
         } message: {
             Text("Yalnızca adı çekim tarihini taşıyan ya da macOS’un ekran görüntüsü olarak işaretlediği resim ve videolar taşınır. Geri Al hepsini yerine koyar.")
         }
@@ -77,7 +78,7 @@ struct DesktopTidyGroup: View {
         Task {
             await tidy.countDue()
             guard (tidy.dueCount ?? 0) > 0 else { return }
-            undoSettingOnCancel = undo
+            settingQuestion.ask(revert: undo)
             confirming = true
         }
     }
@@ -105,6 +106,8 @@ struct DesktopTidyGroup: View {
             HStack(spacing: PocketSpacing.s) {
                 Group {
                     switch tidy.due {
+                    case .off:
+                        Text("Açınca Masaüstü’ndeki eski çekimler sayılır.")
                     case .counting:
                         Text("Masaüstü okunuyor…")
                     case .counted(let count):
@@ -143,5 +146,23 @@ struct DesktopTidyGroup: View {
         panel.directoryURL = DesktopTidyService.shared.folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         service.settings.tidyFolder = url.path
+    }
+}
+
+/// A settings change that would move files right away waits for an answer. Only "Şimdi Topla" keeps the change;
+/// every other way the question ends puts the setting back, so the hourly run never moves files nobody agreed to.
+@MainActor struct DesktopTidySettingQuestion {
+    private var revert: (() -> Void)?
+
+    var isAsking: Bool { revert != nil }
+
+    mutating func ask(revert: @escaping () -> Void) { self.revert = revert }
+
+    mutating func confirm() { revert = nil }
+
+    mutating func dismiss() {
+        let pending = revert
+        revert = nil
+        pending?()
     }
 }

@@ -18,6 +18,8 @@ final class DesktopTidyService: ObservableObject {
     @Published private(set) var message: String?
     /// What the page says about captures that are old enough to move now.
     enum Due: Equatable {
+        /// The rule is off: the Desktop is not read, so the page asks for no Desktop access.
+        case off
         case counting
         case counted(Int)
         /// The Desktop could not be read (permission, a missing folder); the reason is shown.
@@ -107,6 +109,10 @@ final class DesktopTidyService: ObservableObject {
     /// Counts what a run would move now, for the page.
     func countDue() async {
         guard moduleRunning else { return }
+        guard settings.tidyDesktop else {
+            due = .off
+            return
+        }
         let ageDays = settings.tidyAgeDays, prefixes = Self.prefixes, desktop = Self.desktop, keptBack = Set(keptBack)
         let count = await Task.detached(priority: .utility) {
             Result {

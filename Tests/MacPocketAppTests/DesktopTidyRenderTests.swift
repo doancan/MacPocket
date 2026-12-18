@@ -18,7 +18,7 @@ final class DesktopTidyRenderTests: XCTestCase {
         let variants = [PageRenderHarness.Variant(name: "light", width: 760, height: 420, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 760, height: 420, dark: true)]
         let states: [(String, Bool, DesktopTidyAction, DesktopTidyService.Due, DesktopTidyService.LastRun?, String?)] = [
-            ("off", false, .moveToFolder, .counted(0), nil, nil),
+            ("off", false, .moveToFolder, .off, nil, nil),
             ("on-folder", true, .moveToFolder, .counted(4), .init(date: Date().addingTimeInterval(-3_600), moves: moves), nil),
             ("on-trash-error", true, .moveToTrash, .counted(0), nil, "“Ekran Resmi 2026-12-01 10.00.00.png” taşınamadı: dosya listelendikten sonra değişti"),
             ("on-unreadable", true, .moveToFolder, .unreadable("İşlem izni yok."), nil, nil),
