@@ -28,6 +28,14 @@ public enum HiddenSettingRestart: String, CaseIterable, Sendable {
         case .systemUIServer: String(localized: "Sistem arayüzü")
         }
     }
+
+    /// What the restart costs the person, said before Apply when it loses something.
+    public var consequence: String? {
+        switch self {
+        case .finder: String(localized: "Açık Finder pencereleri kapanır; süren kopyalamalar kesilebilir.")
+        case .dock, .systemUIServer: nil
+        }
+    }
 }
 
 /// When a written value starts to apply.

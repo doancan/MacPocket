@@ -342,6 +342,9 @@ private struct HiddenSettingsApplyBar: View {
                     Text("Uygulanınca yeniden başlatılır: \(model.pendingRestarts.map(\.title).joined(separator: ", "))")
                         .font(.caption)
                 }
+                ForEach(model.pendingRestarts.compactMap(\.consequence), id: \.self) { consequence in
+                    Text(consequence).font(.caption).glassLegibleSecondary()
+                }
             }
         }
         .padding(.horizontal, PocketSpacing.l)

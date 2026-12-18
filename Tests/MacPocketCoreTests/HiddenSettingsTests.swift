@@ -215,3 +215,11 @@ final class HiddenSettingsServiceTests: XCTestCase {
         XCTAssertEqual(report.restartFailures, [.finder])
     }
 }
+
+final class HiddenSettingRestartTests: XCTestCase {
+    func testOnlyAFinderRestartWarnsAboutWindowsAndCopies() {
+        XCTAssertNotNil(HiddenSettingRestart.finder.consequence)
+        XCTAssertNil(HiddenSettingRestart.dock.consequence)
+        XCTAssertNil(HiddenSettingRestart.systemUIServer.consequence)
+    }
+}
