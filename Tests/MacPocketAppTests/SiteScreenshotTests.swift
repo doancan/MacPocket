@@ -63,7 +63,7 @@ final class SiteScreenshotTests: XCTestCase {
             if let snapshot = model.system { MenuBarHistory.shared.record(snapshot) }
         }
         await model.applications.load()
-        let report = HealthReport(score: 100, issues: [])
+        let report = HealthReport(issues: [])
         let overview = OverviewView(model: model, applications: model.applications, navigation: model.navigation,
                                     computerName: "MacBook Pro", healthReport: report,
                                     cpuTopology: CPUTopology(kinds: Array(repeating: .efficiency, count: 4) + Array(repeating: .performance, count: 8)))

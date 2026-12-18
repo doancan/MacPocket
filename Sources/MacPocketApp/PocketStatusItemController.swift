@@ -529,8 +529,11 @@ final class PocketStatusItemController: NSObject {
         case .overview, .health:
             guard let snapshot = model.system else { return nil }
             let report = MenuBarInsights.shared.health(snapshot, processes: model.processes)
-            return MenuBarReading(lines: ["\(report.score)"], reserve: ["100"], fraction: Double(report.score) / 100, magnitude: Double(report.score),
-                                  accessibility: String(localized: "Sağlık puanı \(report.score)"), symbol: module.symbol)
+            let count = report.issues.count
+            return MenuBarReading(lines: ["\(count)"], reserve: ["9"], fraction: nil, magnitude: Double(count),
+                                  accessibility: count == 0 ? String(localized: "Sağlık: her şey yolunda")
+                                                            : String(localized: "Sağlık: \(count) konu dikkat istiyor"),
+                                  symbol: module.symbol)
         case .timeline:
             let count = MenuBarInsights.shared.events.events.count
             return MenuBarReading(lines: ["\(count)"], reserve: ["999"], fraction: nil, magnitude: Double(count),

@@ -82,7 +82,7 @@ final class SystemInsightsTests: XCTestCase {
     // MARK: Health
 
     func testAHealthyMacScoresFullMarks() {
-        XCTAssertEqual(SystemHealth.evaluate(snapshot()), HealthReport(score: 100, issues: []))
+        XCTAssertEqual(SystemHealth.evaluate(snapshot()), HealthReport(issues: []))
     }
 
     /// 8 GB of swap left over from one heavy build kept the Mac "critical" for days with no paging going on.
@@ -109,7 +109,7 @@ final class SystemInsightsTests: XCTestCase {
         XCTAssertEqual(activity.record(swappedOutBytes: 200 << 20, at: start.addingTimeInterval(90)), 0)
     }
 
-    func testIssuesLowerTheScoreAndComeMostSeriousFirst() {
+    func testIssuesComeMostSeriousFirst() {
         let report = SystemHealth.evaluate(snapshot(load: 12, pressure: 2, thermal: "serious", free: 30 << 30),
                                            busiestProcess: "node")
         XCTAssertEqual(Set(report.issues.map(\.kind)), [.thermal, .diskLow, .cpuBusy, .memoryPressure])
@@ -118,8 +118,8 @@ final class SystemInsightsTests: XCTestCase {
         XCTAssertEqual(report.issues.first { $0.kind == .cpuBusy }?.subject, "node")
         // Thermal and the 3 % free disk are critical; a load of 1.2 per core and pressure level 2 are
         // warnings.
-        XCTAssertEqual(report.score, 100 - 2 * SystemHealth.criticalPenalty - 2 * SystemHealth.warningPenalty)
-        XCTAssertEqual(report.issues.first?.severity, .critical)
+        XCTAssertEqual(report.issues.filter { $0.severity == .critical }.count, 2)
+        XCTAssertEqual(report.worstSeverity, .critical)
     }
 
     func testAFillingDiskIsReportedOnlyWhileItIsNotAlreadyLow() {

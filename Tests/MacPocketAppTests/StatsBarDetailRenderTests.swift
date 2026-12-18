@@ -56,6 +56,13 @@ final class StatsBarDetailRenderTests: XCTestCase {
     }
 
     /// Paused monitoring with no process sample yet: the list says so instead of measuring forever.
+    /// The Health popover with nothing wrong and with memory pressure, and Overview's summary of it.
+    func testHealthPopoverRenders() throws {
+        try render(.health, height: 420)
+        try render(.health, height: 420, name: "stats-bar-health-pressure", memoryPressureLevel: 4)
+        try render(.overview, height: 760, memoryPressureLevel: 2)
+    }
+
     func testPausedCPUPopoverRenders() throws {
         try render(.cpu, height: 760, name: "stats-bar-cpu-paused", paused: true)
     }
@@ -82,10 +89,12 @@ final class StatsBarDetailRenderTests: XCTestCase {
     /// The model reads only the fixtures: opening a page that lists processes refreshes it, which must not
     /// bring this Mac's own readings into the image.
     private func render(_ module: MenuBarModule, height: CGFloat, processes: [ProcessEntry] = [], name: String? = nil,
-                        paused: Bool = false) throws {
+                        paused: Bool = false, memoryPressureLevel: Int? = nil) throws {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
-        let snapshot = SiteScreenshotTests.snapshot(step: 3)
+        var reading = SiteScreenshotTests.snapshot(step: 3)
+        if let memoryPressureLevel { reading.memoryPressureLevel = memoryPressureLevel }
+        let snapshot = reading
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false,
                                 readSystemSnapshot: { snapshot },
                                 readProcessSnapshot: {
