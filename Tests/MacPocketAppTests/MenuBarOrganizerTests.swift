@@ -555,8 +555,9 @@ final class FakeMenuBarScan: @unchecked Sendable {
             try await mover.perform(plan)
             XCTFail("cancelled")
         } catch is CancellationError {}
-        XCTAssertEqual(poster.posted.count, 5, "three events, then the release")
-        XCTAssertEqual(poster.posted.suffix(2).map(\.kind), [.mouseUp, .flagsCleared])
+        XCTAssertEqual(poster.posted.count, 6, "three events, then the release")
+        XCTAssertEqual(poster.posted.suffix(3).map(\.kind), [.mouseDragged, .mouseUp, .flagsCleared])
+        XCTAssertEqual(poster.posted.suffix(2).first?.location, CGPoint(x: 1_015, y: 12), "dropped back where it was grabbed")
         XCTAssertFalse(poster.posted.last?.command ?? true)
         XCTAssertEqual(poster.pointerMoves, [CGPoint(x: 640, y: 400)])
     }
@@ -571,6 +572,7 @@ final class FakeMenuBarScan: @unchecked Sendable {
             XCTFail("refused")
         } catch let error as MenuBarMoveError { XCTAssertEqual(error, .eventRejected) }
         XCTAssertEqual(poster.posted.map(\.kind).suffix(2), [.mouseUp, .flagsCleared])
+        XCTAssertEqual(poster.posted.suffix(2).first?.location, CGPoint(x: 1_015, y: 12), "dropped back where it was grabbed")
         XCTAssertEqual(poster.pointerMoves.count, 1)
     }
 

@@ -18,7 +18,7 @@ enum MenuBarMoveError: Error, Equatable {
 }
 
 /// Plays a `MenuBarDragPlan` with short pauses so the menu bar sees a real drag. Whatever happens (cancel,
-/// a refused event), the button is lifted, ⌘ is cleared and the pointer goes back where it was.
+/// a refused event), the item is put back, the button is lifted, ⌘ is cleared and the pointer goes back where it was.
 @MainActor struct MenuBarItemMover {
     /// The menu bar needs the button held a moment before it starts a drag, and a moment to settle the drop.
     static let holdDelay = Duration.milliseconds(150)

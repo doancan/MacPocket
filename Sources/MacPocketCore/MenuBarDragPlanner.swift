@@ -42,14 +42,19 @@ public struct MenuBarDragPlan: Equatable, Sendable {
     /// Where the pointer was before the drag; it goes back there afterwards.
     public let restorePointer: CGPoint
 
-    /// What to post when the drag ends after `count` events, finished or interrupted: lift the button if it is
-    /// still down, then clear the modifiers. Safe to call on every path.
+    /// What to post when the drag ends after `count` events, finished or interrupted, then clear the modifiers.
+    /// Safe to call on every path. An interrupted drag (a cancel, a refused event) still holds the item: it is
+    /// carried back to where it was grabbed and dropped there, because the menu bar treats any button release as
+    /// a drop and would leave it between its old place and the target.
     public func release(afterPosting count: Int) -> [MenuBarDragEvent] {
         guard count > 0 else { return [] }
-        let last = events[min(count, events.count) - 1]
-        let cleared = MenuBarDragEvent(kind: .flagsCleared, location: last.location, command: false)
-        guard count < events.count else { return [cleared] }
-        return [MenuBarDragEvent(kind: .mouseUp, location: last.location, command: false), cleared]
+        guard count < events.count else {
+            return [MenuBarDragEvent(kind: .flagsCleared, location: target, command: false)]
+        }
+        let source = events[0].location
+        return [MenuBarDragEvent(kind: .mouseDragged, location: source, command: true),
+                MenuBarDragEvent(kind: .mouseUp, location: source, command: false),
+                MenuBarDragEvent(kind: .flagsCleared, location: source, command: false)]
     }
 }
 

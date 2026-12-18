@@ -93,13 +93,14 @@ final class MenuBarDragPlannerTests: XCTestCase {
         }
     }
 
-    func testReleaseAfterAnInterruptionLiftsTheButtonAndCommand() throws {
+    func testReleaseAfterAnInterruptionCarriesTheItemBackAndDropsItWhereItWas() throws {
         let plan = try MenuBarDragPlanner.plan(source: item(1_000), anchor: item(500), placement: .before, displayBounds: bar, pointer: pointer)
         XCTAssertEqual(plan.release(afterPosting: 0), [], "nothing pressed, nothing to release")
         let midway = plan.release(afterPosting: 3)
-        XCTAssertEqual(midway.map(\.kind), [.mouseUp, .flagsCleared])
-        XCTAssertEqual(midway.first?.location, plan.events[2].location, "lifts where the pointer is")
-        XCTAssertTrue(midway.allSatisfy { !$0.command })
+        let source = plan.events[0].location
+        XCTAssertEqual(midway.map(\.kind), [.mouseDragged, .mouseUp, .flagsCleared])
+        XCTAssertEqual(midway.map(\.location), [source, source, source], "a drop midway would leave the item between source and target")
+        XCTAssertEqual(midway.map(\.command), [true, false, false], "the drag back stays a ⌘-drag; the button and ⌘ are then lifted")
         XCTAssertEqual(plan.release(afterPosting: plan.events.count).map(\.kind), [.flagsCleared], "the button is already up")
         XCTAssertEqual(plan.release(afterPosting: plan.events.count + 5).map(\.kind), [.flagsCleared])
     }
