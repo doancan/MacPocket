@@ -58,6 +58,7 @@ final class FanControlService: ObservableObject {
             guard profile != oldValue else { return }
             if let data = try? JSONEncoder().encode(profile) { defaults.set(data, forKey: Self.profileKey) }
             curveState = FanCurveState()
+            overheatHold = false
             if profile == .system { releasePending = true }
             lastTargets = [:]
             start()
@@ -84,6 +85,9 @@ final class FanControlService: ObservableObject {
     private var visibleCount = 0
     /// Set when the user switched back to the system profile while fans were manual.
     private var releasePending = false
+    /// Set when the helper refused a target because the Mac ran hot. The fans stay with macOS and the profile
+    /// is kept; no target is sent until the hottest reading drops below the helper's own resume point.
+    private var overheatHold = false
 
     init(defaults: UserDefaults = .standard, temperatures: any FanTemperatureReading = FanTemperatureReader(),
          helper: (any MacPocketHelperXPC)? = nil, connector: HelperConnector? = nil,
@@ -239,17 +243,21 @@ final class FanControlService: ObservableObject {
         guard !Task.isCancelled else { return }
         let selectedProfile = profile
         guard selectedProfile != .system else { message = nil; return }
-        let temperature: Double?
-        if case .curve = selectedProfile {
-            temperature = await temperatures.celsius()
-            guard !Task.isCancelled, profile == selectedProfile else { return }
-            // Profiles that depend on temperature must never run blind.
-            guard temperature != nil else {
-                message = String(localized: "Sıcaklık okunamadığı için fanlar sistemde bırakıldı.")
-                await release()
-                return
-            }
-        } else { temperature = nil }
+        let isCurve = if case .curve = selectedProfile { true } else { false }
+        let temperature: Double? = isCurve || overheatHold ? await temperatures.celsius() : nil
+        guard !Task.isCancelled, profile == selectedProfile else { return }
+        if overheatHold {
+            // An unknown reading is never taken as cool; the helper still has the last word on every target.
+            guard let temperature, temperature < ThermalGuard.resumeCelsius else { return }
+            overheatHold = false
+            message = nil
+        }
+        // Profiles that depend on temperature must never run blind.
+        if isCurve, temperature == nil {
+            message = String(localized: "Sıcaklık okunamadığı için fanlar sistemde bırakıldı.")
+            await release()
+            return
+        }
         for fan in fans {
             guard !Task.isCancelled, profile == selectedProfile else { return }
             guard let target = curveState.targetRPM(profile: selectedProfile, temperature: temperature ?? 0, range: fan.range) else {
@@ -273,6 +281,13 @@ final class FanControlService: ObservableObject {
             case .accepted:
                 lastTargets[fan.id] = target
                 message = nil
+            case .rejected(let failure) where Self.isOverheatRefusal(failure):
+                // Temporary: the helper hands the fans to macOS while the Mac is hot. Keep the user's profile.
+                Self.logger.notice("Fan helper refused a target while the Mac is hot; holding the profile")
+                overheatHold = true
+                await release()
+                message = String(localized: "Mac çok ısındı; soğuyana dek fanlar sistemde, sonra seçtiğin profil yeniden uygulanır.")
+                return
             case .rejected(let failure):
                 message = String(localized: "Fan hızı ayarlanamadı; sistem denetimine bırakıldı. (\(Self.failureReason(failure)))")
                 profile = .system
@@ -285,10 +300,12 @@ final class FanControlService: ObservableObject {
         }
     }
 
+    static func isOverheatRefusal(_ reply: String) -> Bool { reply.hasPrefix("writeRefused(\"thermal\")") }
+
     /// The helper replies with the Swift description of its error; show it in words.
     static func failureReason(_ reply: String) -> String {
         logger.notice("Fan helper refused a target: \(reply, privacy: .public)")
-        if reply.hasPrefix("writeRefused(\"thermal\")") { return String(localized: "Mac çok ısındı.") }
+        if isOverheatRefusal(reply) { return String(localized: "Mac çok ısındı.") }
         if reply.hasPrefix("keyMissing(\"temperature\")") { return String(localized: "Sıcaklık okunamıyor.") }
         if reply.hasPrefix("noSuchFan") { return String(localized: "Fan bulunamadı.") }
         if reply.hasPrefix("noMovement") { return String(localized: "Fan hedef hıza ulaşmadı.") }

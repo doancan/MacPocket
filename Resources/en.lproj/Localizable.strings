@@ -6685,6 +6685,7 @@
 "%@: bir kısmı sıkıştırıldı, sonra işlem durdu. %@" = "%@: part of it was compressed, then the run stopped. %@";
 "Elle silinmez; macOS eski günlükleri kendisi siler." = "Not deleted by hand; macOS deletes old logs itself.";
 "Mac çok ısındı." = "The Mac got too hot.";
+"Mac çok ısındı; soğuyana dek fanlar sistemde, sonra seçtiğin profil yeniden uygulanır." = "The Mac is too hot; the fans stay with the system until it cools down, then your profile applies again.";
 "Sıcaklık okunamıyor." = "The temperature can’t be read.";
 "Fan bulunamadı." = "The fan wasn’t found.";
 "Fan hedef hıza ulaşmadı." = "The fan didn’t reach the target speed.";

@@ -115,17 +115,75 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
 
     func testRejectedTargetShowsReadableReasonNotSwiftErrorText() async {
         let helper = FanHelperFixture()
-        helper.rejection = "writeRefused(\"thermal\")"
+        helper.rejection = "noSuchFan"
         let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper)
         service.profile = .fixed(percent: 50)
         let shown = await wait { service.message != nil }
         XCTAssertTrue(shown)
         let text = service.message ?? ""
-        XCTAssertFalse(text.contains("writeRefused"), text)
+        XCTAssertFalse(text.contains("noSuchFan"), text)
         XCTAssertEqual(service.profile, .system)
+        XCTAssertEqual(FanControlService.failureReason("writeRefused(\"thermal\")"), String(localized: "Mac çok ısındı."))
         XCTAssertEqual(FanControlService.failureReason("keyMissing(\"temperature\")"),
                        String(localized: "Sıcaklık okunamıyor."))
         XCTAssertEqual(FanControlService.failureReason("noSuchFan"), String(localized: "Fan bulunamadı."))
+        await stop(service, helper: helper)
+    }
+
+    func testOverheatRefusalKeepsTheProfileAndAppliesItAgainOnceTheMacCools() async {
+        let defaults = temporaryDefaults()
+        let temperatures = FanTemperatureFixture(), helper = FanHelperFixture()
+        await temperatures.setValue(92)
+        helper.rejection = "writeRefused(\"thermal\")"
+        let service = FanControlService(defaults: defaults, temperatures: temperatures, helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.profile = .fixed(percent: 50)
+        let held = await wait { service.message != nil && helper.snapshot.releases >= 1 }
+        XCTAssertTrue(held)
+        XCTAssertEqual(service.profile, .fixed(percent: 50))
+        XCTAssertEqual(FanControlService(defaults: defaults, helper: FanHelperFixture()).profile, .fixed(percent: 50))
+        // No new target while the Mac is still above the helper's resume point.
+        helper.rejection = nil
+        await temperatures.setValue(85)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(helper.snapshot.targets, [3000])
+        XCTAssertNotNil(service.message)
+        await temperatures.setValue(70)
+        let reapplied = await wait { helper.snapshot.targets == [3000, 3000] && service.message == nil }
+        XCTAssertTrue(reapplied)
+        await stop(service, helper: helper)
+    }
+
+    func testRepeatedOverheatRefusalKeepsHoldingWithoutChangingTheProfile() async {
+        let temperatures = FanTemperatureFixture(), helper = FanHelperFixture()
+        await temperatures.setValue(92)
+        helper.rejection = "writeRefused(\"thermal\")"
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: temperatures, helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.profile = .fixed(percent: 50)
+        _ = await wait { helper.snapshot.targets.count == 1 }
+        // The app's reading says cool, but the helper still refuses: it stays on hold, the profile stays.
+        await temperatures.setValue(70)
+        let refusedAgain = await wait { helper.snapshot.targets.count >= 2 }
+        XCTAssertTrue(refusedAgain)
+        XCTAssertEqual(service.profile, .fixed(percent: 50))
+        XCTAssertNotNil(service.message)
+        await stop(service, helper: helper)
+    }
+
+    func testUnreadableTemperatureDuringOverheatHoldSendsNoTarget() async {
+        let temperatures = FanTemperatureFixture(), helper = FanHelperFixture()
+        await temperatures.setValue(92)
+        helper.rejection = "writeRefused(\"thermal\")"
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: temperatures, helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.profile = .fixed(percent: 50)
+        _ = await wait { helper.snapshot.targets.count == 1 && service.message != nil }
+        helper.rejection = nil
+        await temperatures.setValue(nil)
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(helper.snapshot.targets, [3000])
+        XCTAssertEqual(service.profile, .fixed(percent: 50))
         await stop(service, helper: helper)
     }
 
