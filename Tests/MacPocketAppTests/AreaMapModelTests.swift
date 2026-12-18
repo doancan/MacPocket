@@ -214,6 +214,20 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(model.failure).contains("original.bin"))
     }
 
+    func testTheMessageNamesTheCopyMeantToStayWhenThePersonRemovesTheKeptOne() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        let original = root.appendingPathComponent("a/original.bin")
+        let copy = root.appendingPathComponent("b/copy.bin")
+        model.toggle(original.path)
+        try write(copy, megabytes: 2, byte: 0x7A)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
+        let failure = try XCTUnwrap(model.failure)
+        XCTAssertTrue(failure.contains("copy.bin") && !failure.contains("original.bin"), failure)
+    }
+
     /// Removing a folder is its own decision: duplicates living inside it must not make it undeletable.
     func testAFolderHoldingEveryCopyCanStillBeRemoved() async throws {
         let root = try fixture()

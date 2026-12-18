@@ -676,14 +676,15 @@ final class AreaMapModel {
     }
 
     /// Copies about to be deleted whose group would keep no copy that still matches the scan, with one message
-    /// per such group naming its kept copy.
+    /// per such group naming the copy that was meant to stay.
     private func copiesWithoutIntactKeeper(_ requests: [FileTrashRequest]) -> (paths: Set<String>, messages: [String]) {
         let removed = Set(requests.map(\.url.path))
         var paths = Set<String>()
         var messages: [String] = []
         for group in duplicateGroups where group.files.contains(where: { removed.contains($0.path) }) && group.intactCopy(outside: removed) == nil {
             paths.formUnion(group.files.map(\.path).filter(removed.contains))
-            let name = keeper(of: group).name
+            // The copy meant to stay: the one outside the removal (the kept copy, unless the person picked it).
+            let name = group.files.first { !isCovered($0.path, by: removed) }?.name ?? keeper(of: group).name
             messages.append(String(localized: "“\(name)” taramadan sonra değişti ya da kaldırıldı; içerik kaybolmasın diye kopyaları silinmedi. Yeniden tara."))
         }
         return (paths, messages)
