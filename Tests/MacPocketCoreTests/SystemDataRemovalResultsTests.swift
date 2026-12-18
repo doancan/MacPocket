@@ -16,10 +16,44 @@ import Testing
     }
 
     private func remover(run: @escaping SystemDataRemover.CommandRunner = { _, _ in (0, "") },
-                         free: [Int64?] = [nil, nil],
+                         free: [Int64?] = [nil, nil], measured: [Int64?] = [],
                          reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = { _ in true }) -> SystemDataRemover {
         let readings = Readings(free)
-        return SystemDataRemover(runCommand: run, bootedSimulatorCount: { 0 }, freeSpace: { readings.next() }, reprove: reprove)
+        let sizes = Readings(measured)
+        return SystemDataRemover(runCommand: run, bootedSimulatorCount: { 0 }, freeSpace: { readings.next() }, reprove: reprove,
+                                 measurePaths: { _ in sizes.next() })
+    }
+
+    private func commandWithFolder(size: Int64 = 7_000) -> SystemDataItem {
+        SystemDataItem(id: "xcode.previews", group: .xcode, title: "previews", detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                       paths: ["/tmp/devices"], sizeBytes: size, action: .run(SystemDataCommand("/usr/bin/true", ["delete", "all"])))
+    }
+
+    @Test func aCommandReportsWhatLeftItsFoldersWhenTheDiskReadingLags() async {
+        // The free-space reading did not move (APFS settles late, or another writer used the space), but the
+        // folders the row measured shrank from 7 000 to 1 000 bytes.
+        let outcome = await remover(free: [4_000, 4_000], measured: [7_000, 1_000])
+            .remove([commandWithFolder()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.sizeBytes == 6_000 && outcome?.freedNothing == false)
+    }
+
+    @Test func aCommandWhoseFoldersAndDiskBothStayTheSameFreedNothing() async {
+        let outcome = await remover(free: [4_000, 4_000], measured: [7_000, 7_000])
+            .remove([commandWithFolder()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.sizeBytes == 0 && outcome?.freedNothing == true)
+    }
+
+    @Test func whatLeftTheFoldersIsNotInflatedBySpaceFreedElsewhere() async {
+        // Files removed just before, or another app, freed 8 000 bytes meanwhile; the row only held 6 000.
+        let outcome = await remover(free: [1_000, 9_000], measured: [7_000, 1_000])
+            .remove([commandWithFolder()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.sizeBytes == 6_000)
+    }
+
+    @Test func anUnreadableFolderLeavesTheDiskReadingToDecide() async {
+        let outcome = await remover(free: [1_000, 3_000], measured: [nil, 1_000])
+            .remove([commandWithFolder()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.sizeBytes == 2_000 && outcome?.measured == true)
     }
 
     @Test func aCommandReportsWhatTheDiskGained() async {
