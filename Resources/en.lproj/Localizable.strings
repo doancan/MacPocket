@@ -4886,7 +4886,7 @@
 "Disk dolmak üzere" = "Disk is filling up";
 "Disk takıldı" = "Disk connected";
 "Disk çıkarıldı" = "Disk ejected";
-"Diske takas edilen bellek: %@. Ağır uygulamaları kapatmak yardımcı olur." = "Memory swapped to disk: %@. Quitting heavy apps helps.";
+"Son bir dakikada bellek diske ortalama %@ hızla takas edildi. Ağır uygulamaları kapatmak yardımcı olur." = "Over the last minute, memory was swapped to disk at %@ on average. Quitting heavy apps helps.";
 "Diski göster" = "Show Disk";
 "Favori ekle" = "Add Favorites";
 "Favorilerden Kaldır" = "Remove from Favorites";
@@ -4910,7 +4910,7 @@
 "Sağlık puanı %lld" = "Health score %lld";
 "Sistem ısıyı düşürmek için işlemciyi yavaşlatıyor olabilir." = "macOS may be slowing the processor to cool down.";
 "Sorunlu" = "Needs Attention";
-"Takas alanı büyüdü" = "Swap has grown";
+"Mac diske takas ediyor" = "The Mac is swapping to disk";
 "Temizliği aç" = "Open Cleanup";
 "Uyandı" = "Woke";
 "Uygulama, klasör veya dosyaları buraya sürükle ya da Ekle ile seç." = "Drag apps, folders or files here, or choose them with Add.";

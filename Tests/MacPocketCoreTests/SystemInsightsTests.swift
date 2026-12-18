@@ -85,6 +85,30 @@ final class SystemInsightsTests: XCTestCase {
         XCTAssertEqual(SystemHealth.evaluate(snapshot()), HealthReport(score: 100, issues: []))
     }
 
+    /// 8 GB of swap left over from one heavy build kept the Mac "critical" for days with no paging going on.
+    func testSwapLeftInUseIsNotAProblemOnlySwappingNowIs() {
+        XCTAssertEqual(SystemHealth.evaluate(snapshot(swap: 9 << 30)).issues, [])
+        var paging = snapshot(swap: 1 << 30)
+        paging.swapOutBytesPerSecond = Double(2 << 20)
+        XCTAssertEqual(SystemHealth.evaluate(paging).issues.map(\.severity), [.warning])
+        paging.swapOutBytesPerSecond = Double(20 << 20)
+        XCTAssertEqual(SystemHealth.evaluate(paging).issues.map(\.severity), [.critical])
+        paging.swapOutBytesPerSecond = 0
+        XCTAssertEqual(SystemHealth.evaluate(paging).issues, [])
+    }
+
+    func testSwapActivityIsARateOverTheLastMinute() {
+        var activity = SwapActivity()
+        let start = Date(timeIntervalSince1970: 1_000)
+        XCTAssertNil(activity.record(swappedOutBytes: 100 << 20, at: start))
+        XCTAssertNil(activity.record(swappedOutBytes: 200 << 20, at: start.addingTimeInterval(2)), "one burst is not a trend")
+        XCTAssertEqual(activity.record(swappedOutBytes: 160 << 20, at: start.addingTimeInterval(4)), nil, "a counter that went back starts over")
+        XCTAssertEqual(activity.record(swappedOutBytes: 200 << 20, at: start.addingTimeInterval(24)), Double(40 << 20) / 20)
+        // Readings older than the window drop out: from 90 s on only the minute before counts.
+        _ = activity.record(swappedOutBytes: 200 << 20, at: start.addingTimeInterval(60))
+        XCTAssertEqual(activity.record(swappedOutBytes: 200 << 20, at: start.addingTimeInterval(90)), 0)
+    }
+
     func testIssuesLowerTheScoreAndComeMostSeriousFirst() {
         let report = SystemHealth.evaluate(snapshot(load: 12, pressure: 2, thermal: "serious", free: 30 << 30),
                                            busiestProcess: "node")

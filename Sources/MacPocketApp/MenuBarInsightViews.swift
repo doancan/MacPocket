@@ -318,7 +318,7 @@ extension HealthIssue {
         switch kind {
         case .cpuBusy: String(localized: "İşlemci yoğun")
         case .memoryPressure: String(localized: "Bellek baskısı yüksek")
-        case .swap: String(localized: "Takas alanı büyüdü")
+        case .swap: String(localized: "Mac diske takas ediyor")
         case .thermal: String(localized: "Mac ısınıyor")
         case .diskLow: String(localized: "Başlangıç diskinde yer az")
         case .diskFillingSoon:
@@ -340,7 +340,7 @@ extension HealthIssue {
             else { String(localized: "Çalışmayı bekleyen iş çekirdek sayısını aşıyor.") }
         case .memoryPressure: String(localized: "macOS belleği sıkıştırıyor; uygulamalar yavaşlayabilir.")
         case .swap:
-            String(localized: "Diske takas edilen bellek: \(MenuBarFormatter.bytes(value ?? 0, binary: pocketBinaryUnits)). Ağır uygulamaları kapatmak yardımcı olur.")
+            String(localized: "Son bir dakikada bellek diske ortalama \(MenuBarFormatter.rate(value ?? 0, binary: pocketBinaryUnits)) hızla takas edildi. Ağır uygulamaları kapatmak yardımcı olur.")
         case .thermal: String(localized: "Sistem ısıyı düşürmek için işlemciyi yavaşlatıyor olabilir.")
         case .diskLow:
             String(localized: "Boş alan %\(Int(((value ?? 0) * 100).rounded())); güncellemeler ve takas alanı için yer gerekir.")

@@ -49,6 +49,29 @@ public struct HealthReport: Equatable, Sendable {
     public let issues: [HealthIssue]
 }
 
+/// The rate memory is written to swap, from the kernel's cumulative swap-out counter: a moving one-minute window, so
+/// one burst between two samples doesn't read as sustained paging.
+public struct SwapActivity: Sendable {
+    public static let window: TimeInterval = 60
+    /// Shorter spans give no rate: two samples a second apart are one burst, not a trend.
+    public static let minimumSpan: TimeInterval = 20
+    private var samples: [(date: Date, bytes: UInt64)] = []
+
+    public init() {}
+
+    /// Adds a reading and returns bytes per second since the oldest reading in the window.
+    public mutating func record(swappedOutBytes: UInt64, at date: Date) -> Double? {
+        // A counter that went back (or a clock that did) starts over.
+        if let last = samples.last, swappedOutBytes < last.bytes || date < last.date { samples.removeAll() }
+        samples.append((date, swappedOutBytes))
+        samples.removeAll { date.timeIntervalSince($0.date) > Self.window }
+        guard let first = samples.first else { return nil }
+        let span = date.timeIntervalSince(first.date)
+        guard span >= Self.minimumSpan else { return nil }
+        return Double(swappedOutBytes - first.bytes) / span
+    }
+}
+
 /// Scores the Mac's state from one snapshot. Thresholds follow what macOS itself reports (memory pressure
 /// level, thermal state) and sustained load, never a momentary CPU spike.
 public enum SystemHealth {
@@ -81,8 +104,9 @@ public enum SystemHealth {
         if let severity = Self.severity(StatusScale.memoryPressure(snapshot.memoryPressureLevel)) {
             issues.append(HealthIssue(kind: .memoryPressure, severity: severity))
         }
-        if let used = snapshot.swapUsedBytes, let severity = Self.severity(StatusScale.swapBytes.level(Double(used))) {
-            issues.append(HealthIssue(kind: .swap, severity: severity, value: Double(used)))
+        // Swap in use stays for days after one heavy build; only swapping going on now is a problem.
+        if let rate = snapshot.swapOutBytesPerSecond, let severity = Self.severity(StatusScale.swapOutBytesPerSecond.level(rate)) {
+            issues.append(HealthIssue(kind: .swap, severity: severity, value: rate))
         }
         if let severity = Self.severity(StatusScale.thermal(snapshot.thermalState)) {
             issues.append(HealthIssue(kind: .thermal, severity: severity))
