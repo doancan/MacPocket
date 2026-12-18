@@ -28,9 +28,9 @@ final class SystemDataIntentsTests: XCTestCase {
         let (root, environment) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
-                                                                 mode: .deletePermanently, runningBundleIDs: [])
+                                                                 mode: .deletePermanently, runningBundleIDs: [], store: SystemDataHistoryStore(url: root.appending(path: "h.json")), remember: false, publish: { _ in })
         XCTAssertEqual(result.removedCount, 1)
-        XCTAssertGreaterThanOrEqual(result.freedBytes, 10_000_000)
+        XCTAssertGreaterThanOrEqual(result.tally.freedBytes, 10_000_000)
         XCTAssertFalse(FileManager.default.fileExists(atPath: environment.home.appending(path: "Library/Caches/Homebrew/pkg.tar").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: environment.home.appending(path: ".cargo/registry/crate.bin").path), "Review items are never touched")
     }
@@ -47,7 +47,7 @@ final class SystemDataIntentsTests: XCTestCase {
             prompts.mutate { $0 += 1 }
             return .init(status: 0, output: "", errorOutput: "") })
         let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(trash: denied, runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
-                                                                 mode: .deletePermanently, runningBundleIDs: [])
+                                                                 mode: .deletePermanently, runningBundleIDs: [], store: SystemDataHistoryStore(url: root.appending(path: "h.json")), remember: false, publish: { _ in })
         XCTAssertEqual(prompts.value, 0, "no password dialog")
         XCTAssertEqual(result.removedCount, 0)
     }
@@ -59,9 +59,47 @@ final class SystemDataIntentsTests: XCTestCase {
         try FileManager.default.createDirectory(at: browsers.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: 6_000_000).write(to: browsers)
         let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
-                                                                 mode: .deletePermanently, runningBundleIDs: ["com.google.Chrome"])
+                                                                 mode: .deletePermanently, runningBundleIDs: ["com.google.Chrome"], store: SystemDataHistoryStore(url: root.appending(path: "h.json")), remember: false, publish: { _ in })
         XCTAssertTrue(FileManager.default.fileExists(atPath: browsers.path), "Chrome is running, so its cache is left alone")
         XCTAssertEqual(result.removedCount, 1)
+    }
+
+    /// A Shortcut deletes with nobody watching: every attempt goes into the history, a failure is named in the
+    /// answer, and space moved to the Trash is not called freed.
+    func testTheShortcutCleanRecordsHistoryNamesFailuresAndKeepsTrashApart() async throws {
+        let (root, environment) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = environment.home.appending(path: "tmp/old/x.bin")
+        try FileManager.default.createDirectory(at: temporary.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 2_000_000).write(to: temporary)
+        let old = Date().addingTimeInterval(-10 * 86_400)
+        for path in [temporary.path, temporary.deletingLastPathComponent().path] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: path)
+        }
+        // The Homebrew cache goes to the Trash; the temporary files cannot be moved.
+        let trash = FileTrashService(move: { url in
+            if url.path.contains("/home/tmp/") { throw CocoaError(.fileWriteUnknown) }
+            return url
+        }, delete: { _ in throw CocoaError(.fileWriteUnknown) })
+        let store = SystemDataHistoryStore(url: root.appending(path: "history.json"))
+        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment,
+                                                                 remover: SystemDataRemover(trash: trash, runCommand: { _, _ in (1, "unused") }, reprove: { _ in true }),
+                                                                 mode: .moveToTrash, runningBundleIDs: [], store: store, remember: true, publish: { _ in })
+        XCTAssertEqual(result.tally.freedBytes, 0, "moved to the Trash is not freed")
+        XCTAssertGreaterThan(result.tally.trashedBytes, 0)
+        XCTAssertTrue(result.dialog.contains(String(localized: "Geçici dosyalar")), result.dialog)
+        let records = await store.load().deletions
+        XCTAssertEqual(Set(records.map(\.status)), [.removed, .failed], "\(records)")
+    }
+
+    func testAnIncompleteScanRemovesNothing() async throws {
+        let (root, environment) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let result = await SystemDataIntentRunner.clean(SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false),
+                                                        environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }),
+                                                        mode: .deletePermanently, runningBundleIDs: [], store: SystemDataHistoryStore(url: root.appending(path: "h.json")), remember: true, publish: { _ in })
+        XCTAssertTrue(result.tally.isEmpty)
+        XCTAssertEqual(result.dialog, String(localized: "Tarama tamamlanamadı; hiçbir şey silinmedi. Biraz sonra yeniden dene."))
     }
 
     func testSizeIntentReportsTheScannedTotalOnThisMac() async throws {

@@ -1,6 +1,7 @@
 import AppIntents
 import AppKit
 import MacPocketCore
+import OSLog
 
 /// Shortcuts actions for Sistem Verisi: read the size of System Data, or free the Safe items that need no
 /// password. They run the same scanner and remover as the page; nothing marked Review is ever touched.
@@ -25,8 +26,7 @@ struct FreeSafeSystemDataIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let result = await SystemDataIntentRunner.freeSafeItems()
-        let text = ByteCountFormatter.string(fromByteCount: result.freedBytes, countStyle: .file)
-        return .result(value: Int(result.freedBytes), dialog: "\(result.removedCount) güvenli kalem kaldırıldı; \(text) boşaldı.")
+        return .result(value: Int(result.tally.freedBytes), dialog: IntentDialog(stringLiteral: result.dialog))
     }
 }
 
@@ -65,18 +65,70 @@ enum SystemDataIntentRunner {
         return finished ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
     }
 
-    /// Removes the Safe items that need no password and whose apps are closed. Everything it touches is
-    /// injectable so tests can run it against a fixture instead of this Mac.
+    /// What a Shortcut clean did: deleted and moved to the Trash kept apart, every row that stayed, and the
+    /// sentence the Shortcut answers with.
+    struct CleanResult {
+        let tally: SystemDataAutoCleanTally
+        let notRemoved: [SystemDataRemovalOutcome]
+        let dialog: String
+        var removedCount: Int { tally.deletedCount + tally.trashedCount }
+    }
+
+    /// Removes the Safe items that need no password and whose apps are closed, like the weekly clean: only from a
+    /// complete scan, with every attempt in the history and the page's saved summary brought up to date.
+    /// Everything it touches is injectable so tests can run it against a fixture instead of this Mac.
     @MainActor static func freeSafeItems(environment: SystemDataEnvironment = SystemDataViewModel.liveEnvironment,
                                          remover: SystemDataRemover = SystemDataViewModel.liveRemover,
                                          mode: RemovalMode = RemovalModePreference.load(),
-                                         runningBundleIDs: Set<String>? = nil) async -> (removedCount: Int, freedBytes: Int64) {
+                                         runningBundleIDs: Set<String>? = nil,
+                                         store: SystemDataHistoryStore = SystemDataHistoryStore(),
+                                         remember: Bool = UserDefaults.standard.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true,
+                                         publish: (SystemDataReport) -> Void = publishSummary) async -> CleanResult {
         let report = await scan(environment: environment)
+        return await clean(report, environment: environment, remover: remover, mode: mode, runningBundleIDs: runningBundleIDs,
+                           store: store, remember: remember, publish: publish)
+    }
+
+    /// The menu bar item and the page read the last scan's summary; after a clean it leaves out what went.
+    static func publishSummary(_ report: SystemDataReport) {
+        SystemDataSummary(report: report).publish(to: .standard, file: SystemDataSummary.fileURL)
+    }
+
+    @MainActor static func clean(_ report: SystemDataReport, environment: SystemDataEnvironment, remover: SystemDataRemover, mode: RemovalMode,
+                                 runningBundleIDs: Set<String>?, store: SystemDataHistoryStore, remember: Bool,
+                                 publish: (SystemDataReport) -> Void) async -> CleanResult {
+        // A partial scan can miss what makes a row unsafe; the automatic cleans refuse it too.
+        guard report.complete else {
+            return CleanResult(tally: SystemDataAutoCleanTally(), notRemoved: [],
+                               dialog: String(localized: "Tarama tamamlanamadı; hiçbir şey silinmedi. Biraz sonra yeniden dene."))
+        }
         let running = runningBundleIDs ?? Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running, home: environment.home,
                                                  temporaryDirectory: environment.temporaryDirectory)
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: remover, mode: mode)
-        let done = outcomes.filter(\.succeeded)
-        return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes })
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if remember, !outcomes.isEmpty {
+            let now = Date()
+            let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now, mode: mode) } }
+            do {
+                _ = try await store.update { history in records.forEach { history.recordDeletion($0) } }
+            } catch {
+                logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        let removed = Set(outcomes.filter(\.succeeded).map(\.itemID))
+        let remaining = SystemDataReport(scannedAt: report.scannedAt, items: report.items.filter { !removed.contains($0.id) },
+                                         totalBytes: report.totalBytes, freeBytes: report.freeBytes, purgeableBytes: report.purgeableBytes,
+                                         complete: report.complete, unreadablePlaces: report.unreadablePlaces)
+        publish(remaining)
+        let tally = SystemDataAutoCleanTally(removed: outcomes, items: byID, mode: mode)
+        let notRemoved = outcomes.filter { !$0.succeeded }
+        func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+        let done = SystemDataAutoCleanMessage.weekly(tally, size: size)
+            ?? (notRemoved.isEmpty ? String(localized: "Kaldırılacak güvenli öğe yok.") : String(localized: "Hiçbir güvenli öğe kaldırılmadı."))
+        let dialog = [done, SystemDataViewModel.problemSummary(notRemoved)].compactMap { $0 }.joined(separator: " ")
+        return CleanResult(tally: tally, notRemoved: notRemoved, dialog: dialog)
     }
+
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SystemDataIntents")
 }
