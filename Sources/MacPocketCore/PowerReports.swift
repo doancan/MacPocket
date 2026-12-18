@@ -250,12 +250,12 @@ public struct PMLogEvent: Identifiable, Equatable, Sendable {
 }
 
 public enum PMLogParser {
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
-        return formatter
-    }()
+    // Compiled once: the log holds thousands of events and each one is matched against several of these.
+    private static let durationPattern = try? NSRegularExpression(pattern: #"(\d+) secs?"#)
+    private static let powerSourcePattern = try? NSRegularExpression(pattern: #"Using (AC|BATT|UPS)"#)
+    private static let chargePattern = try? NSRegularExpression(pattern: #"Charge:\s*(\d+)%"#)
+    private static let quotedReasonPattern = try? NSRegularExpression(pattern: #"due to '([^']+)'"#)
+    private static let reasonPattern = try? NSRegularExpression(pattern: #"due to (.+?)(?: Using (?:AC|BATT|UPS)|$)"#)
 
     /// Cheap pre-filter for streaming: rejects the dominant "Assertions" rows without decoding the line.
     public static func isCandidate(_ line: Substring) -> Bool {
@@ -273,8 +273,7 @@ public enum PMLogParser {
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard fields.count >= 2, fields[0].count > 26 else { return nil }
         let head = fields[0]
-        let stamp = String(head.prefix(25))
-        guard let date = formatter.date(from: stamp) else { return nil }
+        guard let date = timestamp(head.prefix(25)) else { return nil }
         let type = head.dropFirst(25).trimmingCharacters(in: .whitespaces)
         let message = fields[1]
         let kind: PMLogEventKind
@@ -293,29 +292,67 @@ public enum PMLogParser {
         default:
             return nil
         }
-        let duration = fields.count > 2 ? firstInt(in: fields[2], pattern: #"(\d+) secs?"#) : nil
+        let duration = fields.count > 2 ? firstMatch(in: fields[2], using: durationPattern).flatMap { Int($0) } : nil
         return PMLogEvent(date: date, kind: kind, message: message, reason: reason(in: message),
-                          powerSource: firstMatch(in: message, pattern: #"Using (AC|BATT|UPS)"#),
-                          chargePercent: firstInt(in: message, pattern: #"Charge:\s*(\d+)%"#),
+                          powerSource: firstMatch(in: message, using: powerSourcePattern),
+                          chargePercent: firstMatch(in: message, using: chargePattern).flatMap { Int($0) },
                           durationSeconds: duration)
     }
 
     static func reason(in message: String) -> String? {
-        if let quoted = firstMatch(in: message, pattern: #"due to '([^']+)'"#) { return quoted }
-        guard let value = firstMatch(in: message, pattern: #"due to (.+?)(?: Using (?:AC|BATT|UPS)|$)"#) else { return nil }
+        if let quoted = firstMatch(in: message, using: quotedReasonPattern) { return quoted }
+        guard let value = firstMatch(in: message, using: reasonPattern) else { return nil }
         let trimmed = value.trimmingCharacters(in: CharacterSet(charactersIn: " :"))
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func firstMatch(in text: String, pattern: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+    private static func firstMatch(in text: String, using regex: NSRegularExpression?) -> String? {
+        guard let regex, let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text) else { return nil }
         return String(text[range])
     }
 
-    private static func firstInt(in text: String, pattern: String) -> Int? {
-        firstMatch(in: text, pattern: pattern).flatMap { Int($0) }
+    /// Reads the log's fixed-width stamp, "2026-10-30 07:58:44 +0300", the way a POSIX `DateFormatter` with
+    /// "yyyy-MM-dd HH:mm:ss Z" does. By hand: the formatter took most of the time of reading a long log.
+    static func timestamp(_ stamp: Substring) -> Date? {
+        let bytes = Array(stamp.utf8)
+        guard bytes.count == 25, bytes[4] == UInt8(ascii: "-"), bytes[7] == UInt8(ascii: "-"), bytes[10] == UInt8(ascii: " "),
+              bytes[13] == UInt8(ascii: ":"), bytes[16] == UInt8(ascii: ":"), bytes[19] == UInt8(ascii: " "),
+              bytes[20] == UInt8(ascii: "+") || bytes[20] == UInt8(ascii: "-") else { return nil }
+        func number(_ range: Range<Int>) -> Int? {
+            var value = 0
+            for index in range {
+                guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(bytes[index]) else { return nil }
+                value = value * 10 + Int(bytes[index] - UInt8(ascii: "0"))
+            }
+            return value
+        }
+        guard let year = number(0..<4), let month = number(5..<7), let day = number(8..<10),
+              let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19),
+              let offsetHours = number(21..<23), let offsetMinutes = number(23..<25),
+              (1...12).contains(month), (1...daysInMonth(month, year: year)).contains(day),
+              hour < 24, minute < 60, second < 60, offsetMinutes < 60 else { return nil }
+        let offset = (offsetHours * 3_600 + offsetMinutes * 60) * (bytes[20] == UInt8(ascii: "-") ? -1 : 1)
+        let seconds = daysSinceEpoch(year: year, month: month, day: day) * 86_400 + hour * 3_600 + minute * 60 + second - offset
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
+    }
+
+    private static func daysInMonth(_ month: Int, year: Int) -> Int {
+        switch month {
+        case 2: year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28
+        case 4, 6, 9, 11: 30
+        default: 31
+        }
+    }
+
+    /// Days from 1970-01-01 to a Gregorian date (the civil-calendar algorithm by Howard Hinnant).
+    private static func daysSinceEpoch(year: Int, month: Int, day: Int) -> Int {
+        let shiftedYear = month <= 2 ? year - 1 : year
+        let era = (shiftedYear >= 0 ? shiftedYear : shiftedYear - 399) / 400
+        let yearOfEra = shiftedYear - era * 400
+        let dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146_097 + dayOfEra - 719_468
     }
 }
 

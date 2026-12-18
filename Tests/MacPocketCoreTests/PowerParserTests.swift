@@ -266,6 +266,22 @@ final class PowerParserTests: XCTestCase {
         XCTAssertEqual(wake.date, Calendar(identifier: .gregorian).date(from: components))
     }
 
+    // The log has tens of thousands of lines; its stamps are read by hand because a date formatter made up most of
+    // the History refresh. The result must match what the formatter reads.
+    func testLogTimestampsMatchTheDateFormatter() {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
+        for stamp in ["2026-10-30 07:58:44 +0300", "2024-02-29 23:59:59 +0000", "2025-12-31 23:00:00 -0500",
+                      "2000-01-01 00:00:00 +0545", "2026-03-29 03:30:00 +0100", "1999-12-31 12:00:00 -1200"] {
+            XCTAssertEqual(PMLogParser.timestamp(Substring(stamp)), formatter.date(from: stamp), stamp)
+        }
+        for invalid in ["2026-13-01 00:00:00 +0300", "2026-02-30 00:00:00 +0300", "2026-10-30 24:00:00 +0300",
+                        "2026-10-30 07:58:44 +03", "2026/10/30 07:58:44 +0300", "abcd-10-30 07:58:44 +0300", ""] {
+            XCTAssertNil(PMLogParser.timestamp(Substring(invalid)), invalid)
+        }
+    }
+
     func testLogCandidateFilter() {
         let lines = Self.log.split(separator: "\n")
         XCTAssertFalse(PMLogParser.isCandidate(lines[0]))
