@@ -808,4 +808,22 @@ final class DiskBenchmarkSelectionTests: XCTestCase {
         XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: [], in: [startup, external]), [], "every disk turned off by hand")
         XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: ["/Volumes/T7"], in: []), [])
     }
+
+    /// The stand-in startup disk is ticked on screen while the saved choice is an unplugged drive; unticking it must work.
+    func testUntickingTheStandInReplacesTheSavedChoice() {
+        let choice = DiskBenchmarkVolume.choice(afterSetting: startup, to: false, chosen: ["/Volumes/Gone"], in: [startup])
+        XCTAssertEqual(choice, [])
+        XCTAssertEqual(DiskBenchmarkVolume.measured(chosen: choice, in: [startup]), [])
+    }
+
+    func testTickingAnotherDiskKeepsTheStandInTicked() {
+        let choice = DiskBenchmarkVolume.choice(afterSetting: external, to: true, chosen: ["/Volumes/Gone"], in: [startup, external])
+        XCTAssertEqual(choice, ["/", "/Volumes/T7"])
+    }
+
+    func testTogglingWithAPresentChoiceChangesOnlyThatDisk() {
+        XCTAssertEqual(DiskBenchmarkVolume.choice(afterSetting: startup, to: true, chosen: ["/Volumes/T7"], in: [startup, external]),
+                       ["/", "/Volumes/T7"])
+        XCTAssertEqual(DiskBenchmarkVolume.choice(afterSetting: external, to: false, chosen: ["/", "/Volumes/T7"], in: [startup, external]), ["/"])
+    }
 }

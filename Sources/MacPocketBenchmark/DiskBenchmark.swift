@@ -33,6 +33,17 @@ public struct DiskBenchmarkVolume: Codable, Equatable, Identifiable, Sendable {
         return [first]
     }
 
+    /// The saved choice after `volume` is ticked or unticked in the list. While the startup disk only stands in for an
+    /// unplugged choice it is ticked on screen, so the toggle starts from what is shown and replaces the saved choice;
+    /// otherwise unticking it would do nothing.
+    public static func choice(afterSetting volume: DiskBenchmarkVolume, to on: Bool, chosen: Set<String>,
+                              in available: [DiskBenchmarkVolume]) -> Set<String> {
+        let hasPresent = available.contains { chosen.contains($0.path) }
+        var result = hasPresent ? chosen : Set(measured(chosen: chosen, in: available).map(\.path))
+        if on { result.insert(volume.path) } else { result.remove(volume.path) }
+        return result
+    }
+
     /// Lists local, writable volumes: the startup disk first, then others by name. Disk images, network
     /// shares and read-only media are left out.
     public static func available() -> [DiskBenchmarkVolume] {
