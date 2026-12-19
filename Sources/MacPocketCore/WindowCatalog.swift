@@ -228,14 +228,17 @@ public actor WindowCatalog: WindowCatalogServing {
     private let spaceProvider: any WindowSpaceProviding
     private let tabAccessibility = WindowTabAccessibility()
     private let lifecycleProvider: any WindowLifecycleProviding
+    private let processStopped: @Sendable (Int32) -> Bool
     private var tabCreationHistory: [String: WindowCreationObservation] = [:]
 #if DEBUG
     private var lastSpecificActivation: (id: String, outcome: String)?
 #endif
     public init(spaceProvider: any WindowSpaceProviding = WindowSpaceProvider.shared,
-                lifecycleProvider: any WindowLifecycleProviding = WindowLifecycleProvider()) {
+                lifecycleProvider: any WindowLifecycleProviding = WindowLifecycleProvider(),
+                processStopped: @escaping @Sendable (Int32) -> Bool = ProcessMonitor.isStopped(pid:)) {
         self.spaceProvider = spaceProvider
         self.lifecycleProvider = lifecycleProvider
+        self.processStopped = processStopped
     }
 
     public func noteApplicationActivation(_ pid: Int32) async {
@@ -309,7 +312,11 @@ public actor WindowCatalog: WindowCatalogServing {
             var produced = 0
             var completeAXList = false
 
-            if trusted {
+            if trusted, processStopped(app.pid) {
+                // A paused (SIGSTOP) app cannot answer, so each read would wait out its timeout on every scan.
+                // Its AX list stays unknown, as it was when those reads timed out.
+                partial = true
+            } else if trusted {
                 let element = AXUIElementCreateApplication(app.pid)
                 AXUIElementSetMessagingTimeout(element, 0.2)
                 let listedValue = Self.attribute(element, kAXWindowsAttribute) as? [AXUIElement]
@@ -331,11 +338,11 @@ public actor WindowCatalog: WindowCatalogServing {
                     if Task.isCancelled || Date() >= deadline { partial = true; completeAXList = false; break }
                     AXUIElementSetMessagingTimeout(window, 0.2)
                     // Only standard windows are switch targets (drawers, sheets and palettes are not).
-                    guard let role = Self.attribute(window, kAXRoleAttribute) as? String else { partial = true; completeAXList = false; continue }
+                    let attributes = WindowAXAttributes.read(window)
+                    guard let role = attributes.role else { partial = true; completeAXList = false; continue }
                     guard role == kAXWindowRole as String else { continue }
-                    let subrole = Self.attribute(window, kAXSubroleAttribute) as? String
-                    if let subrole, subrole != kAXStandardWindowSubrole as String, subrole != "AXDialog" { continue }
-                    let axFrame = Self.frame(of: window)
+                    if let subrole = attributes.subrole, subrole != kAXStandardWindowSubrole as String, subrole != "AXDialog" { continue }
+                    let axFrame = attributes.frame
                     let windowID = Self.windowID(of: window) ?? axFrame.flatMap { frame in
                         Self.uniqueWindowID(matching: frame, candidates: serverWindows)
                     }
@@ -348,15 +355,14 @@ public actor WindowCatalog: WindowCatalogServing {
                     let front = app.frontmost && focusedOwner.map { CFEqual($0, window) } == true
                     // Snapshot fallback is only for targets whose focus event was not observed.
                     if front, observed == nil { scanFocusHistory[id] = Date() }
-                    let close = Self.elementAttribute(window, kAXCloseButtonAttribute)
-                    let closable = close.map { (Self.attribute($0, kAXEnabledAttribute) as? NSNumber)?.boolValue ?? true } ?? false
+                    let closable = attributes.closeButton.map { (Self.attribute($0, kAXEnabledAttribute) as? NSNumber)?.boolValue ?? true } ?? false
                     let frame = serverEntry?.frame ?? axFrame
-                    let title = (Self.attribute(window, kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    let title = attributes.title.flatMap { $0.isEmpty ? nil : $0 }
                         ?? serverEntry?.title.flatMap { $0.isEmpty ? nil : $0 } ?? Self.untitledWindowTitle
                     nextHandles[id] = Handle(application: app, window: window, windowID: windowID)
                     values.append(.init(id: id, processID: app.pid, application: app.name, title: title,
-                                        applicationURL: app.url, minimized: Self.boolean(window, kAXMinimizedAttribute), hidden: app.hidden,
-                                        fullScreen: Self.boolean(window, "AXFullScreen"), frontmost: front, windowAccessible: true,
+                                        applicationURL: app.url, minimized: attributes.minimized, hidden: app.hidden,
+                                        fullScreen: attributes.fullScreen, frontmost: front, windowAccessible: true,
                                         canClose: closable, canMinimize: Self.settable(window, kAXMinimizedAttribute),
                                         canFullScreen: Self.settable(window, "AXFullScreen"), launchedAt: app.launchedAt,
                                         lastFocusedAt: [scanFocusHistory[id], observed].compactMap { $0 }.max(),
@@ -907,12 +913,8 @@ public actor WindowCatalog: WindowCatalogServing {
     }
 
     private static func frame(of window: AXUIElement) -> CGRect? {
-        guard let position = attribute(window, kAXPositionAttribute), let size = attribute(window, kAXSizeAttribute),
-              CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
-        var point = CGPoint.zero, extent = CGSize.zero
-        guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &point),
-              AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent) else { return nil }
-        return CGRect(origin: point, size: extent)
+        guard let position = attribute(window, kAXPositionAttribute) else { return nil }
+        return WindowAXAttributes.frame(position: position, size: attribute(window, kAXSizeAttribute))
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
