@@ -57,11 +57,19 @@ public struct DesktopTidyReport: Equatable, Sendable {
     public var failed: [(name: String, reason: String)] = []
     /// Files Undo put back, so later runs leave them where they are.
     public var restored: [DesktopTidyFileKey] = []
+    /// Moves Undo could not retry because the moved file no longer exists where it was put.
+    public var gone: [DesktopTidyMove] = []
 
     public init() {}
 
+    /// The moves of `moves` that Undo can still try: not undone and not gone for good.
+    public func remaining(of moves: [DesktopTidyMove]) -> [DesktopTidyMove] {
+        let undone = Set(self.moved.map(\.to)), lost = Set(gone.map(\.to))
+        return moves.filter { !undone.contains($0.from) && !lost.contains($0.to) }
+    }
+
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.moved == rhs.moved && lhs.restored == rhs.restored && lhs.failed.map(\.name) == rhs.failed.map(\.name) && lhs.failed.map(\.reason) == rhs.failed.map(\.reason)
+        lhs.moved == rhs.moved && lhs.gone == rhs.gone && lhs.restored == rhs.restored && lhs.failed.map(\.name) == rhs.failed.map(\.name) && lhs.failed.map(\.reason) == rhs.failed.map(\.reason)
     }
 }
 
@@ -205,6 +213,7 @@ public struct DesktopTidyRunner: Sendable {
             let name = move.from.lastPathComponent
             guard FileManager.default.fileExists(atPath: move.to.path) else {
                 report.failed.append((name, String(localized: "dosya taşındığı yerde artık yok")))
+                report.gone.append(move)
                 continue
             }
             guard !FileManager.default.fileExists(atPath: move.from.path) else {

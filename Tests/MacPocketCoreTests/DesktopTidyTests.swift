@@ -112,6 +112,19 @@ final class DesktopTidyTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path))
     }
 
+    func testUndoDropsMovesWhoseFileIsGoneButKeepsTheOnesThatCanBeRetried() throws {
+        let takenOriginal = folder.appendingPathComponent("taken.png")
+        let takenMoved = folder.appendingPathComponent("taken-moved.png")
+        let goneOriginal = folder.appendingPathComponent("gone.png")
+        let goneMoved = folder.appendingPathComponent("gone-moved.png")
+        try Data("moved".utf8).write(to: takenMoved)
+        try Data("new file".utf8).write(to: takenOriginal)
+        let moves = [DesktopTidyMove(from: takenOriginal, to: takenMoved), DesktopTidyMove(from: goneOriginal, to: goneMoved)]
+        let report = DesktopTidyRunner().undo(moves)
+        XCTAssertEqual(report.failed.count, 2)
+        XCTAssertEqual(report.remaining(of: moves), [moves[0]])
+    }
+
     func testTrashActionReportsWhereTheFileWent() throws {
         let file = folder.appendingPathComponent("Ekran Kaydı 2026-12-01 10.00.00.mov")
         try Data("movie".utf8).write(to: file)

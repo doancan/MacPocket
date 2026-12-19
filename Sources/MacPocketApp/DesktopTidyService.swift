@@ -166,8 +166,8 @@ final class DesktopTidyService: ObservableObject {
             running = false
             keepBack(report.restored)
             // Files that could not go back stay listed, so a second try (after freeing the name) can finish.
-            let undone = Set(report.moved.map(\.to))
-            let left = lastRun.moves.filter { !undone.contains($0.from) }
+            // Files that are gone from where they were put can never go back, so they are dropped.
+            let left = report.remaining(of: lastRun.moves)
             remember(left.isEmpty ? nil : LastRun(date: lastRun.date, moves: left))
             message = Self.failureMessage(report)
             await countDue()
