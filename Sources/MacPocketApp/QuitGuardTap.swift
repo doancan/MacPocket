@@ -61,14 +61,14 @@ final class QuitGuardTapHandler: TrackpadTapHandling, @unchecked Sendable {
     }
 
     /// Key events went by unseen while the tap was off, a release among them: the hold in progress is dropped,
-    /// so it can never run out and quit the app.
+    /// so it can never run out and quit the app. A first press waiting for its second is dropped with its hint.
     func reenable() {
         lock.lock()
-        let wasGuarding = machine.isHolding
+        let hadHint = machine.isShowingHint
         machine = QuitGuard()
         let tap = self.tap
         lock.unlock()
-        if wasGuarding { perform([.hideHint]) }
+        if hadHint { perform([.hideHint]) }
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     }
 
