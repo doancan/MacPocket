@@ -48,6 +48,15 @@ final class DesktopTidyTests: XCTestCase {
         XCTAssertEqual(DesktopTidy.monthFolderName(for: date, calendar: calendar), "2026-12")
     }
 
+    func testMonthFolderIsGregorianInEveryRegionalCalendar() throws {
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-30T22:30:00Z"))
+        for identifier in [Calendar.Identifier.japanese, .buddhist, .republicOfChina, .persian] {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
+            XCTAssertEqual(DesktopTidy.monthFolderName(for: date, calendar: calendar), "2026-12", "\(identifier)")
+        }
+    }
+
     func testTidyMovesIntoMonthFoldersWithoutOverwritingAndUndoPutsFilesBack() throws {
         let desktop = folder.appendingPathComponent("Desktop", isDirectory: true)
         let target = folder.appendingPathComponent("Screenshots", isDirectory: true)
