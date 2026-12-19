@@ -162,23 +162,30 @@ import Testing
     }
 
     /// The page and an automatic clean have removers of their own; the same row is never removed twice at once.
-    @Test func aRowAnotherCleanIsRemovingIsSkippedNotRunTwice() async {
+    @Test func aRowAnotherCleanIsRemovingIsSkippedNotRunTwice() async throws {
+        // The first removal holds its command until the second has answered, so the overlap does not depend on
+        // how fast a loaded machine schedules the two tasks.
         let runs = Locked(0)
-        let slow: SystemDataRemover.CommandRunner = { _, _ in
+        let release = Locked(false)
+        let held: SystemDataRemover.CommandRunner = { _, _ in
             runs.mutate { $0 += 1 }
-            try? await Task.sleep(for: .milliseconds(300))
+            while !release.value { try? await Task.sleep(for: .milliseconds(5)) }
             return (0, "")
         }
         let row = command()
         let gate = SystemDataRemovalGate()
-        let first = SystemDataRemover(runCommand: slow, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
-        let second = SystemDataRemover(runCommand: slow, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
+        let first = SystemDataRemover(runCommand: held, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
+        let second = SystemDataRemover(runCommand: held, bootedSimulatorCount: { 0 }, freeSpace: { nil }, reprove: { _ in true }, gate: gate)
         async let a = first.remove([row], mode: .deletePermanently, administratorPrompt: nil)
-        try? await Task.sleep(for: .milliseconds(50))
-        async let b = second.remove([row], mode: .deletePermanently, administratorPrompt: nil)
-        let statuses = await [a.first?.status, b.first?.status].compactMap { $0 }
+        let deadline = ContinuousClock.now + .seconds(30)
+        while runs.value == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(runs.value == 1, "the first removal is running its command")
+        let skipped = await second.remove([row], mode: .deletePermanently, administratorPrompt: nil).first?.status
+        release.mutate { $0 = true }
+        let removed = await a.first?.status
         #expect(runs.value == 1)
-        #expect(statuses.sorted { $0.rawValue < $1.rawValue } == [.removed, .skipped])
+        #expect(removed == .removed)
+        #expect(skipped == .skipped)
         // Once it is done the row can be removed again.
         #expect(await second.remove([row], mode: .deletePermanently, administratorPrompt: nil).first?.status == .removed)
     }
