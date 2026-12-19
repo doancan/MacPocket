@@ -5,6 +5,38 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.7 — December 19, 2026
+
+### Features
+- Window Switcher switches to the first nine windows with the number keys 1–9, and each of those cards shows its number.
+- Window Switcher moves the selection as you scroll over it, closes a window on a middle click and offers its actions on a right click.
+- Window Switcher narrows its list to the selected window’s app with the same key as ⌘`, and to the desktops on screen or this display with Shift.
+
+### Improved
+- Window Switcher search lists the best matches first and finds apps by initials like vsc; Command Bar finds them by initials too.
+- Window Switcher refreshes its list a few seconds after Spaces or windows change and after wake, so a quick switch right then no longer waits for a scan.
+- Window Switcher reuses the previews of unchanged windows when it opens and refreshes them afterwards, so the large preview appears sooner.
+- Window Switcher opens faster while App Freezer or another tool has paused apps, as it no longer waits on them while listing windows.
+- Window Switcher lists windows with half as many Accessibility requests per window, so it opens faster when many windows are open.
+- Window Switcher looks for native window tabs only in windows that can hold them, so it lists windows faster.
+- Window Switcher captures the large preview only for the window you stop on while holding Tab, not for every window it passes.
+- Task Manager spends less time on each refresh by naming processes without asking the disk for every one.
+
+### Fixed
+- Window Switcher goes back to the previous window when you switch again right after a switch.
+- Window Switcher captures previews again at the larger size when a search leaves fewer, bigger cards, so they no longer look blurry.
+- Window Switcher keeps the window you picked with the keyboard when a card slides under a resting pointer; hovering selects only after the pointer moves.
+- Window Switcher shows a short message when it can’t bring the chosen window to the front, instead of leaving the reason in its settings.
+- Window Switcher no longer shows an app again when you hide it from the switcher and then press Esc.
+- Clipboard History leaves a link copied from an excluded app as it was, even with link cleaning on.
+- Clipboard History keeps its saved items when saving to disk is turned off while the module is stopped.
+- Close Protection counts a double press only within one app, so ⌘Q in one app and then in another no longer quits the second.
+- Close Protection hides the press-again hint when key monitoring restarts, instead of leaving it on screen.
+- Screenshot names its monthly Desktop folders 2026-12 in every region, instead of a Japanese or Buddhist year.
+- Screenshot stops offering Undo for captures you deleted from the Trash after tidying the Desktop.
+- Port Manager no longer lists a stopped container or server after Stop when an automatic refresh was running.
+- Task Manager lists a process that replaced itself with another program under its new path and can end it.
+
 ## 1.5.6 — December 18, 2026
 
 ### Features
