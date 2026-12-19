@@ -1,5 +1,6 @@
 import Charts
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Güç Merkezi: live power monitoring, sleep blockers, per-app energy, every pmset setting and history.

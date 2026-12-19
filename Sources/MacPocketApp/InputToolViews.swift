@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The first card of a tab whose module is off: the tab's settings stay saved, one button turns the module back

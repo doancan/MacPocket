@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor

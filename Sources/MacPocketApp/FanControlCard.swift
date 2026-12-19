@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Güç Merkezi → Fanlar. Shows controls only when the helper is installed and answering; otherwise one

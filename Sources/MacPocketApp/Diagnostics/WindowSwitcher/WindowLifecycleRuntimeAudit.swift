@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// A separate owned process supplies real WindowServer lifecycle events. It runs before
 /// AppState, has no global shortcuts/modules/TCC prompts, and can only edit its own windows.
@@ -173,8 +174,8 @@ import MacPocketCore
         checks["lifecycleProductionCreationOrderIsOldestFirstThenUnknown"] = Array(sorted.compactMap(\.windowID).prefix(3)) == [firstID, secondID, seedID]
         let birthTrace: [String: Any] = [String(firstID): WindowLifecycleObservation.resolutionForAudit(firstID),
                                        String(secondID): WindowLifecycleObservation.resolutionForAudit(secondID)]
-        let visualModel = WindowSwitcherModel(windows: fresh.windows, permitsCapture: { false })
-        let visualController = WindowSwitcherHotkeyController(model: visualModel)
+        let visualModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: fresh.windows, permitsCapture: { false })
+        let visualController = WindowSwitcherHotkeyController(model: visualModel, host: .app)
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.order = .creation
         shortcut.presentation.style = .titles

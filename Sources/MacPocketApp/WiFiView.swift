@@ -2,6 +2,7 @@ import Charts
 import CoreLocation
 import CoreWLAN
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The joined network as CoreWLAN reports it. Name and BSSID are nil without Location access.

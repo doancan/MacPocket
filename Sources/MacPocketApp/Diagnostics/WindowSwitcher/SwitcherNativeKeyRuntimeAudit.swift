@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Real child processes and production leases, with a file backend instead of WindowServer.
 /// This entry precedes application state and never starts modules or global input capture.

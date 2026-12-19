@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 // MARK: - Card and rows

@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tab content of Fare → İmleç: speed on System Settings' scale and linear movement, applied live to every

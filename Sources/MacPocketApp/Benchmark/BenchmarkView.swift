@@ -1,6 +1,7 @@
 import MacPocketBenchmark
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import UniformTypeIdentifiers
 

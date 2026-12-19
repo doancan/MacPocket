@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew › Genel Bakış: the state of Homebrew at a glance, each row with the one action it leads to,

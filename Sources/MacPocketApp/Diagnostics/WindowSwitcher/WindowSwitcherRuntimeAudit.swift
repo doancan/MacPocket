@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor
@@ -144,8 +145,8 @@ enum WindowSwitcherRuntimeAudit {
                     UserDefaults.standard.set(style.rawValue, forKey: "switcher.style")
                     for solid in [false, true] {
                         UserDefaults.standard.set(solid, forKey: PocketPreferenceKey.reduceMotion)
-                        let model = WindowSwitcherModel(windows: fixtureWindows(), previews: fixture, permitsCapture: { true })
-                        let controller = WindowSwitcherHotkeyController(model: model)
+                        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: fixtureWindows(), previews: fixture, permitsCapture: { true })
+                        let controller = WindowSwitcherHotkeyController(model: model, host: .app)
                         model.selection = "fixture-0"
                         guard let panel = controller.beginVisualAudit(reduceTransparency: solid) else { continue }
                         try? await Task.sleep(for: .milliseconds(350))
@@ -196,8 +197,8 @@ enum WindowSwitcherRuntimeAudit {
             second.presentation.style = .icons
             second.presentation.theme = .light
             second.filter.currentApplicationOnly = true
-            let model = WindowSwitcherModel(windows: fixtureWindows(), catalog: catalog, previews: fixture, permitsCapture: { true })
-            let controller = WindowSwitcherHotkeyController(model: model, foregroundApplication: { NSRunningApplication.current })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: fixtureWindows(), catalog: catalog, previews: fixture, permitsCapture: { true })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app, foregroundApplication: { NSRunningApplication.current })
             _ = controller.beginVisualAudit(reduceTransparency: true, shortcut: first)
             checks["presetResolvesStyleSizeAndPreview"] = controller.style == .titles && controller.activePresentation?.sizeScale == 0.8
                 && controller.activePresentation?.previewSelected == true && controller.activePresentation?.autoSize == false
@@ -273,8 +274,8 @@ enum WindowSwitcherRuntimeAudit {
             var spaceWindows = fixtureWindows()
             spaceWindows[0].spaceMembership = .init(spaces: [.init(id: 12, ordinal: 2, displayIdentifier: "Fixture", kind: .desktop, visible: false)])
             spaceWindows[1].spaceMembership = .init(spaces: [.init(id: 11, ordinal: 1, displayIdentifier: "Fixture", kind: .desktop, visible: true)])
-            let spaceModel = WindowSwitcherModel(windows: spaceWindows, catalog: AuditCatalog(windows: spaceWindows), previews: fixture, permitsCapture: { true })
-            let spaceController = WindowSwitcherHotkeyController(model: spaceModel)
+            let spaceModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: spaceWindows, catalog: AuditCatalog(windows: spaceWindows), previews: fixture, permitsCapture: { true })
+            let spaceController = WindowSwitcherHotkeyController(model: spaceModel, host: .app)
             var spaceShortcut = SwitcherShortcut(keyCode: SwitcherKeys.tab, modifiers: .option, releaseBehavior: .hold)
             spaceShortcut.presentation.style = .titles
             spaceShortcut.presentation.order = .space
@@ -418,7 +419,7 @@ enum WindowSwitcherRuntimeAudit {
 
     private static func auditSettingsForm(shortcuts: [SwitcherShortcut], destination: URL, checks: inout [String: Bool]) async -> [[String: Any]] {
         var settingsVariants: [[String: Any]] = []
-        let settingsController = WindowSwitcherHotkeyController()
+        let settingsController = WindowSwitcherHotkeyController(model: WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen), host: .app)
         settingsController.saveShortcuts([])
         checks["invalidShortcutEditShowsError"] = settingsController.shortcutEditingError != nil
         settingsController.saveShortcuts(shortcuts)
@@ -506,8 +507,8 @@ enum WindowSwitcherRuntimeAudit {
         shortcut.presentation.style = .titles
         shortcut.presentation.order = .space
         let catalog = AuditCatalog(windows: old)
-        let model = WindowSwitcherModel(windows: old, catalog: catalog, previews: fixture, permitsCapture: { true })
-        let controller = WindowSwitcherHotkeyController(model: model, foregroundApplication: { NSRunningApplication.current })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: old, catalog: catalog, previews: fixture, permitsCapture: { true })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app, foregroundApplication: { NSRunningApplication.current })
         model.selection = "fixture-0"
         _ = controller.beginVisualAudit(reduceTransparency: true, shortcut: shortcut)
         model.beginSearch()
@@ -543,8 +544,8 @@ enum WindowSwitcherRuntimeAudit {
         controller.stopForModule()
 
         let releaseCatalog = AuditCatalog(windows: old)
-        let releaseModel = WindowSwitcherModel(windows: old, catalog: releaseCatalog, previews: fixture, permitsCapture: { true })
-        let releaseController = WindowSwitcherHotkeyController(model: releaseModel, foregroundApplication: { NSRunningApplication.current })
+        let releaseModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: old, catalog: releaseCatalog, previews: fixture, permitsCapture: { true })
+        let releaseController = WindowSwitcherHotkeyController(model: releaseModel, host: .app, foregroundApplication: { NSRunningApplication.current })
         shortcut.releaseBehavior = .choose
         releaseModel.selection = "fixture-0"
         _ = releaseController.beginVisualAudit(reduceTransparency: true, shortcut: shortcut)
@@ -559,8 +560,8 @@ enum WindowSwitcherRuntimeAudit {
         releaseController.stopForModule()
 
         let closedCatalog = AuditCatalog(windows: old)
-        let closedModel = WindowSwitcherModel(windows: old, catalog: closedCatalog, previews: fixture, permitsCapture: { true })
-        let closedController = WindowSwitcherHotkeyController(model: closedModel, foregroundApplication: { NSRunningApplication.current })
+        let closedModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: old, catalog: closedCatalog, previews: fixture, permitsCapture: { true })
+        let closedController = WindowSwitcherHotkeyController(model: closedModel, host: .app, foregroundApplication: { NSRunningApplication.current })
         _ = closedController.beginVisualAudit(reduceTransparency: true, shortcut: shortcut)
         if let panel = closedController.auditPanel { await sendKey(53, to: panel) }
         await closedCatalog.setWindows(fresh)
@@ -577,8 +578,8 @@ enum WindowSwitcherRuntimeAudit {
         closedController.stopForModule()
 
         let dismissCatalog = AuditCatalog(windows: old)
-        let dismissModel = WindowSwitcherModel(windows: old, catalog: dismissCatalog, previews: fixture, permitsCapture: { true })
-        let dismissController = WindowSwitcherHotkeyController(model: dismissModel)
+        let dismissModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: old, catalog: dismissCatalog, previews: fixture, permitsCapture: { true })
+        let dismissController = WindowSwitcherHotkeyController(model: dismissModel, host: .app)
         shortcut.releaseBehavior = .hold
         _ = dismissController.beginVisualAudit(reduceTransparency: true, shortcut: shortcut)
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared)
@@ -629,9 +630,9 @@ enum WindowSwitcherRuntimeAudit {
         checks["productionCatalogAnnotatesOwnedWindow"] = report.spaceMetadataAvailable && entry?.spaceMembership?.isVisible == true
             && entry?.spaceMembership?.spaces.map(\.id) == normal?.spaces.map(\.id)
         let liveCatalog = OwnedReadOnlyCatalog(catalog: catalog, allowedIDs: [id, anchorID])
-        let liveModel = WindowSwitcherModel(windows: report.windows.filter { $0.windowID == id || $0.windowID == anchorID },
+        let liveModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: report.windows.filter { $0.windowID == id || $0.windowID == anchorID },
                                             catalog: liveCatalog, permitsCapture: { false })
-        let liveController = WindowSwitcherHotkeyController(model: liveModel, foregroundApplication: { NSRunningApplication.current })
+        let liveController = WindowSwitcherHotkeyController(model: liveModel, host: .app, foregroundApplication: { NSRunningApplication.current })
         var liveShortcut = SwitcherShortcut(keyCode: SwitcherKeys.tab, modifiers: .option, releaseBehavior: .hold)
         liveShortcut.filter.spaceScope = .visible
         liveShortcut.presentation.style = .titles

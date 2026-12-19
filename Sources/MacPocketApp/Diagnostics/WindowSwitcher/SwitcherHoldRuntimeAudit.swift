@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 private actor HoldAuditCatalog: WindowCatalogServing {
@@ -47,8 +48,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         }
         for style in SwitcherStyle.allCases {
             let flags = Flags(),catalog = HoldAuditCatalog(rows)
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
             var shortcut = SwitcherShortcut(keyCode: SwitcherKeys.tab,modifiers: [.control,.option],holdModifiers: .option)
             shortcut.presentation.style = style
             shortcut.presentation.animateOpening = false
@@ -83,8 +84,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         for behavior in [SwitcherReleaseBehavior.choose,.search,.hold] {
             let flags = Flags(),catalog = HoldAuditCatalog(rows)
             flags.value = .command
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
             var shortcut = SwitcherShortcut(keyCode: 48,modifiers: .command,releaseBehavior: behavior)
             shortcut.presentation.animateOpening = false
             shortcut.presentation.animateClosing = false
@@ -118,8 +119,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         for release in [true,false] {
             let flags = Flags(),catalog = HoldAuditCatalog(rows)
             flags.value = .command
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,modifierFlags: { flags.value })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,modifierFlags: { flags.value })
             var shortcut = SwitcherShortcut(keyCode: 48,modifiers: .command)
             shortcut.presentation.animateOpening = false
             shortcut.presentation.animateClosing = false
@@ -137,8 +138,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         }
         // An archive without the override must retain the previous all-modifiers release rule.
         let legacyFlags = Flags(),legacyCatalog = HoldAuditCatalog(rows)
-        let legacyModel = WindowSwitcherModel(windows: rows,catalog: legacyCatalog,permitsCapture: { false })
-        let legacyController = WindowSwitcherHotkeyController(model: legacyModel,foregroundApplication: { NSRunningApplication.current },modifierFlags: { legacyFlags.value })
+        let legacyModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: legacyCatalog,permitsCapture: { false })
+        let legacyController = WindowSwitcherHotkeyController(model: legacyModel, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { legacyFlags.value })
         var legacy = SwitcherShortcut(keyCode: 48,modifiers: [.control,.option])
         legacy.presentation.animateOpening = false
         legacy.presentation.animateClosing = false
@@ -156,8 +157,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         legacyController.stopForModule()
         // Fast release while a fresh scan is pending must not wait for the display delay.
         let flags = Flags(),gate = HoldAuditCatalog(rows,paused: true)
-        let model = WindowSwitcherModel(windows: rows,catalog: gate,permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: gate,permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { flags.value })
         var delayed = SwitcherShortcut(keyCode: SwitcherKeys.tab,modifiers: [.control,.option],holdModifiers: .option)
         delayed.presentation.openingDelayMilliseconds = 900
         delayed.presentation.animateOpening = false
@@ -172,8 +173,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         controller.stopForModule()
         for behavior in [SwitcherReleaseBehavior.search,.hold] {
             let flags = Flags(),catalog = HoldAuditCatalog(rows)
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,modifierFlags: { flags.value })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,modifierFlags: { flags.value })
             var shortcut = SwitcherShortcut(keyCode: 48,modifiers: [.control,.option],releaseBehavior: behavior,holdModifiers: .option)
             shortcut.presentation.animateOpening = false
             shortcut.presentation.animateClosing = false
@@ -192,8 +193,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         for behavior in [SwitcherReleaseBehavior.choose,.search,.hold] {
             let flags = Flags(),catalog = HoldAuditCatalog(rows)
             flags.value = .option
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,modifierFlags: { flags.value })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,modifierFlags: { flags.value })
             var shortcut = SwitcherShortcut(keyCode: 48,modifiers: .option,releaseBehavior: behavior)
             shortcut.presentation.animateOpening = false
             shortcut.presentation.animateClosing = false
@@ -219,8 +220,8 @@ private actor HoldAuditCatalog: WindowCatalogServing {
         // including the queued Tab step, after a quick modifier release.
         let takeoverFlags = Flags(),takeoverCatalog = HoldAuditCatalog(rows,paused: true)
         takeoverFlags.value = .option
-        let takeoverModel = WindowSwitcherModel(windows: rows,catalog: takeoverCatalog,permitsCapture: { false })
-        let takeoverController = WindowSwitcherHotkeyController(model: takeoverModel,modifierFlags: { takeoverFlags.value })
+        let takeoverModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: takeoverCatalog,permitsCapture: { false })
+        let takeoverController = WindowSwitcherHotkeyController(model: takeoverModel, host: .app,modifierFlags: { takeoverFlags.value })
         var takeoverShortcut = SwitcherShortcut.defaultOptionTab
         takeoverShortcut.presentation.animateOpening = false
         takeoverShortcut.presentation.animateClosing = false

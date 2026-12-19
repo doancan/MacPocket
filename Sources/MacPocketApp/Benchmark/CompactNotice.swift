@@ -1,3 +1,4 @@
+import MacPocketUI
 import SwiftUI
 
 /// A one-line notice: tone icon, short summary, and an info button that opens the full explanation in a popover.

@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Where a release note's "Aç" button goes, keyed by the note's English area (`areaKey`, the same in every

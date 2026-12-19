@@ -1,5 +1,6 @@
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew › Yapılandırma: what `brew config` reports, the `HOMEBREW_*` settings brew reads from its

@@ -1,4 +1,5 @@
 import MacPocketSSH
+import MacPocketUI
 import SwiftUI
 import AppKit
 

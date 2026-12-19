@@ -1,5 +1,6 @@
 import AppKit
 @testable import MacPocketBenchmark
+import MacPocketUI
 import SwiftUI
 import XCTest
 @testable import MacPocketApp

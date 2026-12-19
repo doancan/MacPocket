@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Samples `nettop` every two seconds while the page is open and the window is on screen; nothing runs in the

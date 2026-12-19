@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Pencere Yerleşimi: keyboard window snapping, gaps and per-action shortcuts.

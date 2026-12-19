@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor enum SwitcherCursorRuntimeAudit {
@@ -44,8 +45,8 @@ import SwiftUI
         let row = SwitchableWindow(id: "cursor-fixture",processID: 1,application: "Fixture",title: "Cursor",applicationURL: nil,
             minimized: false,hidden: false,fullScreen: false,frontmost: false,windowAccessible: false,canClose: false,canMinimize: false,
             canFullScreen: false,launchedAt: nil,lastFocusedAt: nil,windowID: 1)
-        let follower = CursorAuditFollower(),model = WindowSwitcherModel(windows: [row],catalog: CursorAuditCatalog(),cursorFollower: follower,permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current })
+        let follower = CursorAuditFollower(),model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: [row],catalog: CursorAuditCatalog(),cursorFollower: follower,permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app,foregroundApplication: { NSRunningApplication.current })
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.style = .titles
         shortcut.releaseBehavior = .hold

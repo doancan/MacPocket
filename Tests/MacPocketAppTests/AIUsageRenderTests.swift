@@ -1,5 +1,6 @@
 import MacPocketAIUsage
 import MacPocketTestSupport
+import MacPocketUI
 import SwiftUI
 import UsageCore
 import XCTest

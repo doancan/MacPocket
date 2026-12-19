@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Scroll direction for trackpads and mice, each on its own. Shown at the top of Fare › Kaydırma and on the

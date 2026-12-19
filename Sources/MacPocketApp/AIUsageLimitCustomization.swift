@@ -1,4 +1,5 @@
 import MacPocketAIUsage
+import MacPocketUI
 import SwiftUI
 import UsageCore
 

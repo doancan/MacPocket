@@ -1,6 +1,8 @@
 import AppKit
 @preconcurrency import Carbon
 import MacPocketCore
+import MacPocketUI
+import MacPocketWindowSwitcher
 import SwiftUI
 
 // MARK: - Settings

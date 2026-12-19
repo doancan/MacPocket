@@ -34,16 +34,21 @@ let package = Package(
         .target(name: "MacPocketNetworkPolicy"),
         .executableTarget(name: "MacPocketNetworkFilter", dependencies: ["MacPocketNetworkPolicy"]),
         .target(name: "MacPocketAIUsage", dependencies: ["MacPocketShared", "MacPocketCore", .product(name: "UsageCore", package: "AIUsageKit")]),
+        // Design tokens and small view helpers that the app and its feature modules share.
+        .target(name: "MacPocketUI", dependencies: ["MacPocketShared"]),
+        // A feature module: the Window Switcher's runtime with its feature-local core logic (ADR 0033).
+        .target(name: "MacPocketWindowSwitcher", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         .target(name: "MacPocketSSH", dependencies: ["MacPocketShared", .product(name: "SSHConfigKit", package: "SSHConfigKit"), "KeyboardShortcuts"]),
         .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore", "MacPocketBenchmark"]),
-        .executableTarget(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", .product(name: "Sparkle", package: "Sparkle")]),
+        .executableTarget(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", "MacPocketUI", "MacPocketWindowSwitcher", .product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "MacPocketHelper", dependencies: ["MacPocketShared", "MacPocketCore"]),
         .target(name: "MacPocketTestSupport", path: "Tests/MacPocketTestSupport"),
         .testTarget(name: "MacPocketNetworkPolicyTests", dependencies: ["MacPocketNetworkPolicy"]),
         .testTarget(name: "MacPocketCoreTests", dependencies: ["MacPocketCore", "MacPocketTestSupport"], exclude: ["Fixtures"]),
         .testTarget(name: "MacPocketBenchmarkTests", dependencies: ["MacPocketBenchmark", "MacPocketCore", "CCoreMark", "CBenchKernels"]),
         .testTarget(name: "MacPocketWidgetTests", dependencies: ["MacPocketWidgetUI", "MacPocketShared", "MacPocketTestSupport"]),
-        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketTestSupport"], exclude: ["Fixtures"]),
+        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketUI", "MacPocketTestSupport"], exclude: ["Fixtures"]),
+        .testTarget(name: "MacPocketWindowSwitcherTests", dependencies: ["MacPocketWindowSwitcher", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketAIUsageTests", dependencies: ["MacPocketAIUsage", "MacPocketTestSupport", .product(name: "UsageCore", package: "AIUsageKit")]),
         .testTarget(name: "MacPocketSSHTests", dependencies: ["MacPocketSSH", .product(name: "SSHConfigKit", package: "SSHConfigKit")]),
     ]

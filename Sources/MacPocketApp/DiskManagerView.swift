@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketBenchmark
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 extension DiskManagerTab {

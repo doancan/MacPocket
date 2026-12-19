@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon
 import Combine
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Recognizes gestures on the contact stream's callback thread. One lock owns the arbiter; only finished gestures
 /// cross to the main actor, and a generation check drops gestures queued before a stop or reconfiguration.

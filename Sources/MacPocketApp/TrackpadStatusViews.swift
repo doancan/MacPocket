@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Trackpad gestures' state outside the Trackpad page, derived from what the service, the module runtime and the

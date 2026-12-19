@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Closes the menu bar popover. Equatable by identity, so putting it in the environment does not invalidate

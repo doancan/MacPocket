@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon.HIToolbox
 import Combine
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import MacPocketShared
 

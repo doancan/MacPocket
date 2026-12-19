@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import OSLog
 import SwiftUI
 

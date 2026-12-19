@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import MacPocketCore
 import Charts
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Ekran Parlaklığı: per-display brightness and contrast for external monitors, and the keyboard

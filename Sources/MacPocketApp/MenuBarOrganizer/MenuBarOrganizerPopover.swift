@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The compact list behind the control's right click and the menu bar panel's footer: its job is reaching hidden

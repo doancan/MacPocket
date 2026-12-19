@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Sistem İzleme: a heading and three tabs. Each tab is its own view, so a sample only

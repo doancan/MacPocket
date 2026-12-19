@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// "Unutulan süreçler" at the top of Görev Yöneticisi: each finding with how long it has run, how busy it is and

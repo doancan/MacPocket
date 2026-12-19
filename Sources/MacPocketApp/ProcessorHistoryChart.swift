@@ -1,3 +1,4 @@
+import MacPocketUI
 import SwiftUI
 
 /// A smooth curve through points, built so that it never changes behind its newest point.

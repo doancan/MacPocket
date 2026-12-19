@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 enum ProcessScope: String, CaseIterable, Identifiable {

@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// A small drawing of a gesture's motion at the leading edge of its row on the Trackpad page: finger dots on a

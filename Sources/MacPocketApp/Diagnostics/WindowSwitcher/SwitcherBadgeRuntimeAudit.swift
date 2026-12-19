@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 /// Own native HUD/settings with a fake badge provider. Actual Dock transport is accepted separately.
@@ -49,8 +50,8 @@ import SwiftUI
         for style in SwitcherStyle.allCases {
             for dark in [false,true] {
                 let provider = BadgeAuditReader(values)
-                let model = WindowSwitcherModel(windows: rows,badgeReader: provider,permitsCapture: { false })
-                let controller = WindowSwitcherHotkeyController(model: model)
+                let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,badgeReader: provider,permitsCapture: { false })
+                let controller = WindowSwitcherHotkeyController(model: model, host: .app)
                 var shortcut = SwitcherShortcut.defaultOptionTab
                 shortcut.presentation.style = style
                 shortcut.presentation.autoSize = false

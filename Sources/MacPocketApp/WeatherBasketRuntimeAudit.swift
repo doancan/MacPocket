@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import ApplicationServices
+import MacPocketUI
 import ObjectiveC
 import MacPocketCore
 import ScreenCaptureKit

@@ -1,6 +1,7 @@
 import MacPocketBenchmark
 import Charts
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Stres Testi: sustained CPU, GPU and memory load with live rates, sensors and a stability verdict.

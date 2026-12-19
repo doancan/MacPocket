@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// "Çıkarırsam ne olur?": the inspector of the USB ve Thunderbolt page. It answers for the device selected

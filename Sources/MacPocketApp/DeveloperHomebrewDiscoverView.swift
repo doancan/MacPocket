@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew › Keşfet: the most installed formulae and casks from Homebrew's public analytics, or what

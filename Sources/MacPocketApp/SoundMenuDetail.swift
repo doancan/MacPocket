@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The menu bar's Sound tab: the output in use, the microphone mute and the loudest few apps of the mixer.

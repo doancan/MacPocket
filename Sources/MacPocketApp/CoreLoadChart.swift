@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Efficiency cores are green, performance cores take the page's colour. The kinds come from the system

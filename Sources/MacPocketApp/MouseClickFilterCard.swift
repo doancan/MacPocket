@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Fare › Tuşlar: ignores the second press a worn button sends right after its release. Independent of the button

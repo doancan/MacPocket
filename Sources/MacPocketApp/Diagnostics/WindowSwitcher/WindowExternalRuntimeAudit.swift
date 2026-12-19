@@ -3,6 +3,7 @@ import AppKit
 @preconcurrency import ApplicationServices
 import Darwin
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Explicit acceptance entry point, before AppState. The fixture is a separately built, owned app;
 /// no global hotkeys, preferences, normal modules or permission requests are started here.
@@ -170,10 +171,10 @@ import MacPocketCore
             checks["productionFocusUnhidesExactTarget"] = await wait { self.state()["hidden"] as? Bool == false && self.focusedWindow(pid) == b }
 
             // The real HUD uses the scoped production catalog and real SCK provider.
-            let model = WindowSwitcherModel(catalog: catalog, previews: previews)
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog, previews: previews)
             await model.refresh()
             model.selection = windowA.id
-            let controller = WindowSwitcherHotkeyController(model: model)
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app)
             var shortcut = SwitcherShortcut.defaultOptionTab
             shortcut.presentation.style = .thumbnails
             shortcut.presentation.showThumbnails = true
@@ -235,7 +236,7 @@ import MacPocketCore
                 checks["externalConditionalRulePersists"] = SwitcherExceptionStore.save([.init(target: .bundleIdentifier,value: fixtureBundleID,shortcuts: .fullscreen)],ruleDefaults)
                 try await catalog.focus(target.id)
                 checks["externalConditionalBaselineHasExactFocusedWindow"] = await wait { self.focusedWindow(pid) == c && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
-                let conditionalController = WindowSwitcherHotkeyController(model: WindowSwitcherModel(defaults: ruleDefaults))
+                let conditionalController = WindowSwitcherHotkeyController(model: WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, defaults: ruleDefaults), host: .app)
                 conditionalController.updateExceptionsForAudit()
                 defer { conditionalController.stopForModule() }
                 if let app = NSRunningApplication(processIdentifier: pid) {
@@ -266,7 +267,7 @@ import MacPocketCore
                     let originalSpaces = Set(offSpaceTab.spaceMembership?.spaces.map(\.id) ?? [])
                     let start = ContinuousClock.now
                     do {
-                        let cursorModel = WindowSwitcherModel(windows: spaceReport.windows,catalog: catalog,permitsCapture: { false })
+                        let cursorModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: spaceReport.windows,catalog: catalog,permitsCapture: { false })
                         guard await cursorModel.focus(id: offSpaceTab.id,cursorPolicy: .always) else { throw WindowCatalogError.focusFailed }
                         checks["productionCrossSpaceTabFocusRequestSucceeds"] = true
                     } catch {
@@ -337,7 +338,7 @@ import MacPocketCore
                 let restoredSpaces = await WindowSpaceProvider.shared.snapshot(windowIDs: [a,b,c])
                 evidence["restoredFullscreenSpaces"] = restoredSpaces.spaces.map { ["id": $0.id, "visible": $0.visible, "display": $0.displayIdentifier] }
                 _ = await catalog.snapshot()
-                let closingModel = WindowSwitcherModel(windows: third.windows, catalog: catalog, permitsCapture: { false })
+                let closingModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: third.windows, catalog: catalog, permitsCapture: { false })
                 await closingModel.action(.close, id: target.id)
                 checks["productionAXCloseClosesOnlyOwnedTarget"] = await wait { self.window("C")["visible"] as? Bool == false }
                 checks["productionModelRemovesRetainedCloseAfterAnimation"] = await wait { !closingModel.windows.contains { $0.windowID == c } }
@@ -425,9 +426,9 @@ import MacPocketCore
         shortcut.presentation.animateOpening = false
         shortcut.presentation.animateClosing = false
         SwitcherShortcutStore.save([shortcut],defaults)
-        let model = WindowSwitcherModel(catalog: catalog,defaults: defaults,permitsCapture: { false })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,defaults: defaults,permitsCapture: { false })
         model.startObserving()
-        let controller = WindowSwitcherHotkeyController(model: model,gestureSettings: defaults)
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app,gestureSettings: defaults)
         controller.beginGestureAudit()
         defer { controller.stopForModule() }
         let service = SwitcherCommandService(controller: controller)
@@ -553,7 +554,7 @@ import MacPocketCore
     }
     private func auditLiveCapture(_ target: SwitchableWindow, catalog: ScopedExternalCatalog) async throws {
         let previews = ExternalCaptureCounter()
-        let model = WindowSwitcherModel(windows: [target], catalog: catalog, previews: previews)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: [target], catalog: catalog, previews: previews)
         model.selection = target.id
         let worker = Task { await model.runThumbnails(maxPixels: CGSize(width: 640,height: 480), live: true) }
         defer { worker.cancel(); model.clearThumbnails() }
@@ -592,9 +593,9 @@ import MacPocketCore
         for (index,enabled) in [false,true,false,true].enumerated() {
             try await command("focus",key: "B")
             let baseline = await wait { self.focusedWindow(first.processID) == second.windowID }
-            let model = WindowSwitcherModel(catalog: catalog,permitsCapture: { false })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,permitsCapture: { false })
             await model.refresh()
-            let controller = WindowSwitcherHotkeyController(model: model)
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app)
             var shortcut = SwitcherShortcut.defaultOptionTab
             shortcut.presentation.style = .titles
             shortcut.presentation.showBadges = enabled
@@ -674,9 +675,9 @@ import MacPocketCore
         checks["displayPointerCanBePositionedProgrammatically"] = warp == .success && positioned
         var details: [[String: Any]] = []
         for policy in SwitcherScreenPolicy.allCases {
-            let model = WindowSwitcherModel(catalog: catalog, permitsCapture: { false })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog, permitsCapture: { false })
             await model.refresh()
-            let controller = WindowSwitcherHotkeyController(model: model)
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app)
             var shortcut = SwitcherShortcut.defaultOptionTab
             shortcut.presentation.screen = policy
             shortcut.presentation.style = .titles
@@ -714,7 +715,7 @@ import MacPocketCore
         guard let defaults = UserDefaults(suiteName: suite) else { throw WindowCatalogError.focusFailed }
         defer { defaults.removePersistentDomain(forName: suite) }
         let follower = WindowCursorFollower()
-        let model = WindowSwitcherModel(catalog: catalog,defaults: defaults,cursorFollower: follower,permitsCapture: { false })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,defaults: defaults,cursorFollower: follower,permitsCapture: { false })
         await model.refresh()
         guard let targetA = model.windows.first(where: { $0.windowID == a }),let targetB = model.windows.first(where: { $0.windowID == b }) else { throw WindowCatalogError.expired }
         let primaryBounds = CGDisplayBounds(screenID(primary) ?? CGMainDisplayID())

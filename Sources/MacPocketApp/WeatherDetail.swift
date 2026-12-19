@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import MapKit
 import SwiftUI
 import MacPocketShared

@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The Trackpad page's "Dene" card: the fingers on the trackpad live, the last gesture recognized and what it

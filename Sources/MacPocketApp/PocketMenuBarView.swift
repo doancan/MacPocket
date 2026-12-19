@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketSSH
+import MacPocketUI
 import SwiftUI
 
 /// What a popover shows: the grouped item's tabbed view, or one separate module.

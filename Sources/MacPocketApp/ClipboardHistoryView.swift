@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import UniformTypeIdentifiers
 

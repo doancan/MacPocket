@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Layout-wide options in four compact groups: the menu bar, every item at once, the grouped icon and its panel.

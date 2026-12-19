@@ -1,5 +1,6 @@
 import MacPocketBenchmark
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 // MARK: - Small building blocks

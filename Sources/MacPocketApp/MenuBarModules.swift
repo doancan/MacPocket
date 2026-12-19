@@ -1,6 +1,7 @@
 import AppKit
 import Charts
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 // MARK: - Building blocks

@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import MacPocketCore
 import MacPocketAIUsage
+import MacPocketUI
 import SwiftUI
 
 /// Owns the menu bar status items and their popover, independently of the main window.

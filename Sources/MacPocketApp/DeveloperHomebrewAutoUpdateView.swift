@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew › Güncellemeler: the packages kept up to date without asking, when, and what the runs did.

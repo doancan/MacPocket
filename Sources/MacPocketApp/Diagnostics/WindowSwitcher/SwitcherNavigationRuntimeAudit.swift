@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor enum SwitcherNavigationRuntimeAudit {
@@ -14,8 +15,8 @@ import SwiftUI
         for style in SwitcherStyle.allCases {
             defaults.set(true,forKey: SwitcherNavigationOptions.arrowsKey)
             defaults.set(true,forKey: SwitcherNavigationOptions.vimKey)
-            let model = WindowSwitcherModel(windows: rows,permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app,foregroundApplication: { NSRunningApplication.current })
             var shortcut = SwitcherShortcut.defaultOptionTab
             shortcut.presentation.style = style
             shortcut.presentation.autoSize = false
@@ -66,8 +67,8 @@ import SwiftUI
         // Arrow disabling consumes the key in the HUD; it must not move native button focus.
         defaults.set(false,forKey: SwitcherNavigationOptions.arrowsKey)
         defaults.set(false,forKey: SwitcherNavigationOptions.vimKey)
-        let offModel = WindowSwitcherModel(windows: rows,permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: offModel)
+        let offModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: offModel, host: .app)
         var titles = SwitcherShortcut.defaultOptionTab
         titles.presentation.style = .titles
         titles.releaseBehavior = .hold
@@ -86,8 +87,8 @@ import SwiftUI
         controller.stopForModule()
         // Capture preferences once per session, including held modifiers and search-release routing.
         defaults.set(true,forKey: SwitcherNavigationOptions.vimKey)
-        let catalog = NavigationAuditCatalog(rows), heldModel = WindowSwitcherModel(windows: rows,catalog: catalog,permitsCapture: { false })
-        let held = WindowSwitcherHotkeyController(model: heldModel,foregroundApplication: { NSRunningApplication.current },modifierFlags: { .option })
+        let catalog = NavigationAuditCatalog(rows), heldModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,permitsCapture: { false })
+        let held = WindowSwitcherHotkeyController(model: heldModel, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { .option })
         var heldShortcut = titles
         heldShortcut.releaseBehavior = .choose
         held.beginHeldAudit(shortcut: heldShortcut)
@@ -111,8 +112,8 @@ import SwiftUI
         checks["navigationStopClearsSessionOptionsAndInputResources"] = held.activeNavigation == nil && held.moduleDiagnosticResources.values.allSatisfy { $0 == 0 }
         // User actions are explicit; do not silently clear them when navigation is enabled.
         defaults.set(true,forKey: SwitcherNavigationOptions.vimKey)
-        let customModel = WindowSwitcherModel(windows: rows,permitsCapture: { false })
-        let actions = WindowSwitcherHotkeyController(model: customModel)
+        let customModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,permitsCapture: { false })
+        let actions = WindowSwitcherHotkeyController(model: customModel, host: .app)
         var bindings = SwitcherActionBinding.defaults
         bindings[bindings.firstIndex { $0.action == .search }!] = .init(action: .search,keyCode: 4)
         actions.saveActionBindings(bindings)
@@ -132,8 +133,8 @@ import SwiftUI
         SwitcherActionBindings.save(SwitcherActionBinding.defaults)
         // Queue a vertical and linear press while the real model waits for a new catalog.
         let waiting = NavigationAuditCatalog(rows,paused: true)
-        let pendingModel = WindowSwitcherModel(windows: Array(rows.prefix(2)),catalog: waiting,permitsCapture: { false })
-        let pending = WindowSwitcherHotkeyController(model: pendingModel,foregroundApplication: { NSRunningApplication.current },modifierFlags: { .option })
+        let pendingModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: Array(rows.prefix(2)),catalog: waiting,permitsCapture: { false })
+        let pending = WindowSwitcherHotkeyController(model: pendingModel, host: .app,foregroundApplication: { NSRunningApplication.current },modifierFlags: { .option })
         var grid = titles
         grid.presentation.style = .thumbnails
         grid.presentation.autoSize = false

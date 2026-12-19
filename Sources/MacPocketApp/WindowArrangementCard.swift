@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Window Layout › windows per display setup: save and restore by hand, restore on its own when displays change,

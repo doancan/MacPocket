@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The GPU at a glance: three rings (the device, the fragment work and the geometry work) that glide to each new

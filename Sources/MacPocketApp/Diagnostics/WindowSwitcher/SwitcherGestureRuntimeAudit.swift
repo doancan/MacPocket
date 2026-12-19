@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 /// Real native panels/settings, with copied contact fixtures delivered through the production relay.
@@ -30,13 +31,15 @@ import SwiftUI
             shortcut.presentation.animateClosing = false
             SwitcherShortcutStore.save([shortcut],defaults)
             let catalog = GestureAuditCatalog(rows),monitor = GestureAuditMonitor()
-            let model = WindowSwitcherModel(windows: rows,catalog: catalog,defaults: defaults,permitsCapture: { false })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,catalog: catalog,defaults: defaults,permitsCapture: { false })
             var feedback = 0
             let keyboardFlags = KeyboardFlags()
-            let controller = WindowSwitcherHotkeyController(model: model,foregroundApplication: { NSRunningApplication.current },
+            var host = WindowSwitcherHost.app
+            host.gestureMonitor = monitor
+            let controller = WindowSwitcherHotkeyController(model: model, host: host,foregroundApplication: { NSRunningApplication.current },
                 modifierFlags: { keyboardFlags.value },
                 exceptionApplication: { .init(processID: 9000,launchedAt: nil,bundleIdentifier: "com.macpocket.GestureFixture",applicationPath: nil,name: "Gesture Fixture") },
-                gestureMonitor: monitor,gestureSettings: defaults,gestureFeedback: { feedback += 1 })
+                gestureSettings: defaults,gestureFeedback: { feedback += 1 })
             controller.beginGestureAudit()
             let prefix = "gesture-" + style.rawValue
             monitor.begin()

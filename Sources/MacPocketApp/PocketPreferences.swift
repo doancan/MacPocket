@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import os
 import SwiftUI
 
@@ -12,8 +13,8 @@ enum PocketPreferenceKey {
     static let accentStyle = "MacPocket.accentStyle"
     static let theme = "MacPocket.theme"
     static let sidebarIcons = "MacPocket.sidebarIcons"
-    static let reduceMotion = "MacPocket.reduceMotion"
-    static let density = "MacPocket.density"
+    static let reduceMotion = PocketReduceMotion.preferenceKey
+    static let density = PocketDensity.preferenceKey
 }
 
 // MARK: - Language
@@ -93,31 +94,6 @@ enum PocketSidebarIconStyle: String, CaseIterable, Identifiable {
     var localizedTitle: LocalizedStringKey { self == .colorful ? "Renkli kareler" : "Tek renk" }
 }
 
-enum PocketDensity: String, CaseIterable, Identifiable {
-    case comfortable, compact
-    var id: String { rawValue }
-    var localizedTitle: LocalizedStringKey { self == .comfortable ? "Rahat" : "Sıkı" }
-    var scale: CGFloat { self == .comfortable ? 1 : 0.75 }
-    /// Read ~1,500 times per screen redraw through `PocketSpacing`, so it comes from memory, not UserDefaults.
-    /// `PocketAppearanceRoot` calls `update(_:)` when the setting changes, before it rebuilds the window content.
-    static var current: PocketDensity {
-        cache.withLock { value in
-            if let value { return value }
-            let loaded = stored
-            value = loaded
-            return loaded
-        }
-    }
-
-    static func update(_ density: PocketDensity) { cache.withLock { $0 = density } }
-
-    private static let cache = OSAllocatedUnfairLock<PocketDensity?>(initialState: nil)
-
-    private static var stored: PocketDensity {
-        PocketDensity(rawValue: UserDefaults.standard.string(forKey: PocketPreferenceKey.density) ?? "") ?? .comfortable
-    }
-}
-
 /// Re-creates window content when a static design token (accent, density) changes, and applies the
 /// app language's locale to formatted text.
 struct PocketAppearanceRoot: ViewModifier {
@@ -143,20 +119,6 @@ struct PocketAppearanceRoot: ViewModifier {
 extension View {
     func pocketAppearanceRoot(rebuildsOnTokenChange: Bool = true) -> some View {
         modifier(PocketAppearanceRoot(rebuildsOnTokenChange: rebuildsOnTokenChange))
-    }
-}
-
-/// System Reduce Motion, or the app's own override in Settings → Appearance.
-@propertyWrapper
-struct PocketReduceMotion: DynamicProperty {
-    @Environment(\.accessibilityReduceMotion) private var system
-    @AppStorage(PocketPreferenceKey.reduceMotion) private var override = false
-    var wrappedValue: Bool { system || override }
-    init() {}
-
-    /// For AppKit code outside a view.
-    static var isEnabled: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || UserDefaults.standard.bool(forKey: PocketPreferenceKey.reduceMotion)
     }
 }
 

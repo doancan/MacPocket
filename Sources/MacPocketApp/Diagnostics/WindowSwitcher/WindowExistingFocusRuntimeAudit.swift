@@ -3,6 +3,7 @@ import AppKit
 @preconcurrency import ApplicationServices
 import Darwin
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Explicit focus-only acceptance against existing native/Electron windows. No captures, typing,
 /// window actions, global shortcuts, normal AppState or persistent user preferences.
@@ -50,7 +51,7 @@ import MacPocketCore
             let bindings = applications.compactMap { app -> (Int32, URL)? in app.bundleURL.map { (app.processIdentifier, $0) } }
             guard bindings.count == bundles.count else { throw WindowCatalogError.expired }
             let catalog = ExistingFocusCatalog(bindings: bindings)
-            let model = WindowSwitcherModel(catalog: catalog, defaults: defaults, permitsCapture: { false })
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog, defaults: defaults, permitsCapture: { false })
             model.startObserving()
             defer { model.stopObserving() }
             let service = SwitcherCommandService(model: model, show: { _ in false }, hide: {}, visible: { false })
