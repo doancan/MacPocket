@@ -158,6 +158,6 @@ public actor ProcessEnergySampler {
         if length > 0 {
             return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         }
-        return path.isEmpty ? "PID \(pid)" : URL(fileURLWithPath: path).lastPathComponent
+        return path.isEmpty ? "PID \(pid)" : URL(fileURLWithPath: path, isDirectory: false).lastPathComponent
     }
 }
