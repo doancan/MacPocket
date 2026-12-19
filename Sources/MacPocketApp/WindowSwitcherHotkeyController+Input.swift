@@ -5,10 +5,11 @@ import MacPocketCore
 /// Keyboard input: Carbon and local hotkey presses, the held modifiers' release, and keys while the panel is key.
 extension WindowSwitcherHotkeyController {
     func installLocalMonitor() {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .scrollWheel, .rightMouseDown, .otherMouseDown]) { [weak self] event in
             let consumed: Bool = MainActor.assumeIsolated {
                 guard let self else { return false }
                 if self.recordingShortcut { return false }
+                if Self.pointerEvents.contains(event.type) { return self.handlePointer(event) }
                 // Carbon dispatch is global; input aimed at this app can arrive only as NSEvent.
                 if event.type == .keyDown, let index = self.registeredShortcutIndex(for: event) {
                     self.receiveShortcut(index: index, backwards: event.modifierFlags.contains(.shift), source: "local", timestamp: event.timestamp)

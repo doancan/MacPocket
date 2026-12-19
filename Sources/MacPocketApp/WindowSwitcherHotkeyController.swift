@@ -63,6 +63,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var invocations = SwitcherInvocationDeduplicator()
     /// What the scope key types on the layout in use when the session opened.
     var scopeKey = "`"
+    var scrollStepper = SwitcherScrollStepper()
+    /// Each visible card's frame in the panel, for finding the card under a middle click.
+    var cardFrames: [String: CGRect] = [:]
+    var cardViewport: CGRect?
     let catalogWarmer: SwitcherCatalogWarmer
     let suspension: SwitcherSuspensionMonitor
     let gestureMonitor: any SwitcherGestureMonitoring

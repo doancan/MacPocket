@@ -7943,6 +7943,14 @@
 "Uygulaması açık olduğu için atlandı: %@%@." = "Skipped because its app was open: %1$@%2$@.";
 "Hiçbir öğe temizlenmedi." = "Nothing was cleaned.";
 "Bu yapı yönetici parolası soramıyor; bu adımlar çalıştırılmadı." = "This build can’t ask for the administrator password; these steps didn’t run.";
+"Switcher.menu.switch" = "Switch to Window";
+"Switcher.menu.restore" = "Restore Window";
+"Switcher.menu.minimize" = "Minimize Window";
+"Switcher.menu.exitFullScreen" = "Exit Full Screen";
+"Switcher.menu.enterFullScreen" = "Enter Full Screen";
+"Switcher.menu.close" = "Close Window";
+"%@ uygulamasını gizle" = "Hide %@";
+"%@ uygulamasından çık" = "Quit %@";
 "1–9 tuşlarıyla pencereye geç" = "Switch to a window with 1–9";
 "1–9 tuşları o sıradaki pencereye hemen geçer; ilk dokuz kartta numarası görünür. Arama yaparken rakamlar aramaya yazılır." = "1–9 switch straight to the window in that position; the first nine cards show their number. While you search, digits go into the search.";
 "Panel açıkken bu kısayolların rakamı pencere seçmez, kısayol çalışır: %@" = "While the panel is open, these shortcuts keep their number key, so it doesn’t choose a window: %@";
