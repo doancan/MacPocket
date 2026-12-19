@@ -5,7 +5,7 @@ import MacPocketCore
 extension WindowSwitcherHotkeyController {
     func beginPhysicalInputAudit() {
         guard !moduleRunning else { return }
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         observeModelChanges()
         observeEnvironmentChanges()
         installCarbonHandler()
@@ -14,7 +14,7 @@ extension WindowSwitcherHotkeyController {
     }
     func beginRegistrationAudit() {
         guard !moduleRunning else { return }
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         installCarbonHandler()
         configure()
     }
@@ -25,7 +25,7 @@ extension WindowSwitcherHotkeyController {
     func beginGestureAudit() {
         syntheticAuditInput = true
         auditReduceTransparency = true
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         if subscriptions.isEmpty { observeModelChanges();observeEnvironmentChanges() }
         if monitor == nil { installLocalMonitor() }
         reloadShortcuts(from: gestureSettings)
@@ -37,11 +37,11 @@ extension WindowSwitcherHotkeyController {
     var gestureOwnedForAudit: Bool { gestureOwner != nil }
     func updateExceptionsForAudit() {
         syntheticAuditInput = true
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         if subscriptions.isEmpty { observeEnvironmentChanges() }
         configure()
     }
-    func schedulePrewarmForAudit(delay: Duration) { moduleRunning = true; schedulePrewarm(delay: delay) }
+    func schedulePrewarmForAudit(delay: Duration) { markModuleRunningForDiagnostics(); schedulePrewarm(delay: delay) }
 
     /// Isolated visual fixture: ordinary overlay and event monitor, no global hotkey registration,
     /// no catalog refresh, and no handles that could mutate other applications' windows.
@@ -49,7 +49,7 @@ extension WindowSwitcherHotkeyController {
         syntheticAuditInput = true
         auditReduceTransparency = reduceTransparency
         cancelFocus()
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         if subscriptions.isEmpty { observeModelChanges(); observeEnvironmentChanges() }
         if monitor == nil { installLocalMonitor() }
         let id = UUID()
@@ -73,7 +73,7 @@ extension WindowSwitcherHotkeyController {
     func beginHeldAudit(shortcut: SwitcherShortcut) {
         syntheticAuditInput = true
         auditReduceTransparency = true
-        moduleRunning = true
+        markModuleRunningForDiagnostics()
         if subscriptions.isEmpty { observeModelChanges(); observeEnvironmentChanges() }
         if monitor == nil { installLocalMonitor() }
         summon(shortcut: shortcut, backwards: false, holdsModifiers: true)

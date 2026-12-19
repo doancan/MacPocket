@@ -15,13 +15,13 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private let moduleProbe = ModuleServiceProbe("WindowSwitcherHotkeyController")
     #endif
 
-    @Published private(set) var registrationMessage = String(localized: "Global kısayol kapalı.")
+    @Published var registrationMessage = String(localized: "Global kısayol kapalı.")
     @Published private(set) var shortcuts: [SwitcherShortcut] = []
-    @Published private(set) var layout = SwitcherLayout.compute(count: 1, style: .thumbnails, available: CGSize(width: 1440, height: 900), autoSize: true)
-    @Published private(set) var activeShortcut: SwitcherShortcut?
-    @Published private(set) var activePresentation: SwitcherPresentation?
-    @Published private(set) var activeNavigation: SwitcherNavigationOptions?
-    private(set) var activeCursorPolicy: SwitcherCursorPolicy?
+    @Published var layout = SwitcherLayout.compute(count: 1, style: .thumbnails, available: CGSize(width: 1440, height: 900), autoSize: true)
+    @Published var activeShortcut: SwitcherShortcut?
+    @Published var activePresentation: SwitcherPresentation?
+    @Published var activeNavigation: SwitcherNavigationOptions?
+    var activeCursorPolicy: SwitcherCursorPolicy?
     @Published private(set) var actionBindings = SwitcherActionBinding.defaults
     @Published private(set) var shortcutEditingError: String?
     @Published private(set) var actionEditingError: String?
@@ -29,10 +29,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     let model: WindowSwitcherModel
     let foregroundApplication: @MainActor () -> NSRunningApplication?
-    private let currentModifierFlags: @MainActor () -> NSEvent.ModifierFlags
+    let currentModifierFlags: @MainActor () -> NSEvent.ModifierFlags
     let presenter: SwitcherPanelPresenter
     let pointerLocation: @MainActor () -> NSPoint
-    private let activateApplication: @MainActor (NSRunningApplication) -> Void
+    let activateApplication: @MainActor (NSRunningApplication) -> Void
     let registrar: SwitcherHotkeyRegistrar
     private let shortcutSettings: UserDefaults
     /// Read as a session opens: appearance, navigation, cursor, live thumbnails and hover selection.
@@ -43,35 +43,35 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     var previousApplication: NSRunningApplication?
     var sessionState = SwitcherSessionState()
-    private var sessionID: UUID? { sessionState.sessionID }
+    var sessionID: UUID? { sessionState.sessionID }
     var preparing: Bool { sessionState.isPreparing }
     var heldModifiers: NSEvent.ModifierFlags = []
     var sessionScreen: NSScreen?
     var openedAtMouse = NSPoint.zero
-    private var openingTask: Task<Void, Never>?
-    private var thumbnailTask: Task<Void, Never>?
+    var openingTask: Task<Void, Never>?
+    var thumbnailTask: Task<Void, Never>?
     var badgeTask: Task<Void,Never>?
-    private var previewTask: Task<Void, Never>?
-    private var invocations = SwitcherInvocationDeduplicator()
+    var previewTask: Task<Void, Never>?
+    var invocations = SwitcherInvocationDeduplicator()
     let catalogWarmer: SwitcherCatalogWarmer
     let suspension: SwitcherSuspensionMonitor
     let gestureMonitor: any SwitcherGestureMonitoring
     let gestureSettings: UserDefaults
-    private let gestureFeedback: @MainActor () -> Void
+    let gestureFeedback: @MainActor () -> Void
     var configuredGestureOptions: SwitcherGestureOptions?
     var gestureOwner: (id: UUID,session: UUID,haptics: Bool)?
-    private var blockedGestureID: UUID?
-    private var gestureFeedbackSelection: String?
-    private var showTask: Task<Void, Never>?
+    var blockedGestureID: UUID?
+    var gestureFeedbackSelection: String?
+    var showTask: Task<Void, Never>?
     var focusTask: Task<Void, Never>?
-    private var focusID: UUID?
-    private var thumbnailsWanted = false
-    private var modifierTimer: Timer?
+    var focusID: UUID?
+    var thumbnailsWanted = false
+    var modifierTimer: Timer?
     /// Instruments intervals from a new session's summon (after the hotkey reaches the main actor) to the panel
     /// being ordered in, and to the chosen window's focus finishing. Each ends exactly once, also when the session
     /// closes without that step (a quick tap never shows the panel; Esc never focuses).
-    private var openingSignpost: OSSignpostIntervalState?
-    private var switchSignpost: OSSignpostIntervalState?
+    var openingSignpost: OSSignpostIntervalState?
+    var switchSignpost: OSSignpostIntervalState?
 #if DEBUG
     var syntheticAuditInput = false
     var onCarbonInvocationForAudit: ((UInt32,UUID?) -> Void)?
@@ -79,21 +79,21 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var auditNativeKeysLost = false
     var auditReduceTransparency: Bool?
 #endif
-    private var transparencyOverride: Bool? {
+    var transparencyOverride: Bool? {
 #if DEBUG
         return auditReduceTransparency
 #else
         return nil
 #endif
     }
-    private var watchesExternalClicks: Bool {
+    var watchesExternalClicks: Bool {
 #if DEBUG
         if syntheticAuditInput { return false }
 #endif
         return true
     }
 
-    private static let globalEnabledKey = "switcher.globalEnabled"
+    static let globalEnabledKey = "switcher.globalEnabled"
 
     init(model: WindowSwitcherModel = WindowSwitcherModel(),
          foregroundApplication: @escaping @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },
@@ -129,7 +129,11 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         super.init()
     }
 
-    var moduleRunning = false
+    private(set) var moduleRunning = false
+#if DEBUG
+    /// Runtime diagnostics start parts of the module without `start()`.
+    func markModuleRunningForDiagnostics() { moduleRunning = true }
+#endif
 
     func start() {
         guard !moduleRunning, PocketModule.windowSwitcher.isAvailable() else { return }
@@ -246,27 +250,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         }
     }
 
-    static func displayID(_ screen: NSScreen) -> UInt32? {
-        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-    }
-
-    private func preparationSelection() -> String? {
-        sessionState.pendingSelection(in: model.filtered, columns: layout.columns)
-    }
-
-    private func completePreparation(sessionID id: UUID) {
-        relayout()
-        model.selection = preparationSelection()
-        let commitWhenReady = sessionState.finishPreparation()
-        provideGestureFeedback()
-        catalogWarmer.markPrepared()
-        if commitWhenReady { activateSelection(); return }
-        handleModifierState(currentModifierFlags())
-        guard sessionID == id else { return }
-        if presenter.isVisible { startThumbnails() } else { thumbnailsWanted = true }
-        updatePreview()
-    }
-
     func stopForModule() {
         cancelFocus()
         moduleRunning = false
@@ -295,13 +278,13 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     var presentation: SwitcherPresentation { activePresentation ?? SwitcherPresentation.load(sessionSettings) }
     var style: SwitcherStyle { presentation.effectiveStyle }
-    private var autoSize: Bool { presentation.autoSize }
-    private var sizeScale: Double { presentation.sizeScale }
-    private var previewSelectedEnabled: Bool { presentation.previewSelected }
-    private var colorScheme: ColorScheme? {
+    var autoSize: Bool { presentation.autoSize }
+    var sizeScale: Double { presentation.sizeScale }
+    var previewSelectedEnabled: Bool { presentation.previewSelected }
+    var colorScheme: ColorScheme? {
         switch presentation.theme { case .system: nil; case .light: .light; case .dark: .dark }
     }
-    private var liveThumbnails: Bool { sessionSettings.object(forKey: "switcher.liveThumbnails") as? Bool ?? true }
+    var liveThumbnails: Bool { sessionSettings.object(forKey: "switcher.liveThumbnails") as? Bool ?? true }
     var hoverSelects: Bool { sessionSettings.object(forKey: "switcher.hoverSelects") as? Bool ?? true }
 
     func saveShortcuts(_ list: [SwitcherShortcut]) {
@@ -407,7 +390,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         SwitcherHotkeyRegistrar.usesNativeCommandTab(shortcut)
     }
 
-    private func ownsNativeKeys(for shortcut: SwitcherShortcut) -> Bool {
+    func ownsNativeKeys(for shortcut: SwitcherShortcut) -> Bool {
         guard Self.usesNativeCommandTab(shortcut) else { return true }
 #if DEBUG
         if syntheticAuditInput { return !auditNativeKeysLost }
@@ -460,556 +443,5 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     private var isIdleForPrewarm: @MainActor () -> Bool {
         { [weak self] in self.map { $0.moduleRunning && $0.sessionID == nil } ?? false }
-    }
-
-    // MARK: Input
-
-    func installLocalMonitor() {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
-            let consumed: Bool = MainActor.assumeIsolated {
-                guard let self else { return false }
-                if self.recordingShortcut { return false }
-                // Carbon dispatch is global; input aimed at this app can arrive only as NSEvent.
-                if event.type == .keyDown, let index = self.registeredShortcutIndex(for: event) {
-                    self.receiveShortcut(index: index, backwards: event.modifierFlags.contains(.shift), source: "local", timestamp: event.timestamp)
-                    return true
-                }
-                guard self.presenter.isKey, self.sessionID != nil else { return false }
-                return event.type == .flagsChanged ? self.handleFlags(event) : self.handleKey(event)
-            }
-            return consumed ? nil : event
-        }
-    }
-
-    private func registeredShortcutIndex(for event: NSEvent) -> Int? {
-        guard registrar.hasRegisteredKeys else { return nil }
-        let pressed = Self.switcherModifiers(event.modifierFlags)
-        return shortcuts.indices.first { index in
-            shortcuts[index].keyCode == event.keyCode && shortcuts[index].modifiers == pressed
-                && ownsNativeKeys(for: shortcuts[index])
-                && registrar.isRegistered(index: index)
-        }
-    }
-
-    private func handleFlags(_ event: NSEvent) -> Bool {
-        handleModifierState(event.modifierFlags)
-    }
-
-    @discardableResult func handleModifierState(_ flags: NSEvent.ModifierFlags) -> Bool {
-        guard sessionID != nil, let shortcut = activeShortcut, !heldModifiers.isEmpty,
-              flags.intersection(heldModifiers).isEmpty else { return false }
-        guard ownsNativeKeys(for: shortcut) else { dismiss(animated: false);return true }
-        heldModifiers = []
-        modifierTimer?.invalidate()
-        modifierTimer = nil
-        switch SwitcherReleaseDecision.resolve(shortcut.releaseBehavior, isSearching: model.isSearching) {
-        case .choose:
-#if DEBUG
-            if let id = sessionID { onModifierReleaseCommitForAudit?(id) }
-#endif
-            requestCommit()
-        case .beginSearch:
-            revealHeldPanel()
-            model.beginSearch()
-        case .keepOpen: revealHeldPanel()
-        }
-        return true
-    }
-
-    private func revealHeldPanel() {
-        guard let id = sessionID, !presenter.isVisible else { return }
-        showTask?.cancel()
-        showTask = nil
-        presentPanel(sessionID: id)
-    }
-
-    func handleKey(_ event: NSEvent) -> Bool {
-        if !heldModifiers.isEmpty,let shortcut = activeShortcut,!ownsNativeKeys(for: shortcut) {
-            dismiss(animated: false)
-            return true
-        }
-        let flags = event.modifierFlags
-        let command = SwitcherPanelInput.command(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
-            modifiers: Self.switcherModifiers(flags), shift: flags.contains(.shift), held: Self.switcherModifiers(heldModifiers),
-            isSearching: model.isSearching, options: activeNavigation ?? SwitcherNavigationOptions.load(sessionSettings), bindings: actionBindings)
-        if let command {
-            switch command {
-            case .move(let backwards, let count): step(backwards: backwards, by: count)
-            case .row(let backwards): stepRow(backwards: backwards)
-            case .ignore: break
-            case .action(let action):
-                switch action {
-                case .choose: requestCommit()
-                case .previous: step(backwards: true)
-                case .cancel: cancelOrClearSearch()
-                case .search: model.beginSearch()
-                case .close: perform(.close)
-                case .minimizeRestore: perform(model.selected?.minimized == true ? .restore : .minimize)
-                case .fullScreen: perform(.toggleFullScreen)
-                case .hide: perform(.hideApplication)
-                case .quit: perform(.quitApplication)
-                }
-            }
-            return true
-        }
-        switch Int(event.keyCode) {
-        case kVK_Delete:
-            if !model.sessionSearch.isEmpty { model.sessionSearch.removeLast() }
-            return true
-        default: break
-        }
-        if flags.contains(.command), !heldModifiers.contains(.command) { return true }
-        guard let character = event.charactersIgnoringModifiers, !character.isEmpty,
-              character.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.union(.punctuationCharacters).union(.symbols).union(.whitespaces).contains($0) })
-        else { return false }
-        model.beginSearch()
-        model.sessionSearch += character
-        return true
-    }
-
-    private func cancelOrClearSearch() {
-        if !model.sessionSearch.isEmpty { model.sessionSearch = "" } else { dismiss(restorePrevious: true) }
-    }
-
-    private func receiveHotkey(_ id: UInt32, source: String, timestamp: TimeInterval) {
-        guard let entry = registrar.hotkey(id) else { return }
-        receiveShortcut(index: entry.index, backwards: entry.backwards, source: source, timestamp: timestamp)
-#if DEBUG
-        if source == "carbon" { onCarbonInvocationForAudit?(id,sessionID) }
-#endif
-    }
-
-    private func receiveShortcut(index: Int, backwards: Bool, source: String, timestamp: TimeInterval) {
-        guard registrar.hasRegisteredKeys, shortcuts.indices.contains(index) else { return }
-        guard ownsNativeKeys(for: shortcuts[index]) else { return }
-        // Some delivery paths provide both Carbon and NSEvent for one physical press.
-        guard invocations.accepts(id: shortcuts[index].id, backwards: backwards, source: source, timestamp: timestamp) else { return }
-        summon(shortcut: shortcuts[index], backwards: backwards, holdsModifiers: true)
-    }
-
-    // MARK: Session
-
-    var commandPanelVisible: Bool { presenter.isVisible }
-    func hideFromCommand() { cancelFocus();dismiss(animated: false) }
-    func showFromCommand(profile: Int) -> Bool {
-        guard moduleRunning,!recordingShortcut,shortcuts.indices.contains(profile-1) else { return false }
-        let target = shortcuts[profile-1]
-        // Repeated show is idempotent: it must not cycle the selection like another Tab press.
-        if sessionID != nil,activeShortcut == target,activePresentation == target.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) { return true }
-        show(shortcut: target)
-        return sessionID != nil
-    }
-
-    /// Opens the switcher from the settings preview button.
-    func show(shortcut: SwitcherShortcut? = nil) {
-        let target = shortcut ?? shortcuts.first ?? .defaultOptionTab
-        if sessionID != nil, activeShortcut != target || activePresentation != target.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) {
-            dismiss(animated: false)
-        }
-        summon(shortcut: target, backwards: false, holdsModifiers: false)
-    }
-
-    var gestureInputAllowed: Bool {
-        moduleRunning && !recordingShortcut && suspendedForApplication == nil
-            && gestureSettings.bool(forKey: Self.globalEnabledKey)
-    }
-
-    func configureGestureInput(_ options: SwitcherGestureOptions) {
-        guard options != configuredGestureOptions else { return }
-        if gestureOwner != nil { dismiss(animated: false) }
-        configuredGestureOptions = options
-        if options.enabled {
-            gestureMonitor.configure(options: options) { [weak self] in self?.receiveGesture($0) }
-        } else { gestureMonitor.stop() }
-    }
-
-    /// A gesture owns only the panel it opened. Lift/cancel cannot commit an unrelated keyboard
-    /// session, and Escape suppresses subsequent frames of that same held gesture.
-    private func receiveGesture(_ event: SwitcherGestureEvent) {
-        switch event {
-        case .step(let id,let axis,let backwards,let count):
-            guard gestureInputAllowed,let options = configuredGestureOptions,options.enabled,
-                  options.axis == axis,(1...32).contains(count),blockedGestureID != id else { return }
-            var remaining = count
-            if gestureOwner == nil {
-                guard sessionID == nil else { blockedGestureID = id;return }
-                var shortcut = shortcuts.first ?? .defaultOptionTab
-                shortcut.releaseBehavior = .hold
-                summon(shortcut: shortcut,backwards: backwards,holdsModifiers: false,skipsForeground: true)
-                guard let sessionID else { blockedGestureID = id;return }
-                gestureOwner = (id,sessionID,options.haptics)
-                gestureFeedbackSelection = nil
-                remaining -= 1
-            }
-            guard gestureOwner?.id == id,gestureOwner?.session == sessionID else { return }
-            if remaining > 0 {
-                if axis == .horizontal { step(backwards: backwards,by: remaining) }
-                else { for _ in 0..<remaining { stepRow(backwards: backwards) } }
-            }
-            provideGestureFeedback()
-        case .ended(let id):
-            if blockedGestureID == id { blockedGestureID = nil }
-            guard gestureOwner?.id == id,gestureOwner?.session == sessionID else { return }
-            gestureOwner = nil
-            gestureFeedbackSelection = nil
-            guard gestureInputAllowed else { dismiss(animated: false);return }
-            // Typing/search intentionally retains the HUD on keyboard modifier release too.
-            // Lifting fingers must not commit a partially entered query.
-            guard !model.isSearching else { return }
-            requestCommit()
-        case .cancelled(let id):
-            if blockedGestureID == id { blockedGestureID = nil }
-            guard gestureOwner?.id == id,gestureOwner?.session == sessionID else { return }
-            gestureOwner = nil
-            gestureFeedbackSelection = nil
-            dismiss(animated: false)
-        }
-    }
-
-    private func provideGestureFeedback() {
-        guard let owner = gestureOwner,owner.session == sessionID,owner.haptics,!preparing,
-              let selection = model.selected?.id,selection != gestureFeedbackSelection else { return }
-        gestureFeedbackSelection = selection
-        gestureFeedback()
-    }
-
-    private func step(backwards: Bool, by count: Int = 1) {
-        if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
-        if sessionState.queue(.linear(backwards ? -count : count)) {
-            model.selection = preparationSelection()
-        } else { model.cycle(backwards: backwards, by: count) }
-    }
-
-    private func stepRow(backwards: Bool) {
-        if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
-        if sessionState.queue(.row(backwards: backwards)) {
-            model.selection = preparationSelection()
-        } else { model.moveRow(backwards: backwards,columns: layout.columns) }
-    }
-
-    func summon(shortcut: SwitcherShortcut, backwards: Bool, holdsModifiers: Bool,skipsForeground: Bool = false) {
-        guard moduleRunning else { return }
-        if sessionID != nil {
-            var current = activeShortcut
-            // Gestures retain the HUD until fingers lift, but the keyboard must recover the
-            // profile's original release behavior when taking over that same session.
-            if gestureOwner != nil { current?.releaseBehavior = shortcut.releaseBehavior }
-            if current == shortcut, activePresentation == shortcut.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) {
-                if holdsModifiers {
-                    if let owner = gestureOwner { blockedGestureID = owner.id }
-                    gestureOwner = nil
-                    gestureFeedbackSelection = nil
-                    activeShortcut = shortcut
-                    heldModifiers = Self.eventFlags(shortcut.effectiveHoldModifiers)
-                    startModifierWatch(shortcut)
-                }
-                step(backwards: backwards)
-                if holdsModifiers { handleModifierState(currentModifierFlags()) }
-                return
-            }
-            dismiss()
-        }
-        cancelFocus()
-        let signposter = WindowSwitcherSignposts.signposter
-        openingSignpost = signposter.beginInterval("Summon to panel", id: signposter.makeSignpostID())
-        switchSignpost = signposter.beginInterval("Summon to focus", id: signposter.makeSignpostID())
-        previousApplication = foregroundApplication()
-        let foregroundPID = previousApplication?.processIdentifier
-        let id = UUID()
-        // Foreground PID captured before the panel takes focus; nil when opened from settings.
-        sessionState.begin(id, foregroundPID: holdsModifiers || skipsForeground ? foregroundPID : nil, backwards: backwards)
-        adoptSessionOptions(shortcut)
-        heldModifiers = holdsModifiers ? Self.eventFlags(shortcut.effectiveHoldModifiers) : []
-        let screen = screenForSession()
-        sessionScreen = screen
-        openedAtMouse = pointerLocation()
-        model.captureSessionPointer(at: Self.coreGraphicsPoint(openedAtMouse))
-        model.foregroundPID = foregroundPID
-        model.resetSessionSearch()
-        model.failure = nil
-        model.sessionFilter = shortcut.filter
-        model.sessionOrder = presentation.order
-        model.sessionDisplayID = screen.flatMap(Self.displayID)
-        model.clearThumbnails()
-        // The cached list (kept warm in the background) appears immediately; a fresh snapshot follows.
-        model.selection = preparationSelection()
-        if holdsModifiers, !model.filtered.isEmpty {
-            let delay = presentation.openingDelayMilliseconds
-            showTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(delay))
-                guard !Task.isCancelled, let self, sessionID == id else { return }
-                presentPanel(sessionID: id)
-            }
-        } else { presentPanel(sessionID: id) }
-        startModifierWatch(shortcut)
-        openingTask = Task { [weak self] in
-            guard let self else { return }
-            await model.refresh()
-            guard !Task.isCancelled, sessionID == id else { return }
-            completePreparation(sessionID: id)
-        }
-    }
-
-    /// The shortcut a session opens with, and the settings it keeps until it closes.
-    func adoptSessionOptions(_ shortcut: SwitcherShortcut) {
-        activeShortcut = shortcut
-        activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load(sessionSettings))
-        activeNavigation = SwitcherNavigationOptions.load(sessionSettings)
-        activeCursorPolicy = SwitcherCursorPolicy.load(sessionSettings)
-    }
-
-    func presentPanel(sessionID id: UUID) {
-        presenter.prepare()
-        relayout(force: true)
-        let overlay = WindowSwitcherOverlayView(model: model, controller: self, choose: { [weak self] target in
-            self?.model.selection = target
-            self?.requestCommit()
-        }, thumbnailSessionID: model.thumbnailSessionID, reduceTransparencyOverride: transparencyOverride)
-        let duration = SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).opening
-        presenter.show(panelRoot(overlay, session: id), theme: presentation.theme, openingDuration: duration) {
-            // Ordered in, not yet composited; with an opening fade the first frame is still transparent.
-            endOpeningSignpost("shown")
-        }
-        if watchesExternalClicks { presenter.watchOutsideClicks { [weak self] in self?.dismiss() } }
-        startApplicationBadges()
-        if thumbnailsWanted || !preparing { thumbnailsWanted = false; startThumbnails() }
-        updatePreview()
-    }
-
-    /// Releasing the held modifiers chooses, even before the panel is visible or key (`flagsChanged` alone
-    /// misses fast taps). `NSEvent.modifierFlags` needs no permission.
-    private func startModifierWatch(_ shortcut: SwitcherShortcut) {
-        modifierTimer?.invalidate()
-        modifierTimer = nil
-        guard !heldModifiers.isEmpty, shortcut.releaseBehavior != .hold else { return }
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.handleModifierState(self.currentModifierFlags())
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        modifierTimer = timer
-    }
-
-    /// Search or refresh can filter out the selected window; keep a valid selection so ↩ always has a target.
-    private func listChanged() {
-        relayout()
-        guard sessionID != nil else { return }
-        let visible = model.filtered
-        if !visible.contains(where: { $0.id == model.selection }) { model.selection = visible.first?.id }
-        model.requestThumbnails()
-    }
-
-    func screenForSession() -> NSScreen? {
-        let screens = NSScreen.screens
-        let descriptors = screens.compactMap { screen in Self.displayID(screen).map { ($0, screen.frame) } }
-        var activeFrame: CGRect?
-        if presentation.screen == .activeWindow, let pid = previousApplication?.processIdentifier {
-            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-            for row in rows {
-                guard row[kCGWindowOwnerPID as String] as? Int32 == pid, row[kCGWindowLayer as String] as? Int == 0,
-                      let bounds = row[kCGWindowBounds as String] as? [String: Any], let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
-                      frame.width > 40, frame.height > 40 else { continue }
-                activeFrame = Self.cocoaRect(frame)
-                break
-            }
-        }
-        let id = presentation.screen.displayID(screens: descriptors, pointer: pointerLocation(),
-            activeWindowFrame: activeFrame, primaryDisplayID: CGMainDisplayID())
-        return screens.first { Self.displayID($0) == id } ?? screens.first
-    }
-
-    private func relayout(force: Bool = false) {
-        guard force || sessionID != nil else { return }
-        let area = (sessionScreen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        let next = SwitcherLayout.compute(count: max(1, model.filtered.count), style: style, available: area.size,
-                                          autoSize: autoSize, scale: sizeScale)
-        if next != layout { layout = next }
-        presenter.place(size: next.panelSize, centeredIn: area)
-    }
-
-    private func startApplicationBadges() {
-        badgeTask?.cancel()
-        badgeTask = nil
-        model.stopApplicationBadges()
-        guard sessionID != nil,presenter.isVisible,presentation.showBadges else { return }
-        let epoch = model.beginApplicationBadges()
-        badgeTask = Task { [weak self] in await self?.model.runApplicationBadges(session: epoch) }
-    }
-
-    private func startThumbnails() {
-        thumbnailTask?.cancel()
-        guard style == .thumbnails else { return }
-        let scale = sessionScreen?.backingScaleFactor ?? 2
-        let size = CGSize(width: layout.itemSize.width * scale, height: layout.itemSize.height * scale)
-        let live = liveThumbnails
-        thumbnailTask = Task { [weak self] in await self?.model.runThumbnails(maxPixels: size, live: live) }
-    }
-
-    private func selectionChanged() {
-        guard sessionID != nil else { return }
-        model.requestThumbnails()
-        if let window = model.selected, NSWorkspace.shared.isVoiceOverEnabled {
-            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                 userInfo: [.announcement: "\(window.application), \(window.title)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
-        }
-        updatePreview()
-    }
-
-    /// Shows the selected window at its real position and size behind the switcher.
-    private func updatePreview() {
-        previewTask?.cancel()
-        // Hide the old target immediately, including while the new target's capture is pending.
-        presenter.hidePreview()
-        guard sessionID != nil, previewSelectedEnabled, let window = model.selected, let frame = window.frame, !window.minimized else {
-            presenter.hidePreview()
-            return
-        }
-        let screenFrame = (NSScreen.screens.first { $0.frame.intersects(Self.cocoaRect(frame)) } ?? NSScreen.main)
-        let scale = screenFrame?.backingScaleFactor ?? 2
-        previewTask = Task { [weak self] in
-            guard let self else { return }
-            await model.loadSelectedPreview(maxPixels: CGSize(width: frame.width * scale, height: frame.height * scale))
-            guard !Task.isCancelled, sessionID != nil, let preview = model.selectedPreview, preview.id == window.id else {
-                if !Task.isCancelled { presenter.hidePreview() }
-                return
-            }
-            let duration = SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).preview
-            presenter.showPreview(preview.image, at: Self.cocoaRect(frame), animationDuration: duration)
-        }
-    }
-
-    func requestCommit() {
-        guard sessionID != nil else { return }
-        // A warm cache is usable only within the same Space/display environment. Changes while
-        // closed also require a fresh scan before release can choose from a nonempty cached list.
-        let cachedListUsable = !model.filtered.isEmpty && catalogWarmer.isPreparedForCurrentEnvironment
-        if sessionState.requestCommit(cachedListUsable: cachedListUsable) == .now { activateSelection() }
-    }
-
-    private func activateSelection() {
-        guard let target = model.selected?.id else { dismiss(); return }
-        let cursorPolicy = activeCursorPolicy ?? .never
-        let switchInterval = switchSignpost
-        switchSignpost = nil
-        dismiss()
-        cancelFocus()
-        let id = UUID()
-        focusID = id
-        focusTask = Task { [weak self] in
-            defer { if let switchInterval { WindowSwitcherSignposts.signposter.endInterval("Summon to focus", switchInterval) } }
-            guard !Task.isCancelled, let self, focusID == id else { return }
-            defer { if focusID == id { focusTask = nil; focusID = nil } }
-            await model.focus(id: target,cursorPolicy: cursorPolicy)
-            guard !Task.isCancelled, focusID == id else { return }
-            if let failure = model.failure { registrationMessage = failure }
-        }
-    }
-
-    func cancelFocus() { focusTask?.cancel(); focusTask = nil; focusID = nil }
-
-    private func endOpeningSignpost(_ outcome: String) {
-        guard let interval = openingSignpost else { return }
-        openingSignpost = nil
-        WindowSwitcherSignposts.signposter.endInterval("Summon to panel", interval, "\(outcome, privacy: .public)")
-    }
-
-    private func endSessionSignposts() {
-        endOpeningSignpost("closed before showing")
-        guard let interval = switchSignpost else { return }
-        switchSignpost = nil
-        WindowSwitcherSignposts.signposter.endInterval("Summon to focus", interval, "closed without switching")
-    }
-
-    private func perform(_ action: WindowAction) {
-        guard let target = model.selected, !model.actionBusy, let actionSession = sessionID else { return }
-        Task { [weak self] in
-            guard let self else { return }
-            await model.action(action, id: target.id)
-            // Keep the panel key: hiding or quitting an app may move focus elsewhere.
-            guard sessionID == actionSession else { return }
-            presenter.refocus()
-            if !model.filtered.contains(where: { $0.id == model.selection }) { model.selection = model.filtered.first?.id }
-        }
-    }
-
-    /// Mouse hover selects only after the pointer moves, so a resting cursor under the panel
-    /// does not override the keyboard's initial selection.
-    func hover(_ id: String) {
-        guard hoverSelects, sessionID != nil else { return }
-        let location = pointerLocation()
-        guard hypot(location.x - openedAtMouse.x, location.y - openedAtMouse.y) > 3 else { return }
-        model.selection = id
-    }
-
-    func act(_ action: WindowAction, on id: String) {
-        model.selection = id
-        perform(action)
-    }
-
-    func panelRoot(_ overlay: WindowSwitcherOverlayView, session: UUID) -> WindowSwitcherPanelRoot {
-        WindowSwitcherPanelRoot(overlay: overlay, colorScheme: colorScheme, session: session)
-    }
-
-    func dismiss(restorePrevious: Bool = false, animated: Bool = true) {
-        let fadesOut = animated && SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).closing > 0
-        let previous = restorePrevious ? previousApplication : nil
-        if let owner = gestureOwner { blockedGestureID = owner.id }
-        gestureOwner = nil
-        gestureFeedbackSelection = nil
-        sessionState.end()
-        endSessionSignposts()
-        model.cancelActionReconciliation()
-        openingTask?.cancel()
-        openingTask = nil
-        showTask?.cancel()
-        showTask = nil
-        modifierTimer?.invalidate()
-        modifierTimer = nil
-        thumbnailsWanted = false
-        presenter.stopWatchingOutsideClicks()
-        thumbnailTask?.cancel()
-        thumbnailTask = nil
-        badgeTask?.cancel()
-        badgeTask = nil
-        model.stopApplicationBadges()
-        previewTask?.cancel()
-        previewTask = nil
-        activeShortcut = nil
-        activePresentation = nil
-        activeNavigation = nil
-        activeCursorPolicy = nil
-        model.sessionFilter = nil
-        model.sessionOrder = nil
-        model.captureSessionPointer(at: nil)
-        model.resetSessionSearch()
-        model.clearThumbnails()
-        presenter.hidePreview()
-        presenter.hide(fadesOut: fadesOut)
-        if let previous, !previous.isTerminated, !previous.isActive,
-           previous.processIdentifier != ProcessInfo.processInfo.processIdentifier { activateApplication(previous) }
-    }
-
-    static func eventFlags(_ modifiers: SwitcherModifiers) -> NSEvent.ModifierFlags {
-        var flags: NSEvent.ModifierFlags = []
-        if modifiers.contains(.control) { flags.insert(.control) }
-        if modifiers.contains(.option) { flags.insert(.option) }
-        if modifiers.contains(.command) { flags.insert(.command) }
-        return flags
-    }
-
-    private static func switcherModifiers(_ flags: NSEvent.ModifierFlags) -> SwitcherModifiers {
-        [flags.contains(.control) ? .control : [], flags.contains(.option) ? .option : [], flags.contains(.command) ? .command : []]
-    }
-
-    /// CoreGraphics (top-left origin) → AppKit (bottom-left origin) global coordinates.
-    static func cocoaRect(_ rect: CGRect) -> NSRect {
-        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? rect.maxY
-        return NSRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
-    }
-
-    static func coreGraphicsPoint(_ point: NSPoint) -> CGPoint {
-        CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
     }
 }
