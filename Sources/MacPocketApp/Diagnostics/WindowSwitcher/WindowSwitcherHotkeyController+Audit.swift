@@ -1,0 +1,94 @@
+import AppKit
+import MacPocketCore
+
+#if DEBUG
+extension WindowSwitcherHotkeyController {
+    func beginPhysicalInputAudit() {
+        guard !moduleRunning else { return }
+        moduleRunning = true
+        observeModelChanges()
+        observeEnvironmentChanges()
+        installCarbonHandler()
+        installLocalMonitor()
+        configure()
+    }
+    func beginRegistrationAudit() {
+        guard !moduleRunning else { return }
+        moduleRunning = true
+        installCarbonHandler()
+        configure()
+    }
+    func refreshRegistrationForAudit() { configure() }
+    func checkNativeKeysForAudit() { checkNativeKeys() }
+    func loseNativeKeysForAudit() { guard syntheticAuditInput else { return };auditNativeKeysLost = true }
+    var moduleDiagnosticResources: [String: Int] { registrar.diagnosticResources.merging(["monitor": monitor == nil ? 0 : 1, "subscriptions": subscriptions.count, "prewarmTask": catalogWarmer.isWarming ? 1 : 0, "focusTask": focusTask == nil ? 0 : 1, "conditionalExceptionTask": suspension.isSampling ? 1 : 0, "gestureMonitor": configuredGestureOptions?.enabled == true && gestureMonitor.isRunning ? 1 : 0, "badgeTask": badgeTask == nil ? 0 : 1]) { current, _ in current } }
+    func beginGestureAudit() {
+        syntheticAuditInput = true
+        auditReduceTransparency = true
+        moduleRunning = true
+        if subscriptions.isEmpty { observeModelChanges();observeEnvironmentChanges() }
+        if monitor == nil { installLocalMonitor() }
+        reloadShortcuts(from: gestureSettings)
+        configureGestureInput(gestureInputAllowed ? SwitcherGestureOptions.load(gestureSettings) : .init())
+    }
+    func updateGestureSettingsForAudit() {
+        configureGestureInput(gestureInputAllowed ? SwitcherGestureOptions.load(gestureSettings) : .init())
+    }
+    var gestureOwnedForAudit: Bool { gestureOwner != nil }
+    func updateExceptionsForAudit() {
+        syntheticAuditInput = true
+        moduleRunning = true
+        if subscriptions.isEmpty { observeEnvironmentChanges() }
+        configure()
+    }
+    func schedulePrewarmForAudit(delay: Duration) { moduleRunning = true; schedulePrewarm(delay: delay) }
+
+    /// Isolated visual fixture: ordinary overlay and event monitor, no global hotkey registration,
+    /// no catalog refresh, and no handles that could mutate other applications' windows.
+    func beginVisualAudit(reduceTransparency: Bool, shortcut: SwitcherShortcut = .defaultOptionTab) -> NSPanel? {
+        syntheticAuditInput = true
+        auditReduceTransparency = reduceTransparency
+        cancelFocus()
+        moduleRunning = true
+        if subscriptions.isEmpty { observeModelChanges(); observeEnvironmentChanges() }
+        if monitor == nil { installLocalMonitor() }
+        let id = UUID()
+        sessionState.beginReady(id)
+        adoptSessionOptions(shortcut)
+        previousApplication = foregroundApplication()
+        sessionScreen = screenForSession()
+        model.sessionDisplayID = sessionScreen.flatMap(Self.displayID)
+        openedAtMouse = pointerLocation()
+        model.captureSessionPointer(at: Self.coreGraphicsPoint(openedAtMouse))
+        model.sessionFilter = shortcut.filter
+        model.sessionOrder = presentation.order
+        presentPanel(sessionID: id)
+        presenter.installRoot(panelRoot(WindowSwitcherOverlayView(model: model, controller: self, choose: { _ in },
+                                                                  thumbnailSessionID: model.thumbnailSessionID,
+                                                                  reduceTransparencyOverride: reduceTransparency), session: UUID()))
+        return presenter.panel
+    }
+
+    var auditPanel: NSPanel? { presenter.panel }
+    func beginHeldAudit(shortcut: SwitcherShortcut) {
+        syntheticAuditInput = true
+        auditReduceTransparency = true
+        moduleRunning = true
+        if subscriptions.isEmpty { observeModelChanges(); observeEnvironmentChanges() }
+        if monitor == nil { installLocalMonitor() }
+        summon(shortcut: shortcut, backwards: false, holdsModifiers: true)
+    }
+    func dismissForAudit() { dismiss() }
+    func commitForAudit() { requestCommit() }
+    /// The panel's key handling without the key-window check of the local monitor.
+    @discardableResult func keyDownForAudit(_ event: NSEvent) -> Bool { handleKey(event) }
+    var previewVisibleForAudit: Bool { presenter.isPreviewVisible }
+    var closingFadeRequestedForAudit: Bool { presenter.requestedClosingFade }
+    var preparingForAudit: Bool { preparing }
+    func releaseModifiersForAudit() {
+        guard let activeShortcut else { return }
+        heldModifiers = Self.eventFlags(activeShortcut.effectiveHoldModifiers)
+        handleModifierState([])
+    }
+}
+#endif
