@@ -121,4 +121,60 @@ final class SwitcherNavigationTests: XCTestCase {
         XCTAssertNil(WindowSwitchSelection.applying([.row(backwards: false)],to: [],preserving: nil,columns: 3))
     }
 
+    func testNumberKeysPickTheCardAtTheirPositionFromTheNumberRowAndTheKeypad() {
+        let row: [UInt16] = [18,19,20,21,23,22,26,28,25], keypad: [UInt16] = [83,84,85,86,87,88,89,91,92]
+        for position in 0..<9 {
+            XCTAssertEqual(resolve(row[position],"\(position + 1)"),.pick(position: position))
+            XCTAssertEqual(resolve(keypad[position],"\(position + 1)"),.pick(position: position))
+        }
+        XCTAssertNil(resolve(29,"0"),"zero is not a position")
+        XCTAssertEqual(resolve(18,"&"),.pick(position: 0),"the key, not its character, so AZERTY's number row works")
+        XCTAssertEqual(resolve(18,"1",modifiers: [],held: []),.pick(position: 0),"a panel kept open without held modifiers")
+    }
+    func testNumberKeysStayTextWhileSearchingAndNeverTakeShiftOrExtraModifiers() {
+        XCTAssertNil(resolve(18,"1",searching: true),"searching, even with nothing typed yet, types the digit")
+        XCTAssertNil(resolve(18,"!",shift: true))
+        XCTAssertNil(resolve(18,"1",modifiers: [.option,.control]))
+        XCTAssertNil(resolve(18,"1",options: .init(numbers: false)))
+    }
+    func testACustomNumberKeyActionComesBeforeChoosingByPosition() {
+        let bindings = [SwitcherActionBinding(action: .close,keyCode: 19)]
+        XCTAssertTrue(SwitcherActionBindings.problems(bindings).isEmpty)
+        XCTAssertEqual(resolve(19,"2",bindings: bindings),.action(.close))
+        XCTAssertEqual(resolve(18,"1",bindings: bindings),.pick(position: 0))
+        XCTAssertEqual(SwitcherNavigationOptions(arrows: false).overriddenBindings(bindings,characters: [19:"2"]).map(\.action),[.close])
+        XCTAssertTrue(SwitcherNavigationOptions(arrows: false,numbers: false).overriddenBindings(bindings,characters: [19:"2"]).isEmpty)
+        XCTAssertTrue(SwitcherNavigationOptions(arrows: false).overriddenBindings([.init(action: .close,keyCode: 19,shift: true)],characters: [:]).isEmpty)
+    }
+    func testNumberHintsAppearOnlyOnTheFirstNineCardsWhenTheKeysWouldChooseThem() {
+        let options = SwitcherNavigationOptions()
+        XCTAssertEqual((0..<12).map { options.numberHint(at: $0,count: 12,isSearching: false) },[1,2,3,4,5,6,7,8,9,nil,nil,nil])
+        XCTAssertEqual((0..<3).map { options.numberHint(at: $0,count: 3,isSearching: false) },[1,2,3])
+        XCTAssertNil(options.numberHint(at: 0,count: 1,isSearching: false),"a single card needs no number")
+        XCTAssertNil(options.numberHint(at: 0,count: 5,isSearching: true))
+        XCTAssertNil(options.numberHint(at: -1,count: 5,isSearching: false))
+        XCTAssertNil(SwitcherNavigationOptions(numbers: false).numberHint(at: 0,count: 5,isSearching: false))
+    }
+    func testNumberShortcutsHeldWithAnotherListsModifiersAreReportedButStayValid() {
+        let optionTab = SwitcherShortcut.defaultOptionTab
+        let optionOne = SwitcherShortcut(keyCode: 18,modifiers: .option)
+        let commandTwo = SwitcherShortcut(keyCode: 19,modifiers: .command)
+        let controlOptionThree = SwitcherShortcut(keyCode: 20,modifiers: [.control,.option],holdModifiers: .control)
+        let controlFour = SwitcherShortcut(keyCode: 21,modifiers: .control)
+        let list = [optionTab,optionOne,commandTwo,controlOptionThree,controlFour]
+        XCTAssertTrue(SwitcherShortcutValidation.problems(list).isEmpty,"a warning, not a reason to stop registering")
+        XCTAssertEqual(SwitcherNavigationOptions().shadowedShortcuts(list).map(\.id),[optionOne.id,commandTwo.id,controlFour.id])
+        XCTAssertTrue(SwitcherNavigationOptions(numbers: false).shadowedShortcuts(list).isEmpty)
+        XCTAssertTrue(SwitcherNavigationOptions().shadowedShortcuts([optionTab]).isEmpty)
+    }
+    func testAQueuedPositionReplaysOnTheFreshListAndIgnoresPositionsPastItsEnd() {
+        let windows = (0..<4).map { index in SwitchableWindow(id: "w\(index)",processID: 1,application: "Fixture",title: "",applicationURL: nil,
+            minimized: false,hidden: false,fullScreen: false,frontmost: false,windowAccessible: false,canClose: false,canMinimize: false,
+            canFullScreen: false,launchedAt: nil,lastFocusedAt: nil,windowID: UInt32(index+1)) }
+        XCTAssertEqual(WindowSwitchSelection.applying([.linear(1),.position(3)],to: windows,preserving: "w0",columns: 2),"w3")
+        XCTAssertEqual(WindowSwitchSelection.applying([.position(2),.linear(1)],to: windows,preserving: "w0",columns: 2),"w3")
+        XCTAssertEqual(WindowSwitchSelection.applying([.position(7)],to: windows,preserving: "w1",columns: 2),"w1")
+        XCTAssertEqual(SwitcherKeys.digitPosition(for: 25),8)
+        XCTAssertNil(SwitcherKeys.digitPosition(for: 82),"keypad 0")
+    }
 }

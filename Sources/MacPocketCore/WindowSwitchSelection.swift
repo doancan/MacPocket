@@ -3,6 +3,8 @@ import Foundation
 public enum WindowNavigationIntent: Equatable, Sendable {
     case linear(Int)
     case row(backwards: Bool)
+    /// A zero-based position in the list; one past its end leaves the selection where it is.
+    case position(Int)
 }
 
 /// Selection uses the foreground PID captured BEFORE our panel takes focus.
@@ -31,6 +33,7 @@ public enum WindowSwitchSelection {
                 let delta = step % windows.count
                 index = ((index + delta) % windows.count + windows.count) % windows.count
             case .row(let backwards): index = rowDestination(index: index,windowCount: windows.count,columns: columns,backwards: backwards) ?? index
+            case .position(let position): if windows.indices.contains(position) { index = position }
             }
         }
         return windows[index].id

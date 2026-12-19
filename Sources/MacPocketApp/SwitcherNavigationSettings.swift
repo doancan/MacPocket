@@ -6,11 +6,14 @@ struct SwitcherNavigationSettings: View {
     let bindings: [SwitcherActionBinding]
     @AppStorage private var arrows: Bool
     @AppStorage private var vim: Bool
+    @AppStorage private var numbers: Bool
     init(bindings: [SwitcherActionBinding], defaults: UserDefaults = .standard) {
         self.bindings = bindings
         _arrows = AppStorage(wrappedValue: true, SwitcherNavigationOptions.arrowsKey, store: defaults)
         _vim = AppStorage(wrappedValue: false, SwitcherNavigationOptions.vimKey, store: defaults)
+        _numbers = AppStorage(wrappedValue: true, SwitcherNavigationOptions.numbersKey, store: defaults)
     }
+    private var options: SwitcherNavigationOptions { SwitcherNavigationOptions(arrows: arrows, vim: vim, numbers: numbers) }
     private var overrides: [SwitcherActionBinding] {
         var characters: [UInt16: String] = [:], shifted: [UInt16: String] = [:]
         for code in Set(bindings.compactMap(\.keyCode)) {
@@ -20,17 +23,40 @@ struct SwitcherNavigationSettings: View {
                 shifted[code] = NSEvent(cgEvent: event)?.charactersIgnoringModifiers
             }
         }
-        return SwitcherNavigationOptions(arrows: arrows,vim: vim).overriddenBindings(bindings,characters: characters,shiftedCharacters: shifted)
+        return options.overriddenBindings(bindings,characters: characters,shiftedCharacters: shifted)
     }
     var body: some View {
         Toggle("Ok tuşlarıyla gezin", isOn: $arrows)
         Toggle("Vim tuşlarıyla gezin (h/j/k/l)", isOn: $vim)
+        Toggle("1–9 tuşlarıyla pencereye geç", isOn: $numbers)
         Text("h/l önceki/sonraki pencereyi, j/k alt/üst sırayı seçer. Vim açıkken / aramayı başlatır; aramada h/j/k/l normal metindir. Tab/Shift+Tab her zaman kullanılabilir. Değişiklikler sonraki panel açılışında uygulanır.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text("1–9 tuşları o sıradaki pencereye hemen geçer; ilk dokuz kartta numarası görünür. Arama yaparken rakamlar aramaya yazılır.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
         let conflicts = overrides
         if !conflicts.isEmpty {
             let list = conflicts.map { "\($0.displayName): \($0.action.localizedTitle)" }.joined(separator: ", ")
             Label(String(localized: "Özel eylemler gezinmeden önce uygulanır: \(list)"), systemImage: "info.circle")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Shortcuts that take a key the open panel uses for itself, while another list is held open with the same
+/// modifiers. Shown next to the shortcuts; the shortcuts keep working.
+struct SwitcherPanelKeyConflictNote: View {
+    let shortcuts: [SwitcherShortcut]
+    @AppStorage private var numbers: Bool
+    init(shortcuts: [SwitcherShortcut], defaults: UserDefaults = .standard) {
+        self.shortcuts = shortcuts
+        _numbers = AppStorage(wrappedValue: true, SwitcherNavigationOptions.numbersKey, store: defaults)
+    }
+    var body: some View {
+        let shadowed = SwitcherNavigationOptions(numbers: numbers).shadowedShortcuts(shortcuts)
+        if !shadowed.isEmpty {
+            let list = shadowed.map(\.displayName).joined(separator: ", ")
+            Label(String(localized: "Panel açıkken bu kısayolların rakamı pencere seçmez, kısayol çalışır: \(list)"), systemImage: "info.circle")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

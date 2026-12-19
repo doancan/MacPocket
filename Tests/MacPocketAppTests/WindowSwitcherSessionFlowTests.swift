@@ -222,6 +222,50 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(focused, [], "modifiers are still held")
     }
 
+    func testNumberKeyBeforeTheScanFinishesChoosesThatPositionInTheFreshList() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let cached = windows(a, b)
+        let fresh = ranked([cached[0], cached[2], cached[1]])
+        let catalog = SessionCatalog([fresh], held: [1])
+        let controller = makeController(cached: cached, catalog: catalog)
+
+        press(controller, shortcut())
+        try key(controller, code: kVK_ANSI_3, characters: "3")
+        XCTAssertEqual(controller.model.selection, "c", "the third card of the list on screen")
+        let scanning = await eventually { await catalog.isWaiting(1) }
+        XCTAssertTrue(scanning)
+        var focused = await catalog.focused
+        XCTAssertEqual(focused, [], "the choice waits for the scan")
+
+        await catalog.release(1)
+        let switched = await eventually { await catalog.focused.count == 1 }
+        XCTAssertTrue(switched)
+        focused = await catalog.focused
+        // Fresh order is A, C, B: the queued position, not the opening selection, is chosen.
+        XCTAssertEqual(focused, ["b"])
+        XCTAssertFalse(panel.isVisible)
+    }
+
+    func testNumberKeysTypeIntoTheSearchAndAKeyPastTheLastCardDoesNothing() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)])
+        let controller = makeController(catalog: catalog)
+
+        press(controller, shortcut())
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        try key(controller, code: kVK_ANSI_9, characters: "9")
+        XCTAssertEqual(controller.model.selection, "b", "only three cards")
+        XCTAssertTrue(panel.isVisible)
+        try key(controller, code: kVK_ANSI_D, characters: "d")
+        try key(controller, code: kVK_ANSI_2, characters: "2")
+        XCTAssertEqual(controller.model.sessionSearch, "d2")
+        let focused = await catalog.focused
+        XCTAssertEqual(focused, [])
+    }
+
     func testReleaseBeforeTheFirstScanWaitsAndChoosesFromTheScan() async throws {
         let a = try dock(), b = try otherApplication(than: a)
         foreground = a
