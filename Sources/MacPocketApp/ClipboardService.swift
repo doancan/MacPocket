@@ -275,7 +275,9 @@ final class ClipboardService: ObservableObject {
         switch read {
         case var .ready(capture):
             var moment = copy
-            if settings.cleanCopiedLinks, case let .link(url) = capture.content,
+            // An excluded app's copy is never touched, so the pasteboard is left as that app wrote it.
+            if settings.cleanCopiedLinks, !settings.excludes(sourceBundleID: capture.sourceBundleID),
+               case let .link(url) = capture.content,
                let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
                 capture.content = .link(cleaned)
                 writeToPasteboard(.link(cleaned), plain: true)
