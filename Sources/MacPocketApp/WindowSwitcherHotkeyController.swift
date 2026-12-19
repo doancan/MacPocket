@@ -30,6 +30,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     let model: WindowSwitcherModel
     private let foregroundApplication: @MainActor () -> NSRunningApplication?
     private let currentModifierFlags: @MainActor () -> NSEvent.ModifierFlags
+    private let makePanel: @MainActor () -> NSPanel
+    private let pointerLocation: @MainActor () -> NSPoint
+    private let activateApplication: @MainActor (NSRunningApplication) -> Void
     private var keyRefs: [EventHotKeyRef] = []
     /// Carbon hotkey id → (shortcut index, reverse).
     private var hotkeyMap: [UInt32: (index: Int, backwards: Bool)] = [:]
@@ -135,8 +138,14 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
          gestureFeedback: @escaping @MainActor () -> Void = { NSHapticFeedbackManager.defaultPerformer.perform(.alignment,performanceTime: .now) },
          registration: SwitcherHotkeyRegistration = .system,
          shortcutSettings: UserDefaults = .standard,
-         fullscreenReader: @escaping @Sendable (SwitcherForegroundApplication) async -> Bool? = { await SwitcherForegroundWindowReader.shared.isFullscreen($0) }) {
+         fullscreenReader: @escaping @Sendable (SwitcherForegroundApplication) async -> Bool? = { await SwitcherForegroundWindowReader.shared.isFullscreen($0) },
+         makePanel: @escaping @MainActor () -> NSPanel = { WindowSwitcherHotkeyController.makeCardPanel() },
+         pointerLocation: @escaping @MainActor () -> NSPoint = { NSEvent.mouseLocation },
+         activateApplication: @escaping @MainActor (NSRunningApplication) -> Void = { $0.activate(options: []) }) {
         self.model = model
+        self.makePanel = makePanel
+        self.pointerLocation = pointerLocation
+        self.activateApplication = activateApplication
         self.registration = registration
         self.shortcutSettings = shortcutSettings
         self.gestureMonitor = gestureMonitor
@@ -256,7 +265,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             let currentID = model.sessionDisplayID
             sessionScreen = NSScreen.screens.first { Self.displayID($0) == currentID } ?? screenForSession()
             model.sessionDisplayID = sessionScreen.flatMap(Self.displayID)
-            openedAtMouse = NSEvent.mouseLocation
+            openedAtMouse = pointerLocation()
             relayout(force: true)
         }
         // Do not leave a full-size image at coordinates belonging to a removed display/old Space.
@@ -928,7 +937,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let foregroundPID = previousApplication?.processIdentifier
         let screen = screenForSession()
         sessionScreen = screen
-        openedAtMouse = NSEvent.mouseLocation
+        openedAtMouse = pointerLocation()
         model.captureSessionPointer(at: Self.coreGraphicsPoint(openedAtMouse))
         model.foregroundPID = foregroundPID
         model.resetSessionSearch()
@@ -961,23 +970,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func presentPanel(sessionID id: UUID) {
-        if panel == nil {
-            // Non-activating: the app in front stays active, so nothing flickers and MacPocket's own windows
-            // never come forward. The panel still becomes key to receive navigation and search keys.
-            let panel = SwitcherCardPanel(contentRect: .zero, styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
-                                          backing: .buffered, defer: false)
-            panel.title = String(localized: "MacPocket · Pencere Geçişi")
-            panel.setAccessibilityLabel(String(localized: "MacPocket pencere geçişi"))
-            panel.backgroundColor = .clear
-            panel.isOpaque = false
-            panel.hasShadow = true
-            panel.level = .popUpMenu
-            panel.isReleasedWhenClosed = false
-            panel.hidesOnDeactivate = false
-            panel.becomesKeyOnlyIfNeeded = false
-            panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
-            self.panel = panel
-        }
+        if panel == nil { panel = makePanel() }
         // Closing may have left the window-server fade behaviour set; ordering in uses our own fade.
         panel?.animationBehavior = .none
         panel?.ignoresMouseEvents = false
@@ -1006,6 +999,24 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         startApplicationBadges()
         if thumbnailsWanted || !preparing { thumbnailsWanted = false; startThumbnails() }
         updatePreview()
+    }
+
+    /// Non-activating: the app in front stays active, so nothing flickers and MacPocket's own windows
+    /// never come forward. The panel still becomes key to receive navigation and search keys.
+    static func makeCardPanel() -> NSPanel {
+        let panel = SwitcherCardPanel(contentRect: .zero, styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
+                                      backing: .buffered, defer: false)
+        panel.title = String(localized: "MacPocket · Pencere Geçişi")
+        panel.setAccessibilityLabel(String(localized: "MacPocket pencere geçişi"))
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
+        return panel
     }
 
     /// Releasing the held modifiers chooses, even before the panel is visible or key (`flagsChanged` alone
@@ -1047,7 +1058,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
                 break
             }
         }
-        let id = presentation.screen.displayID(screens: descriptors, pointer: NSEvent.mouseLocation,
+        let id = presentation.screen.displayID(screens: descriptors, pointer: pointerLocation(),
             activeWindowFrame: activeFrame, primaryDisplayID: CGMainDisplayID())
         return screens.first { Self.displayID($0) == id } ?? screens.first
     }
@@ -1175,7 +1186,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     /// does not override the keyboard's initial selection.
     func hover(_ id: String) {
         guard hoverSelects, sessionID != nil else { return }
-        let location = NSEvent.mouseLocation
+        let location = pointerLocation()
         guard hypot(location.x - openedAtMouse.x, location.y - openedAtMouse.y) > 3 else { return }
         model.selection = id
     }
@@ -1246,7 +1257,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         panel?.animationBehavior = fadesOut ? .utilityWindow : .none
         panel?.orderOut(nil)
         if let previous, !previous.isTerminated, !previous.isActive,
-           previous.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous.activate(options: []) }
+           previous.processIdentifier != ProcessInfo.processInfo.processIdentifier { activateApplication(previous) }
     }
 
     private static func eventFlags(_ modifiers: SwitcherModifiers) -> NSEvent.ModifierFlags {
@@ -1377,7 +1388,7 @@ extension WindowSwitcherHotkeyController {
         previousApplication = foregroundApplication()
         sessionScreen = screenForSession()
         model.sessionDisplayID = sessionScreen.flatMap(Self.displayID)
-        openedAtMouse = NSEvent.mouseLocation
+        openedAtMouse = pointerLocation()
         model.captureSessionPointer(at: Self.coreGraphicsPoint(openedAtMouse))
         model.sessionFilter = shortcut.filter
         model.sessionOrder = presentation.order
@@ -1399,6 +1410,8 @@ extension WindowSwitcherHotkeyController {
     }
     func dismissForAudit() { dismiss() }
     func commitForAudit() { requestCommit() }
+    /// The panel's key handling without the key-window check of the local monitor.
+    @discardableResult func keyDownForAudit(_ event: NSEvent) -> Bool { handleKey(event) }
     var previewVisibleForAudit: Bool { previewPanel?.isVisible == true }
     var closingFadeRequestedForAudit: Bool { panel?.animationBehavior == .utilityWindow }
     var preparingForAudit: Bool { preparing }
