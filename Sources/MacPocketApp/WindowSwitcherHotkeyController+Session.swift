@@ -45,6 +45,7 @@ extension WindowSwitcherHotkeyController {
 
     func step(backwards: Bool, by count: Int = 1) {
         if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
+        hoverAnchor = pointerLocation()
         if sessionState.queue(.linear(backwards ? -count : count)) {
             model.selection = preparationSelection()
         } else { model.cycle(backwards: backwards, by: count) }
@@ -52,6 +53,7 @@ extension WindowSwitcherHotkeyController {
 
     func stepRow(backwards: Bool) {
         if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
+        hoverAnchor = pointerLocation()
         if sessionState.queue(.row(backwards: backwards)) {
             model.selection = preparationSelection()
         } else { model.moveRow(backwards: backwards,columns: layout.columns) }
@@ -93,6 +95,7 @@ extension WindowSwitcherHotkeyController {
         let screen = screenForSession()
         sessionScreen = screen
         openedAtMouse = pointerLocation()
+        hoverAnchor = openedAtMouse
         model.captureSessionPointer(at: Self.coreGraphicsPoint(openedAtMouse))
         model.foregroundPID = foregroundPID
         model.resetSessionSearch()
@@ -185,7 +188,8 @@ extension WindowSwitcherHotkeyController {
             defer { if focusID == id { focusTask = nil; focusID = nil } }
             await model.focus(id: target,cursorPolicy: cursorPolicy)
             guard !Task.isCancelled, focusID == id else { return }
-            if let failure = model.failure { registrationMessage = failure }
+            // The panel is gone by now, so the reason appears on its own; Settings keeps describing the shortcut.
+            if let failure = model.failure { showFocusFailure(String(localized: "Pencereye geçilemedi. \(failure)")) }
         }
     }
 
@@ -216,12 +220,13 @@ extension WindowSwitcherHotkeyController {
         }
     }
 
-    /// Mouse hover selects only after the pointer moves, so a resting cursor under the panel
-    /// does not override the keyboard's initial selection.
+    /// Mouse hover selects only after the pointer moves, so a card sliding under a resting pointer (at opening,
+    /// while the list scrolls to the keyboard's selection or after the list changes) does not override the keyboard.
     func hover(_ id: String) {
         guard hoverSelects, sessionID != nil else { return }
         let location = pointerLocation()
-        guard hypot(location.x - openedAtMouse.x, location.y - openedAtMouse.y) > 3 else { return }
+        guard hypot(location.x - hoverAnchor.x, location.y - hoverAnchor.y) > Self.hoverJitter else { return }
+        hoverAnchor = location
         model.selection = id
     }
 

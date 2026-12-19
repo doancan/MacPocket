@@ -692,6 +692,7 @@
 "Pencere İşlemleri" = "Window Actions";
 "Pencereler" = "Windows";
 "Pencereler okunuyor…" = "Reading windows…";
+"Pencereye geçilemedi. %@" = "Couldn’t switch to the window. %@";
 "Penceresiz" = "No windows";
 "Penceresiz uygulama" = "App with no windows";
 "Penceresiz uygulamalar" = "Apps without windows";
