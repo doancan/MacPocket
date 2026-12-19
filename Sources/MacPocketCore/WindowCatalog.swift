@@ -381,8 +381,9 @@ public actor WindowCatalog: WindowCatalogServing {
                                         windowID: windowID, frame: frame, displayID: display(for: frame),
                                         otherSpace: false, zOrder: windowID.flatMap { zOrder[$0] },
                                         canResize: Self.settable(window, kAXPositionAttribute) && Self.settable(window, kAXSizeAttribute)))
-                    if let scan = tabAccessibility.scan(window: window, anchorID: id,
-                        cached: windowID.flatMap { discovery?.cachedByWindowID[$0] } ?? [], deadline: deadline) {
+                    let cachedTabs = windowID.flatMap { discovery?.cachedByWindowID[$0] } ?? []
+                    if !cachedTabs.isEmpty || Self.mayHoldNativeTabs(windowID: windowID, among: server[app.pid] ?? []),
+                       let scan = tabAccessibility.scan(window: window, anchorID: id, cached: cachedTabs, deadline: deadline) {
                         tabScans.append(scan)
                         if let launch = app.launchedAt { tabScanProcesses[id] = .init(pid: app.pid, launchedAt: launch) }
                     }
@@ -902,6 +903,15 @@ public actor WindowCatalog: WindowCatalogServing {
     }
 
     // MARK: AX helpers
+
+    /// Native tabs are separate windows stacked at one frame, and a tab bar becomes tab cards only when the other
+    /// tabs' windows sit at exactly the anchor's frame (`WindowTabProjectionResolver`). Reading the tab bar of any
+    /// other window costs Accessibility round trips for nothing.
+    static func mayHoldNativeTabs(windowID: UInt32?, among serverWindows: [ServerWindow]) -> Bool {
+        guard let windowID, let anchor = serverWindows.first(where: { $0.id == windowID }) else { return false }
+        return serverWindows.contains { $0.id != windowID && $0.frame.minX == anchor.frame.minX && $0.frame.minY == anchor.frame.minY
+            && $0.frame.width == anchor.frame.width && $0.frame.height == anchor.frame.height }
+    }
 
     /// Geometry cannot identify a window when multiple entries share its bounds (for example tabs).
     /// Keep the AX handle without a capture ID rather than attach another window's image or Space.
