@@ -216,17 +216,24 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.environmentChanged(screensChanged: true) } }
             .store(in: &subscriptions)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.environmentChanged(screensChanged: false) } }
+            .store(in: &subscriptions)
     }
 
-    /// Refresh only an open session; a closed switcher does no new AX scan for these events.
-    /// Preparation begins immediately, so releasing Option during the debounce cannot choose
-    /// from the old Space. A burst of environment notifications owes one fresh scan.
+    /// An open session rescans at once. Preparation begins immediately, so releasing Option during the
+    /// debounce cannot choose from the old Space. A burst of environment notifications owes one fresh scan.
+    /// A closed switcher rescans once the environment has settled for a few seconds (ADR 0032).
     func environmentChanged(screensChanged: Bool) {
         guard moduleRunning else { return }
         configure()
         catalogWarmer.environmentChanged()
         model.invalidateSnapshot()
-        guard let id = sessionID else { return }
+        guard let id = sessionID else {
+            if registrar.hasRegisteredKeys { catalogWarmer.scheduleAfterEnvironmentChange(isIdle: isIdleForPrewarm) }
+            return
+        }
         sessionState.rescan(retaining: model.selection)
         openingTask?.cancel()
         if screensChanged {
