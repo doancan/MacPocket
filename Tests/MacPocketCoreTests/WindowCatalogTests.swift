@@ -55,7 +55,9 @@ final class WindowCatalogTests: XCTestCase {
 
     /// A paused (SIGSTOP) app cannot answer Accessibility, so each read waited out its timeout on every scan.
     /// It is skipped and the scan stays partial, as it did when those reads timed out.
-    func testAStoppedApplicationIsNotAskedOverAccessibility() async {
+    func testAStoppedApplicationIsNotAskedOverAccessibility() async throws {
+        // Without Accessibility permission the catalog never reaches the stopped check.
+        try XCTSkipUnless(AXIsProcessTrusted(), "Needs Accessibility permission for the test runner")
         let pid = ProcessInfo.processInfo.processIdentifier
         // Touching NSApplication registers the test runner as a running application the catalog scans.
         let listed = await MainActor.run { () -> Bool in
@@ -72,8 +74,8 @@ final class WindowCatalogTests: XCTestCase {
         let rows = report.windows.filter { $0.processID == pid }
         XCTAssertFalse(rows.isEmpty)
         XCTAssertTrue(rows.allSatisfy { !$0.windowAccessible })
-        XCTAssertEqual(report.partial, report.accessibilityGranted)
-        XCTAssertEqual(checked.withLock { $0 }, report.accessibilityGranted ? [pid] : [])
+        XCTAssertTrue(report.partial)
+        XCTAssertEqual(checked.withLock { $0 }, [pid])
     }
 
     func testGeometryFallbackRequiresOneUnambiguousWindow() {
