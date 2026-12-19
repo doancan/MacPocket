@@ -41,6 +41,26 @@ import MacPocketTestSupport
         XCTAssertEqual(try archive.load(), history)
     }
 
+    /// Turning disk storage off moves the history into memory and erases the disk copy. While the module was off
+    /// only an empty stand-in was in memory, so the saved history was erased with nothing kept.
+    func testTurningDiskStorageOffWhileTheModuleIsStoppedKeepsTheHistory() throws {
+        let history = ClipboardHistory(items: [item()])
+        let (service, _) = try fixture(history: history)
+        service.loadStoredHistory()
+        service.stopForModule()
+        service.settings.saveToDisk = false
+        XCTAssertEqual(service.history, history)
+    }
+
+    func testTurningDiskStorageOffBeforeTheHistoryWasReadKeepsIt() throws {
+        let history = ClipboardHistory(items: [item()])
+        let (service, archive) = try fixture(history: history)
+        service.settings.saveToDisk = false
+        XCTAssertEqual(service.history, history)
+        service.settings.saveToDisk = true
+        XCTAssertEqual(try archive.load(), history)
+    }
+
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {
         let history = ClipboardHistory(items: [item()])
         let (service, archive) = try fixture(history: history)
