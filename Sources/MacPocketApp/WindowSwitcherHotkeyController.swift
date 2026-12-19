@@ -32,6 +32,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     let presenter: SwitcherPanelPresenter
     let pointerLocation: @MainActor () -> NSPoint
     let activateApplication: @MainActor (NSRunningApplication) -> Void
+    /// Tells the person at once that the chosen window could not be brought to the front.
+    let showFocusFailure: @MainActor (String) -> Void
+    /// Long enough to read a two-line reason.
+    static let focusFailureDuration: Duration = .seconds(4)
     let registrar: SwitcherHotkeyRegistrar
     private let shortcutSettings: UserDefaults
     /// Read as a session opens: appearance, navigation, cursor, live thumbnails and hover selection.
@@ -112,12 +116,16 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
          fullscreenReader: @escaping @Sendable (SwitcherForegroundApplication) async -> Bool? = { await SwitcherForegroundWindowReader.shared.isFullscreen($0) },
          makePanel: @escaping @MainActor () -> NSPanel = { SwitcherPanelPresenter.makeCardPanel() },
          pointerLocation: @escaping @MainActor () -> NSPoint = { NSEvent.mouseLocation },
-         activateApplication: @escaping @MainActor (NSRunningApplication) -> Void = { $0.activate(options: []) }) {
+         activateApplication: @escaping @MainActor (NSRunningApplication) -> Void = { $0.activate(options: []) },
+         showFocusFailure: @escaping @MainActor (String) -> Void = {
+             PocketToast.show($0, symbol: "exclamationmark.triangle", duration: WindowSwitcherHotkeyController.focusFailureDuration)
+         }) {
         self.model = model
         self.catalogWarmer = SwitcherCatalogWarmer(refresh: { [model] in await model.refresh() })
         self.presenter = SwitcherPanelPresenter(makePanel: makePanel)
         self.pointerLocation = pointerLocation
         self.activateApplication = activateApplication
+        self.showFocusFailure = showFocusFailure
         self.registrar = SwitcherHotkeyRegistrar(registration: registration)
         self.shortcutSettings = shortcutSettings
         self.sessionSettings = sessionSettings

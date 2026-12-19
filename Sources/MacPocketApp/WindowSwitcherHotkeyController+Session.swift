@@ -188,7 +188,8 @@ extension WindowSwitcherHotkeyController {
             defer { if focusID == id { focusTask = nil; focusID = nil } }
             await model.focus(id: target,cursorPolicy: cursorPolicy)
             guard !Task.isCancelled, focusID == id else { return }
-            if let failure = model.failure { registrationMessage = failure }
+            // The panel is gone by now, so the reason appears on its own; Settings keeps describing the shortcut.
+            if let failure = model.failure { showFocusFailure(String(localized: "Pencereye geçilemedi. \(failure)")) }
         }
     }
 
