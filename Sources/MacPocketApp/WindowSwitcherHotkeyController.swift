@@ -33,19 +33,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private let makePanel: @MainActor () -> NSPanel
     private let pointerLocation: @MainActor () -> NSPoint
     private let activateApplication: @MainActor (NSRunningApplication) -> Void
-    private var keyRefs: [EventHotKeyRef] = []
-    /// Carbon hotkey id → (shortcut index, reverse).
-    private var hotkeyMap: [UInt32: (index: Int, backwards: Bool)] = [:]
-    private var handler: EventHandlerRef?
-    private var registeredSignature = ""
-    private var nativeKeyLease: (any SwitcherNativeKeyOwning)?
-    private let registration: SwitcherHotkeyRegistration
+    private let registrar: SwitcherHotkeyRegistrar
     private let shortcutSettings: UserDefaults
-    private var nativeKeyTimer: Timer?
-    private var nativeFailureSignature: String?
-    private var nativeFailureMessage: String?
-    /// Takes ⌘Tab back by itself after a stall lost it, a few times an hour.
-    private var nativeRecovery = SwitcherNativeKeyRecovery()
     @Published private(set) var recordingShortcut = false
     private var subscriptions = Set<AnyCancellable>()
     private var monitor: Any?
@@ -70,20 +59,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var badgeTask: Task<Void,Never>?
     private var previewTask: Task<Void, Never>?
     private var invocations = SwitcherInvocationDeduplicator()
-    private var lastPrewarm = Date.distantPast
-    private var environmentGeneration = UUID()
-    private var preparedEnvironment: UUID?
-    private var prewarmTask: Task<Void, Never>?
-    private var prewarmID: UUID?
-    private struct ConditionalExceptionContext: Equatable {
-        let application: SwitcherForegroundApplication
-        let rules: [SwitcherExceptionRule]
-    }
-    private var conditionalExceptionContext: ConditionalExceptionContext?
-    private var conditionalExceptionTask: Task<Void, Never>?
-    private var conditionalFullscreen: Bool?
-    private let exceptionApplication: @MainActor () -> SwitcherForegroundApplication?
-    private let fullscreenReader: @Sendable (SwitcherForegroundApplication) async -> Bool?
+    private let catalogWarmer: SwitcherCatalogWarmer
+    private let suspension: SwitcherSuspensionMonitor
     private let gestureMonitor: any SwitcherGestureMonitoring
     private let gestureSettings: UserDefaults
     private let gestureFeedback: @MainActor () -> Void
@@ -126,7 +103,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
     /// A quick tap switches without ever drawing the panel, like the system switcher.
 
-    private static let signature: OSType = 0x4D505357 // 'MPSW'
     private static let globalEnabledKey = "switcher.globalEnabled"
 
     init(model: WindowSwitcherModel = WindowSwitcherModel(),
@@ -143,21 +119,21 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
          pointerLocation: @escaping @MainActor () -> NSPoint = { NSEvent.mouseLocation },
          activateApplication: @escaping @MainActor (NSRunningApplication) -> Void = { $0.activate(options: []) }) {
         self.model = model
+        self.catalogWarmer = SwitcherCatalogWarmer(refresh: { [model] in await model.refresh() })
         self.makePanel = makePanel
         self.pointerLocation = pointerLocation
         self.activateApplication = activateApplication
-        self.registration = registration
+        self.registrar = SwitcherHotkeyRegistrar(registration: registration)
         self.shortcutSettings = shortcutSettings
         self.gestureMonitor = gestureMonitor
         self.gestureSettings = gestureSettings
         self.gestureFeedback = gestureFeedback
         self.foregroundApplication = foregroundApplication
         self.currentModifierFlags = modifierFlags
-        self.fullscreenReader = fullscreenReader
-        self.exceptionApplication = exceptionApplication ?? {
+        self.suspension = SwitcherSuspensionMonitor(foregroundApplication: exceptionApplication ?? {
             guard let app = foregroundApplication(), !app.isTerminated else { return nil }
             return SwitcherForegroundApplication(app)
-        }
+        }, fullscreenReader: fullscreenReader)
         super.init()
     }
 
@@ -253,9 +229,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     func environmentChanged(screensChanged: Bool) {
         guard moduleRunning else { return }
         configure()
-        environmentGeneration = UUID()
-        lastPrewarm = .distantPast
-        cancelPrewarm()
+        catalogWarmer.environmentChanged()
         model.invalidateSnapshot()
         guard let id = sessionID else { return }
         if !preparing { preparationOrigin = .retaining(model.selection); pendingNavigation = [] }
@@ -300,7 +274,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         model.selection = preparationSelection()
         preparing = false
         provideGestureFeedback()
-        preparedEnvironment = environmentGeneration
+        catalogWarmer.markPrepared()
         if commitWhenReady { activateSelection(); return }
         handleModifierState(currentModifierFlags())
         guard sessionID == id else { return }
@@ -311,11 +285,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     func stopForModule() {
         cancelFocus()
         moduleRunning = false
-        cancelConditionalExceptions()
+        suspension.cancel()
         suspendedForApplication = nil
-        cancelPrewarm()
-        environmentGeneration = UUID()
-        preparedEnvironment = nil
+        catalogWarmer.stop()
         recordingShortcut = false
         dismiss(animated: false)
 #if DEBUG
@@ -324,18 +296,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         auditReduceTransparency = nil
 #endif
         subscriptions = []
-        nativeKeyTimer?.invalidate()
-        nativeKeyTimer = nil
-        if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
-        nativeFailureSignature = nil
-        nativeFailureMessage = nil
-        for ref in keyRefs { registration.unregister(ref) }
-        keyRefs = []
-        hotkeyMap = [:]
-        registeredSignature = ""
-        reportShortcuts(attempted: false)
-        if let handler { RemoveEventHandler(handler) }
-        handler = nil
+        registrar.stop(shortcuts)
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if configuredGestureOptions != nil { gestureMonitor.stop() }
@@ -410,19 +371,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     // MARK: Registration
 
     private func installCarbonHandler() {
-        var specification = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetEventDispatcherTarget(), { _, event, context in
-            guard let event, let context else { return OSStatus(eventNotHandledErr) }
-            var id = EventHotKeyID()
-            let result = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
-                                           MemoryLayout<EventHotKeyID>.size, nil, &id)
-            guard result == noErr, id.signature == WindowSwitcherHotkeyController.signature else { return OSStatus(eventNotHandledErr) }
-            let controller = Unmanaged<WindowSwitcherHotkeyController>.fromOpaque(context).takeUnretainedValue()
-            let hotkey = id.id
-            let timestamp = GetEventTime(event)
-            Task { @MainActor in controller.receiveHotkey(hotkey, source: "carbon", timestamp: timestamp) }
-            return noErr
-        }, 1, &specification, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        registrar.installHandler { [weak self] hotkey, timestamp in
+            self?.receiveHotkey(hotkey, source: "carbon", timestamp: timestamp)
+        }
     }
 
     private func configure() {
@@ -443,92 +394,28 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let gestures = SwitcherGestureOptions.load(gestureSettings)
         configureGestureInput(active ? gestures : .init())
         let wantsNativeKeys = active && shortcuts.contains(where: Self.usesNativeCommandTab)
-        configureNativeKeyWatch(enabled: wantsNativeKeys)
+        registrar.watchNativeKeys(enabled: wantsNativeKeys) { [weak self] in self?.checkNativeKeys() }
         let signature = active ? shortcuts.map { "\($0.id):\($0.keyCode):\($0.modifiers.rawValue)" }.joined(separator: ",") : "off"
         if !enabled { registrationMessage = String(localized: "Global kısayol kapalı.") }
         else if recordingShortcut { registrationMessage = String(localized: "Kısayol kaydediliyor…") }
         else if let app = suspendedForApplication { registrationMessage = String(localized: "\(app) öndeyken kısayollar devre dışı.") }
-        guard signature != registeredSignature else { return }
-        registeredSignature = signature
+        guard registrar.beginUpdate(signature: signature) else { return }
         var attempted = false
-        defer { reportShortcuts(attempted: attempted) }
-        if nativeFailureSignature != signature { nativeFailureSignature = nil;nativeFailureMessage = nil }
-        // Restore system switching before releasing our Carbon pair, including recorders,
-        // exceptions and module shutdown. A guardian still exiting cannot overlap a new owner.
-        if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
+        defer { registrar.reportShortcuts(shortcuts, attempted: attempted) }
         if !active,activeShortcut.map(Self.usesNativeCommandTab) == true { dismiss(animated: false) }
-        for ref in keyRefs { registration.unregister(ref) }
-        keyRefs = []
-        hotkeyMap = [:]
+        registrar.unregisterAll()
         guard enabled else { registrationMessage = String(localized: "Global kısayol kapalı."); return }
         if recordingShortcut { registrationMessage = String(localized: "Kısayol kaydediliyor…"); return }
         if let app = suspendedForApplication { registrationMessage = String(localized: "\(app) öndeyken kısayollar devre dışı."); return }
-        guard handler != nil else { registrationMessage = String(localized: "macOS kısayol dinleyicisini başlatamadı."); return }
+        guard registrar.hasHandler else { registrationMessage = String(localized: "macOS kısayol dinleyicisini başlatamadı."); return }
         let problems = SwitcherShortcutValidation.problems(shortcuts)
         guard problems.isEmpty else { registrationMessage = problems.joined(separator: " "); return }
-        var failures: [String] = []
-        var nativeErrors: [String] = []
         attempted = true
-        for (index, shortcut) in shortcuts.enumerated() where index < SwitcherShortcut.maximumCount {
-            let commandTab = Self.usesNativeCommandTab(shortcut)
-            if commandTab,nativeFailureSignature == signature,let message = nativeFailureMessage {
-                nativeErrors.append(message)
-                continue
-            }
-            var pair: [(id: UInt32, ref: EventHotKeyRef, backwards: Bool)] = []
-            var failed = false
-            for backwards in [false, true] {
-                let id = UInt32(index * 2 + (backwards ? 2 : 1))
-                let flags = shortcut.modifiers.carbonFlags | (backwards ? SwitcherModifiers.carbonShift : 0)
-                let (status,ref) = registration.register(shortcut.keyCode,flags,EventHotKeyID(signature: Self.signature,id: id))
-                if status == noErr, let ref {
-                    pair.append((id, ref, backwards))
-                } else {
-                    failed = true
-                    failures.append("\(backwards ? "⇧" : "")\(shortcut.displayName) (\(status))")
-                }
-            }
-            if !failed,commandTab {
-                do {
-                    guard nativeKeyLease == nil else { throw SwitcherNativeKeyError.unavailable }
-                    nativeKeyLease = try registration.acquireNative()
-                } catch {
-                    failed = true
-                    nativeFailureSignature = signature
-                    nativeFailureMessage = error.localizedDescription
-                    nativeErrors.append(error.localizedDescription)
-                }
-            }
-            if failed { for entry in pair { registration.unregister(entry.ref) } }
-            else { for entry in pair { keyRefs.append(entry.ref); hotkeyMap[entry.id] = (index, entry.backwards) } }
-        }
-        if !failures.isEmpty {
-            let list = failures.joined(separator: ", ")
-            registrationMessage = String(localized: "Kaydedilemedi: \(list). Başka bir uygulama aynı kısayolu kullanıyor olabilir.")
-        } else {
-            let list = shortcuts.map(\.displayName).joined(separator: ", ")
-            registrationMessage = String(localized: "\(list) etkin. Shift ile ters yönde gezin.")
-        }
-        if !nativeErrors.isEmpty {
-            let ordinaryFailure = failures.isEmpty ? "" : registrationMessage + " "
-            registrationMessage = ordinaryFailure + nativeErrors.joined(separator: " ")
-        }
-    }
-
-    /// Tells Settings › Kısayollar which switcher shortcuts are registered: none unless registration ran, each one
-    /// as registered or refused after it did.
-    private func reportShortcuts(attempted: Bool) {
-        let registeredIndexes = Set(hotkeyMap.values.map { $0.index })
-        let entries = attempted ? shortcuts.prefix(SwitcherShortcut.maximumCount).enumerated().map { index, shortcut in
-            PocketShortcutRegistry.Entry(owner: .windowSwitcher(index: index),
-                                         combo: KeyCombo(keyCode: shortcut.keyCode, modifiers: .init(rawValue: shortcut.modifiers.rawValue)),
-                                         registered: registeredIndexes.contains(index))
-        } : []
-        PocketShortcutRegistry.shared.replace(prefix: PocketShortcutOwner.windowSwitcherPrefix, with: entries)
+        registrationMessage = registrar.register(shortcuts, signature: signature)
     }
 
     private static func usesNativeCommandTab(_ shortcut: SwitcherShortcut) -> Bool {
-        shortcut.keyCode == SwitcherKeys.tab && shortcut.modifiers == .command
+        SwitcherHotkeyRegistrar.usesNativeCommandTab(shortcut)
     }
 
     private func ownsNativeKeys(for shortcut: SwitcherShortcut) -> Bool {
@@ -536,44 +423,20 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 #if DEBUG
         if syntheticAuditInput { return !auditNativeKeysLost }
 #endif
-        return nativeKeyLease?.isActive == true
+        return registrar.nativeKeysActive
     }
 
-    var canRetryNativeKeys: Bool { nativeFailureMessage != nil }
+    var canRetryNativeKeys: Bool { registrar.canRetryNativeKeys }
     func retryNativeKeys() {
-        nativeRecovery.reset()
-        nativeFailureSignature = nil
-        nativeFailureMessage = nil
-        registeredSignature = ""
+        registrar.resetNativeFailure()
         configure()
-    }
-
-    private func configureNativeKeyWatch(enabled: Bool) {
-        guard enabled else { nativeKeyTimer?.invalidate();nativeKeyTimer = nil;return }
-        guard nativeKeyTimer == nil else { return }
-        let timer = Timer(timeInterval: 1,repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkNativeKeys() }
-        }
-        timer.tolerance = 0.2
-        nativeKeyTimer = timer
-        RunLoop.main.add(timer,forMode: .common)
     }
 
     private func checkNativeKeys() {
         guard moduleRunning else { return }
-        guard let lease = nativeKeyLease,!lease.pulse() else { return }
+        guard registrar.nativeKeysLost() else { return }
         if activeShortcut.map(Self.usesNativeCommandTab) == true { dismiss(animated: false) }
-        // The guardian gave ⌘Tab back to macOS because the heartbeat stopped (a stall, a debugger pause). The stall
-        // is over by now, so take it again, but only a few times an hour: a guardian that keeps dying is not
-        // restarted in a loop. A preference transition or Yeniden Dene permits another acquisition; ordinary
-        // Option shortcuts remain registered.
-        if !nativeRecovery.retryAfterLoss(at: ProcessInfo.processInfo.systemUptime) {
-            nativeFailureSignature = registeredSignature
-            nativeFailureMessage = SwitcherNativeKeyError.unavailable.localizedDescription
-            PocketToast.show(String(localized: "⌘Tab yeniden macOS’un uygulama değiştiricisini açıyor. Pencere Geçişi ayarlarında Yeniden Dene ile geri alabilirsin."),
-                             symbol: "command", duration: .seconds(6))
-        }
-        registeredSignature = ""
+        registrar.recoverLostNativeKeys()
         configure()
     }
 
@@ -582,9 +445,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         // Keep the catalog warm so the switcher opens with current windows instantly. MacPocket itself
         // becoming active needs no rescan (nobody is switching), and the scan walks every app via AX.
         let isSelf = bundleID == Bundle.main.bundleIdentifier
-        if sessionID == nil, !isSelf, !keyRefs.isEmpty, Date().timeIntervalSince(lastPrewarm) > 5 {
-            lastPrewarm = Date()
-            schedulePrewarm(delay: .milliseconds(400))
+        if sessionID == nil, !isSelf, registrar.hasRegisteredKeys {
+            catalogWarmer.scheduleAfterActivation(isIdle: isIdleForPrewarm)
         }
     }
 
@@ -595,77 +457,20 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         return !recordingShortcut && shortcutSettings.bool(forKey: Self.globalEnabledKey)
     }
 
-    private func cancelConditionalExceptions() {
-        conditionalExceptionTask?.cancel()
-        conditionalExceptionTask = nil
-        conditionalExceptionContext = nil
-        conditionalFullscreen = nil
-    }
-
-    /// Recomputed on startup, preference edits, application/Space changes and conditional samples.
-    /// Only a matching fullscreen rule owns a timer; unknown AX state leaves keys available.
+    /// Recomputed on startup, preference edits, application/Space changes and full-screen samples.
     private func updateShortcutExceptions() {
-        guard let application = exceptionApplication() else {
-            cancelConditionalExceptions()
-            suspendedForApplication = nil
-            return
+        let name = suspension.suspendingApplication(rules: model.exceptionRules, mayObserveFullscreen: mayObserveConditionalExceptions) { [weak self] in
+            self?.configure()
         }
-        let rules = model.exceptionRules.filter { $0.matches(bundleIdentifier: application.bundleIdentifier, applicationPath: application.applicationPath) }
-        let always = rules.contains { $0.shortcuts == .alwaysDisable }
-        let conditional = rules.filter { $0.shortcuts == .fullscreen }
-        if always || conditional.isEmpty || !mayObserveConditionalExceptions {
-            cancelConditionalExceptions()
-        } else {
-            let context = ConditionalExceptionContext(application: application, rules: conditional)
-            if context != conditionalExceptionContext {
-                cancelConditionalExceptions()
-                conditionalExceptionContext = context
-                conditionalExceptionTask = Task { [weak self, fullscreenReader] in
-                    while !Task.isCancelled {
-                        let sample = await fullscreenReader(application)
-                        guard !Task.isCancelled, self?.acceptConditionalSample(sample, context: context) == true else { return }
-                        try? await Task.sleep(for: .milliseconds(250))
-                    }
-                }
-            }
-        }
-        let disabled = rules.contains { $0.disablesShortcuts(bundleIdentifier: application.bundleIdentifier, applicationPath: application.applicationPath, fullscreen: conditionalFullscreen) }
-        let name = disabled ? (application.name ?? application.bundleIdentifier ?? String(localized: "Uygulama")) : nil
         if suspendedForApplication != name { suspendedForApplication = name }
     }
 
-    private func acceptConditionalSample(_ fullscreen: Bool?, context: ConditionalExceptionContext) -> Bool {
-        guard moduleRunning, conditionalExceptionContext == context else { return false }
-        guard exceptionApplication() == context.application else {
-            configure()
-            return false
-        }
-        if conditionalFullscreen != fullscreen {
-            conditionalFullscreen = fullscreen
-            configure()
-        }
-        return conditionalExceptionContext == context
-    }
-
-    private func cancelPrewarm() {
-        prewarmTask?.cancel()
-        prewarmTask = nil
-        prewarmID = nil
-    }
-
     private func schedulePrewarm(delay: Duration = .zero) {
-        cancelPrewarm()
-        let id = UUID(), environment = environmentGeneration
-        prewarmID = id
-        prewarmTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            guard let self else { return }
-            defer { if prewarmID == id { prewarmTask = nil; prewarmID = nil } }
-            guard !Task.isCancelled, moduleRunning, sessionID == nil, environment == environmentGeneration else { return }
-            await model.refresh()
-            guard !Task.isCancelled, moduleRunning, sessionID == nil, environment == environmentGeneration else { return }
-            preparedEnvironment = environment
-        }
+        catalogWarmer.schedule(delay: delay, isIdle: isIdleForPrewarm)
+    }
+
+    private var isIdleForPrewarm: @MainActor () -> Bool {
+        { [weak self] in self.map { $0.moduleRunning && $0.sessionID == nil } ?? false }
     }
 
     // MARK: Input
@@ -688,14 +493,12 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func registeredShortcutIndex(for event: NSEvent) -> Int? {
-        guard !keyRefs.isEmpty else { return nil }
-        let flags = event.modifierFlags
-        let pressed: SwitcherModifiers = [flags.contains(.control) ? .control : [], flags.contains(.option) ? .option : [],
-                                          flags.contains(.command) ? .command : []]
+        guard registrar.hasRegisteredKeys else { return nil }
+        let pressed = Self.switcherModifiers(event.modifierFlags)
         return shortcuts.indices.first { index in
             shortcuts[index].keyCode == event.keyCode && shortcuts[index].modifiers == pressed
                 && ownsNativeKeys(for: shortcuts[index])
-                && hotkeyMap.values.contains(where: { $0.index == index })
+                && registrar.isRegistered(index: index)
         }
     }
 
@@ -780,7 +583,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func receiveHotkey(_ id: UInt32, source: String, timestamp: TimeInterval) {
-        guard let entry = hotkeyMap[id] else { return }
+        guard let entry = registrar.hotkey(id) else { return }
         receiveShortcut(index: entry.index, backwards: entry.backwards, source: source, timestamp: timestamp)
 #if DEBUG
         if source == "carbon" { onCarbonInvocationForAudit?(id,sessionID) }
@@ -788,7 +591,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func receiveShortcut(index: Int, backwards: Bool, source: String, timestamp: TimeInterval) {
-        guard !keyRefs.isEmpty, shortcuts.indices.contains(index) else { return }
+        guard registrar.hasRegisteredKeys, shortcuts.indices.contains(index) else { return }
         guard ownsNativeKeys(for: shortcuts[index]) else { return }
         // Some delivery paths provide both Carbon and NSEvent for one physical press.
         guard invocations.accepts(id: shortcuts[index].id, backwards: backwards, source: source, timestamp: timestamp) else { return }
@@ -1131,7 +934,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         guard sessionID != nil else { return }
         // A warm cache is usable only within the same Space/display environment. Changes while
         // closed also require a fresh scan before release can choose from a nonempty cached list.
-        if preparing && (model.filtered.isEmpty || preparedEnvironment != environmentGeneration) {
+        if preparing && (model.filtered.isEmpty || !catalogWarmer.isPreparedForCurrentEnvironment) {
             commitWhenReady = true
         } else { activateSelection() }
     }
@@ -1348,7 +1151,7 @@ extension WindowSwitcherHotkeyController {
     func refreshRegistrationForAudit() { configure() }
     func checkNativeKeysForAudit() { checkNativeKeys() }
     func loseNativeKeysForAudit() { guard syntheticAuditInput else { return };auditNativeKeysLost = true }
-    var moduleDiagnosticResources: [String: Int] { ["nativeKeyLease": nativeKeyLease?.isRunning == true ? 1 : 0, "nativeKeyTimer": nativeKeyTimer == nil ? 0 : 1, "hotKeys": keyRefs.count, "handler": handler == nil ? 0 : 1, "monitor": monitor == nil ? 0 : 1, "subscriptions": subscriptions.count, "prewarmTask": prewarmTask == nil ? 0 : 1, "focusTask": focusTask == nil ? 0 : 1, "conditionalExceptionTask": conditionalExceptionTask == nil ? 0 : 1, "gestureMonitor": configuredGestureOptions?.enabled == true && gestureMonitor.isRunning ? 1 : 0, "badgeTask": badgeTask == nil ? 0 : 1] }
+    var moduleDiagnosticResources: [String: Int] { registrar.diagnosticResources.merging(["monitor": monitor == nil ? 0 : 1, "subscriptions": subscriptions.count, "prewarmTask": catalogWarmer.isWarming ? 1 : 0, "focusTask": focusTask == nil ? 0 : 1, "conditionalExceptionTask": suspension.isSampling ? 1 : 0, "gestureMonitor": configuredGestureOptions?.enabled == true && gestureMonitor.isRunning ? 1 : 0, "badgeTask": badgeTask == nil ? 0 : 1]) { current, _ in current } }
     func beginGestureAudit() {
         syntheticAuditInput = true
         auditReduceTransparency = true
