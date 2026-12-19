@@ -100,6 +100,12 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var actionReconciliationTask: Task<Void, Never>?
     @ObservationIgnored private var actionReconciliationID = UUID()
     @ObservationIgnored private var thumbnailAttemptedIDs = Set<String>()
+    /// Selection steps closer together than this form one burst (a held Tab repeats every 30–90 ms): after the
+    /// first step, only the step the selection settles on captures the large preview.
+    static let previewSettleInterval: Duration = .milliseconds(120)
+    @ObservationIgnored private var lastPreviewRequest: ContinuousClock.Instant?
+    @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+    @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
     var thumbnailSessionID: UUID { thumbnailGeneration }
     /// A frozen (stopped) app cannot answer Accessibility: each call would wait out its timeout and the raise
     /// could fail. It is resumed before its window is touched.
@@ -113,8 +119,12 @@ final class WindowSwitcherModel {
          cursorFollower: any WindowCursorFollowing = WindowCursorFollower(),
          badgeReader: any DockApplicationBadgeReading = DockApplicationBadgeReader(),
          permitsCapture: @escaping @MainActor () -> Bool = { WindowPreviewProvider.permitted },
-         resumeFrozen: @escaping @MainActor (pid_t) -> Void = { AppFreezerService.shared.thaw($0) }) {
+         resumeFrozen: @escaping @MainActor (pid_t) -> Void = { AppFreezerService.shared.thaw($0) },
+         now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
+         sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.resumeFrozen = resumeFrozen
+        self.now = now
+        self.sleep = sleep
         self.cursorFollower = cursorFollower
         self.badgeReader = badgeReader
         self.defaults = defaults
@@ -551,7 +561,8 @@ final class WindowSwitcherModel {
         }
     }
 
-    /// Full-size image for the in-place preview of the selected window.
+    /// Full-size image for the in-place preview of the selected window. The caller cancels the previous call when
+    /// the selection moves; within a burst of steps the capture waits for the selection to settle.
     func loadSelectedPreview(maxPixels: CGSize) async {
         guard permitsCapture(), let window = selected, window.windowID != nil, !window.minimized else {
             selectedPreview = nil
@@ -561,6 +572,12 @@ final class WindowSwitcherModel {
         // Never keep another window's full-size image while the new capture is in flight.
         selectedPreview = nil
         if let thumbnail = thumbnails[window.id] { selectedPreview = (window.id, thumbnail) }
+        let requestedAt = now(), previous = lastPreviewRequest
+        lastPreviewRequest = requestedAt
+        if let previous, requestedAt - previous < Self.previewSettleInterval {
+            do { try await sleep(Self.previewSettleInterval) } catch { return }
+            guard !Task.isCancelled, generation == thumbnailGeneration, selected?.id == window.id else { return }
+        }
         let image = try? await previews.image(for: window, maxPixels: maxPixels)
         guard !Task.isCancelled, generation == thumbnailGeneration, selected?.id == window.id else { return }
         guard permitsCapture() else { selectedPreview = nil; return }
@@ -579,6 +596,7 @@ final class WindowSwitcherModel {
         thumbnailAttemptedIDs = []
         unavailableThumbnails = []
         selectedPreview = nil
+        lastPreviewRequest = nil
         if !permitsCapture() { thumbnails = [:]; thumbnailCosts = [:]; thumbnailAccessedAt = [:] }
     }
 
