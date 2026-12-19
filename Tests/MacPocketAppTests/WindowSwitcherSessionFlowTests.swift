@@ -9,15 +9,17 @@ import MacPocketTestSupport
 private actor SessionCatalog: WindowCatalogServing {
     private let lists: [[SwitchableWindow]]
     private let held: Set<Int>
+    private let focusError: (any Error)?
     private var released = Set<Int>()
     private var waiting: [Int: CheckedContinuation<Void, Never>] = [:]
     private(set) var snapshots = 0
     private(set) var focused: [String] = []
     private(set) var performed: [String] = []
 
-    init(_ lists: [[SwitchableWindow]], held: Set<Int> = []) {
+    init(_ lists: [[SwitchableWindow]], held: Set<Int> = [], focusError: (any Error)? = nil) {
         self.lists = lists
         self.held = held
+        self.focusError = focusError
     }
 
     func snapshot() async -> WindowCatalogReport {
@@ -28,7 +30,10 @@ private actor SessionCatalog: WindowCatalogServing {
     }
     func isWaiting(_ scan: Int) -> Bool { waiting[scan] != nil }
     func release(_ scan: Int) { released.insert(scan); waiting.removeValue(forKey: scan)?.resume() }
-    func focus(_ id: String) async throws { focused.append(id) }
+    func focus(_ id: String) async throws {
+        focused.append(id)
+        if let focusError { throw focusError }
+    }
     func perform(_ action: WindowAction, on id: String) async throws { performed.append("\(action) \(id)") }
     func noteApplicationActivation(_ pid: Int32) async {}
 }
@@ -57,6 +62,7 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
     private var modifiers: NSEvent.ModifierFlags = []
     private var pointer = NSPoint(x: 100, y: 100)
     private var activated: [pid_t] = []
+    private var focusFailures: [String] = []
     private var panel: OffscreenPanel!
 
     override func setUp() async throws {
@@ -124,7 +130,8 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
             model: model, foregroundApplication: { [unowned self] in foreground }, modifierFlags: { [unowned self] in modifiers },
             exceptionApplication: { nil }, gestureSettings: defaults, shortcutSettings: defaults,
             makePanel: { [panel] in panel }, pointerLocation: { [unowned self] in pointer },
-            activateApplication: { [unowned self] in activated.append($0.processIdentifier) })
+            activateApplication: { [unowned self] in activated.append($0.processIdentifier) },
+            showFocusFailure: { [unowned self] in focusFailures.append($0) })
         self.controller = controller
         return controller
     }
@@ -308,6 +315,24 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "c")
         let focused = await catalog.focused
         XCTAssertEqual(focused, [], "modifiers are still held")
+    }
+
+    func testFocusFailureIsShownOnceAndLeavesTheSettingsMessageAlone() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)], focusError: WindowCatalogError.expired)
+        let controller = makeController(catalog: catalog)
+        let settingsMessage = controller.registrationMessage
+        press(controller, shortcut())
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+
+        release(controller)
+        let shown = await eventually { [unowned self] in !focusFailures.isEmpty }
+        XCTAssertTrue(shown)
+        let reason = try XCTUnwrap(WindowCatalogError.expired.errorDescription)
+        XCTAssertEqual(focusFailures, [String(localized: "Pencereye geçilemedi. \(reason)")])
+        XCTAssertEqual(controller.registrationMessage, settingsMessage, "Settings describes the shortcut, not one failed switch")
     }
 
     // MARK: Releasing, cancelling, pointer
