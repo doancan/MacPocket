@@ -96,7 +96,7 @@ final class QuitGuardTapHandler: TrackpadTapHandling, @unchecked Sendable {
                 return event
             }
             let settings = snapshot.settings
-            effects = machine.handle(.keyDown(shortcut, isRepeat: isRepeat, at: now()), mode: settings.mode(for:),
+            effects = machine.handle(.keyDown(shortcut, isRepeat: isRepeat, at: now(), app: snapshot.frontmost), mode: settings.mode(for:),
                                      holdDuration: settings.holdDuration, doublePressInterval: settings.doublePressInterval)
             lock.unlock()
         case .keyUp, .flagsChanged:
