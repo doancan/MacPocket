@@ -5,12 +5,20 @@ import Foundation
 public struct SwitcherNavigationOptions: Equatable, Sendable {
     public static let arrowsKey = "switcher.arrowKeysEnabled"
     public static let vimKey = "switcher.vimKeysEnabled"
+    public static let numbersKey = "switcher.numberKeysEnabled"
     public var arrows: Bool
     public var vim: Bool
-    public init(arrows: Bool = true, vim: Bool = false) { self.arrows = arrows; self.vim = vim }
+    /// 1…9 choose the card at that position while the panel is not searching.
+    public var numbers: Bool
+    public init(arrows: Bool = true, vim: Bool = false, numbers: Bool = true) {
+        self.arrows = arrows
+        self.vim = vim
+        self.numbers = numbers
+    }
     public static func load(_ defaults: UserDefaults = .standard) -> Self {
         .init(arrows: defaults.object(forKey: arrowsKey) as? Bool ?? true,
-              vim: defaults.object(forKey: vimKey) as? Bool ?? false)
+              vim: defaults.object(forKey: vimKey) as? Bool ?? false,
+              numbers: defaults.object(forKey: numbersKey) as? Bool ?? true)
     }
     /// Custom actions take precedence; report the actual keys they replace without clearing
     /// the user's bindings. Characters come from the active keyboard layout, not US positions.
@@ -20,7 +28,24 @@ public struct SwitcherNavigationOptions: Equatable, Sendable {
             let text = binding.shift ? shiftedCharacters[code] : characters[code]
             return (arrows && (123...126).contains(code))
                 || (vim && (text == "/" || (!binding.shift && text.map { ["h","j","k","l"].contains($0) } == true)))
+                || (numbers && !binding.shift && SwitcherKeys.digitPosition(for: code) != nil)
         }
+    }
+
+    /// Number-key shortcuts whose modifiers are the ones a list (theirs or another) is held open with: inside that
+    /// list the shortcut takes the key, so it does not choose a card. Reported, never rejected, so existing
+    /// shortcuts keep working.
+    public func shadowedShortcuts(_ shortcuts: [SwitcherShortcut]) -> [SwitcherShortcut] {
+        guard numbers else { return [] }
+        let heldSets = Set(shortcuts.map(\.effectiveHoldModifiers))
+        return shortcuts.filter { SwitcherKeys.digitPosition(for: $0.keyCode) != nil && heldSets.contains($0.modifiers) }
+    }
+
+    /// The number shown on the card at `position`, when its key would choose that card: number keys on, not
+    /// searching, more than one card, and among the first nine.
+    public func numberHint(at position: Int, count: Int, isSearching: Bool) -> Int? {
+        guard numbers, !isSearching, count > 1, position >= 0, position < min(count, SwitcherKeys.digitPositions) else { return nil }
+        return position + 1
     }
 }
 
@@ -28,6 +53,8 @@ public enum SwitcherPanelKeyCommand: Equatable, Sendable {
     case action(SwitcherActiveAction)
     case move(backwards: Bool, count: Int)
     case row(backwards: Bool)
+    /// Choose the card at this zero-based position.
+    case pick(position: Int)
     /// Consume a reserved navigation key without changing selection/native focus or searching.
     case ignore
 }
@@ -53,6 +80,10 @@ public enum SwitcherPanelInput {
             case 125: return .row(backwards: false)
             default: return .row(backwards: true)
             }
+        }
+        // Number row and keypad, by key code: on layouts such as French AZERTY the digits need Shift as text.
+        if options.numbers, !isSearching, effective.isEmpty, !shift, let position = SwitcherKeys.digitPosition(for: keyCode) {
+            return .pick(position: position)
         }
         guard options.vim, !isSearching, effective.isEmpty else { return nil }
         // Slash needs Shift on layouts such as Turkish Q. Its logical character remains

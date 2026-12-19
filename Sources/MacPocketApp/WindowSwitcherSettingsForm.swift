@@ -38,6 +38,7 @@ struct SwitcherSettingsForm: View {
                 }
                 Text(controller.shortcutEditingError ?? controller.registrationMessage).font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                SwitcherPanelKeyConflictNote(shortcuts: controller.shortcuts)
                 if controller.canRetryNativeKeys {
                     Button("Yeniden Dene",action: controller.retryNativeKeys).disabled(controller.recordingShortcut)
                 }

@@ -59,6 +59,18 @@ extension WindowSwitcherHotkeyController {
         } else { model.moveRow(backwards: backwards,columns: layout.columns) }
     }
 
+    /// A number key chooses the card at that position in the list on screen. While a scan is pending the position
+    /// is queued like any other move, so the fresh list does not replace the choice. A key past the last card does
+    /// nothing.
+    func pick(position: Int) {
+        guard sessionID != nil, model.filtered.indices.contains(position) else { return }
+        hoverAnchor = pointerLocation()
+        if sessionState.queue(.position(position)) {
+            model.selection = preparationSelection()
+        } else { model.selection = model.filtered[position].id }
+        requestCommit()
+    }
+
     func summon(shortcut: SwitcherShortcut, backwards: Bool, holdsModifiers: Bool,skipsForeground: Bool = false) {
         guard moduleRunning else { return }
         if sessionID != nil {

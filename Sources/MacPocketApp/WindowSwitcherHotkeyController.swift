@@ -355,7 +355,11 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             return String(localized: "Vim · ⇥ gezin · yaz: ara · \(choose) · esc")
         }
         if layout.panelSize.width < 900 { return String(localized: "⇥ gezin · \(choose) · yaz: ara · esc") }
-        var parts = [String(localized: "⇥ ilerle"), String(localized: "⇧⇥ geri"), choose, String(localized: "yaz: ara")]
+        var parts = [String(localized: "⇥ ilerle"), String(localized: "⇧⇥ geri"), choose]
+        if (activeNavigation ?? SwitcherNavigationOptions.load(sessionSettings)).numberHint(at: 0, count: model.filtered.count, isSearching: model.isSearching) != nil {
+            parts.append(String(localized: "1–9 geç"))
+        }
+        parts.append(String(localized: "yaz: ara"))
         for action in [SwitcherActiveAction.close, .minimizeRestore, .quit] {
             if let binding = actionBindings.first(where: { $0.action == action && $0.keyCode != nil }) {
                 parts.append("\(binding.displayName) \(action.localizedTitle)")
