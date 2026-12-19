@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import XCTest
+import MacPocketTestSupport
 @testable import MacPocketCore
 @testable import MacPocketApp
 
@@ -52,7 +53,6 @@ private actor SessionCatalog: WindowCatalogServing {
 final class WindowSwitcherSessionFlowTests: XCTestCase {
     private var controller: WindowSwitcherHotkeyController?
     private var defaults: UserDefaults!
-    private var suiteName = ""
     private var foreground: NSRunningApplication?
     private var modifiers: NSEvent.ModifierFlags = []
     private var pointer = NSPoint(x: 100, y: 100)
@@ -60,15 +60,13 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
     private var panel: OffscreenPanel!
 
     override func setUp() async throws {
-        suiteName = "WindowSwitcherSessionFlowTests.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults = temporaryDefaults()
         panel = OffscreenPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     }
 
     override func tearDown() async throws {
         controller?.stopForModule()
         controller = nil
-        defaults.removePersistentDomain(forName: suiteName)
     }
 
     // MARK: Fixture
