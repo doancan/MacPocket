@@ -113,6 +113,8 @@ extension WindowSwitcherHotkeyController {
         model.resetSessionSearch()
         model.failure = nil
         model.sessionFilter = shortcut.filter
+        model.sessionScope = SwitcherSessionScope()
+        scopeKey = Self.scopeKeyName()
         model.sessionOrder = presentation.order
         model.sessionDisplayID = screen.flatMap(Self.displayID)
         model.clearThumbnails()
@@ -237,6 +239,28 @@ extension WindowSwitcherHotkeyController {
         }
     }
 
+    /// Narrows or widens the open list; VoiceOver hears what the list now holds.
+    func changeScope(_ change: (inout SwitcherSessionScope) -> Void) {
+        guard sessionID != nil else { return }
+        var scope = model.sessionScope
+        change(&scope)
+        guard scope != model.sessionScope else { return }
+        model.sessionScope = scope
+        if NSWorkspace.shared.isVoiceOverEnabled {
+            let announcement = scope.localizedDescription.map { String(localized: "Liste daraltıldı: \($0)") } ?? String(localized: "Tüm pencereler")
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
+    }
+
+    /// The character the scope key (the same key as ⌘`) types on the current keyboard layout, for the hint row.
+    static func scopeKeyName() -> String {
+        guard let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: SwitcherKeys.grave, keyDown: true),
+              let characters = NSEvent(cgEvent: event)?.charactersIgnoringModifiers,
+              let character = characters.first, !character.isWhitespace, !character.isNewline else { return "`" }
+        return String(character)
+    }
+
     /// Mouse hover selects only after the pointer moves, so a card sliding under a resting pointer (at opening,
     /// while the list scrolls to the keyboard's selection or after the list changes) does not override the keyboard.
     func hover(_ id: String) {
@@ -289,6 +313,7 @@ extension WindowSwitcherHotkeyController {
         activeNavigation = nil
         activeCursorPolicy = nil
         model.sessionFilter = nil
+        model.sessionScope = SwitcherSessionScope()
         model.sessionOrder = nil
         model.captureSessionPointer(at: nil)
         model.resetSessionSearch()

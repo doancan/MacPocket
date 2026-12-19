@@ -608,6 +608,33 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "b", "B was the window just left, whatever order the scan read")
     }
 
+    func testTheScopeKeyNarrowsToTheSelectedAppForThisSessionOnly() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let list = windows(a, b) + [window("b2", pid: b.processIdentifier, z: 3)]
+        let catalog = SessionCatalog([list])
+        let controller = makeController(catalog: catalog)
+        let shortcut = shortcut(release: .hold)
+
+        press(controller, shortcut)
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        XCTAssertEqual(controller.model.selection, "b")
+        try key(controller, code: kVK_ANSI_Grave, characters: "`")
+        XCTAssertEqual(controller.model.filtered.map(\.id), ["b", "b2"])
+        XCTAssertEqual(controller.model.selection, "b", "the selected window stays selected")
+        XCTAssertEqual(shortcut.filter, WindowListFilter(), "the shortcut itself is not changed")
+        try key(controller, code: kVK_ANSI_Grave, characters: "`")
+        XCTAssertEqual(controller.model.filtered.map(\.id), ["a", "b", "c", "b2"])
+
+        try key(controller, code: kVK_ANSI_Grave, characters: "`")
+        XCTAssertTrue(controller.model.sessionScope.isNarrowed)
+        controller.dismissForAudit()
+        XCTAssertFalse(controller.model.sessionScope.isNarrowed)
+        press(controller, shortcut)
+        XCTAssertFalse(controller.model.sessionScope.isNarrowed, "the next summon lists every window again")
+    }
+
     func testMiddleClickClosesTheCardUnderThePointerAndKeepsThePanel() async throws {
         let a = try dock(), b = try otherApplication(than: a)
         foreground = a

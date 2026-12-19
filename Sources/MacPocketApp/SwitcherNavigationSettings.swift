@@ -33,6 +33,9 @@ struct SwitcherNavigationSettings: View {
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Text("1–9 tuşları o sıradaki pencereye hemen geçer; ilk dokuz kartta numarası görünür. Arama yaparken rakamlar aramaya yazılır.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        let scopeKey = WindowSwitcherHotkeyController.scopeKeyName()
+        Text("Panelde \(scopeKey) yalnız seçili pencerenin uygulamasını listeler; ⇧\(scopeKey) listeyi önce görünür masaüstlerine, sonra bu ekrandakine daraltır. Panel her açılışta tüm pencerelerle başlar. Bu tuşla açılan bir kısayolun varsa, değiştirici tuşu basılıyken o kısayol çalışır.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
         let conflicts = overrides
         if !conflicts.isEmpty {

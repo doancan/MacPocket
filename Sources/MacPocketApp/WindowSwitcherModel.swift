@@ -60,6 +60,8 @@ final class WindowSwitcherModel {
     var foregroundPID: Int32? { didSet { filteredCache = nil } }
     /// Non-nil while a switcher session runs; it replaces the table filters.
     var sessionFilter: WindowListFilter? { didSet { filteredCache = nil } }
+    /// Narrowing chosen inside the open panel, on top of `sessionFilter`.
+    var sessionScope = SwitcherSessionScope() { didSet { filteredCache = nil } }
     var sessionDisplayID: UInt32? { didSet { filteredCache = nil } }
     var sessionOrder: WindowSortOrder? { didSet { filteredCache = nil } }
     private(set) var sessionPointerLocation: CGPoint? { didSet { filteredCache = nil } }
@@ -244,10 +246,10 @@ final class WindowSwitcherModel {
         if let cached = filteredCache,cached.order == effectiveOrder,cached.locale == locale { return cached.windows }
         let result: [SwitchableWindow]
         if let filter = sessionFilter {
-            result = WindowFiltering.apply(windows, filter: filter,
+            result = sessionScope.apply(WindowFiltering.apply(windows, filter: sessionScope.narrowing(filter),
                 context: .init(foregroundPID: foregroundPID, displayID: sessionDisplayID,
                                pointerLocation: sessionPointerLocation, pointerApplicationPID: sessionPointerApplicationPID),
-                search: sessionSearch, order: effectiveOrder, exceptions: exceptionRules)
+                search: sessionSearch, order: effectiveOrder, exceptions: exceptionRules))
         } else {
             result = WindowFiltering.apply(windows, search: search, order: effectiveOrder, exceptions: exceptionRules)
         }

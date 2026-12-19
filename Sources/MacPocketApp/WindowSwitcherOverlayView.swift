@@ -75,7 +75,10 @@ struct WindowSwitcherOverlayView: View {
                     .onAppear { if let selection { reader.scrollTo(selection) } }
                 }
             }
-            statusLine
+            HStack(spacing: PocketSpacing.s) {
+                scopeIndicator
+                statusLine
+            }
         }
         .padding(SwitcherLayout.padding)
         .frame(width: layout.panelSize.width, height: layout.panelSize.height)
@@ -100,6 +103,21 @@ struct WindowSwitcherOverlayView: View {
         }
     }
 
+    /// The narrowing chosen in the panel, on the panel's surface like the search field: an accent-tinted capsule.
+    @ViewBuilder private var scopeIndicator: some View {
+        if let scope = model.sessionScope.localizedDescription {
+            Label(scope, systemImage: "line.3.horizontal.decrease.circle")
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(Color.accentColor.opacity(0.16), in: Capsule())
+                .overlay { Capsule().strokeBorder(Color.accentColor.opacity(0.5), lineWidth: 1) }
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "Liste daraltıldı: \(scope)"))
+        }
+    }
+
     /// One quiet line, shown only when something limits the result (permissions).
     @ViewBuilder private var statusLine: some View {
         if let failure = model.failure {
@@ -120,7 +138,8 @@ struct WindowSwitcherOverlayView: View {
         VStack(spacing: PocketSpacing.s) {
             Image(systemName: model.sessionSearch.isEmpty ? "macwindow" : "magnifyingglass").font(.largeTitle).glassLegibleSecondary()
             Text(model.busy ? "Pencereler okunuyor…" as LocalizedStringKey
-                 : model.sessionSearch.isEmpty ? "Açık pencere yok" : "Eşleşen pencere yok")
+                 : !model.sessionSearch.isEmpty ? "Eşleşen pencere yok"
+                 : model.sessionScope.isNarrowed ? "Bu kapsamda pencere yok" : "Açık pencere yok")
                 .font(.headline)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

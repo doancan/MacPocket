@@ -7956,3 +7956,10 @@
 "Panel açıkken bu kısayolların rakamı pencere seçmez, kısayol çalışır: %@" = "While the panel is open, these shortcuts keep their number key, so it doesn’t choose a window: %@";
 "%lld tuşuyla geç" = "Press %lld to switch";
 "1–9 geç" = "1–9 switch";
+"Tüm konumlar" = "All locations";
+"Bu ekrandaki masaüstü" = "This display’s desktop";
+"Liste daraltıldı: %@" = "List narrowed: %@";
+"%@ uygulama" = "%@ app";
+"⇧%@ konum" = "⇧%@ location";
+"Bu kapsamda pencere yok" = "No windows here";
+"Panelde %@ yalnız seçili pencerenin uygulamasını listeler; ⇧%@ listeyi önce görünür masaüstlerine, sonra bu ekrandakine daraltır. Panel her açılışta tüm pencerelerle başlar. Bu tuşla açılan bir kısayolun varsa, değiştirici tuşu basılıyken o kısayol çalışır." = "In the panel, %1$@ lists only the selected window’s app; ⇧%2$@ narrows the list to the desktops on screen, then to this display’s. The panel opens with every window each time. If one of your shortcuts uses this key, it wins while its modifier is held.";
