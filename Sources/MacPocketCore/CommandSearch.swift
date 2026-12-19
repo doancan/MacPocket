@@ -6,7 +6,7 @@ public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
     public let title: String
     public let subtitle: String
     public let kind: Kind
-    private let normalizedTitle: String
+    private let titleField: TextMatchField
     private let normalizedText: String
 
     public init(id: String, title: String, subtitle: String = "", keywords: String = "", kind: Kind) {
@@ -14,24 +14,12 @@ public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
         self.title = title
         self.subtitle = subtitle
         self.kind = kind
-        normalizedTitle = CommandSearch.normalize(String(title.prefix(512)))
+        titleField = TextMatchField(String(title.prefix(512)))
         normalizedText = CommandSearch.normalize(String((title + " " + subtitle + " " + keywords).prefix(4096)))
     }
 
     fileprivate func score(query: String, tokens: [String]) -> Int? {
-        guard !query.isEmpty else { return 0 }
-        var score = 0
-        for token in tokens {
-            if normalizedTitle == token { score += 100 }
-            else if normalizedTitle.hasPrefix(token) { score += 80 }
-            else if normalizedTitle.contains(" " + token) { score += 60 }
-            else if normalizedTitle.contains(token) { score += 40 }
-            else if normalizedText.contains(token) { score += 10 }
-            else { return nil }
-        }
-        if normalizedTitle == query { score += 1000 }
-        else if normalizedTitle.hasPrefix(query) { score += 500 }
-        return score
+        TextMatch.score(query: query, tokens: tokens, fields: [titleField], otherText: normalizedText)
     }
 }
 
