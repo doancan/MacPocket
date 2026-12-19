@@ -61,6 +61,38 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(entry.name, executable.lastPathComponent)
     }
 
+    /// A process that replaces itself with `exec` keeps its pid and start time. The monitor kept the path it saw
+    /// first, so the row named the old program and every End failed as "a different process". The new program here
+    /// even has the same file name as the script that starts it, as a version manager's shim does.
+    func testAProcessThatExecsIsListedAndEndedAsItsNewProgram() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let real = URL(fileURLWithPath: "/bin/sleep"), shim = folder.appendingPathComponent("sleep")
+        let gate = folder.appendingPathComponent("go")
+        try "#!/bin/sh\nwhile [ ! -e '\(gate.path)' ]; do /bin/sleep 0.05; done\nexec '\(real.path)' 30\n"
+            .write(to: shim, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shim.path)
+        let child = Process()
+        child.executableURL = shim
+        try child.run()
+        defer { if child.isRunning { child.terminate() } }
+        let monitor = ProcessMonitor()
+        let before = try await monitor.snapshot()
+        let first = try XCTUnwrap(before.processes.first { $0.pid == child.processIdentifier })
+        XCTAssertNotEqual(first.command, real.path, "the shim has not replaced itself yet")
+        FileManager.default.createFile(atPath: gate.path, contents: nil)
+        var entry: ProcessEntry?
+        for _ in 0..<100 {
+            entry = try await monitor.snapshot().processes.first { $0.pid == child.processIdentifier }
+            if entry?.command == real.path { break }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let replaced = try XCTUnwrap(entry)
+        XCTAssertEqual(replaced.command, real.path)
+        try await monitor.terminate(entry: replaced)
+    }
+
     /// The Window Switcher skips Accessibility reads for a paused (SIGSTOP) app, which can never answer them.
     func testAStoppedProcessIsReportedStoppedUntilItContinues() async throws {
         let child = Process()
