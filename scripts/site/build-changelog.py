@@ -132,7 +132,8 @@ def parity(english, turkish):
 
     Both lists come from parse(..., include_unreleased=True). Checked: the same versions and dates in the same
     order, the same known subheadings in each release, the same number of bullets in each section and of intro
-    paragraphs, every bullet at most ENTRY_LIMIT characters of text, an area label on both twins or on neither, and
+    paragraphs, every bullet at most ENTRY_LIMIT characters of text with no ` or ** left after its markup (the app's
+    release notes can't show them), an area label on both twins or on neither, and
     one Turkish label per English area label across all releases (the English label is the area's key, so it must
     always mean the same thing)."""
     problems = []
@@ -172,6 +173,9 @@ def parity(english, turkish):
             for number, (en_item, tr_item) in enumerate(zip(en_items, tr_items), start=1):
                 en_entry, tr_entry = entry(en_item), entry(tr_item)
                 for name, parsed, raw in (("CHANGELOG.md", en_entry, en_item), ("CHANGELOG.tr.md", tr_entry, tr_item)):
+                    if "`" in plain(parsed[1]) or "**" in plain(parsed[1]):
+                        problems.append(f"{version} {title} #{number}: {name} entry has a ` or ** the release notes can't "
+                                        f"show; describe the key or symbol in words: {raw[:60]!r}")
                     if len(plain(parsed[1])) > ENTRY_LIMIT:
                         problems.append(f"{version} {title} #{number}: {name} entry is {len(plain(parsed[1]))} characters; "
                                         f"keep it to {ENTRY_LIMIT} or split it into several entries: {raw[:60]!r}")
@@ -623,6 +627,7 @@ def self_test_parity():
         "an unknown subheading": SAMPLE_TR.replace("### Fixed\n- **Notlar:**", "### Bugs\n- **Notlar:**"),
         "a duplicated subheading": SAMPLE_TR.replace("### Improved\n", "### Features\n"),
         "an entry that is too long": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- **Notlar:** " + "uzun " * 40),
+        "a stray backtick": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- **Notlar:** ⌘` ile öne çıkan değil."),
         "a duplicated version": SAMPLE_TR + "\n## 1.0.0 — January 9, 2026\n\n### Features\n- **İlk:** İlk sürüm.\n",
     }
     for name, markdown in broken.items():
