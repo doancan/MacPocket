@@ -41,6 +41,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var monitor: Any?
 
     var previousApplication: NSRunningApplication?
+    /// Applications this session hid; cancelling must not bring them back.
+    var hiddenDuringSession = Set<pid_t>()
     var sessionState = SwitcherSessionState()
     var sessionID: UUID? { sessionState.sessionID }
     var preparing: Bool { sessionState.isPreparing }

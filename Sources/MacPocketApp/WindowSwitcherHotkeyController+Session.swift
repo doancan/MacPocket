@@ -206,9 +206,14 @@ extension WindowSwitcherHotkeyController {
 
     func perform(_ action: WindowAction) {
         guard let target = model.selected, !model.actionBusy, let actionSession = sessionID else { return }
+        // Recorded now: Esc can arrive while the action and the rescan after it are still running.
+        if action == .hideApplication { hiddenDuringSession.insert(target.processID) }
         Task { [weak self] in
             guard let self else { return }
             await model.action(action, id: target.id)
+            if action == .hideApplication, model.failure != nil, sessionID == actionSession {
+                hiddenDuringSession.remove(target.processID)
+            }
             // Keep the panel key: hiding or quitting an app may move focus elsewhere.
             guard sessionID == actionSession else { return }
             presenter.refocus()
@@ -236,7 +241,8 @@ extension WindowSwitcherHotkeyController {
 
     func dismiss(restorePrevious: Bool = false, animated: Bool = true) {
         let fadesOut = animated && SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).closing > 0
-        let previous = restorePrevious ? previousApplication : nil
+        let previous = restorePrevious ? previousApplication.flatMap { hiddenDuringSession.contains($0.processIdentifier) ? nil : $0 } : nil
+        hiddenDuringSession = []
         if let owner = gestureOwner { blockedGestureID = owner.id }
         gestureOwner = nil
         gestureFeedbackSelection = nil
