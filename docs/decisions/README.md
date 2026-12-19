@@ -40,6 +40,7 @@ old one and update the old record's status.
 | [0029](0029-stats-bar-icon-slot-and-symbol-size.md) | Stats Bar icon slot and symbol size | Accepted |
 | [0030](0030-updates-install-on-request-with-macpocket-ui.md) | Updates install on request, with MacPocket's own update UI | Accepted |
 | [0031](0031-application-leftovers-go-to-the-trash.md) | Application leftovers go to the Trash | Accepted |
+| [0032](0032-window-switcher-scans-after-the-environment-settles.md) | The Window Switcher rescans after the environment settles | Accepted |
 
 ## Template
 

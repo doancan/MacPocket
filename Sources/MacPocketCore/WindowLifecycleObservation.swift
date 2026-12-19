@@ -202,8 +202,8 @@ final class WindowLifecycleIngress: @unchecked Sendable {
         let createdIDs = changed.filter { !$0.value.destroyed && $0.value.identity == nil }.keys
         var newFacts: [WindowLifecycleIdentity] = []
         if !createdIDs.isEmpty {
-            // Resolve only the named newborn surfaces, outside the C callback. No AX reads and
-            // no catalog scan run while the HUD is closed. A window gone before resolution
+            // Resolve only the named newborn surfaces, outside the C callback, without AX reads
+            // or a catalog scan (the switcher's warmer decides when to scan). A window gone before resolution
             // remains unknown. Own panels/helpers must not invalidate the switcher opening.
             // This CoreGraphics API expects raw CGWindowID values in a CFArray with no element
             // callbacks, as returned by CGWindowListCreate. An NSArray of NSNumber is different.
