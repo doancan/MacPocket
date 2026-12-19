@@ -123,9 +123,12 @@ public enum DesktopTidy {
         .sorted { $0.created < $1.created }
     }
 
-    /// "2026-12" in the given calendar (the person's time zone).
+    /// "2026-12" in the Gregorian calendar and the given calendar's time zone, whatever calendar the region uses
+    /// (a Japanese or Buddhist calendar would give "0008-12" or "2569-12").
     public static func monthFolderName(for date: Date, calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.year, .month], from: date)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let parts = gregorian.dateComponents([.year, .month], from: date)
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 
