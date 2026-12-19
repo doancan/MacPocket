@@ -7943,3 +7943,11 @@
 "Uygulaması açık olduğu için atlandı: %@%@." = "Skipped because its app was open: %1$@%2$@.";
 "Hiçbir öğe temizlenmedi." = "Nothing was cleaned.";
 "Bu yapı yönetici parolası soramıyor; bu adımlar çalıştırılmadı." = "This build can’t ask for the administrator password; these steps didn’t run.";
+"Switcher.menu.switch" = "Switch to Window";
+"Switcher.menu.restore" = "Restore Window";
+"Switcher.menu.minimize" = "Minimize Window";
+"Switcher.menu.exitFullScreen" = "Exit Full Screen";
+"Switcher.menu.enterFullScreen" = "Enter Full Screen";
+"Switcher.menu.close" = "Close Window";
+"%@ uygulamasını gizle" = "Hide %@";
+"%@ uygulamasından çık" = "Quit %@";

@@ -30,6 +30,7 @@ struct WindowSwitcherOverlayView: View {
         let layout = controller.layout
         surface(layout)
             .frame(width: layout.panelSize.width, height: layout.panelSize.height)
+            .coordinateSpace(.named(WindowSwitcherHotkeyController.panelCoordinateSpace))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Pencere geçişi")
     }
@@ -137,8 +138,14 @@ struct WindowSwitcherOverlayView: View {
                     // Only cards whose inputs changed re-run: a Tab press redraws the old and new selection.
                     .equatable()
                     .id(window.id)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WindowSwitcherHotkeyController.panelCoordinateSpace)) } action: {
+                        controller.cardFrameChanged(window.id, frame: $0)
+                    }
                     .onAppear { model.thumbnailVisibilityChanged(window.id, visible: true, sessionID: thumbnailSessionID) }
-                    .onDisappear { model.thumbnailVisibilityChanged(window.id, visible: false, sessionID: thumbnailSessionID) }
+                    .onDisappear {
+                        model.thumbnailVisibilityChanged(window.id, visible: false, sessionID: thumbnailSessionID)
+                        controller.cardFrameChanged(window.id, frame: nil)
+                    }
             }
         }
         .backgroundPreferenceValue(SwitcherSelectionAnchor.self) { anchor in
@@ -251,6 +258,7 @@ private struct SwitcherItem: View, Equatable {
         .accessibilityLabel("\(window.application), \(window.title)")
         .accessibilityValue(stateDescription)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .contextMenu { windowMenu }
         .accessibilityActions {
             if window.canClose { Button("Pencereyi kapat") { act(.close) } }
             if window.canMinimize {
@@ -260,6 +268,44 @@ private struct SwitcherItem: View, Equatable {
                 Button(window.fullScreen ? "Tam ekrandan çık" : "Tam ekrana geç") { act(.toggleFullScreen) }
             }
         }
+    }
+
+    /// The card's right-click menu: the window actions the panel offers, then the application's. Menu commands
+    /// use their own keys so English gets menu title case.
+    @ViewBuilder private var windowMenu: some View {
+        Button(String(localized: "Switcher.menu.switch", defaultValue: "Pencereye geç"), systemImage: "macwindow", action: choose)
+        Group {
+            if window.canMinimize || window.canFullScreen || window.canClose { Divider() }
+            if window.canMinimize {
+                if window.minimized {
+                    Button(String(localized: "Switcher.menu.restore", defaultValue: "Pencereyi geri getir"), systemImage: "plus.rectangle") { act(.restore) }
+                } else {
+                    Button(String(localized: "Switcher.menu.minimize", defaultValue: "Pencereyi küçült"), systemImage: "minus.rectangle") { act(.minimize) }
+                }
+            }
+            if window.canFullScreen {
+                if window.fullScreen {
+                    Button(String(localized: "Switcher.menu.exitFullScreen", defaultValue: "Tam ekrandan çık"),
+                           systemImage: "arrow.down.right.and.arrow.up.left") { act(.toggleFullScreen) }
+                } else {
+                    Button(String(localized: "Switcher.menu.enterFullScreen", defaultValue: "Tam ekrana geç"),
+                           systemImage: "arrow.up.left.and.arrow.down.right") { act(.toggleFullScreen) }
+                }
+            }
+            if window.canClose {
+                Button(String(localized: "Switcher.menu.close", defaultValue: "Pencereyi kapat"), systemImage: "xmark.rectangle") { act(.close) }
+            }
+            Divider()
+            if !window.hidden {
+                Button(String(localized: "\(window.application) uygulamasını gizle"), systemImage: "eye.slash") {
+                    act(.hideApplication)
+                }
+            }
+            Button(String(localized: "\(window.application) uygulamasından çık"), systemImage: "power") {
+                act(.quitApplication)
+            }
+        }
+        .disabled(actionBusy)
     }
 
     @ViewBuilder private var actionControls: some View {

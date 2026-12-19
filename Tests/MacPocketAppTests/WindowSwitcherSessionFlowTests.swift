@@ -564,6 +564,43 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "b", "B was the window just left, whatever order the scan read")
     }
 
+    func testMiddleClickClosesTheCardUnderThePointerAndKeepsThePanel() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)])
+        let controller = makeController(catalog: catalog)
+
+        press(controller, shortcut())
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        controller.cardFrameChanged("a", frame: CGRect(x: 0, y: 0, width: 100, height: 80))
+        controller.cardFrameChanged("c", frame: CGRect(x: 112, y: 0, width: 100, height: 80))
+        controller.closeCard(at: CGPoint(x: 106, y: 40))
+        controller.closeCard(at: CGPoint(x: 150, y: 40))
+        let closed = await eventually { await catalog.performed == ["close c"] }
+        XCTAssertTrue(closed, "the gap between cards closes nothing")
+        XCTAssertTrue(panel.isVisible)
+        let focused = await catalog.focused
+        XCTAssertEqual(focused, [])
+    }
+
+    func testARightClickKeepsThePanelOpenWhenTheHeldKeysAreReleased() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)])
+        let controller = makeController(catalog: catalog)
+
+        press(controller, shortcut())
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        controller.keepOpenForPointer()
+        modifiers = []
+        controller.handleModifierState([])
+        XCTAssertTrue(panel.isVisible)
+        let focused = await catalog.focused
+        XCTAssertEqual(focused, [], "releasing the keys while the card menu is open does not choose")
+    }
+
     func testHideThenEscapeLeavesTheHiddenApplicationHidden() async throws {
         let a = try dock(), b = try otherApplication(than: a)
         foreground = a
