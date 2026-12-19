@@ -168,6 +168,8 @@ public struct QuitGuard: Sendable {
     public init() {}
 
     public var isHolding: Bool { holding != nil }
+    /// A hold runs, or a first press waits for its second: the hint is on screen until the guard ends it.
+    public var isShowingHint: Bool { holding != nil || lastPress != nil }
     /// The shortcut being held, while a hold runs.
     public var heldShortcut: GuardedShortcut? { holding?.shortcut }
 

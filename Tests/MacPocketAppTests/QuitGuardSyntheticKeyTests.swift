@@ -125,6 +125,17 @@ final class QuitGuardTapHandlerTests: XCTestCase {
         XCTAssertEqual(handler.tick(stillHeld: true), [], "nothing left to fire")
     }
 
+    func testATapTurnedOffHidesThePressAgainHintOfADoublePress() throws {
+        let box = Box()
+        let handler = handler(box, quit: .doublePress)
+        XCTAssertNil(handler.handle(.keyDown, try key(12, down: true), proxy: nil))
+        XCTAssertEqual(box.effects.last, [.swallow, .hint(.quit, mode: .doublePress, progress: nil)])
+        handler.reenable()
+        XCTAssertEqual(box.effects.last, [.hideHint])
+        box.clock += 0.2
+        XCTAssertNil(handler.handle(.keyDown, try key(12, down: true), proxy: nil), "the first press is forgotten")
+    }
+
     func testTheHoldFiresOnlyWhileTheKeyIsStillDown() throws {
         let box = Box()
         let handler = handler(box)
