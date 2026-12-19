@@ -1,6 +1,8 @@
+import AppKit
 import XCTest
 @testable import MacPocketCore
 import MacPocketTestSupport
+import Synchronization
 
 final class WindowCatalogTests: XCTestCase {
     private func window(_ id: String, app: String = "Browser", pid: Int32 = 10, minimized: Bool = false,
@@ -49,6 +51,29 @@ final class WindowCatalogTests: XCTestCase {
         }
         do { try await catalog.focus("not-a-live-handle"); XCTFail("Unknown focus accepted") }
         catch WindowCatalogError.expired {} catch { XCTFail("Unexpected error: \(error)") }
+    }
+
+    /// A paused (SIGSTOP) app cannot answer Accessibility, so each read waited out its timeout on every scan.
+    /// It is skipped and the scan stays partial, as it did when those reads timed out.
+    func testAStoppedApplicationIsNotAskedOverAccessibility() async {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        // Touching NSApplication registers the test runner as a running application the catalog scans.
+        let listed = await MainActor.run { () -> Bool in
+            _ = NSApplication.shared
+            return NSWorkspace.shared.runningApplications.contains { $0.processIdentifier == pid }
+        }
+        XCTAssertTrue(listed)
+        let checked = Mutex<[Int32]>([])
+        let catalog = WindowCatalog(processStopped: { candidate in
+            checked.withLock { $0.append(candidate) }
+            return candidate == pid
+        })
+        let report = await catalog.snapshot(processIDs: [pid], includingCurrentApplication: true)
+        let rows = report.windows.filter { $0.processID == pid }
+        XCTAssertFalse(rows.isEmpty)
+        XCTAssertTrue(rows.allSatisfy { !$0.windowAccessible })
+        XCTAssertEqual(report.partial, report.accessibilityGranted)
+        XCTAssertEqual(checked.withLock { $0 }, report.accessibilityGranted ? [pid] : [])
     }
 
     func testGeometryFallbackRequiresOneUnambiguousWindow() {

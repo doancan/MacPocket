@@ -236,14 +236,17 @@ public actor WindowCatalog: WindowCatalogServing {
     private let spaceProvider: any WindowSpaceProviding
     private let tabAccessibility = WindowTabAccessibility()
     private let lifecycleProvider: any WindowLifecycleProviding
+    private let processStopped: @Sendable (Int32) -> Bool
     private var tabCreationHistory: [String: WindowCreationObservation] = [:]
 #if DEBUG
     private var lastSpecificActivation: (id: String, outcome: String)?
 #endif
     public init(spaceProvider: any WindowSpaceProviding = WindowSpaceProvider.shared,
-                lifecycleProvider: any WindowLifecycleProviding = WindowLifecycleProvider()) {
+                lifecycleProvider: any WindowLifecycleProviding = WindowLifecycleProvider(),
+                processStopped: @escaping @Sendable (Int32) -> Bool = ProcessMonitor.isStopped(pid:)) {
         self.spaceProvider = spaceProvider
         self.lifecycleProvider = lifecycleProvider
+        self.processStopped = processStopped
     }
 
     public func noteApplicationActivation(_ pid: Int32) async {
@@ -314,7 +317,11 @@ public actor WindowCatalog: WindowCatalogServing {
             var produced = 0
             var completeAXList = false
 
-            if trusted {
+            if trusted, processStopped(app.pid) {
+                // A paused (SIGSTOP) app cannot answer, so each read would wait out its timeout on every scan.
+                // Its AX list stays unknown, as it was when those reads timed out.
+                partial = true
+            } else if trusted {
                 let element = AXUIElementCreateApplication(app.pid)
                 AXUIElementSetMessagingTimeout(element, 0.2)
                 let listedValue = Self.attribute(element, kAXWindowsAttribute) as? [AXUIElement]
