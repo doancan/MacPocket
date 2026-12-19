@@ -43,7 +43,7 @@ final class SwitcherHotkeyRegistrar {
 
     // MARK: Carbon handler
 
-    /// The handler's context is this registrar, which removes the handler in `stop` before it can go away.
+    /// The handler's context is this registrar, unretained; its owner calls `stop` to remove the handler.
     func installHandler(onHotkey: @escaping @MainActor (UInt32, TimeInterval) -> Void) {
         self.onHotkey = onHotkey
         var specification = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -147,7 +147,7 @@ final class SwitcherHotkeyRegistrar {
     }
 
     /// Releases every key and the guardian, clears the Settings entries, and removes the Carbon handler.
-    func stop(_ shortcuts: [SwitcherShortcut]) {
+    func stop() {
         nativeKeyTimer?.invalidate()
         nativeKeyTimer = nil
         if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
@@ -155,7 +155,7 @@ final class SwitcherHotkeyRegistrar {
         nativeFailureMessage = nil
         unregisterAll()
         registeredSignature = ""
-        reportShortcuts(shortcuts, attempted: false)
+        reportShortcuts([], attempted: false)
         if let handler { RemoveEventHandler(handler) }
         handler = nil
         onHotkey = nil
@@ -189,8 +189,8 @@ final class SwitcherHotkeyRegistrar {
         return !lease.pulse()
     }
 
-    /// After a loss the stall is over (a stall, a debugger pause), so the next update takes ⌘Tab again, but only a
-    /// few times an hour: a guardian that keeps dying is not restarted in a loop. A preference transition or
+    /// After a loss the stall that caused it (a hang, a debugger pause) is over, so the next update takes ⌘Tab again,
+    /// but only a few times an hour: a guardian that keeps dying is not restarted in a loop. A preference transition or
     /// Yeniden Dene permits another acquisition; ordinary Option shortcuts remain registered.
     func recoverLostNativeKeys() {
         if !nativeRecovery.retryAfterLoss(at: ProcessInfo.processInfo.systemUptime) {

@@ -1,5 +1,4 @@
 import AppKit
-@preconcurrency import Carbon
 import Combine
 import MacPocketCore
 import MacPocketShared
@@ -264,7 +263,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         auditReduceTransparency = nil
 #endif
         subscriptions = []
-        registrar.stop(shortcuts)
+        registrar.stop()
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if configuredGestureOptions != nil { gestureMonitor.stop() }
