@@ -47,19 +47,24 @@ final class WindowSwitcherThumbnailReuseTests: XCTestCase {
         for id in ids { model.thumbnailVisibilityChanged(id, visible: true, sessionID: model.thumbnailSessionID) }
     }
 
+    /// Waits until `condition` holds for the card, woken by the card's own change notifications instead of a clock.
+    private func waitUntil(_ slot: SwitcherThumbnailSlot, _ condition: @escaping (SwitcherThumbnailSlot) -> Bool) async {
+        while !condition(slot) {
+            await withCheckedContinuation { continuation in
+                withObservationTracking { _ = condition(slot) } onChange: { continuation.resume() }
+            }
+        }
+    }
+
     func testReopeningCapturesANewCardBeforeRefreshingCachedOnes() async throws {
         let capture = try RecordingCapture()
         let model = WindowSwitcherModel(windows: (0..<3).map(window), previews: capture, permitsCapture: { true })
         model.clearThumbnails()
         show(["w0", "w1"], in: model)
         var worker = Task { await model.runThumbnails(maxPixels: size, live: false) }
-        await capture.waitForRequests(2)
-        // The replies reach the model on the main actor right after; no time has to pass.
-        for _ in 0..<1_000 where model.thumbnails.count < 2 { await Task.yield() }
+        for id in ["w0", "w1"] { await waitUntil(model.thumbnailSlot(for: id)) { $0.image != nil } }
         model.clearThumbnails()
         await worker.value
-        XCTAssertNotNil(model.thumbnails["w0"])
-        XCTAssertNotNil(model.thumbnails["w1"])
 
         await capture.forgetRequests()
         show(["w0", "w1", "w2"], in: model)
