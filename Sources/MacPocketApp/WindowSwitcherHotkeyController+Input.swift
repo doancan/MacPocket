@@ -76,6 +76,7 @@ extension WindowSwitcherHotkeyController {
             switch command {
             case .move(let backwards, let count): step(backwards: backwards, by: count)
             case .row(let backwards): stepRow(backwards: backwards)
+            case .pick(let position): pick(position: position)
             case .ignore: break
             case .action(let action):
                 switch action {

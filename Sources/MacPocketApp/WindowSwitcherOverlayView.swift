@@ -124,9 +124,12 @@ struct WindowSwitcherOverlayView: View {
 
     private func grid(_ windows: [SwitchableWindow], layout: SwitcherLayout, style: SwitcherStyle, selection: String?) -> some View {
         let columns = Array(repeating: GridItem(.fixed(layout.itemSize.width), spacing: SwitcherLayout.spacing), count: layout.columns)
+        let navigation = controller.activeNavigation ?? SwitcherNavigationOptions.load(controller.sessionSettings)
+        let searching = model.isSearching
         return LazyVGrid(columns: columns, spacing: style == .titles ? 4 : SwitcherLayout.spacing) {
-            ForEach(windows) { window in
+            ForEach(Array(windows.enumerated()), id: \.element.id) { position, window in
                 SwitcherItem(window: window, style: style, size: layout.itemSize,
+                             numberHint: navigation.numberHint(at: position, count: windows.count, isSearching: searching),
                              badge: controller.presentation.showBadges ? model.applicationBadge(for: window) : nil,
                              selected: selection == window.id, thumbnail: model.thumbnailSlot(for: window.id),
                              actionBusy: model.actionBusy, presentation: controller.presentation,
@@ -181,6 +184,8 @@ private struct SwitcherItem: View, Equatable {
     let window: SwitchableWindow
     let style: SwitcherStyle
     let size: CGSize
+    /// The number key that chooses this card, when number keys apply.
+    let numberHint: Int?
     let badge: DockApplicationBadge?
     let selected: Bool
     /// Observed here, not in the grid, so a new capture redraws this card alone.
@@ -194,13 +199,14 @@ private struct SwitcherItem: View, Equatable {
     let act: (WindowAction) -> Void
     @State private var hovering = false
 
-    init(window: SwitchableWindow, style: SwitcherStyle, size: CGSize, badge: DockApplicationBadge?, selected: Bool,
+    init(window: SwitchableWindow, style: SwitcherStyle, size: CGSize, numberHint: Int?, badge: DockApplicationBadge?, selected: Bool,
          thumbnail: SwitcherThumbnailSlot, actionBusy: Bool, presentation: SwitcherPresentation, reduceMotion: Bool,
          reduceTransparency: Bool, choose: @escaping () -> Void,
          hover: @escaping () -> Void, act: @escaping (WindowAction) -> Void) {
         self.window = window
         self.style = style
         self.size = size
+        self.numberHint = numberHint
         self.badge = badge
         self.selected = selected
         self.thumbnailSlot = thumbnail
@@ -215,7 +221,8 @@ private struct SwitcherItem: View, Equatable {
 
     /// The closures only forward this card's window id (part of `window`) to the long-lived controller.
     nonisolated static func == (lhs: SwitcherItem, rhs: SwitcherItem) -> Bool {
-        lhs.window == rhs.window && lhs.style == rhs.style && lhs.size == rhs.size && lhs.badge == rhs.badge
+        lhs.window == rhs.window && lhs.style == rhs.style && lhs.size == rhs.size && lhs.numberHint == rhs.numberHint
+            && lhs.badge == rhs.badge
             && lhs.selected == rhs.selected && lhs.thumbnailSlot === rhs.thumbnailSlot && lhs.actionBusy == rhs.actionBusy
             && lhs.presentation == rhs.presentation && lhs.reduceMotion == rhs.reduceMotion
             && lhs.reduceTransparency == rhs.reduceTransparency
@@ -251,6 +258,7 @@ private struct SwitcherItem: View, Equatable {
         .accessibilityLabel("\(window.application), \(window.title)")
         .accessibilityValue(stateDescription)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityHint(numberHint.map { String(localized: "\($0) tuşuyla geç") } ?? "")
         .accessibilityActions {
             if window.canClose { Button("Pencereyi kapat") { act(.close) } }
             if window.canMinimize {
@@ -319,6 +327,7 @@ private struct SwitcherItem: View, Equatable {
                 if let symbol = stateSymbol {
                     Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).glassLegibleSecondary()
                 }
+                numberKey
             }
             ZStack {
                 if let thumbnail {
@@ -369,9 +378,12 @@ private struct SwitcherItem: View, Equatable {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topLeading) {
-                if window.nativeTab != nil, !showsActions {
-                    tabLabel
-                        .padding(3).background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 4))
+                HStack(spacing: 2) {
+                    numberKey
+                    if window.nativeTab != nil, !showsActions {
+                        tabLabel
+                            .padding(3).background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 4))
+                    }
                 }
             }
             .overlay(alignment: .topTrailing) { if !showsActions { notificationBadge } }
@@ -394,6 +406,7 @@ private struct SwitcherItem: View, Equatable {
             tabLabel
             spaceBadge
             if let symbol = stateSymbol { Image(systemName: symbol).font(.caption).glassLegibleSecondary() }
+            numberKey
         }
         .padding(.horizontal, PocketSpacing.s)
         .padding(.trailing, showsActions ? 88 : 0)
@@ -409,6 +422,17 @@ private struct SwitcherItem: View, Equatable {
             Text(size.width < 220 && style != .titles ? String(localized: "\(tab.ordinal)/\(tab.count)") : tab.localizedDescription)
                 .font(.caption2).glassLegibleSecondary().fixedSize()
                 .help(tab.localizedDescription).accessibilityHidden(true)
+        }
+    }
+    /// A quiet key cap, like the key equivalents in a menu: the number key that chooses this card.
+    @ViewBuilder private var numberKey: some View {
+        if let numberHint {
+            Text(numberHint, format: .number).font(.caption2.weight(.medium).monospacedDigit())
+                .glassLegibleSecondary()
+                .frame(minWidth: 16, minHeight: 16)
+                .overlay { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.secondary.opacity(0.6), lineWidth: 1) }
+                .fixedSize()
+                .accessibilityHidden(true)
         }
     }
     @ViewBuilder private var notificationBadge: some View {

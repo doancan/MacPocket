@@ -115,6 +115,16 @@ public enum SwitcherKeys {
         return names[keyCode] ?? String(localized: "Tuş \(keyCode)")
     }
     public static func isSupported(_ keyCode: UInt16) -> Bool { names[keyCode] != nil && keyCode != escape }
+
+    /// How many cards the number keys reach.
+    public static let digitPositions = 9
+    /// kVK_ANSI_1…9 on the number row and kVK_ANSI_Keypad1…9, in key order.
+    private static let numberRowDigits: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    private static let keypadDigits: [UInt16] = [83, 84, 85, 86, 87, 88, 89, 91, 92]
+    /// The zero-based card position a 1…9 key stands for, from the number row or the keypad.
+    public static func digitPosition(for keyCode: UInt16) -> Int? {
+        numberRowDigits.firstIndex(of: keyCode) ?? keypadDigits.firstIndex(of: keyCode)
+    }
 }
 
 public enum SwitcherShortcutValidation {
