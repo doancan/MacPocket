@@ -51,6 +51,37 @@ final class WindowCatalogTests: XCTestCase {
         catch WindowCatalogError.expired {} catch { XCTFail("Unexpected error: \(error)") }
     }
 
+    /// Native tabs are separate windows stacked at one frame; only such a window is worth reading for a tab bar.
+    func testOnlyAWindowStackedWithAnotherAtItsFrameIsScannedForTabs() {
+        let frame = CGRect(x: 10, y: 20, width: 800, height: 600)
+        let anchor = ServerWindow(id: 1, pid: 7, frame: frame, title: nil, onScreen: true)
+        let inactiveTab = ServerWindow(id: 2, pid: 7, frame: frame, title: nil, onScreen: false)
+        let elsewhere = ServerWindow(id: 3, pid: 7, frame: frame.offsetBy(dx: 1, dy: 0), title: nil, onScreen: true)
+        XCTAssertTrue(WindowCatalog.mayHoldNativeTabs(windowID: 1, among: [anchor, elsewhere, inactiveTab]))
+        XCTAssertFalse(WindowCatalog.mayHoldNativeTabs(windowID: 1, among: [anchor, elsewhere]))
+        XCTAssertFalse(WindowCatalog.mayHoldNativeTabs(windowID: 1, among: [inactiveTab]), "The window itself must be listed")
+        XCTAssertFalse(WindowCatalog.mayHoldNativeTabs(windowID: nil, among: [anchor, inactiveTab]))
+    }
+
+    /// The scan gate must not hide a tab group the projection would show: without a second window at the anchor's
+    /// frame, a tab bar never turns into tab cards.
+    func testATabBarWithoutAStackedWindowIsNotProjected() throws {
+        let frame = CGRect(x: 10, y: 20, width: 800, height: 600)
+        let anchor = SwitchableWindow(id: "w1", processID: 7, application: "Editor", title: "One", applicationURL: nil, minimized: false,
+                                      hidden: false, fullScreen: false, frontmost: true, windowAccessible: true, canClose: true,
+                                      canMinimize: true, canFullScreen: true, launchedAt: Date(timeIntervalSince1970: 1), lastFocusedAt: nil,
+                                      windowID: 1, frame: frame)
+        let bar = try XCTUnwrap(WindowTabBar(groupID: "g", anchorID: "w1", controls: [
+            .init(id: "a", title: "One", selected: true), .init(id: "b", title: "Two", selected: false),
+        ]))
+        let surfaces = [WindowTabSurface(id: 1, processID: 7, frame: frame, spaceIDs: [1]),
+                        WindowTabSurface(id: 2, processID: 7, frame: frame.offsetBy(dx: 1, dy: 0), spaceIDs: [])]
+        XCTAssertEqual(WindowTabProjectionResolver.project([anchor], surfaces: surfaces, bars: [bar]).windows.map(\.id), ["w1"])
+        let stacked = [surfaces[0], WindowTabSurface(id: 2, processID: 7, frame: frame, spaceIDs: [])]
+        XCTAssertEqual(WindowTabProjectionResolver.project([anchor], surfaces: stacked, bars: [bar]).windows.count, 2,
+                       "Control: the same bar is projected once a second window shares the frame")
+    }
+
     func testGeometryFallbackRequiresOneUnambiguousWindow() {
         let frame = CGRect(x: 100, y: 100, width: 600, height: 400)
         let first = ServerWindow(id: 1, pid: 10, frame: frame, title: "Same title", onScreen: true)
