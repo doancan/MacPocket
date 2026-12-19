@@ -12,7 +12,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Features
 - Pencere Geçişi’nde 1–9 rakam tuşlarıyla ilk dokuz pencereye geçebilirsin; bu kartlarda numaraları görünür.
 - Pencere Geçişi’nde kaydırarak seçimi değiştirebilir, orta tıkla pencereyi kapatabilir, sağ tıkla pencere eylemlerini açabilirsin.
-- Pencere Geçişi’nde ⌘` ile aynı tuşla listeyi seçili pencerenin uygulamasına, Shift ile ekrandaki masaüstlerine ya da bu ekrana daraltabilirsin.
+- Pencere Geçişi’nde ipucu satırındaki tuşla listeyi tek uygulamaya, Shift ile ekrandaki masaüstlerine ya da bu ekrana daraltabilirsin.
 
 ### Improved
 - Pencere Geçişi araması en iyi eşleşmeleri başa koyar ve uygulamaları vsc gibi baş harflerle bulur; Komut Çubuğu da baş harflerle bulur.
