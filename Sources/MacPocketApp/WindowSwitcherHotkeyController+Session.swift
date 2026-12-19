@@ -260,6 +260,9 @@ extension WindowSwitcherHotkeyController {
         let fadesOut = animated && SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).closing > 0
         let previous = restorePrevious ? previousApplication.flatMap { hiddenDuringSession.contains($0.processIdentifier) ? nil : $0 } : nil
         hiddenDuringSession = []
+        scrollStepper = SwitcherScrollStepper()
+        cardFrames = [:]
+        cardViewport = nil
         if let owner = gestureOwner { blockedGestureID = owner.id }
         gestureOwner = nil
         gestureFeedbackSelection = nil

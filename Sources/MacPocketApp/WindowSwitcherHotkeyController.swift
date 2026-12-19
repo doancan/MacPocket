@@ -61,6 +61,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var badgeTask: Task<Void,Never>?
     var previewTask: Task<Void, Never>?
     var invocations = SwitcherInvocationDeduplicator()
+    var scrollStepper = SwitcherScrollStepper()
+    /// Each visible card's frame in the panel, for finding the card under a middle click.
+    var cardFrames: [String: CGRect] = [:]
+    var cardViewport: CGRect?
     let catalogWarmer: SwitcherCatalogWarmer
     let suspension: SwitcherSuspensionMonitor
     let gestureMonitor: any SwitcherGestureMonitoring
