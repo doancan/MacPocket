@@ -19,7 +19,9 @@ extension WindowSwitcherHotkeyController {
             return true
         case .rightMouseDown:
             // The card's menu takes the pointer: releasing the held keys while it is open must not choose.
-            keepOpenForPointer()
+            if let content = panel.contentView, card(at: Self.panelPoint(event.locationInWindow, in: content)) != nil {
+                keepOpenForPointer()
+            }
             return false
         case .otherMouseDown:
             guard event.buttonNumber == Self.middleMouseButton else { return false }
@@ -33,9 +35,13 @@ extension WindowSwitcherHotkeyController {
     /// Closes the window whose card is at `point` (panel coordinates), when it can be closed. Found from the cards'
     /// frames at the moment of the click, so a card that slid under a still pointer is the one closed.
     func closeCard(at point: CGPoint) {
-        guard let id = SwitcherCardHit.card(at: point, frames: cardFrames),
+        guard let id = card(at: point),
               model.filtered.first(where: { $0.id == id })?.canClose == true else { return }
         act(.close, on: id)
+    }
+
+    private func card(at point: CGPoint) -> String? {
+        SwitcherCardHit.card(at: point, frames: cardFrames, viewport: cardViewport)
     }
 
     /// Window coordinates (bottom-left origin) to the panel content's top-left space the cards report in.
@@ -62,8 +68,16 @@ extension WindowSwitcherHotkeyController {
         modifierTimer = nil
     }
 
-    /// Called by each card as its frame in the panel changes; nil when the card leaves the grid.
-    func cardFrameChanged(_ id: String, frame: CGRect?) {
+    /// Called by each card as its frame in the panel changes; nil when the card leaves the grid. A late report
+    /// from the previous session's grid is ignored.
+    func cardFrameChanged(_ id: String, frame: CGRect?, session: UUID) {
+        guard session == model.thumbnailSessionID else { return }
         cardFrames[id] = frame
+    }
+
+    /// The visible part of the scrolling grid, in the same space as the card frames.
+    func cardViewportChanged(_ frame: CGRect?, session: UUID) {
+        guard session == model.thumbnailSessionID else { return }
+        cardViewport = frame
     }
 }

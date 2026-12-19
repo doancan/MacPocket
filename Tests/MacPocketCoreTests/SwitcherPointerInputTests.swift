@@ -47,9 +47,12 @@ final class SwitcherPointerInputTests: XCTestCase {
 
     func testTheCardUnderAPointIsFoundFromTheFramesAndGapsHitNothing() {
         let frames = ["a": CGRect(x: 0, y: 0, width: 100, height: 80), "b": CGRect(x: 112, y: 0, width: 100, height: 80)]
-        XCTAssertEqual(SwitcherCardHit.card(at: CGPoint(x: 150, y: 40), frames: frames), "b")
-        XCTAssertEqual(SwitcherCardHit.card(at: CGPoint(x: 10, y: 10), frames: frames), "a")
-        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 106, y: 40), frames: frames))
-        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 10, y: 10), frames: [:]))
+        let viewport = CGRect(x: 0, y: 0, width: 300, height: 60)
+        XCTAssertEqual(SwitcherCardHit.card(at: CGPoint(x: 150, y: 40), frames: frames, viewport: viewport), "b")
+        XCTAssertEqual(SwitcherCardHit.card(at: CGPoint(x: 10, y: 10), frames: frames, viewport: viewport), "a")
+        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 106, y: 40), frames: frames, viewport: viewport))
+        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 10, y: 10), frames: [:], viewport: viewport))
+        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 10, y: 70), frames: frames, viewport: viewport), "clipped by the scroll view")
+        XCTAssertNil(SwitcherCardHit.card(at: CGPoint(x: 10, y: 10), frames: frames, viewport: nil), "no grid on screen")
     }
 }

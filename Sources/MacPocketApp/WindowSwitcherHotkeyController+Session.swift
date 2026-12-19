@@ -250,6 +250,7 @@ extension WindowSwitcherHotkeyController {
         hiddenDuringSession = []
         scrollStepper = SwitcherScrollStepper()
         cardFrames = [:]
+        cardViewport = nil
         if let owner = gestureOwner { blockedGestureID = owner.id }
         gestureOwner = nil
         gestureFeedbackSelection = nil

@@ -573,12 +573,19 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         press(controller, shortcut())
         let prepared = await eventually { !controller.preparingForAudit }
         XCTAssertTrue(prepared)
-        controller.cardFrameChanged("a", frame: CGRect(x: 0, y: 0, width: 100, height: 80))
-        controller.cardFrameChanged("c", frame: CGRect(x: 112, y: 0, width: 100, height: 80))
+        let session = controller.model.thumbnailSessionID
+        controller.cardViewportChanged(CGRect(x: 0, y: 0, width: 400, height: 60), session: session)
+        controller.cardFrameChanged("a", frame: CGRect(x: 0, y: 0, width: 100, height: 80), session: session)
+        controller.cardFrameChanged("c", frame: CGRect(x: 112, y: 0, width: 100, height: 80), session: session)
+        controller.cardFrameChanged("a", frame: nil, session: UUID())
+        controller.closeCard(at: CGPoint(x: 150, y: 70))
         controller.closeCard(at: CGPoint(x: 106, y: 40))
+        controller.closeCard(at: CGPoint(x: 50, y: 40))
+        let first = await eventually { await catalog.performed == ["close a"] && !controller.model.actionBusy }
+        XCTAssertTrue(first, "a late report from another session, the area below the grid and the gap close nothing")
         controller.closeCard(at: CGPoint(x: 150, y: 40))
-        let closed = await eventually { await catalog.performed == ["close c"] }
-        XCTAssertTrue(closed, "the gap between cards closes nothing")
+        let closed = await eventually { await catalog.performed == ["close a", "close c"] }
+        XCTAssertTrue(closed)
         XCTAssertTrue(panel.isVisible)
         let focused = await catalog.focused
         XCTAssertEqual(focused, [])

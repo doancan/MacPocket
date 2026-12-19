@@ -59,7 +59,10 @@ public struct SwitcherScrollStepper: Equatable, Sendable {
 
 /// Which card a point in the panel falls on, from the cards' frames in the same coordinate space.
 public enum SwitcherCardHit {
-    public static func card(at point: CGPoint, frames: [String: CGRect]) -> String? {
-        frames.first { $0.value.contains(point) }?.key
+    /// `viewport` is the visible part of the scrolling grid: a card scrolled out of it, or clipped by it, is not
+    /// under the pointer there even though its frame still covers the point.
+    public static func card(at point: CGPoint, frames: [String: CGRect], viewport: CGRect?) -> String? {
+        guard let viewport, viewport.contains(point) else { return nil }
+        return frames.first { $0.value.contains(point) }?.key
     }
 }

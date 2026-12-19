@@ -65,6 +65,9 @@ struct WindowSwitcherOverlayView: View {
                         grid(windows, layout: layout, style: style, selection: selection).padding(4)
                     }
                     .scrollIndicators(layout.rows > 1 ? .automatic : .never)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WindowSwitcherHotkeyController.panelCoordinateSpace)) } action: {
+                        controller.cardViewportChanged($0, session: thumbnailSessionID)
+                    }
                     .onChange(of: selection) { _, id in
                         guard let id else { return }
                         reader.scrollTo(id)
@@ -139,12 +142,12 @@ struct WindowSwitcherOverlayView: View {
                     .equatable()
                     .id(window.id)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WindowSwitcherHotkeyController.panelCoordinateSpace)) } action: {
-                        controller.cardFrameChanged(window.id, frame: $0)
+                        controller.cardFrameChanged(window.id, frame: $0, session: thumbnailSessionID)
                     }
                     .onAppear { model.thumbnailVisibilityChanged(window.id, visible: true, sessionID: thumbnailSessionID) }
                     .onDisappear {
                         model.thumbnailVisibilityChanged(window.id, visible: false, sessionID: thumbnailSessionID)
-                        controller.cardFrameChanged(window.id, frame: nil)
+                        controller.cardFrameChanged(window.id, frame: nil, session: thumbnailSessionID)
                     }
             }
         }
