@@ -52,6 +52,10 @@ public actor WindowPreviewProvider: WindowPreviewCapturing {
 
     /// Captures `window` scaled to fit `maxPixels` (never upscaled).
     public func image(for window: SwitchableWindow, maxPixels: CGSize) async throws -> WindowImage {
+        // Covers switcher thumbnails and the selected-window preview alike.
+        let signposter = WindowSwitcherSignposts.signposter
+        let interval = signposter.beginInterval("Window capture", id: signposter.makeSignpostID(), "pid \(window.processID)")
+        defer { signposter.endInterval("Window capture", interval) }
         try Task.checkCancellation()
         guard window.canCapturePreview else { throw WindowPreviewError.unavailable }
         guard Self.permitted else { throw WindowPreviewError.permissionRequired }
