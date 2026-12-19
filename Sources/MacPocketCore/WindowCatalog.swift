@@ -908,7 +908,8 @@ public actor WindowCatalog: WindowCatalogServing {
     }
 
     private static func frame(of window: AXUIElement) -> CGRect? {
-        WindowAXAttributes.frame(position: attribute(window, kAXPositionAttribute), size: attribute(window, kAXSizeAttribute))
+        guard let position = attribute(window, kAXPositionAttribute) else { return nil }
+        return WindowAXAttributes.frame(position: position, size: attribute(window, kAXSizeAttribute))
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
