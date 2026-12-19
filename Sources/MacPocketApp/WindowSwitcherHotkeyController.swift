@@ -61,6 +61,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var badgeTask: Task<Void,Never>?
     var previewTask: Task<Void, Never>?
     var invocations = SwitcherInvocationDeduplicator()
+    /// What the scope key types on the layout in use when the session opened.
+    var scopeKey = "`"
     let catalogWarmer: SwitcherCatalogWarmer
     let suspension: SwitcherSuspensionMonitor
     let gestureMonitor: any SwitcherGestureMonitoring
@@ -194,7 +196,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     func observeModelChanges() {
         // Card count changes (search, refresh) resize the panel around its center.
-        observeModel({ [model] in (model.windows, model.sessionSearch) }) { controller, _, _ in controller.listChanged() }
+        observeModel({ [model] in (model.windows, model.sessionSearch, model.sessionScope) }) { controller, _, _ in controller.listChanged() }
         observeModel({ [model] in model.exceptionRules }) { controller, previous, _ in
             if previous != nil { controller.listChanged() }
         }
@@ -354,6 +356,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         var parts = [String(localized: "⇥ ilerle"), String(localized: "⇧⇥ geri"), choose]
         if (activeNavigation ?? SwitcherNavigationOptions.load(sessionSettings)).numberHint(at: 0, count: model.filtered.count, isSearching: model.isSearching) != nil {
             parts.append(String(localized: "1–9 geç"))
+        }
+        if !model.isSearching {
+            parts.append(String(localized: "\(scopeKey) uygulama"))
+            parts.append(String(localized: "⇧\(scopeKey) konum"))
         }
         parts.append(String(localized: "yaz: ara"))
         for action in [SwitcherActiveAction.close, .minimizeRestore, .quit] {

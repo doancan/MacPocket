@@ -77,6 +77,10 @@ extension WindowSwitcherHotkeyController {
             case .move(let backwards, let count): step(backwards: backwards, by: count)
             case .row(let backwards): stepRow(backwards: backwards)
             case .pick(let position): pick(position: position)
+            case .toggleApplicationScope: changeScope { [selected = model.selected] in $0.toggleApplication(of: selected) }
+            case .cycleLocationScope: changeScope { [base = model.sessionFilter ?? WindowListFilter()] in
+                $0.cycleLocation(displayCount: NSScreen.screens.count, base: base)
+            }
             case .ignore: break
             case .action(let action):
                 switch action {

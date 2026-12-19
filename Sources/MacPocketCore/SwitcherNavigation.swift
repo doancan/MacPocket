@@ -29,6 +29,7 @@ public struct SwitcherNavigationOptions: Equatable, Sendable {
             return (arrows && (123...126).contains(code))
                 || (vim && (text == "/" || (!binding.shift && text.map { ["h","j","k","l"].contains($0) } == true)))
                 || (numbers && !binding.shift && SwitcherKeys.digitPosition(for: code) != nil)
+                || code == SwitcherKeys.grave
         }
     }
 
@@ -55,6 +56,10 @@ public enum SwitcherPanelKeyCommand: Equatable, Sendable {
     case row(backwards: Bool)
     /// Choose the card at this zero-based position.
     case pick(position: Int)
+    /// List only the selected window's application, or every application again.
+    case toggleApplicationScope
+    /// Step the listed location: all, the Spaces on screen, the one on this display.
+    case cycleLocationScope
     /// Consume a reserved navigation key without changing selection/native focus or searching.
     case ignore
 }
@@ -84,6 +89,10 @@ public enum SwitcherPanelInput {
         // Number row and keypad, by key code: on layouts such as French AZERTY the digits need Shift as text.
         if options.numbers, !isSearching, effective.isEmpty, !shift, let position = SwitcherKeys.digitPosition(for: keyCode) {
             return .pick(position: position)
+        }
+        // By key code: the same key as macOS's own ⌘` for an application's windows, whatever the layout types on it.
+        if keyCode == SwitcherKeys.grave, !isSearching, effective.isEmpty {
+            return shift ? .cycleLocationScope : .toggleApplicationScope
         }
         guard options.vim, !isSearching, effective.isEmpty else { return nil }
         // Slash needs Shift on layouts such as Turkish Q. Its logical character remains

@@ -177,4 +177,15 @@ final class SwitcherNavigationTests: XCTestCase {
         XCTAssertEqual(SwitcherKeys.digitPosition(for: 25),8)
         XCTAssertNil(SwitcherKeys.digitPosition(for: 82),"keypad 0")
     }
+    func testTheKeyAboveTabNarrowsTheListOutsideSearchAndShiftStepsTheLocation() {
+        XCTAssertEqual(resolve(50,"`"),.toggleApplicationScope)
+        XCTAssertEqual(resolve(50,"\"",modifiers: [],held: []),.toggleApplicationScope,"by key code, whatever the layout types")
+        XCTAssertEqual(resolve(50,"~",shift: true),.cycleLocationScope)
+        XCTAssertEqual(resolve(50,"`",options: .init(arrows: false,vim: false,numbers: false)),.toggleApplicationScope)
+        XCTAssertNil(resolve(50,"`",searching: true),"searching types it")
+        XCTAssertNil(resolve(50,"`",modifiers: [.option,.command]),"⌘` stays the system's")
+        let custom = [SwitcherActionBinding(action: .hide,keyCode: 50)]
+        XCTAssertEqual(resolve(50,"`",bindings: custom),.action(.hide))
+        XCTAssertEqual(SwitcherNavigationOptions(arrows: false).overriddenBindings(custom,characters: [:]).map(\.action),[.hide])
+    }
 }
