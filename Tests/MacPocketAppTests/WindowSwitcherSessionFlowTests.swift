@@ -549,8 +549,22 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertTrue(hidden)
         try key(controller, code: kVK_Escape, characters: "\u{1b}")
         XCTAssertFalse(panel.isVisible)
-        XCTExpectFailure("Esc re-activates the app that was in front even after the session hid it, which shows it again") {
-            XCTAssertEqual(activated, [])
-        }
+        XCTAssertEqual(activated, [], "the hidden application stays hidden")
+    }
+
+    func testHidingAnotherApplicationThenEscapeStillReactivatesTheOneInFront() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)])
+        let controller = makeController(catalog: catalog)
+        press(controller, shortcut())
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+
+        controller.act(.hideApplication, on: "b")
+        let hidden = await eventually { await catalog.performed == ["hideApplication b"] && !controller.model.actionBusy }
+        XCTAssertTrue(hidden)
+        try key(controller, code: kVK_Escape, characters: "\u{1b}")
+        XCTAssertEqual(activated, [a.processIdentifier])
     }
 }
