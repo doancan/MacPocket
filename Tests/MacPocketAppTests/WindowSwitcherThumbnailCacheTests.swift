@@ -9,8 +9,12 @@ private actor RecordingCapture: WindowPreviewCapturing {
     private(set) var requests: [String] = []
     private var failing = Set<String>()
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private let imagesPredateTheSession: Bool
 
-    init() throws {
+    /// `imagesPredateTheSession` stamps every image long before any session, so a snapshot session always refreshes
+    /// it once more; otherwise images carry their real capture time.
+    init(imagesPredateTheSession: Bool = false) throws {
+        self.imagesPredateTheSession = imagesPredateTheSession
         let context = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         image = try XCTUnwrap(context.makeImage())
@@ -22,8 +26,7 @@ private actor RecordingCapture: WindowPreviewCapturing {
         waiters.removeAll { requests.count >= $0.count }
         ready.forEach { $0.continuation.resume() }
         if failing.contains(window.id) { throw WindowPreviewError.unavailable }
-        // Long before any session in the test, so a reopened session always counts it as an earlier image.
-        return WindowImage(cgImage: image, capturedAt: .distantPast)
+        return WindowImage(cgImage: image, capturedAt: imagesPredateTheSession ? .distantPast : Date())
     }
 
     func waitForRequests(_ count: Int) async {
@@ -61,7 +64,7 @@ final class WindowSwitcherThumbnailCacheTests: XCTestCase {
     }
 
     func testReopeningCapturesANewCardBeforeRefreshingCachedOnes() async throws {
-        let capture = try RecordingCapture()
+        let capture = try RecordingCapture(imagesPredateTheSession: true)
         let model = WindowSwitcherModel(windows: (0..<3).map(window), previews: capture, permitsCapture: { true })
         model.clearThumbnails()
         show(["w0", "w1"], in: model)
