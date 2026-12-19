@@ -35,6 +35,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private let activateApplication: @MainActor (NSRunningApplication) -> Void
     private let registrar: SwitcherHotkeyRegistrar
     private let shortcutSettings: UserDefaults
+    /// Read as a session opens: appearance, navigation, cursor, live thumbnails and hover selection.
+    private let sessionSettings: UserDefaults
     @Published private(set) var recordingShortcut = false
     private var subscriptions = Set<AnyCancellable>()
     private var monitor: Any?
@@ -102,6 +104,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
          gestureFeedback: @escaping @MainActor () -> Void = { NSHapticFeedbackManager.defaultPerformer.perform(.alignment,performanceTime: .now) },
          registration: SwitcherHotkeyRegistration = .system,
          shortcutSettings: UserDefaults = .standard,
+         sessionSettings: UserDefaults = .standard,
          fullscreenReader: @escaping @Sendable (SwitcherForegroundApplication) async -> Bool? = { await SwitcherForegroundWindowReader.shared.isFullscreen($0) },
          makePanel: @escaping @MainActor () -> NSPanel = { SwitcherPanelPresenter.makeCardPanel() },
          pointerLocation: @escaping @MainActor () -> NSPoint = { NSEvent.mouseLocation },
@@ -113,6 +116,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         self.activateApplication = activateApplication
         self.registrar = SwitcherHotkeyRegistrar(registration: registration)
         self.shortcutSettings = shortcutSettings
+        self.sessionSettings = sessionSettings
         self.gestureMonitor = gestureMonitor
         self.gestureSettings = gestureSettings
         self.gestureFeedback = gestureFeedback
@@ -289,7 +293,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     // MARK: Settings
 
-    var presentation: SwitcherPresentation { activePresentation ?? SwitcherPresentation.load() }
+    var presentation: SwitcherPresentation { activePresentation ?? SwitcherPresentation.load(sessionSettings) }
     var style: SwitcherStyle { presentation.effectiveStyle }
     private var autoSize: Bool { presentation.autoSize }
     private var sizeScale: Double { presentation.sizeScale }
@@ -297,8 +301,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var colorScheme: ColorScheme? {
         switch presentation.theme { case .system: nil; case .light: .light; case .dark: .dark }
     }
-    private var liveThumbnails: Bool { UserDefaults.standard.object(forKey: "switcher.liveThumbnails") as? Bool ?? true }
-    var hoverSelects: Bool { UserDefaults.standard.object(forKey: "switcher.hoverSelects") as? Bool ?? true }
+    private var liveThumbnails: Bool { sessionSettings.object(forKey: "switcher.liveThumbnails") as? Bool ?? true }
+    var hoverSelects: Bool { sessionSettings.object(forKey: "switcher.hoverSelects") as? Bool ?? true }
 
     func saveShortcuts(_ list: [SwitcherShortcut]) {
         let problems = SwitcherShortcutValidation.problems(list)
@@ -523,7 +527,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let flags = event.modifierFlags
         let command = SwitcherPanelInput.command(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
             modifiers: Self.switcherModifiers(flags), shift: flags.contains(.shift), held: Self.switcherModifiers(heldModifiers),
-            isSearching: model.isSearching, options: activeNavigation ?? SwitcherNavigationOptions.load(), bindings: actionBindings)
+            isSearching: model.isSearching, options: activeNavigation ?? SwitcherNavigationOptions.load(sessionSettings), bindings: actionBindings)
         if let command {
             switch command {
             case .move(let backwards, let count): step(backwards: backwards, by: count)
@@ -587,7 +591,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         guard moduleRunning,!recordingShortcut,shortcuts.indices.contains(profile-1) else { return false }
         let target = shortcuts[profile-1]
         // Repeated show is idempotent: it must not cycle the selection like another Tab press.
-        if sessionID != nil,activeShortcut == target,activePresentation == target.presentation.resolve(over: SwitcherPresentation.load()) { return true }
+        if sessionID != nil,activeShortcut == target,activePresentation == target.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) { return true }
         show(shortcut: target)
         return sessionID != nil
     }
@@ -595,7 +599,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     /// Opens the switcher from the settings preview button.
     func show(shortcut: SwitcherShortcut? = nil) {
         let target = shortcut ?? shortcuts.first ?? .defaultOptionTab
-        if sessionID != nil, activeShortcut != target || activePresentation != target.presentation.resolve(over: SwitcherPresentation.load()) {
+        if sessionID != nil, activeShortcut != target || activePresentation != target.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) {
             dismiss(animated: false)
         }
         summon(shortcut: target, backwards: false, holdsModifiers: false)
@@ -686,7 +690,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             // Gestures retain the HUD until fingers lift, but the keyboard must recover the
             // profile's original release behavior when taking over that same session.
             if gestureOwner != nil { current?.releaseBehavior = shortcut.releaseBehavior }
-            if current == shortcut, activePresentation == shortcut.presentation.resolve(over: SwitcherPresentation.load()) {
+            if current == shortcut, activePresentation == shortcut.presentation.resolve(over: SwitcherPresentation.load(sessionSettings)) {
                 if holdsModifiers {
                     if let owner = gestureOwner { blockedGestureID = owner.id }
                     gestureOwner = nil
@@ -711,9 +715,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         // Foreground PID captured before the panel takes focus; nil when opened from settings.
         sessionState.begin(id, foregroundPID: holdsModifiers || skipsForeground ? foregroundPID : nil, backwards: backwards)
         activeShortcut = shortcut
-        activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load())
-        activeNavigation = SwitcherNavigationOptions.load()
-        activeCursorPolicy = SwitcherCursorPolicy.load()
+        activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load(sessionSettings))
+        activeNavigation = SwitcherNavigationOptions.load(sessionSettings)
+        activeCursorPolicy = SwitcherCursorPolicy.load(sessionSettings)
         heldModifiers = holdsModifiers ? Self.eventFlags(shortcut.effectiveHoldModifiers) : []
         let screen = screenForSession()
         sessionScreen = screen
@@ -1055,9 +1059,9 @@ extension WindowSwitcherHotkeyController {
         let id = UUID()
         sessionState.beginReady(id)
         activeShortcut = shortcut
-        activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load())
-        activeNavigation = SwitcherNavigationOptions.load()
-        activeCursorPolicy = SwitcherCursorPolicy.load()
+        activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load(sessionSettings))
+        activeNavigation = SwitcherNavigationOptions.load(sessionSettings)
+        activeCursorPolicy = SwitcherCursorPolicy.load(sessionSettings)
         previousApplication = foregroundApplication()
         sessionScreen = screenForSession()
         model.sessionDisplayID = sessionScreen.flatMap(Self.displayID)
