@@ -9,7 +9,9 @@ final class TextSnippetClipboardTests: XCTestCase {
     private var clipboard: TextSnippetClipboard!
 
     override func setUp() async throws {
-        pasteboard = NSPasteboard.withUniqueName()
+        // `withUniqueName()` names come from the clock, so test processes started together by `swift test --parallel`
+        // could share one pasteboard and read each other's text; a UUID name is private to this test.
+        pasteboard = NSPasteboard(name: .init("MacPocketTests.TextSnippetClipboard.\(UUID().uuidString)"))
         clipboard = TextSnippetClipboard(pasteboard: pasteboard)
     }
 
