@@ -3,6 +3,7 @@ import AppKit
 import Combine
 import MacPocketCore
 import MacPocketShared
+import os
 import SwiftUI
 
 /// Opt-in, reversible Carbon hotkey registrations; no passive key logging. Up to nine shortcuts, each with
@@ -95,6 +96,11 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var thumbnailsWanted = false
     private var modifierTimer: Timer?
     private var outsideClickMonitor: Any?
+    /// Instruments intervals from a new session's summon (after the hotkey reaches the main actor) to the panel
+    /// being ordered in, and to the chosen window's focus finishing. Each ends exactly once, also when the session
+    /// closes without that step (a quick tap never shows the panel; Esc never focuses).
+    private var openingSignpost: OSSignpostIntervalState?
+    private var switchSignpost: OSSignpostIntervalState?
 #if DEBUG
     private var syntheticAuditInput = false
     var onCarbonInvocationForAudit: ((UInt32,UUID?) -> Void)?
@@ -905,6 +911,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             dismiss()
         }
         cancelFocus()
+        let signposter = WindowSwitcherSignposts.signposter
+        openingSignpost = signposter.beginInterval("Summon to panel", id: signposter.makeSignpostID())
+        switchSignpost = signposter.beginInterval("Summon to focus", id: signposter.makeSignpostID())
         let id = UUID()
         sessionID = id
         preparing = true
@@ -985,6 +994,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let duration = SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).opening
         NSAnimationContext.runAnimationGroup { context in context.duration = 0; panel?.animator().alphaValue = duration > 0 ? 0 : 1 }
         panel?.makeKeyAndOrderFront(nil)
+        // Ordered in, not yet composited; with an opening fade the first frame is still transparent.
+        endOpeningSignpost("shown")
         if duration > 0 { NSAnimationContext.runAnimationGroup { $0.duration = duration; panel?.animator().alphaValue = 1 } }
         if outsideClickMonitor == nil, watchesExternalClicks {
             // Clicks inside the panel are local events; anything reaching this monitor landed elsewhere.
@@ -1117,11 +1128,14 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private func activateSelection() {
         guard let target = model.selected?.id else { dismiss(); return }
         let cursorPolicy = activeCursorPolicy ?? .never
+        let switchInterval = switchSignpost
+        switchSignpost = nil
         dismiss()
         cancelFocus()
         let id = UUID()
         focusID = id
         focusTask = Task { [weak self] in
+            defer { if let switchInterval { WindowSwitcherSignposts.signposter.endInterval("Summon to focus", switchInterval) } }
             guard !Task.isCancelled, let self, focusID == id else { return }
             defer { if focusID == id { focusTask = nil; focusID = nil } }
             await model.focus(id: target,cursorPolicy: cursorPolicy)
@@ -1131,6 +1145,19 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func cancelFocus() { focusTask?.cancel(); focusTask = nil; focusID = nil }
+
+    private func endOpeningSignpost(_ outcome: String) {
+        guard let interval = openingSignpost else { return }
+        openingSignpost = nil
+        WindowSwitcherSignposts.signposter.endInterval("Summon to panel", interval, "\(outcome, privacy: .public)")
+    }
+
+    private func endSessionSignposts() {
+        endOpeningSignpost("closed before showing")
+        guard let interval = switchSignpost else { return }
+        switchSignpost = nil
+        WindowSwitcherSignposts.signposter.endInterval("Summon to focus", interval, "closed without switching")
+    }
 
     private func perform(_ action: WindowAction) {
         guard let target = model.selected, !model.actionBusy, let actionSession = sessionID else { return }
@@ -1180,6 +1207,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         gestureOwner = nil
         gestureFeedbackSelection = nil
         sessionID = nil
+        endSessionSignposts()
         preparing = false
         commitWhenReady = false
         pendingNavigation = []
