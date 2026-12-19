@@ -30,7 +30,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     let model: WindowSwitcherModel
     private let foregroundApplication: @MainActor () -> NSRunningApplication?
     private let currentModifierFlags: @MainActor () -> NSEvent.ModifierFlags
-    private let makePanel: @MainActor () -> NSPanel
+    private let presenter: SwitcherPanelPresenter
     private let pointerLocation: @MainActor () -> NSPoint
     private let activateApplication: @MainActor (NSRunningApplication) -> Void
     private let registrar: SwitcherHotkeyRegistrar
@@ -40,8 +40,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var monitor: Any?
 
     private var previousApplication: NSRunningApplication?
-    private var panel: NSPanel?
-    private var previewPanel: SwitcherPreviewPanel?
     private var sessionState = SwitcherSessionState()
     private var sessionID: UUID? { sessionState.sessionID }
     private var preparing: Bool { sessionState.isPreparing }
@@ -63,13 +61,10 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var blockedGestureID: UUID?
     private var gestureFeedbackSelection: String?
     private var showTask: Task<Void, Never>?
-    /// Reused across sessions; each session replaces only the root view (new `.id`, fresh state).
-    private var hostingView: NSHostingView<WindowSwitcherPanelRoot>?
     private var focusTask: Task<Void, Never>?
     private var focusID: UUID?
     private var thumbnailsWanted = false
     private var modifierTimer: Timer?
-    private var outsideClickMonitor: Any?
     /// Instruments intervals from a new session's summon (after the hotkey reaches the main actor) to the panel
     /// being ordered in, and to the chosen window's focus finishing. Each ends exactly once, also when the session
     /// closes without that step (a quick tap never shows the panel; Esc never focuses).
@@ -95,7 +90,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 #endif
         return true
     }
-    /// A quick tap switches without ever drawing the panel, like the system switcher.
 
     private static let globalEnabledKey = "switcher.globalEnabled"
 
@@ -109,12 +103,12 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
          registration: SwitcherHotkeyRegistration = .system,
          shortcutSettings: UserDefaults = .standard,
          fullscreenReader: @escaping @Sendable (SwitcherForegroundApplication) async -> Bool? = { await SwitcherForegroundWindowReader.shared.isFullscreen($0) },
-         makePanel: @escaping @MainActor () -> NSPanel = { WindowSwitcherHotkeyController.makeCardPanel() },
+         makePanel: @escaping @MainActor () -> NSPanel = { SwitcherPanelPresenter.makeCardPanel() },
          pointerLocation: @escaping @MainActor () -> NSPoint = { NSEvent.mouseLocation },
          activateApplication: @escaping @MainActor (NSRunningApplication) -> Void = { $0.activate(options: []) }) {
         self.model = model
         self.catalogWarmer = SwitcherCatalogWarmer(refresh: { [model] in await model.refresh() })
-        self.makePanel = makePanel
+        self.presenter = SwitcherPanelPresenter(makePanel: makePanel)
         self.pointerLocation = pointerLocation
         self.activateApplication = activateApplication
         self.registrar = SwitcherHotkeyRegistrar(registration: registration)
@@ -238,7 +232,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         // Do not leave a full-size image at coordinates belonging to a removed display/old Space.
         previewTask?.cancel()
         previewTask = nil
-        previewPanel?.orderOut(nil)
+        presenter.hidePreview()
         openingTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled, let self, sessionID == id else { return }
@@ -265,7 +259,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         if commitWhenReady { activateSelection(); return }
         handleModifierState(currentModifierFlags())
         guard sessionID == id else { return }
-        if panel?.isVisible == true { startThumbnails() } else { thumbnailsWanted = true }
+        if presenter.isVisible { startThumbnails() } else { thumbnailsWanted = true }
         updatePreview()
     }
 
@@ -472,7 +466,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
                     self.receiveShortcut(index: index, backwards: event.modifierFlags.contains(.shift), source: "local", timestamp: event.timestamp)
                     return true
                 }
-                guard let panel = self.panel, panel.isKeyWindow, self.sessionID != nil else { return false }
+                guard self.presenter.isKey, self.sessionID != nil else { return false }
                 return event.type == .flagsChanged ? self.handleFlags(event) : self.handleKey(event)
             }
             return consumed ? nil : event
@@ -515,7 +509,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func revealHeldPanel() {
-        guard let id = sessionID, panel?.isVisible != true else { return }
+        guard let id = sessionID, !presenter.isVisible else { return }
         showTask?.cancel()
         showTask = nil
         presentPanel(sessionID: id)
@@ -587,7 +581,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     // MARK: Session
 
-    var commandPanelVisible: Bool { panel?.isVisible == true }
+    var commandPanelVisible: Bool { presenter.isVisible }
     func hideFromCommand() { cancelFocus();dismiss(animated: false) }
     func showFromCommand(profile: Int) -> Bool {
         guard moduleRunning,!recordingShortcut,shortcuts.indices.contains(profile-1) else { return false }
@@ -672,14 +666,14 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func step(backwards: Bool, by count: Int = 1) {
-        if let id = sessionID, panel?.isVisible != true { showTask?.cancel(); presentPanel(sessionID: id) }
+        if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
         if sessionState.queue(.linear(backwards ? -count : count)) {
             model.selection = preparationSelection()
         } else { model.cycle(backwards: backwards, by: count) }
     }
 
     private func stepRow(backwards: Bool) {
-        if let id = sessionID, panel?.isVisible != true { showTask?.cancel(); presentPanel(sessionID: id) }
+        if let id = sessionID, !presenter.isVisible { showTask?.cancel(); presentPanel(sessionID: id) }
         if sessionState.queue(.row(backwards: backwards)) {
             model.selection = preparationSelection()
         } else { model.moveRow(backwards: backwards,columns: layout.columns) }
@@ -752,53 +746,21 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func presentPanel(sessionID id: UUID) {
-        if panel == nil { panel = makePanel() }
-        // Closing may have left the window-server fade behaviour set; ordering in uses our own fade.
-        panel?.animationBehavior = .none
-        panel?.ignoresMouseEvents = false
+        presenter.prepare()
         relayout(force: true)
-        switch presentation.theme {
-        case .system: panel?.appearance = nil
-        case .light: panel?.appearance = NSAppearance(named: .aqua)
-        case .dark: panel?.appearance = NSAppearance(named: .darkAqua)
-        }
-        installRoot(WindowSwitcherOverlayView(model: model, controller: self, choose: { [weak self] target in
+        let overlay = WindowSwitcherOverlayView(model: model, controller: self, choose: { [weak self] target in
             self?.model.selection = target
             self?.requestCommit()
-        }, thumbnailSessionID: model.thumbnailSessionID, reduceTransparencyOverride: transparencyOverride), session: id)
+        }, thumbnailSessionID: model.thumbnailSessionID, reduceTransparencyOverride: transparencyOverride)
         let duration = SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).opening
-        NSAnimationContext.runAnimationGroup { context in context.duration = 0; panel?.animator().alphaValue = duration > 0 ? 0 : 1 }
-        panel?.makeKeyAndOrderFront(nil)
-        // Ordered in, not yet composited; with an opening fade the first frame is still transparent.
-        endOpeningSignpost("shown")
-        if duration > 0 { NSAnimationContext.runAnimationGroup { $0.duration = duration; panel?.animator().alphaValue = 1 } }
-        if outsideClickMonitor == nil, watchesExternalClicks {
-            // Clicks inside the panel are local events; anything reaching this monitor landed elsewhere.
-            outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
-                Task { @MainActor [weak self] in self?.dismiss() }
-            }
+        presenter.show(panelRoot(overlay, session: id), theme: presentation.theme, openingDuration: duration) {
+            // Ordered in, not yet composited; with an opening fade the first frame is still transparent.
+            endOpeningSignpost("shown")
         }
+        if watchesExternalClicks { presenter.watchOutsideClicks { [weak self] in self?.dismiss() } }
         startApplicationBadges()
         if thumbnailsWanted || !preparing { thumbnailsWanted = false; startThumbnails() }
         updatePreview()
-    }
-
-    /// Non-activating: the app in front stays active, so nothing flickers and MacPocket's own windows
-    /// never come forward. The panel still becomes key to receive navigation and search keys.
-    static func makeCardPanel() -> NSPanel {
-        let panel = SwitcherCardPanel(contentRect: .zero, styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
-                                      backing: .buffered, defer: false)
-        panel.title = String(localized: "MacPocket · Pencere Geçişi")
-        panel.setAccessibilityLabel(String(localized: "MacPocket pencere geçişi"))
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.level = .popUpMenu
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = false
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
-        return panel
     }
 
     /// Releasing the held modifiers chooses, even before the panel is visible or key (`flagsChanged` alone
@@ -851,17 +813,14 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let next = SwitcherLayout.compute(count: max(1, model.filtered.count), style: style, available: area.size,
                                           autoSize: autoSize, scale: sizeScale)
         if next != layout { layout = next }
-        guard let panel else { return }
-        let size = next.panelSize
-        let frame = NSRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        presenter.place(size: next.panelSize, centeredIn: area)
     }
 
     private func startApplicationBadges() {
         badgeTask?.cancel()
         badgeTask = nil
         model.stopApplicationBadges()
-        guard sessionID != nil,panel?.isVisible == true,presentation.showBadges else { return }
+        guard sessionID != nil,presenter.isVisible,presentation.showBadges else { return }
         let epoch = model.beginApplicationBadges()
         badgeTask = Task { [weak self] in await self?.model.runApplicationBadges(session: epoch) }
     }
@@ -889,9 +848,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private func updatePreview() {
         previewTask?.cancel()
         // Hide the old target immediately, including while the new target's capture is pending.
-        previewPanel?.orderOut(nil)
+        presenter.hidePreview()
         guard sessionID != nil, previewSelectedEnabled, let window = model.selected, let frame = window.frame, !window.minimized else {
-            previewPanel?.orderOut(nil)
+            presenter.hidePreview()
             return
         }
         let screenFrame = (NSScreen.screens.first { $0.frame.intersects(Self.cocoaRect(frame)) } ?? NSScreen.main)
@@ -900,12 +859,11 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             guard let self else { return }
             await model.loadSelectedPreview(maxPixels: CGSize(width: frame.width * scale, height: frame.height * scale))
             guard !Task.isCancelled, sessionID != nil, let preview = model.selectedPreview, preview.id == window.id else {
-                if !Task.isCancelled { previewPanel?.orderOut(nil) }
+                if !Task.isCancelled { presenter.hidePreview() }
                 return
             }
-            if previewPanel == nil { previewPanel = SwitcherPreviewPanel() }
             let duration = SwitcherMotionPlan(presentation: presentation, reduceMotion: PocketReduceMotion.isEnabled).preview
-            previewPanel?.show(preview.image, at: Self.cocoaRect(frame), animationDuration: duration)
+            presenter.showPreview(preview.image, at: Self.cocoaRect(frame), animationDuration: duration)
         }
     }
 
@@ -958,7 +916,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             await model.action(action, id: target.id)
             // Keep the panel key: hiding or quitting an app may move focus elsewhere.
             guard sessionID == actionSession else { return }
-            panel?.makeKeyAndOrderFront(nil)
+            presenter.refocus()
             if !model.filtered.contains(where: { $0.id == model.selection }) { model.selection = model.filtered.first?.id }
         }
     }
@@ -977,19 +935,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         perform(action)
     }
 
-    /// One hosting view per panel, as AppKit/SwiftUI guidance recommends for reused content: a session swaps
-    /// the root view instead of rebuilding the hosting view, renderer and layer tree. The panel frame is set
-    /// explicitly by `relayout`, so the hosting view needs no size constraints (`sizingOptions = []`).
-    private func installRoot(_ overlay: WindowSwitcherOverlayView, session: UUID) {
-        let root = WindowSwitcherPanelRoot(overlay: overlay, colorScheme: colorScheme, session: session)
-        if let hostingView, panel?.contentView === hostingView {
-            hostingView.rootView = root
-        } else {
-            let view = NSHostingView(rootView: root)
-            view.sizingOptions = []
-            hostingView = view
-            panel?.contentView = view
-        }
+    private func panelRoot(_ overlay: WindowSwitcherOverlayView, session: UUID) -> WindowSwitcherPanelRoot {
+        WindowSwitcherPanelRoot(overlay: overlay, colorScheme: colorScheme, session: session)
     }
 
     private func dismiss(restorePrevious: Bool = false, animated: Bool = true) {
@@ -1008,8 +955,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         modifierTimer?.invalidate()
         modifierTimer = nil
         thumbnailsWanted = false
-        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
-        outsideClickMonitor = nil
+        presenter.stopWatchingOutsideClicks()
         thumbnailTask?.cancel()
         thumbnailTask = nil
         badgeTask?.cancel()
@@ -1026,13 +972,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         model.captureSessionPointer(at: nil)
         model.resetSessionSearch()
         model.clearThumbnails()
-        previewPanel?.orderOut(nil)
-        // AppKit orders the panel out (and releases key status) synchronously; with `.utilityWindow` the
-        // window server then fades its last frame on the GPU. The previous owned snapshot re-rendered the
-        // whole panel on the CPU (`cacheDisplay`, blurring every card shadow): ~390 ms on the main thread
-        // with 24 windows.
-        panel?.animationBehavior = fadesOut ? .utilityWindow : .none
-        panel?.orderOut(nil)
+        presenter.hidePreview()
+        presenter.hide(fadesOut: fadesOut)
         if let previous, !previous.isTerminated, !previous.isActive,
            previous.processIdentifier != ProcessInfo.processInfo.processIdentifier { activateApplication(previous) }
     }
@@ -1057,51 +998,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     private static func coreGraphicsPoint(_ point: NSPoint) -> CGPoint {
         CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
-    }
-}
-
-/// The panel's root: a new `session` id gives each opening fresh view state inside the reused hosting view.
-struct WindowSwitcherPanelRoot: View {
-    let overlay: WindowSwitcherOverlayView
-    let colorScheme: ColorScheme?
-    let session: UUID
-    var body: some View { overlay.preferredColorScheme(colorScheme).id(session) }
-}
-
-@MainActor
-private final class SwitcherCardPanel: OverlayPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
-/// Click-through, borderless window that draws the selected window's image over its real frame.
-@MainActor
-final class SwitcherPreviewPanel: OverlayPanel {
-    private let imageView = NSImageView()
-
-    init() {
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        ignoresMouseEvents = true
-        level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
-        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.wantsLayer = true
-        imageView.layer?.cornerRadius = 10
-        imageView.layer?.masksToBounds = true
-        imageView.alphaValue = 0.94
-        contentView = imageView
-        setAccessibilityElement(false)
-    }
-
-    func show(_ image: NSImage, at frame: NSRect, animationDuration: TimeInterval = 0) {
-        imageView.image = image
-        setFrame(frame, display: true)
-        NSAnimationContext.runAnimationGroup { $0.duration = 0; animator().alphaValue = animationDuration > 0 ? 0 : 1 }
-        orderFront(nil)
-        if animationDuration > 0 { NSAnimationContext.runAnimationGroup { $0.duration = animationDuration; animator().alphaValue = 1 } }
     }
 }
 
@@ -1170,13 +1066,13 @@ extension WindowSwitcherHotkeyController {
         model.sessionFilter = shortcut.filter
         model.sessionOrder = presentation.order
         presentPanel(sessionID: id)
-        installRoot(WindowSwitcherOverlayView(model: model, controller: self, choose: { _ in },
-                                              thumbnailSessionID: model.thumbnailSessionID,
-                                              reduceTransparencyOverride: reduceTransparency), session: UUID())
-        return panel
+        presenter.installRoot(panelRoot(WindowSwitcherOverlayView(model: model, controller: self, choose: { _ in },
+                                                                  thumbnailSessionID: model.thumbnailSessionID,
+                                                                  reduceTransparencyOverride: reduceTransparency), session: UUID()))
+        return presenter.panel
     }
 
-    var auditPanel: NSPanel? { panel }
+    var auditPanel: NSPanel? { presenter.panel }
     func beginHeldAudit(shortcut: SwitcherShortcut) {
         syntheticAuditInput = true
         auditReduceTransparency = true
@@ -1189,8 +1085,8 @@ extension WindowSwitcherHotkeyController {
     func commitForAudit() { requestCommit() }
     /// The panel's key handling without the key-window check of the local monitor.
     @discardableResult func keyDownForAudit(_ event: NSEvent) -> Bool { handleKey(event) }
-    var previewVisibleForAudit: Bool { previewPanel?.isVisible == true }
-    var closingFadeRequestedForAudit: Bool { panel?.animationBehavior == .utilityWindow }
+    var previewVisibleForAudit: Bool { presenter.isPreviewVisible }
+    var closingFadeRequestedForAudit: Bool { presenter.requestedClosingFade }
     var preparingForAudit: Bool { preparing }
     func releaseModifiersForAudit() {
         guard let activeShortcut else { return }
