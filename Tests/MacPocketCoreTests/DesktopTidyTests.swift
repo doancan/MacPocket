@@ -48,6 +48,15 @@ final class DesktopTidyTests: XCTestCase {
         XCTAssertEqual(DesktopTidy.monthFolderName(for: date, calendar: calendar), "2026-12")
     }
 
+    func testMonthFolderIsGregorianInEveryRegionalCalendar() throws {
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-30T22:30:00Z"))
+        for identifier in [Calendar.Identifier.japanese, .buddhist, .republicOfChina, .persian] {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
+            XCTAssertEqual(DesktopTidy.monthFolderName(for: date, calendar: calendar), "2026-12", "\(identifier)")
+        }
+    }
+
     func testTidyMovesIntoMonthFoldersWithoutOverwritingAndUndoPutsFilesBack() throws {
         let desktop = folder.appendingPathComponent("Desktop", isDirectory: true)
         let target = folder.appendingPathComponent("Screenshots", isDirectory: true)
@@ -110,6 +119,19 @@ final class DesktopTidyTests: XCTestCase {
         XCTAssertEqual(report.failed.count, 1)
         XCTAssertEqual(try String(contentsOf: original, encoding: .utf8), "new file")
         XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path))
+    }
+
+    func testUndoDropsMovesWhoseFileIsGoneButKeepsTheOnesThatCanBeRetried() throws {
+        let takenOriginal = folder.appendingPathComponent("taken.png")
+        let takenMoved = folder.appendingPathComponent("taken-moved.png")
+        let goneOriginal = folder.appendingPathComponent("gone.png")
+        let goneMoved = folder.appendingPathComponent("gone-moved.png")
+        try Data("moved".utf8).write(to: takenMoved)
+        try Data("new file".utf8).write(to: takenOriginal)
+        let moves = [DesktopTidyMove(from: takenOriginal, to: takenMoved), DesktopTidyMove(from: goneOriginal, to: goneMoved)]
+        let report = DesktopTidyRunner().undo(moves)
+        XCTAssertEqual(report.failed.count, 2)
+        XCTAssertEqual(report.remaining(of: moves), [moves[0]])
     }
 
     func testTrashActionReportsWhereTheFileWent() throws {

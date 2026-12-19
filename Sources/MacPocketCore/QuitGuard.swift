@@ -142,7 +142,9 @@ public enum QuitGuardStatus: Equatable, Sendable {
 /// timer ticks and carries out the returned effects.
 public struct QuitGuard: Sendable {
     public enum Event: Equatable, Sendable {
-        case keyDown(GuardedShortcut, isRepeat: Bool, at: TimeInterval)
+        /// `app`: the frontmost app's bundle identifier. A double press counts only within one app, so ⌘Q in one
+        /// app, ⌘Tab and ⌘Q in another does not quit the second.
+        case keyDown(GuardedShortcut, isRepeat: Bool, at: TimeInterval, app: String?)
         /// The key or ⌘ was released.
         case released(at: TimeInterval)
         /// `stillHeld`: the guarded key and ⌘ are down right now. A release the tap never saw (it was off, or the
@@ -163,18 +165,20 @@ public struct QuitGuard: Sendable {
     }
 
     private var holding: (shortcut: GuardedShortcut, since: TimeInterval)?
-    private var lastPress: (shortcut: GuardedShortcut, at: TimeInterval)?
+    private var lastPress: (shortcut: GuardedShortcut, app: String?, at: TimeInterval)?
 
     public init() {}
 
     public var isHolding: Bool { holding != nil }
+    /// A hold runs, or a first press waits for its second: the hint is on screen until the guard ends it.
+    public var isShowingHint: Bool { holding != nil || lastPress != nil }
     /// The shortcut being held, while a hold runs.
     public var heldShortcut: GuardedShortcut? { holding?.shortcut }
 
     public mutating func handle(_ event: Event, mode: (GuardedShortcut) -> QuitGuardMode,
                                 holdDuration: Double, doublePressInterval: Double) -> [Effect] {
         switch event {
-        case let .keyDown(shortcut, isRepeat, time):
+        case let .keyDown(shortcut, isRepeat, time, app):
             switch mode(shortcut) {
             case .off:
                 return [.pass]
@@ -185,11 +189,11 @@ public struct QuitGuard: Sendable {
                 return [.swallow, .hint(shortcut, mode: .hold, progress: 0)]
             case .doublePress:
                 if isRepeat { return [.swallow] }
-                if let last = lastPress, last.shortcut == shortcut, time - last.at <= doublePressInterval {
+                if let last = lastPress, last.shortcut == shortcut, last.app == app, time - last.at <= doublePressInterval {
                     lastPress = nil
                     return [.hideHint, .pass]
                 }
-                lastPress = (shortcut, time)
+                lastPress = (shortcut, app, time)
                 return [.swallow, .hint(shortcut, mode: .doublePress, progress: nil)]
             }
         case .released:

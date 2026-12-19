@@ -143,14 +143,6 @@ public enum WindowFiltering {
             return a.offset < b.offset
         }.map(\.element)
     }
-
-    /// Every whitespace-separated term must appear, diacritic- and case-insensitively ("goo chr" → Google
-    /// Chrome).
-    static func matches(_ query: String, _ text: String) -> Bool {
-        query.split(separator: " ").allSatisfy {
-            text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-    }
 }
 
 public struct WindowCatalogReport: Sendable {
@@ -261,6 +253,8 @@ public actor WindowCatalog: WindowCatalogServing {
     }
 
     public func snapshot(processIDs: Set<Int32>? = nil, includingCurrentApplication: Bool = false, matchingApplicationURL: URL? = nil) async -> WindowCatalogReport {
+        let signposter = WindowSwitcherSignposts.signposter
+        let scanInterval = signposter.beginInterval("Catalog snapshot", id: signposter.makeSignpostID())
         let generation = UUID()
         snapshotGeneration = generation
         var scanFocusHistory = focusHistory
@@ -309,6 +303,7 @@ public actor WindowCatalog: WindowCatalogServing {
 
         for app in apps {
             if Task.isCancelled || Date() >= deadline || values.count >= 300 { partial = true; break }
+            let appInterval = signposter.beginInterval("Application scan", id: signposter.makeSignpostID(), "pid \(app.pid)")
             let appKey = CatalogWindowIdentity.application(pid: app.pid, launchedAt: app.launchedAt)
             var serverWindows = server[app.pid] ?? []
             var produced = 0
@@ -405,6 +400,7 @@ public actor WindowCatalog: WindowCatalogServing {
             if produced == 0 {
                 addWindowless(app)
             }
+            signposter.endInterval("Application scan", appInterval, "\(produced) windows")
             await Task.yield()
         }
         // Native inactive tabs may have no AX-window entry/title, but their physical WindowServer
@@ -481,8 +477,10 @@ public actor WindowCatalog: WindowCatalogServing {
             let liveApps = Set(apps.map { CatalogWindowIdentity.application(pid: $0.pid, launchedAt: $0.launchedAt) })
             applicationHistory = applicationHistory.filter { liveApps.contains($0.key) }
         }
-        return .init(windows: values, accessibilityGranted: trusted, partial: partial || Task.isCancelled, otherSpacesVisible: titlesReadable,
-                     spaceMetadataAvailable: spaces.available, spaceMetadataPartial: spaces.partial, lifecycle: lifecycle)
+        let report = WindowCatalogReport(windows: values, accessibilityGranted: trusted, partial: partial || Task.isCancelled,
+            otherSpacesVisible: titlesReadable, spaceMetadataAvailable: spaces.available, spaceMetadataPartial: spaces.partial, lifecycle: lifecycle)
+        signposter.endInterval("Catalog snapshot", scanInterval, "\(apps.count) applications, \(report.windows.count) windows, partial \(report.partial)")
+        return report
     }
 
 #if DEBUG

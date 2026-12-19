@@ -389,7 +389,7 @@ public actor ProcessMonitor {
         if systemRoots.contains(where: executable.hasPrefix) { return true }
         let critical: Set<String> = ["loginwindow", "launchd", "WindowServer", "SystemUIServer", "ControlCenter",
                                      "cfprefsd", "distnoted", "UserEventAgent", "secd", "trustd"]
-        return critical.contains(URL(fileURLWithPath: executable).lastPathComponent)
+        return critical.contains(URL(fileURLWithPath: executable, isDirectory: false).lastPathComponent)
     }
 
     /// The longest gap between two samples that still gives a meaningful CPU percentage. Processes are only
@@ -485,7 +485,9 @@ public actor ProcessMonitor {
     /// "com.apple.Virtualization.VirtualMachine" arrives as "com.apple.Virtualization.Virtua". A clipped name is
     /// replaced by the executable's file name when that begins with it.
     static func displayName(kernelName: String, executablePath: String, pid: Int32, capacity: Int = kernelNameCapacity) -> String {
-        let fileName = executablePath.isEmpty ? "" : URL(fileURLWithPath: executablePath).lastPathComponent
+        // `isDirectory: false` keeps the URL from asking the file system, which this would otherwise do for every
+        // process on every sample.
+        let fileName = executablePath.isEmpty ? "" : URL(fileURLWithPath: executablePath, isDirectory: false).lastPathComponent
         if kernelName.isEmpty { return fileName.isEmpty ? "PID \(pid)" : fileName }
         let clipped = kernelName.utf8.count >= capacity
         return clipped && fileName.count > kernelName.count && fileName.hasPrefix(kernelName) ? fileName : kernelName

@@ -23,6 +23,9 @@ final class ClipboardService: ObservableObject {
             apply(old: oldValue)
         }
     }
+    /// Whether `history` is the one saved on disk, read in, rather than the empty stand-in kept while the module is
+    /// off. Disk storage may only be erased once the saved history is in memory.
+    private var holdsStoredHistory = false
     @Published private(set) var history = ClipboardHistory() {
         didSet {
             if history != oldValue {
@@ -139,6 +142,7 @@ final class ClipboardService: ObservableObject {
         guard settings.enabled, settings.saveToDisk, !historyNeedsSave else { return }
         invalidatePendingSave()
         history = ClipboardHistory()
+        holdsStoredHistory = false
         // The emptied history only stands in for the saved one; it must never be written over it.
         historyNeedsSave = false
         memoryImages = [:]
@@ -275,7 +279,9 @@ final class ClipboardService: ObservableObject {
         switch read {
         case var .ready(capture):
             var moment = copy
-            if settings.cleanCopiedLinks, case let .link(url) = capture.content,
+            // An excluded app's copy is never touched, so the pasteboard is left as that app wrote it.
+            if settings.cleanCopiedLinks, !settings.excludes(sourceBundleID: capture.sourceBundleID),
+               case let .link(url) = capture.content,
                let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) {
                 capture.content = .link(cleaned)
                 writeToPasteboard(.link(cleaned), plain: true)
@@ -725,6 +731,7 @@ final class ClipboardService: ObservableObject {
         invalidatePendingSave()
         do {
             history = try archiveWriter.loadSynchronously()
+            holdsStoredHistory = true
             historyNeedsSave = false
             if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
         } catch { report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)")) }
@@ -744,8 +751,14 @@ final class ClipboardService: ObservableObject {
             memoryImages = [:]
             historyNeedsSave = true
             flushSave()
+            holdsStoredHistory = true
         } else {
-            // Keep what is shown, but move it into memory and erase it from disk.
+            // Keep what is shown, but move it into memory and erase it from disk. Before the module started, or
+            // after it stopped, memory holds only a stand-in: the saved history is read first so it is not lost.
+            if !holdsStoredHistory {
+                loadStoredHistory()
+                guard holdsStoredHistory else { return }
+            }
             for item in history.items {
                 if case let .image(reference) = item.content,
                    let data = try? Data(contentsOf: archive.imageURL(reference.fileName)) { memoryImages[reference.fileName] = data }
@@ -834,6 +847,8 @@ final class ClipboardService: ObservableObject {
         captureGeneration &+= 1
         invalidatePendingSave()
         history = ClipboardHistory()
+        // Nothing is kept anywhere now, so the empty history is the real one.
+        holdsStoredHistory = true
         memoryImages = [:]
         imageCache.removeAllObjects()
         thumbnailCache.removeAllObjects()

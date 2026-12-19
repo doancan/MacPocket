@@ -164,15 +164,26 @@ extension WindowFiltering {
     public static func apply(_ windows: [SwitchableWindow], filter: WindowListFilter, context: WindowFilterContext = .init(),
                              search: String = "", excludedBundlePaths: Set<String> = [], order: WindowSortOrder = .recent,
                              exceptions: [SwitcherExceptionRule] = []) -> [SwitchableWindow] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = CommandSearch.normalize(search)
+        let tokens = query.split(separator: " ").map(String.init)
+        var searchScores: [String: Int] = [:]
         let pointerPID = filter.applicationScope == .pointerApplication
             ? (context.pointerApplicationPID ?? applicationUnderPointer(windows, at: context.pointerLocation)) : nil
+        /// Matches the query against the application name and the window title; the score ranks the results below.
+        func recordSearchScore(for window: SwitchableWindow) -> Bool {
+            let application = String(window.application.prefix(512)), title = String(window.title.prefix(512))
+            guard let score = TextMatch.score(query: query, tokens: tokens,
+                                              fields: [TextMatchField(application), TextMatchField(title)],
+                                              otherText: CommandSearch.normalize(application + " " + title)) else { return false }
+            searchScores[window.id] = score
+            return true
+        }
         let values = windows.filter { window in
             guard (filter.minimized != .hide || !window.minimized), (filter.hidden != .hide || !window.hidden),
                   (filter.windowless != .hide || window.isRealWindow), (filter.includeFullScreen || !window.fullScreen),
                   !excludedBundlePaths.contains(window.applicationURL?.path ?? ""),
                   !exceptions.contains(where: { $0.hides(window) }),
-                  query.isEmpty || matches(query, "\(window.application) \(window.title)") else { return false }
+                  query.isEmpty || recordSearchScore(for: window) else { return false }
             switch filter.applicationScope {
             case .all: break
             case .frontmost: guard let pid = context.foregroundPID, window.processID == pid else { return false }
@@ -196,7 +207,14 @@ extension WindowFiltering {
             return true
         }
         // Stable partition keeps the requested ordering within each of the two groups.
-        let ordered = sorted(values, order: order)
+        var ordered = sorted(values, order: order)
+        if !query.isEmpty {
+            // Best match first; equal scores keep the requested order.
+            ordered = ordered.enumerated().sorted { a, b in
+                let left = searchScores[a.element.id] ?? 0, right = searchScores[b.element.id] ?? 0
+                return left == right ? a.offset < b.offset : left > right
+            }.map(\.element)
+        }
         func isTrailing(_ window: SwitchableWindow) -> Bool {
             (filter.minimized == .atEnd && window.minimized) || (filter.hidden == .atEnd && window.hidden)
                 || (filter.windowless == .atEnd && !window.isRealWindow)
