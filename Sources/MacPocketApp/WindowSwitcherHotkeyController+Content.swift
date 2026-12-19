@@ -42,6 +42,8 @@ extension WindowSwitcherHotkeyController {
                                           autoSize: autoSize, scale: sizeScale)
         if next != layout { layout = next }
         presenter.place(size: next.panelSize, centeredIn: area)
+        // Cards that grow (a search narrows the list) need sharper images than the worker started with.
+        if thumbnailTask != nil, style == .thumbnails { model.growThumbnails(to: thumbnailPixels(for: next)) }
     }
 
     func startApplicationBadges() {
@@ -56,10 +58,14 @@ extension WindowSwitcherHotkeyController {
     func startThumbnails() {
         thumbnailTask?.cancel()
         guard style == .thumbnails else { return }
-        let scale = sessionScreen?.backingScaleFactor ?? 2
-        let size = CGSize(width: layout.itemSize.width * scale, height: layout.itemSize.height * scale)
+        let size = thumbnailPixels(for: layout)
         let live = liveThumbnails
         thumbnailTask = Task { [weak self] in await self?.model.runThumbnails(maxPixels: size, live: live) }
+    }
+
+    private func thumbnailPixels(for layout: SwitcherLayout) -> CGSize {
+        let scale = sessionScreen?.backingScaleFactor ?? 2
+        return CGSize(width: layout.itemSize.width * scale, height: layout.itemSize.height * scale)
     }
 
     func selectionChanged() {

@@ -33,6 +33,26 @@ private actor SessionCatalog: WindowCatalogServing {
     func noteApplicationActivation(_ pid: Int32) async {}
 }
 
+/// Answers every capture with the same small image and records the pixel size each one asked for.
+private actor RecordingCaptures: WindowPreviewCapturing {
+    private let image: CGImage
+    private(set) var requests: [(id: String, maxPixels: CGSize)] = []
+
+    init() throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        image = try XCTUnwrap(context.makeImage())
+    }
+
+    func largestRequest(for id: String) -> CGSize? {
+        requests.filter { $0.id == id }.map(\.maxPixels).max { $0.width * $0.height < $1.width * $1.height }
+    }
+    func image(for window: SwitchableWindow, maxPixels: CGSize) async throws -> WindowImage {
+        requests.append((window.id, maxPixels))
+        return WindowImage(cgImage: image)
+    }
+}
+
 /// Records the opening without putting a key window on the screen.
 @MainActor private final class OffscreenPanel: NSPanel {
     private var ordered = false
@@ -117,9 +137,11 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         return shortcut
     }
 
-    private func makeController(cached: [SwitchableWindow] = [], catalog: SessionCatalog) -> WindowSwitcherHotkeyController {
-        let model = WindowSwitcherModel(windows: cached, catalog: catalog, defaults: defaults, cursorFollower: StillCursor(),
-                                        permitsCapture: { false }, resumeFrozen: { _ in })
+    private func makeController(cached: [SwitchableWindow] = [], catalog: SessionCatalog,
+                                captures: RecordingCaptures? = nil) -> WindowSwitcherHotkeyController {
+        let model = WindowSwitcherModel(windows: cached, catalog: catalog, previews: captures ?? WindowPreviewProvider(),
+                                        defaults: defaults, cursorFollower: StillCursor(),
+                                        permitsCapture: { captures != nil }, resumeFrozen: { _ in })
         let controller = WindowSwitcherHotkeyController(
             model: model, foregroundApplication: { [unowned self] in foreground }, modifierFlags: { [unowned self] in modifiers },
             exceptionApplication: { nil }, gestureSettings: defaults, shortcutSettings: defaults,
@@ -308,6 +330,36 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "c")
         let focused = await catalog.focused
         XCTAssertEqual(focused, [], "modifiers are still held")
+    }
+
+    // MARK: Thumbnails
+
+    func testThumbnailsAreCapturedAgainAtTheLargerSizeWhenSearchMakesTheCardsGrow() async throws {
+        let a = try dock()
+        foreground = a
+        // Enough windows that the cards shrink to fit any screen.
+        let list = [window("a", pid: a.processIdentifier, z: 0, frontmost: true)]
+            + (1...120).map { window("w\($0)", pid: Int32.max - 1, z: $0) }
+        let captures = try RecordingCaptures()
+        let catalog = SessionCatalog([list])
+        let controller = makeController(catalog: catalog, captures: captures)
+        var shortcut = shortcut()
+        shortcut.presentation.style = .thumbnails
+        shortcut.presentation.autoSize = true
+        press(controller, shortcut)
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        let captured = await eventually { await captures.largestRequest(for: "w7") != nil }
+        XCTAssertTrue(captured)
+        let first = await captures.largestRequest(for: "w7")
+        let small = try XCTUnwrap(first)
+        let smallCard = controller.layout.itemSize
+
+        controller.model.sessionSearch = "Document w7"
+        let grown = await eventually { controller.layout.itemSize.width > smallCard.width }
+        XCTAssertTrue(grown, "one result gets a larger card than 121 windows")
+        let sharp = await eventually { (await captures.largestRequest(for: "w7")?.width ?? 0) > small.width }
+        XCTAssertTrue(sharp, "the larger card asks for a larger image")
     }
 
     // MARK: Releasing, cancelling, pointer

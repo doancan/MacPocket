@@ -89,6 +89,11 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var thumbnailGeneration = UUID()
     @ObservationIgnored private var visibleThumbnailIDs = Set<String>()
     @ObservationIgnored private var thumbnailCapturedAt: [String: Date] = [:]
+    /// The pixel size the running worker asks for; it grows when the cards grow.
+    @ObservationIgnored private var thumbnailPixels = CGSize.zero
+    /// The pixel size of each window's latest capture request, successful or not, so a failed upsize is not retried
+    /// in a loop.
+    @ObservationIgnored private var thumbnailRequestedPixels: [String: CGSize] = [:]
     @ObservationIgnored private var thumbnailAccessedAt: [String: Date] = [:]
     @ObservationIgnored private var thumbnailCosts: [String: Int] = [:]
     @ObservationIgnored private let thumbnailCacheBudget: Int
@@ -187,6 +192,7 @@ final class WindowSwitcherModel {
     private func retainThumbnails(_ present: Set<String>) {
         if thumbnails.keys.contains(where: { !present.contains($0) }) { thumbnails = thumbnails.filter { present.contains($0.key) } }
         thumbnailCapturedAt = thumbnailCapturedAt.filter { present.contains($0.key) }
+        thumbnailRequestedPixels = thumbnailRequestedPixels.filter { present.contains($0.key) }
         thumbnailAccessedAt = thumbnailAccessedAt.filter { present.contains($0.key) }
         thumbnailCosts = thumbnailCosts.filter { present.contains($0.key) }
         unavailableThumbnails.formIntersection(present)
@@ -432,12 +438,27 @@ final class WindowSwitcherModel {
             thumbnails.removeValue(forKey: candidate)
             thumbnailCapturedAt.removeValue(forKey: candidate)
             thumbnailAccessedAt.removeValue(forKey: candidate)
+            thumbnailRequestedPixels.removeValue(forKey: candidate)
         }
     }
 
     private func needsThumbnail(_ window: SwitchableWindow, live: Bool) -> Bool {
         guard let capturedAt = thumbnailCapturedAt[window.id] else { return true }
-        return live && Date().timeIntervalSince(capturedAt) >= 1
+        return needsLargerThumbnail(window.id) || live && Date().timeIntervalSince(capturedAt) >= 1
+    }
+
+    /// Captured, but last asked for at a smaller size than the cards now need.
+    private func needsLargerThumbnail(_ id: String) -> Bool {
+        guard thumbnailCapturedAt[id] != nil, let requested = thumbnailRequestedPixels[id] else { return false }
+        return requested.width < thumbnailPixels.width || requested.height < thumbnailPixels.height
+    }
+
+    /// The cards grew (a search narrowed the list): captures from now on use `maxPixels`, and windows captured at a
+    /// smaller size are captured again. A smaller size changes nothing; the sharper images stay.
+    func growThumbnails(to maxPixels: CGSize) {
+        guard maxPixels.width > thumbnailPixels.width || maxPixels.height > thumbnailPixels.height else { return }
+        thumbnailPixels = CGSize(width: max(maxPixels.width, thumbnailPixels.width), height: max(maxPixels.height, thumbnailPixels.height))
+        requestThumbnails()
     }
 
     /// One serial worker owns capture batches. Selection/scroll events coalesce while a batch is in
@@ -448,6 +469,8 @@ final class WindowSwitcherModel {
         let generation = thumbnailGeneration
         let workerID = UUID()
         thumbnailWorkerID = workerID
+        // Grow only: the cards may have grown between the caller reading the layout and this worker starting.
+        thumbnailPixels = CGSize(width: max(maxPixels.width, thumbnailPixels.width), height: max(maxPixels.height, thumbnailPixels.height))
         let (requests, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         thumbnailRequests = continuation
         let ticker = Task {
@@ -483,7 +506,7 @@ final class WindowSwitcherModel {
                 return (thumbnailCapturedAt[$0.id] ?? .distantPast) < (thumbnailCapturedAt[$1.id] ?? .distantPast)
             }
             let targets = WindowThumbnailPlan.targets(candidates, selection: selection, visibleIDs: visibleThumbnailIDs)
-            await withTaskGroup(of: (String, WindowImage?).self) { group in
+            await withTaskGroup(of: (String, CGSize, WindowImage?).self) { group in
                 var iterator = targets.makeIterator()
                 var scheduled = Set<String>()
                 @MainActor func nextTarget() -> SwitchableWindow? {
@@ -504,15 +527,21 @@ final class WindowSwitcherModel {
                     return nil
                 }
                 // Four concurrent captures keep the first pass fast without flooding ScreenCaptureKit.
+                @MainActor func capture(_ window: SwitchableWindow) {
+                    // The current size, which may have grown since this batch began.
+                    let pixels = thumbnailPixels
+                    group.addTask { [previews] in (window.id, pixels, try? await previews.image(for: window, maxPixels: pixels)) }
+                }
                 for _ in 0..<4 {
                     guard let window = nextTarget() else { break }
-                    group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: maxPixels)) }
+                    capture(window)
                 }
-                for await (id, image) in group {
+                for await (id, pixels, image) in group {
                     // Refresh can remove a closed target while its ScreenCaptureKit reply is pending.
                     if generation == thumbnailGeneration, !Task.isCancelled, permitsCapture(),
                        windows.contains(where: { $0.id == id }) {
                         thumbnailAttemptedIDs.insert(id)
+                        thumbnailRequestedPixels[id] = pixels
                         if let image {
                             cacheThumbnail(image, id: id)
                             if unavailableThumbnails.contains(id) { unavailableThumbnails.remove(id) }
@@ -521,14 +550,14 @@ final class WindowSwitcherModel {
                         }
                     }
                     if !Task.isCancelled, generation == thumbnailGeneration, permitsCapture(), let window = nextTarget() {
-                        group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: maxPixels)) }
+                        capture(window)
                     }
                 }
             }
-            // More than one batch can fit on a large display. Drain uncaptured visible cards even
-            // in snapshot mode; failed captures wait for a new demand or the next live tick.
+            // More than one batch can fit on a large display. Drain uncaptured visible cards, and cards captured
+            // before they grew, even in snapshot mode; failed captures wait for a new demand or the next live tick.
             if WindowThumbnailPlan.targets(filtered, selection: selection, visibleIDs: visibleThumbnailIDs, limit: .max)
-                .contains(where: { !thumbnailAttemptedIDs.contains($0.id) }) {
+                .contains(where: { !thumbnailAttemptedIDs.contains($0.id) || needsLargerThumbnail($0.id) }) {
                 continuation.yield(())
             }
         }
@@ -559,6 +588,8 @@ final class WindowSwitcherModel {
         thumbnailGeneration = UUID()
         visibleThumbnailIDs = []
         thumbnailCapturedAt = [:]
+        thumbnailRequestedPixels = [:]
+        thumbnailPixels = .zero
         thumbnailAttemptedIDs = []
         unavailableThumbnails = []
         selectedPreview = nil
