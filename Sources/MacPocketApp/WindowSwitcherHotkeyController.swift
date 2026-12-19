@@ -42,15 +42,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     private var previousApplication: NSRunningApplication?
     private var panel: NSPanel?
     private var previewPanel: SwitcherPreviewPanel?
-    private var sessionID: UUID?
-    private var preparing = false
-    private enum PreparationOrigin { case opening, retaining(String?) }
-    private var preparationOrigin = PreparationOrigin.opening
-    private var commitWhenReady = false
-    private var pendingNavigation: [WindowNavigationIntent] = []
-    private var sessionBackwards = false
-    /// Foreground PID captured before the panel takes focus; nil when opened from settings.
-    private var sessionForegroundPID: Int32?
+    private var sessionState = SwitcherSessionState()
+    private var sessionID: UUID? { sessionState.sessionID }
+    private var preparing: Bool { sessionState.isPreparing }
     private var heldModifiers: NSEvent.ModifierFlags = []
     private var sessionScreen: NSScreen?
     private var openedAtMouse = NSPoint.zero
@@ -232,8 +226,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         catalogWarmer.environmentChanged()
         model.invalidateSnapshot()
         guard let id = sessionID else { return }
-        if !preparing { preparationOrigin = .retaining(model.selection); pendingNavigation = [] }
-        preparing = true
+        sessionState.rescan(retaining: model.selection)
         openingTask?.cancel()
         if screensChanged {
             let currentID = model.sessionDisplayID
@@ -260,19 +253,13 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     private func preparationSelection() -> String? {
-        let base: String?
-        switch preparationOrigin {
-        case .opening:
-            base = WindowSwitchSelection.initial(model.filtered, foregroundPID: sessionForegroundPID, backwards: sessionBackwards)
-        case .retaining(let id): base = WindowSwitchSelection.refreshed(model.filtered, preserving: id)
-        }
-        return WindowSwitchSelection.applying(pendingNavigation,to: model.filtered,preserving: base,columns: layout.columns)
+        sessionState.pendingSelection(in: model.filtered, columns: layout.columns)
     }
 
     private func completePreparation(sessionID id: UUID) {
         relayout()
         model.selection = preparationSelection()
-        preparing = false
+        let commitWhenReady = sessionState.finishPreparation()
         provideGestureFeedback()
         catalogWarmer.markPrepared()
         if commitWhenReady { activateSelection(); return }
@@ -686,16 +673,14 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     private func step(backwards: Bool, by count: Int = 1) {
         if let id = sessionID, panel?.isVisible != true { showTask?.cancel(); presentPanel(sessionID: id) }
-        if preparing {
-            pendingNavigation.append(.linear(backwards ? -count : count))
+        if sessionState.queue(.linear(backwards ? -count : count)) {
             model.selection = preparationSelection()
         } else { model.cycle(backwards: backwards, by: count) }
     }
 
     private func stepRow(backwards: Bool) {
         if let id = sessionID, panel?.isVisible != true { showTask?.cancel(); presentPanel(sessionID: id) }
-        if preparing {
-            pendingNavigation.append(.row(backwards: backwards))
+        if sessionState.queue(.row(backwards: backwards)) {
             model.selection = preparationSelection()
         } else { model.moveRow(backwards: backwards,columns: layout.columns) }
     }
@@ -726,18 +711,16 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let signposter = WindowSwitcherSignposts.signposter
         openingSignpost = signposter.beginInterval("Summon to panel", id: signposter.makeSignpostID())
         switchSignpost = signposter.beginInterval("Summon to focus", id: signposter.makeSignpostID())
+        previousApplication = foregroundApplication()
+        let foregroundPID = previousApplication?.processIdentifier
         let id = UUID()
-        sessionID = id
-        preparing = true
-        commitWhenReady = false
-        preparationOrigin = .opening
+        // Foreground PID captured before the panel takes focus; nil when opened from settings.
+        sessionState.begin(id, foregroundPID: holdsModifiers || skipsForeground ? foregroundPID : nil, backwards: backwards)
         activeShortcut = shortcut
         activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load())
         activeNavigation = SwitcherNavigationOptions.load()
         activeCursorPolicy = SwitcherCursorPolicy.load()
         heldModifiers = holdsModifiers ? Self.eventFlags(shortcut.effectiveHoldModifiers) : []
-        previousApplication = foregroundApplication()
-        let foregroundPID = previousApplication?.processIdentifier
         let screen = screenForSession()
         sessionScreen = screen
         openedAtMouse = pointerLocation()
@@ -750,11 +733,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         model.sessionDisplayID = screen.flatMap(Self.displayID)
         model.clearThumbnails()
         // The cached list (kept warm in the background) appears immediately; a fresh snapshot follows.
-        pendingNavigation = []
-        sessionBackwards = backwards
-        sessionForegroundPID = holdsModifiers || skipsForeground ? foregroundPID : nil
-        model.selection = WindowSwitchSelection.initial(model.filtered, foregroundPID: sessionForegroundPID,
-                                                        backwards: backwards, queuedSteps: 0)
+        model.selection = preparationSelection()
         if holdsModifiers, !model.filtered.isEmpty {
             let delay = presentation.openingDelayMilliseconds
             showTask = Task { [weak self] in
@@ -934,9 +913,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         guard sessionID != nil else { return }
         // A warm cache is usable only within the same Space/display environment. Changes while
         // closed also require a fresh scan before release can choose from a nonempty cached list.
-        if preparing && (model.filtered.isEmpty || !catalogWarmer.isPreparedForCurrentEnvironment) {
-            commitWhenReady = true
-        } else { activateSelection() }
+        let cachedListUsable = !model.filtered.isEmpty && catalogWarmer.isPreparedForCurrentEnvironment
+        if sessionState.requestCommit(cachedListUsable: cachedListUsable) == .now { activateSelection() }
     }
 
     private func activateSelection() {
@@ -1020,13 +998,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         if let owner = gestureOwner { blockedGestureID = owner.id }
         gestureOwner = nil
         gestureFeedbackSelection = nil
-        sessionID = nil
+        sessionState.end()
         endSessionSignposts()
-        preparing = false
-        commitWhenReady = false
-        pendingNavigation = []
         model.cancelActionReconciliation()
-        preparationOrigin = .opening
         openingTask?.cancel()
         openingTask = nil
         showTask?.cancel()
@@ -1183,7 +1157,7 @@ extension WindowSwitcherHotkeyController {
         if subscriptions.isEmpty { observeModelChanges(); observeEnvironmentChanges() }
         if monitor == nil { installLocalMonitor() }
         let id = UUID()
-        sessionID = id
+        sessionState.beginReady(id)
         activeShortcut = shortcut
         activePresentation = shortcut.presentation.resolve(over: SwitcherPresentation.load())
         activeNavigation = SwitcherNavigationOptions.load()
