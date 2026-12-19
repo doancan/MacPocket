@@ -86,6 +86,9 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var refreshTask: Task<WindowCatalogReport, Never>?
     @ObservationIgnored private var refreshID = UUID()
     @ObservationIgnored private var appliedRefreshID: UUID?
+    /// A window brought to the front while a scan was running: that scan read the old order, so its report gets the
+    /// same promotion when it arrives.
+    @ObservationIgnored private var promotionAwaitingScan: (refresh: UUID, window: String, time: Date)?
     @ObservationIgnored private var thumbnailGeneration = UUID()
     @ObservationIgnored private var visibleThumbnailIDs = Set<String>()
     @ObservationIgnored private var thumbnailCapturedAt: [String: Date] = [:]
@@ -263,6 +266,10 @@ final class WindowSwitcherModel {
         appliedRefreshID = id
         let old = selection
         windows = report.windows
+        if let promotion = promotionAwaitingScan, promotion.refresh == id {
+            windows = SwitchableWindow.promoting(promotion.window, in: windows, at: promotion.time)
+        }
+        promotionAwaitingScan = nil
         // A cold opening has no cached target. Resolve it once from the fresh list; after that
         // moving over the HUD or closing another window cannot switch the captured application.
         if sessionFilter != nil, sessionPointerApplicationPID == nil {
@@ -328,6 +335,8 @@ final class WindowSwitcherModel {
         resumeOwner(of: target)
         do {
             try await catalog.focus(target)
+            // Before the guards: the window is in front even when a newer request replaced this one.
+            promoteFocused(target)
             guard !Task.isCancelled,focusGeneration == generation else { return false }
             failure = nil
             if policy != .never,let origin {
@@ -347,6 +356,14 @@ final class WindowSwitcherModel {
             failure = error.localizedDescription
             return false
         }
+    }
+
+    /// The cached list leads with the focused window, so a switch made before the next scan goes back to the
+    /// window just left instead of following the order from before this one.
+    private func promoteFocused(_ id: String) {
+        let time = Date()
+        windows = SwitchableWindow.promoting(id, in: windows, at: time)
+        promotionAwaitingScan = refreshTask == nil ? nil : (refreshID, id, time)
     }
 
     private func resumeOwner(of id: String) {

@@ -30,6 +30,16 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertEqual(WindowFiltering.apply(input).map(\.id), ["recent", "old", "unknown-A", "unknown-B"])
         XCTAssertEqual(WindowFiltering.apply(input, order: .title).map(\.id), ["old", "recent", "unknown-A", "unknown-B"])
     }
+    func testPromotingAFocusedWindowPutsItFirstAndTheWindowLeftSecond() {
+        let left = Date(timeIntervalSince1970: 20)
+        let input = [window("left", pid: 1, focusedAt: left), window("chosen", pid: 2, focusedAt: Date(timeIntervalSince1970: 10)),
+                     window("other", pid: 3)]
+        let promoted = SwitchableWindow.promoting("chosen", in: input, at: Date(timeIntervalSince1970: 30))
+        XCTAssertEqual(WindowFiltering.apply(promoted).map(\.id), ["chosen", "left", "other"])
+        XCTAssertEqual(promoted.filter(\.frontmost).map(\.id), ["chosen"])
+        XCTAssertEqual(WindowSwitchSelection.initial(WindowFiltering.apply(promoted), foregroundPID: 2, backwards: false), "left")
+        XCTAssertEqual(SwitchableWindow.promoting("gone", in: input, at: left), input, "an unknown window leaves the list as it was")
+    }
     func testSwitchSelectionUsesCapturedForegroundAfterPanelHasTakenFocus() {
         let input = [window("current", pid: 1), window("previous", pid: 2), window("third", pid: 3)]
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false), "previous")

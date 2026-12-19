@@ -14,14 +14,14 @@ public struct SwitchableWindow: Identifiable, Equatable, Sendable {
     public let minimized: Bool
     public let hidden: Bool
     public let fullScreen: Bool
-    public let frontmost: Bool
+    public private(set) var frontmost: Bool
     /// An AX handle exists, so window actions (close, minimize, raise) are possible.
     public let windowAccessible: Bool
     public let canClose: Bool
     public let canMinimize: Bool
     public let canFullScreen: Bool
     public let launchedAt: Date?
-    public let lastFocusedAt: Date?
+    public private(set) var lastFocusedAt: Date?
     /// WindowServer identifier; stable for the window's lifetime and used for thumbnails.
     public var windowID: UInt32? = nil
     /// Global frame in CoreGraphics coordinates (top-left origin).
@@ -77,6 +77,18 @@ public struct SwitchableWindow: Identifiable, Equatable, Sendable {
     /// A physical window or verified native window tab, with or without direct AX window actions.
     public var isRealWindow: Bool { windowID != nil || windowAccessible || nativeTab != nil }
     public var canCapturePreview: Bool { nativeTab == nil || windowID != nil }
+
+    /// `windows` after `id` was brought to the front at `time`: that window is the only frontmost one and the most
+    /// recently focused, so a switch made before the next scan starts from the order the person just left.
+    public static func promoting(_ id: String, in windows: [SwitchableWindow], at time: Date) -> [SwitchableWindow] {
+        guard windows.contains(where: { $0.id == id }) else { return windows }
+        return windows.map { window in
+            var promoted = window
+            promoted.frontmost = window.id == id
+            if window.id == id { promoted.lastFocusedAt = max(window.lastFocusedAt ?? time, time) }
+            return promoted
+        }
+    }
 }
 
 public enum WindowSortOrder: String, CaseIterable, Codable, Sendable {
