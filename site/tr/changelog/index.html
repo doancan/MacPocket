@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.6<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.7<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
           <li><a href="#v1-5-5">1.5.5</a></li>
           <li><a href="#v1-5-4">1.5.4</a></li>
@@ -156,8 +157,44 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-7">
+          <h2>1.5.7 <span class="badge-latest">En yeni</span> <time datetime="2026-12-19">19 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Pencere Geçişi’nde kaydırarak seçimi değiştirebilir, orta tıkla pencereyi kapatabilir, sağ tıkla pencere eylemlerini açabilirsin.</li>
+            <li>Pencere Geçişi’nde 1–9 rakam tuşlarıyla ilk dokuz pencereye geçebilirsin; bu kartlarda numaraları görünür.</li>
+            <li>Pencere Geçişi’nde ⌘` ile aynı tuşla listeyi seçili pencerenin uygulamasına, Shift ile ekrandaki masaüstlerine ya da bu ekrana daraltabilirsin.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li>Pencere Geçişi araması en iyi eşleşmeleri başa koyar ve uygulamaları vsc gibi baş harflerle bulur; Komut Çubuğu da baş harflerle bulur.</li>
+            <li>Görev Yöneticisi süreçleri adlandırırken her biri için diske sormadığından her yenilemede daha az zaman harcar.</li>
+            <li>Pencere Geçişi pencereleri pencere başına yarı sayıda Erişilebilirlik isteğiyle listeler; çok pencere açıkken daha hızlı açılır.</li>
+            <li>Pencere Geçişi açılırken değişmemiş pencerelerin önizlemelerini yeniden kullanır ve onları sonra yeniler; büyük önizleme daha çabuk görünür.</li>
+            <li>Pencere Geçişi, Tab’a basılı tutarken büyük önizlemeyi yalnızca durduğun pencere için alır, geçtiği her pencere için almaz.</li>
+            <li>Pencere Geçişi, Uygulama Dondurucu ya da başka bir araç uygulamaları duraklatınca daha hızlı açılır; pencereleri listelerken onları beklemez.</li>
+            <li>Pencere Geçişi yerel pencere sekmelerini yalnız bunları taşıyabilen pencerelerde arar; pencereleri daha hızlı listeler.</li>
+            <li>Pencere Geçişi, Space veya pencereler değişince ve Mac uyanınca listesini birkaç saniye sonra yeniler; o an yaptığın hızlı geçiş taramayı beklemez.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Pano Geçmişi, hariç tuttuğun bir uygulamadan kopyalanan bağlantıyı bağlantı temizleme açıkken bile olduğu gibi bırakır.</li>
+            <li>Pano Geçmişi, modül durmuşken diske kaydetme kapatıldığında kayıtlı öğelerini korur.</li>
+            <li>Kapatma Koruması çift basışı yalnızca aynı uygulamada sayar; bir uygulamada, sonra başka birinde basılan ⌘Q ikincisini artık kapatmaz.</li>
+            <li>Kapatma Koruması, tuş izleme yeniden başladığında tekrar bas ipucunu ekranda bırakmak yerine gizler.</li>
+            <li>Ekran Görüntüsü, aylık Masaüstü klasörlerini her bölgede 2026-12 diye adlandırır; Japon ya da Budist yılı kullanmaz.</li>
+            <li>Ekran Görüntüsü, Masaüstü’nü düzenledikten sonra Çöp Sepeti’nden sildiğin çekimler için Geri Al’ı artık göstermez.</li>
+            <li>Port Yöneticisi, otomatik yenileme sürerken Durdur’a bastığın konteyneri ya da sunucuyu durdurduktan sonra listede göstermez.</li>
+            <li>Görev Yöneticisi kendini başka bir programla değiştiren süreci yeni yoluyla listeler ve sonlandırabilir.</li>
+            <li>Pencere Geçişi, seçtiğin pencereyi öne getiremediğinde nedenini ayarlarında bırakmak yerine kısa bir mesajla gösterir.</li>
+            <li>Pencere Geçişi, bir uygulamayı geçiş panelinden gizleyip Esc’ye bastığında o uygulamayı yeniden göstermez.</li>
+            <li>Pencere Geçişi, duran imlecin altına bir kart kaydığında klavyeyle seçtiğin pencereyi korur; üzerine gelmek yalnız imleç hareket edince seçer.</li>
+            <li>Pencere Geçişi, bir geçişten hemen sonra yeniden geçtiğinde seni önceki pencereye döndürür.</li>
+            <li>Pencere Geçişi, arama daha az ve daha büyük kart bıraktığında önizlemeleri büyük boyutta yeniden alır; önizlemeler artık bulanık görünmez.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-6">
-          <h2>1.5.6 <span class="badge-latest">En yeni</span> <time datetime="2026-12-18">18 Aralık 2026</time></h2>
+          <h2>1.5.6 <time datetime="2026-12-18">18 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li>Ses Çıkışı, aygıt bağlanınca en çok tercih ettiğin hoparlöre veya mikrofona geçer; hiç kullanmadığın mikrofonları atlayabilir.</li>
@@ -1752,7 +1789,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.6<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.7<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

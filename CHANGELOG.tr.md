@@ -7,6 +7,38 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.7 — December 19, 2026
+
+### Features
+- Pencere Geçişi’nde 1–9 rakam tuşlarıyla ilk dokuz pencereye geçebilirsin; bu kartlarda numaraları görünür.
+- Pencere Geçişi’nde kaydırarak seçimi değiştirebilir, orta tıkla pencereyi kapatabilir, sağ tıkla pencere eylemlerini açabilirsin.
+- Pencere Geçişi’nde ⌘` ile aynı tuşla listeyi seçili pencerenin uygulamasına, Shift ile ekrandaki masaüstlerine ya da bu ekrana daraltabilirsin.
+
+### Improved
+- Pencere Geçişi araması en iyi eşleşmeleri başa koyar ve uygulamaları vsc gibi baş harflerle bulur; Komut Çubuğu da baş harflerle bulur.
+- Pencere Geçişi, Space veya pencereler değişince ve Mac uyanınca listesini birkaç saniye sonra yeniler; o an yaptığın hızlı geçiş taramayı beklemez.
+- Pencere Geçişi açılırken değişmemiş pencerelerin önizlemelerini yeniden kullanır ve onları sonra yeniler; büyük önizleme daha çabuk görünür.
+- Pencere Geçişi, Uygulama Dondurucu ya da başka bir araç uygulamaları duraklatınca daha hızlı açılır; pencereleri listelerken onları beklemez.
+- Pencere Geçişi pencereleri pencere başına yarı sayıda Erişilebilirlik isteğiyle listeler; çok pencere açıkken daha hızlı açılır.
+- Pencere Geçişi yerel pencere sekmelerini yalnız bunları taşıyabilen pencerelerde arar; pencereleri daha hızlı listeler.
+- Pencere Geçişi, Tab’a basılı tutarken büyük önizlemeyi yalnızca durduğun pencere için alır, geçtiği her pencere için almaz.
+- Görev Yöneticisi süreçleri adlandırırken her biri için diske sormadığından her yenilemede daha az zaman harcar.
+
+### Fixed
+- Pencere Geçişi, bir geçişten hemen sonra yeniden geçtiğinde seni önceki pencereye döndürür.
+- Pencere Geçişi, arama daha az ve daha büyük kart bıraktığında önizlemeleri büyük boyutta yeniden alır; önizlemeler artık bulanık görünmez.
+- Pencere Geçişi, duran imlecin altına bir kart kaydığında klavyeyle seçtiğin pencereyi korur; üzerine gelmek yalnız imleç hareket edince seçer.
+- Pencere Geçişi, seçtiğin pencereyi öne getiremediğinde nedenini ayarlarında bırakmak yerine kısa bir mesajla gösterir.
+- Pencere Geçişi, bir uygulamayı geçiş panelinden gizleyip Esc’ye bastığında o uygulamayı yeniden göstermez.
+- Pano Geçmişi, hariç tuttuğun bir uygulamadan kopyalanan bağlantıyı bağlantı temizleme açıkken bile olduğu gibi bırakır.
+- Pano Geçmişi, modül durmuşken diske kaydetme kapatıldığında kayıtlı öğelerini korur.
+- Kapatma Koruması çift basışı yalnızca aynı uygulamada sayar; bir uygulamada, sonra başka birinde basılan ⌘Q ikincisini artık kapatmaz.
+- Kapatma Koruması, tuş izleme yeniden başladığında tekrar bas ipucunu ekranda bırakmak yerine gizler.
+- Ekran Görüntüsü, aylık Masaüstü klasörlerini her bölgede 2026-12 diye adlandırır; Japon ya da Budist yılı kullanmaz.
+- Ekran Görüntüsü, Masaüstü’nü düzenledikten sonra Çöp Sepeti’nden sildiğin çekimler için Geri Al’ı artık göstermez.
+- Port Yöneticisi, otomatik yenileme sürerken Durdur’a bastığın konteyneri ya da sunucuyu durdurduktan sonra listede göstermez.
+- Görev Yöneticisi kendini başka bir programla değiştiren süreci yeni yoluyla listeler ve sonlandırabilir.
+
 ## 1.5.6 — December 18, 2026
 
 ### Features

@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.6<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.7<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
           <li><a href="#v1-5-5">1.5.5</a></li>
           <li><a href="#v1-5-4">1.5.4</a></li>
@@ -156,8 +157,44 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-7">
+          <h2>1.5.7 <span class="badge-latest">Latest</span> <time datetime="2026-12-19">December 19, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li>Window Switcher moves the selection as you scroll over it, closes a window on a middle click and offers its actions on a right click.</li>
+            <li>Window Switcher switches to the first nine windows with the number keys 1–9, and each of those cards shows its number.</li>
+            <li>Window Switcher narrows its list to the selected window’s app with the same key as ⌘`, and to the desktops on screen or this display with Shift.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li>Window Switcher search lists the best matches first and finds apps by initials like vsc; Command Bar finds them by initials too.</li>
+            <li>Task Manager spends less time on each refresh by naming processes without asking the disk for every one.</li>
+            <li>Window Switcher lists windows with half as many Accessibility requests per window, so it opens faster when many windows are open.</li>
+            <li>Window Switcher reuses the previews of unchanged windows when it opens and refreshes them afterwards, so the large preview appears sooner.</li>
+            <li>Window Switcher captures the large preview only for the window you stop on while holding Tab, not for every window it passes.</li>
+            <li>Window Switcher opens faster while App Freezer or another tool has paused apps, as it no longer waits on them while listing windows.</li>
+            <li>Window Switcher looks for native window tabs only in windows that can hold them, so it lists windows faster.</li>
+            <li>Window Switcher refreshes its list a few seconds after Spaces or windows change and after wake, so a quick switch right then no longer waits for a scan.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li>Clipboard History leaves a link copied from an excluded app as it was, even with link cleaning on.</li>
+            <li>Clipboard History keeps its saved items when saving to disk is turned off while the module is stopped.</li>
+            <li>Close Protection counts a double press only within one app, so ⌘Q in one app and then in another no longer quits the second.</li>
+            <li>Close Protection hides the press-again hint when key monitoring restarts, instead of leaving it on screen.</li>
+            <li>Screenshot names its monthly Desktop folders 2026-12 in every region, instead of a Japanese or Buddhist year.</li>
+            <li>Screenshot stops offering Undo for captures you deleted from the Trash after tidying the Desktop.</li>
+            <li>Port Manager no longer lists a stopped container or server after Stop when an automatic refresh was running.</li>
+            <li>Task Manager lists a process that replaced itself with another program under its new path and can end it.</li>
+            <li>Window Switcher shows a short message when it can’t bring the chosen window to the front, instead of leaving the reason in its settings.</li>
+            <li>Window Switcher no longer shows an app again when you hide it from the switcher and then press Esc.</li>
+            <li>Window Switcher keeps the window you picked with the keyboard when a card slides under a resting pointer; hovering selects only after the pointer moves.</li>
+            <li>Window Switcher goes back to the previous window when you switch again right after a switch.</li>
+            <li>Window Switcher captures previews again at the larger size when a search leaves fewer, bigger cards, so they no longer look blurry.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-6">
-          <h2>1.5.6 <span class="badge-latest">Latest</span> <time datetime="2026-12-18">December 18, 2026</time></h2>
+          <h2>1.5.6 <time datetime="2026-12-18">December 18, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li>Sound Output switches to your highest preferred speaker or microphone when devices connect, and can skip microphones you never use.</li>
@@ -1752,7 +1789,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.6<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.7<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
