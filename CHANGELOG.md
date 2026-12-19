@@ -10,7 +10,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Features
 - Window Switcher switches to the first nine windows with the number keys 1–9, and each of those cards shows its number.
 - Window Switcher moves the selection as you scroll over it, closes a window on a middle click and offers its actions on a right click.
-- Window Switcher narrows its list to the selected window’s app with the same key as ⌘`, and to the desktops on screen or this display with Shift.
+- Window Switcher narrows its list to one app with the key shown in its hints, and to the desktops on screen or this display with Shift.
 
 ### Improved
 - Window Switcher search lists the best matches first and finds apps by initials like vsc; Command Bar finds them by initials too.
