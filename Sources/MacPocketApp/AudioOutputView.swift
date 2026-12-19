@@ -1,6 +1,7 @@
 import AppKit
 import CoreAudio
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 @MainActor

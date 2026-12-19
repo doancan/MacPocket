@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Memory and swap as one card: on the left a donut of Activity Monitor's components and a tank filled to the swap in use; on the right the figures. Nothing moves.

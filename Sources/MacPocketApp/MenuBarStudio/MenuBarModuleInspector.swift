@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Every option of one menu bar module, grouped by what it changes: data, look, graph, text and color.

@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 extension ClipboardService {

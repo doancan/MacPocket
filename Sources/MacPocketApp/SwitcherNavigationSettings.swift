@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 import SwiftUI
 
 struct SwitcherNavigationSettings: View {

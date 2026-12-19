@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Tests AppKit's actual tab controls in our own process. This is deliberately distinct from
 /// cross-process AXUIElement access, which requires the production application's TCC grant.
@@ -58,8 +59,8 @@ enum WindowTabsRuntimeAudit {
                 shortcut.filter.separateTabs = true
                 shortcut.presentation.style = style
                 shortcut.releaseBehavior = .hold
-                let model = WindowSwitcherModel(windows: projection.windows, permitsCapture: { false })
-                let controller = WindowSwitcherHotkeyController(model: model)
+                let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: projection.windows, permitsCapture: { false })
+                let controller = WindowSwitcherHotkeyController(model: model, host: .app)
                 model.selection = projection.windows[1].id
                 if let panel = controller.beginVisualAudit(reduceTransparency: true, shortcut: shortcut) {
                     try? await Task.sleep(for: .milliseconds(160))

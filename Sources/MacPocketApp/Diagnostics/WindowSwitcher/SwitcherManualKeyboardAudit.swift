@@ -2,6 +2,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketShared
+import MacPocketWindowSwitcher
 import SwiftUI
 
 actor SwitcherManualFocusCatalog: WindowCatalogServing {

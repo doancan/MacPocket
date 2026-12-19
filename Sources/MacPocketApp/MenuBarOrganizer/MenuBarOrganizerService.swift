@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import MacPocketUI
 import SwiftUI
 import MacPocketCore
 

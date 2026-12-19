@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Actual Carbon registrations and WindowServer setters. No other application is touched, no key injection or
 /// user window action.
@@ -37,8 +38,8 @@ import MacPocketCore
             defaults.set(true,forKey: "switcher.globalEnabled")
             SwitcherShortcutStore.save([.init(keyCode: SwitcherKeys.tab,modifiers: manualExercise == nil ? .command : .option)],defaults)
             let wantsCapture = manualExercise != nil
-            let model = WindowSwitcherModel(catalog: catalog,defaults: defaults,permitsCapture: { wantsCapture && WindowPreviewProvider.permitted })
-            let live = WindowSwitcherHotkeyController(model: model,exceptionApplication: { nil },gestureSettings: defaults,
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,defaults: defaults,permitsCapture: { wantsCapture && WindowPreviewProvider.permitted })
+            let live = WindowSwitcherHotkeyController(model: model, host: .app,exceptionApplication: { nil },gestureSettings: defaults,
                 registration: registration,shortcutSettings: defaults)
             controller = live
             if let manualExercise {

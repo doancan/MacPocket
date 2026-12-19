@@ -1,5 +1,6 @@
 import ApplicationServices
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 struct ScreenCleaningView: View {

@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 @MainActor enum WindowTabSpaceRuntimeAudit {
     @MainActor private final class Transition { var entered = false; var exited = false }
@@ -87,8 +88,8 @@ import MacPocketCore
             let selected = bridge.snapshot(listedWindows: [], windows: [], surfaces: surfaces(ids, spaces: selectedSpaces), spaces: selectedSpaces)
             checks["ownedTabCacheFollowsChangedWindowRootWithoutAXList"] = selected.recoveredWindowIDs == [firstID]
                 && selected.windows.map(\.id) == initialCardIDs && selected.windows.first(where: { $0.nativeTab?.selected == true })?.windowID == firstID
-            let model = WindowSwitcherModel(windows: selected.windows, permitsCapture: { false })
-            let controller = WindowSwitcherHotkeyController(model: model)
+            let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: selected.windows, permitsCapture: { false })
+            let controller = WindowSwitcherHotkeyController(model: model, host: .app)
             var shortcut = SwitcherShortcut.defaultOptionTab
             shortcut.filter.separateTabs = true
             shortcut.presentation.style = .titles

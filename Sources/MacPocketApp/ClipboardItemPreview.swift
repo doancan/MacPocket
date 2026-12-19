@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 /// The selected clipboard item in full inside the panel (⌘Y): long text scrolls and can be selected, an image is

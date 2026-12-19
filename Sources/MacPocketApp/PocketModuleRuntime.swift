@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import MacPocketCore
 import MacPocketSSH
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor

@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 /// Screenshot page → Masaüstü düzeni: the rule, what it would move now, and the last run with Undo.

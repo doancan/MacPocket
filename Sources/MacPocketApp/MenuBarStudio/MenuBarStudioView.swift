@@ -1,5 +1,6 @@
 import MacPocketAIUsage
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Menü Çubuğu: a live preview of the menu bar on top, the modules on the left and the options of the

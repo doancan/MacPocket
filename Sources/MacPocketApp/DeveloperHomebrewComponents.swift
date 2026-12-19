@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// A titled group of rows on a card that spans the page, as on the other Geliştirici tabs. Rows are separated by

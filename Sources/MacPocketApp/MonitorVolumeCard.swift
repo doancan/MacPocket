@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Ses Mikseri → monitor speaker: lets the volume keys drive a monitor's speakers over DDC when macOS can't.

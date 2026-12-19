@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Kapatma Koruması: guard ⌘Q and ⌘W against accidental presses.

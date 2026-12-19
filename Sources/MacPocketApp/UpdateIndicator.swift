@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The update cue wherever it appears: observes the update service and what MacPocket is busy with, and

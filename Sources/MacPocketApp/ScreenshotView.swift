@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 extension ScreenshotMode {

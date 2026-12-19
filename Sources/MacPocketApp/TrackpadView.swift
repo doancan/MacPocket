@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Trackpad: actions for taps, rotation, pinch and four-finger swipes, per app like the mouse buttons.

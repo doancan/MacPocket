@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 private actor CLIWindowFixture: WindowCatalogServing {
     let rows: [SwitchableWindow]
@@ -25,8 +26,8 @@ private actor CLIWindowFixture: WindowCatalogServing {
         defer { defaults.removePersistentDomain(forName: suite) }
         SwitcherShortcutStore.save([.defaultOptionTab],defaults)
         let catalog = CLIWindowFixture()
-        let model = WindowSwitcherModel(catalog: catalog,defaults: defaults,permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model,gestureSettings: defaults)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,defaults: defaults,permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app,gestureSettings: defaults)
         // Starts the owned fixture relay and ordinary local panel without registering global hotkeys.
         controller.beginGestureAudit()
         defer { controller.stopForModule() }

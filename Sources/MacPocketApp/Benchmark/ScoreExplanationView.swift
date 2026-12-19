@@ -1,5 +1,6 @@
 import MacPocketBenchmark
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The "Nasıl hesaplanır?" popover: what 1000 means, one test of the shown run scored step by step, how the

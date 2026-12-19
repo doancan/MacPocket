@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Horizontal tab bar of the grouped popover: compact capsules with a bold glyph and the tab's short name

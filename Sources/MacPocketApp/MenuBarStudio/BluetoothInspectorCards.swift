@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 // The Stats Bar's Bluetooth module: which accessory the item shows, every accessory with its battery and a

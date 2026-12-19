@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Ağ Yönetimi › Genel Durum: is the connection healthy and, if not, where it breaks; the link, addresses and

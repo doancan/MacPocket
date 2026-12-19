@@ -1,3 +1,4 @@
+import MacPocketUI
 import XCTest
 @testable import MacPocketApp
 @MainActor

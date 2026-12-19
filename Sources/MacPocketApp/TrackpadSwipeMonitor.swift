@@ -1,13 +1,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
-
-@MainActor protocol SwitcherGestureMonitoring: AnyObject {
-    var isAvailable: Bool { get }
-    var isRunning: Bool { get }
-    func configure(options: SwitcherGestureOptions,receive: @escaping @MainActor (SwitcherGestureEvent) -> Void)
-    func stop()
-}
+import MacPocketWindowSwitcher
 
 /// The window switcher's subscription to the shared trackpad contact stream. Stopping drops only this
 /// subscription: other subscribers (trackpad taps) keep receiving frames.

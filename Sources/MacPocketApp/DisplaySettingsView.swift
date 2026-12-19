@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Ekran Ayarları: resolution (including hidden HiDPI modes), refresh rate, main display and

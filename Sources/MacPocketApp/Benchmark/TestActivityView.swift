@@ -1,4 +1,5 @@
 import MacPocketBenchmark
+import MacPocketUI
 import SwiftUI
 
 /// What a running test looks like. Each kind has its own animation; a batch run cross-fades between them as

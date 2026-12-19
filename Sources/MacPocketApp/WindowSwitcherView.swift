@@ -1,6 +1,8 @@
 import AppKit
 @preconcurrency import Carbon
 import MacPocketCore
+import MacPocketUI
+import MacPocketWindowSwitcher
 import SwiftUI
 
 /// Tools → Pencere Geçişi: switcher settings and the detailed window table.
@@ -39,7 +41,7 @@ struct WindowSwitcherView: View {
         }
         .pocketPage()
         .onAppear {
-            let model = model ?? WindowSwitcherModel()
+            let model = model ?? WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen)
             self.model = model
             model.startObserving()
             accessibility = AXIsProcessTrusted()

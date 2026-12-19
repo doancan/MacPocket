@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 private actor PerformancePreviewProvider: WindowPreviewCapturing {
     private let provider = WindowPreviewProvider()
@@ -46,8 +47,8 @@ private actor PerformancePreviewProvider: WindowPreviewCapturing {
         let suite = "MacPocket.SwitcherPerformance."+UUID().uuidString,defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let previews = PerformancePreviewProvider()
-        let model = WindowSwitcherModel(catalog: catalog,previews: previews,defaults: defaults)
-        let controller = WindowSwitcherHotkeyController(model: model,modifierFlags: { .option },gestureSettings: defaults,shortcutSettings: defaults)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, catalog: catalog,previews: previews,defaults: defaults)
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app,modifierFlags: { .option },gestureSettings: defaults,shortcutSettings: defaults)
         defer { controller.stopForModule() }
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.style = .thumbnails
@@ -96,7 +97,7 @@ private actor PerformancePreviewProvider: WindowPreviewCapturing {
                 minimized: false,hidden: false,fullScreen: false,frontmost: false,windowAccessible: false,canClose: false,canMinimize: false,canFullScreen: false,
                 launchedAt: nil,lastFocusedAt: Date(timeIntervalSince1970: Double(index)),windowID: UInt32(index+1))
         }
-        let model = WindowSwitcherModel(windows: rows,defaults: defaults,permitsCapture: { false })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: rows,defaults: defaults,permitsCapture: { false })
         model.sessionFilter = .init()
         model.sessionOrder = .title
         model.selection = rows[150].id

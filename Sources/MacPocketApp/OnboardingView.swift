@@ -5,6 +5,7 @@ import CoreGraphics
 import CoreLocation
 import IOKit.hid
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import UserNotifications
 import MacPocketShared

@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The modules, in menu bar order. Rows reorder by dragging (or with the VoiceOver actions and the context

@@ -1,4 +1,5 @@
 import MacPocketTestSupport
+import MacPocketUI
 import SSHConfigKit
 import SwiftUI
 import XCTest

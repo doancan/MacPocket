@@ -1,6 +1,8 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketUI
+import MacPocketWindowSwitcher
 import SwiftUI
 
 @MainActor enum SwitcherAppearanceRuntimeAudit {
@@ -21,8 +23,8 @@ import SwiftUI
         for style in SwitcherStyle.allCases {
             for (index, title) in SwitcherTitleMode.allCases.enumerated() {
                 let capture = try AppearanceCapture()
-                let model = WindowSwitcherModel(windows: windows, catalog: AppearanceCatalog(windows), previews: capture, permitsCapture: { true })
-                let controller = WindowSwitcherHotkeyController(model: model, foregroundApplication: { NSRunningApplication.current })
+                let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: AppearanceCatalog(windows), previews: capture, permitsCapture: { true })
+                let controller = WindowSwitcherHotkeyController(model: model, host: .app, foregroundApplication: { NSRunningApplication.current })
                 var shortcut = SwitcherShortcut.defaultOptionTab
                 shortcut.releaseBehavior = .hold
                 shortcut.presentation.style = style
@@ -54,8 +56,8 @@ import SwiftUI
                 controller.stopForModule()
             }
         }
-        let hiddenCapture = try AppearanceCapture(), hiddenModel = WindowSwitcherModel(windows: windows, catalog: AppearanceCatalog(windows), previews: hiddenCapture, permitsCapture: { true })
-        let hiddenController = WindowSwitcherHotkeyController(model: hiddenModel)
+        let hiddenCapture = try AppearanceCapture(), hiddenModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: AppearanceCatalog(windows), previews: hiddenCapture, permitsCapture: { true })
+        let hiddenController = WindowSwitcherHotkeyController(model: hiddenModel, host: .app)
         var hidden = SwitcherShortcut.defaultOptionTab
         hidden.presentation.style = .thumbnails
         hidden.presentation.showThumbnails = false
@@ -76,8 +78,8 @@ import SwiftUI
     }
 
     private static func auditClosing(_ windows: [SwitchableWindow], checks: inout [String: Bool]) async -> [String: Any] {
-        let model = WindowSwitcherModel(windows: windows, catalog: AppearanceCatalog(windows), permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: AppearanceCatalog(windows), permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app)
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.releaseBehavior = .hold
         shortcut.presentation.style = .titles
@@ -111,8 +113,8 @@ import SwiftUI
     }
     private static func auditDelay(_ windows: [SwitchableWindow], checks: inout [String: Bool]) async {
         let catalog = AppearanceCatalog(windows), modifiers = Modifiers()
-        let model = WindowSwitcherModel(windows: windows, catalog: catalog, permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model, foregroundApplication: { NSRunningApplication.current }, modifierFlags: { modifiers.flags })
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: catalog, permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app, foregroundApplication: { NSRunningApplication.current }, modifierFlags: { modifiers.flags })
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.openingDelayMilliseconds = 900
         shortcut.presentation.animateOpening = false
@@ -126,7 +128,7 @@ import SwiftUI
         }
         controller.stopForModule()
         modifiers.flags = .option
-        let held = WindowSwitcherHotkeyController(model: WindowSwitcherModel(windows: windows, catalog: AppearanceCatalog(windows), permitsCapture: { false }),
+        let held = WindowSwitcherHotkeyController(model: WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: AppearanceCatalog(windows), permitsCapture: { false }), host: .app,
             foregroundApplication: { NSRunningApplication.current }, modifierFlags: { modifiers.flags })
         held.beginHeldAudit(shortcut: shortcut)
         checks["appearanceHeldShortcutEventuallyShowsDelayedPanel"] = await waitUntil { held.auditPanel?.isVisible == true }
@@ -135,8 +137,8 @@ import SwiftUI
         for behavior in [SwitcherReleaseBehavior.hold, .search] {
             modifiers.flags = .option
             let retainedCatalog = AppearanceCatalog(windows)
-            let retainedModel = WindowSwitcherModel(windows: windows, catalog: retainedCatalog, permitsCapture: { false })
-            let retained = WindowSwitcherHotkeyController(model: retainedModel, foregroundApplication: { NSRunningApplication.current }, modifierFlags: { modifiers.flags })
+            let retainedModel = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: retainedCatalog, permitsCapture: { false })
+            let retained = WindowSwitcherHotkeyController(model: retainedModel, host: .app, foregroundApplication: { NSRunningApplication.current }, modifierFlags: { modifiers.flags })
             shortcut.releaseBehavior = behavior
             retained.beginHeldAudit(shortcut: shortcut)
             try? await Task.sleep(for: .milliseconds(70))
@@ -152,8 +154,8 @@ import SwiftUI
     private static func auditFocusCancellation(_ windows: [SwitchableWindow], checks: inout [String: Bool]) async {
         let catalog = AppearanceCatalog(windows)
         await catalog.blockFocus()
-        let model = WindowSwitcherModel(windows: windows, catalog: catalog, permitsCapture: { false })
-        let controller = WindowSwitcherHotkeyController(model: model)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: catalog, permitsCapture: { false })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app)
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.animateClosing = false
         shortcut.presentation.animateOpening = false
@@ -171,8 +173,8 @@ import SwiftUI
     }
     private static func auditPreview(_ windows: [SwitchableWindow], checks: inout [String: Bool]) async throws {
         let capture = try AppearanceCapture()
-        let model = WindowSwitcherModel(windows: windows, catalog: AppearanceCatalog(windows), previews: capture, permitsCapture: { true })
-        let controller = WindowSwitcherHotkeyController(model: model)
+        let model = WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen, windows: windows, catalog: AppearanceCatalog(windows), previews: capture, permitsCapture: { true })
+        let controller = WindowSwitcherHotkeyController(model: model, host: .app)
         var shortcut = SwitcherShortcut.defaultOptionTab
         shortcut.presentation.style = .titles
         shortcut.presentation.previewSelected = true

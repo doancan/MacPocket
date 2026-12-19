@@ -25,11 +25,11 @@ public final class WindowFocusObservation: WindowFocusObserving {
     }
 }
 
-enum CatalogWindowIdentity {
+package enum CatalogWindowIdentity {
     /// libproc remains available when AppKit omits launchDate (for example Finder or Chrome).
     /// Prefer the same kernel timestamp on every read; switching between clock sources would
     /// spuriously expire a live target when AppKit's optional value appears or disappears.
-    static func processLaunchDate(pid: Int32, applicationDate: Date?) -> Date? {
+    package static func processLaunchDate(pid: Int32, applicationDate: Date?) -> Date? {
         guard pid > 0 else { return nil }
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)

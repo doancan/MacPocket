@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketNetworkPolicy
+import MacPocketUI
 import SwiftUI
 
 struct InternetControlView: View {

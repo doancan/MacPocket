@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Settings › Modules: every module by category, with what it does, what it needs and whether it works in the

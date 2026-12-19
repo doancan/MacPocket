@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew › Kurulu: the installed formulae or casks in a table, the selected one's details in the

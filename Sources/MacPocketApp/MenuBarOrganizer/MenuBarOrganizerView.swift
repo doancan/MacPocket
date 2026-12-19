@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Tools → Menü Çubuğu Düzenleyici: sort other apps' menu bar items and split them into three groups.

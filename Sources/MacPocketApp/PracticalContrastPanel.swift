@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The contrast checker: two colors, picked or typed as hex, their WCAG ratio and the criteria it meets. The ratio

@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import MacPocketCore
+import MacPocketUI
 import ScreenCaptureKit
 import SwiftUI
 import MacPocketShared

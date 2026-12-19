@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The keep-awake durations. The Power page and the menu bar panel offer exactly these, so a session started

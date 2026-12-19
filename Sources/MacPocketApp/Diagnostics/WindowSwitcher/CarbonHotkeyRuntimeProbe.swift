@@ -2,6 +2,7 @@
 import AppKit
 @preconcurrency import Carbon
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 /// Registers only two explicit unused function-key chords, posts marked owned events, and
 /// records Carbon hotkey IDs. No event tap, raw keyboard listener or symbolic-hotkey setter.

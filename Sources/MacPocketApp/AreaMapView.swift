@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The map's scan button for Disk Yöneticisi's heading, where every tab keeps its scan control.

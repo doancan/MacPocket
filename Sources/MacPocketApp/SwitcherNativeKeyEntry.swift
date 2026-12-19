@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import MacPocketCore
+import MacPocketWindowSwitcher
 
 @MainActor enum SwitcherNativeKeyEntry {
     static func runIfRequested() {

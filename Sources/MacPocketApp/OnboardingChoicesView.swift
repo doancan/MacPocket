@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The own switch of each wizard feature, read and written through the service that applies it.

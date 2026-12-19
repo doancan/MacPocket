@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Reads the power schedule and applies `pmset` commands; the system edge of the Güç Zamanlaması page.

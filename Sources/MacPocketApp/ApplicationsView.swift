@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The Applications page: summary cards first, then a manager with sections (uninstaller, updater,

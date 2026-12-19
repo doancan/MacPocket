@@ -1,3 +1,4 @@
+import MacPocketUI
 import XCTest
 import MacPocketCore
 import SwiftUI

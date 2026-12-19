@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The İşlem Gücü tab: the processor and GPU history, the load of every core, the GPU at a glance and, next to it,

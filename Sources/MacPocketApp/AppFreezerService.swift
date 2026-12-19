@@ -174,6 +174,9 @@ final class AppFreezerService: ObservableObject {
         publish()
     }
 
+    /// Resumes a suspended app before the Window Switcher focuses one of its windows.
+    static func resumeFrozen(_ pid: pid_t) { shared.thaw(pid) }
+
     private var isSessionEnding: Bool { sessionEndingUntil.map { Date() < $0 } ?? false }
     /// Checked again after every wait: logout or the module's stop can arrive while the table is read.
     private var mayFreeze: Bool { moduleRunning && !isSessionEnding }

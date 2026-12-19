@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// One privacy permission a page needs: a lock or seal, a "Verildi / Gerekli" badge, what it is for, and an
