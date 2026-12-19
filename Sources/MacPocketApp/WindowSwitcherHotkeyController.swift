@@ -34,6 +34,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     let activateApplication: @MainActor (NSRunningApplication) -> Void
     /// Tells the person at once that the chosen window could not be brought to the front.
     let showFocusFailure: @MainActor (String) -> Void
+    /// Long enough to read a two-line reason.
+    static let focusFailureDuration: Duration = .seconds(4)
     let registrar: SwitcherHotkeyRegistrar
     private let shortcutSettings: UserDefaults
     /// Read as a session opens: appearance, navigation, cursor, live thumbnails and hover selection.
@@ -95,8 +97,6 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     static let globalEnabledKey = "switcher.globalEnabled"
-    /// Long enough to read a two-line reason.
-    static let focusFailureDuration: Duration = .seconds(4)
 
     init(model: WindowSwitcherModel = WindowSwitcherModel(),
          foregroundApplication: @escaping @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },
