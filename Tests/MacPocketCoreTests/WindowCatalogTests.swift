@@ -35,10 +35,8 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false), "previous")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: true), "third")
     }
-    func testSwitchSelectionRetainsRapidPressesWhilePreparing() {
+    func testSwitchSelectionWithoutTheForegroundApplicationStartsAtEitherEnd() {
         let input = [window("a", pid: 1), window("b", pid: 2), window("c", pid: 3)]
-        XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false, queuedSteps: 7), "c")
-        XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false, queuedSteps: -7), "a")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 99, backwards: false), "a")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 99, backwards: true), "c")
         XCTAssertNil(WindowSwitchSelection.initial([], foregroundPID: 1, backwards: false))
@@ -89,17 +87,12 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertNil(WindowCatalog.uniqueWindowID(matching: frame.offsetBy(dx: 100, dy: 0), candidates: [first]))
     }
 
-    func testEnvironmentRefreshRetainsTargetAndAppliesQueuedInputOnce() {
-        let old = [window("old"), window("kept"), window("last")]
+    func testEnvironmentRefreshRetainsTargetOrStartsAtTheFirstWindow() {
         let fresh = [window("new"), window("kept"), window("other")]
-        XCTAssertEqual(WindowSwitchSelection.refreshed(old, preserving: "kept", queuedSteps: 1), "last")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept", queuedSteps: 1), "other")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept", queuedSteps: -2), "other")
+        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept"), "kept")
         XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "gone"), "new")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "gone", queuedSteps: -1), "other")
-        XCTAssertNotNil(WindowSwitchSelection.refreshed(fresh, preserving: nil, queuedSteps: .max))
-        XCTAssertNotNil(WindowSwitchSelection.refreshed(fresh, preserving: nil, queuedSteps: .min))
-        XCTAssertNil(WindowSwitchSelection.refreshed([], preserving: "kept", queuedSteps: 100))
+        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: nil), "new")
+        XCTAssertNil(WindowSwitchSelection.refreshed([], preserving: "kept"))
     }
 
     func testSearchMatchesEveryTermIgnoringCaseAndDiacritics() {
