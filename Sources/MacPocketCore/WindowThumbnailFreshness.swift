@@ -53,3 +53,30 @@ public enum WindowThumbnailFreshness {
         return record.capturedAt < sessionStartedAt
     }
 }
+
+/// Failed captures of one window. Each failure doubles the wait before the next attempt, up to `maximumDelay`;
+/// a changed window (another window or size) is tried again at once.
+public struct WindowThumbnailBackoff: Equatable, Sendable {
+    public static let initialDelay: Duration = .seconds(1)
+    public static let maximumDelay: Duration = .seconds(30)
+    /// Failures are forgotten when the switcher opens after this long without opening or closing.
+    public static let resetGap: Duration = .seconds(60)
+
+    public let key: WindowThumbnailKey
+    public let failures: Int
+    public let retryAt: ContinuousClock.Instant
+
+    /// The state after a capture of `key` failed at `now`; a failure of a changed window starts over.
+    public static func failed(_ previous: WindowThumbnailBackoff?, key: WindowThumbnailKey,
+                              at now: ContinuousClock.Instant) -> WindowThumbnailBackoff {
+        let failures = previous.map { $0.key == key ? $0.failures + 1 : 1 } ?? 1
+        // 2^5 seconds already exceeds the cap; bounding the shift keeps the arithmetic finite.
+        let delay = min(maximumDelay, initialDelay * (1 << min(failures - 1, 5)))
+        return WindowThumbnailBackoff(key: key, failures: failures, retryAt: now + delay)
+    }
+
+    /// Whether a capture of `key` may be tried at `now`: the wait is over, or the window changed.
+    public func allowsAttempt(for key: WindowThumbnailKey, at now: ContinuousClock.Instant) -> Bool {
+        self.key != key || now >= retryAt
+    }
+}
