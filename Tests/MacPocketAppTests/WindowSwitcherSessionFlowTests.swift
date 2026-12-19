@@ -428,9 +428,33 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         let second = await eventually { await catalog.focused.count == 2 }
         XCTAssertTrue(second)
         let focused = await catalog.focused
-        XCTExpectFailure("Focusing a window does not move it to the front of the cached list, so a switch within the prewarm throttle starts from the old order") {
-            XCTAssertEqual(focused.last, "a")
-        }
+        XCTAssertEqual(focused, ["b", "a"], "the window just left is first after the one in front")
+    }
+
+    func testScanStartedBeforeASwitchDoesNotBringBackTheOldOrder() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let catalog = SessionCatalog([windows(a, b)], held: [2])
+        let controller = makeController(catalog: catalog)
+        let shortcut = shortcut()
+        try await warmUp(controller, shortcut, catalog: catalog)
+
+        // A quick tap chooses from the warm list while its own scan is still running.
+        press(controller, shortcut)
+        release(controller)
+        let first = await eventually { await catalog.focused == ["b"] }
+        XCTAssertTrue(first)
+        let scanning = await eventually { await catalog.isWaiting(2) }
+        XCTAssertTrue(scanning)
+
+        // The next session joins that scan, which read the windows before B came to the front.
+        foreground = b
+        press(controller, shortcut)
+        XCTAssertEqual(controller.model.selection, "a")
+        await catalog.release(2)
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        XCTAssertEqual(controller.model.selection, "a", "the scan's old order does not replace the switch just made")
     }
 
     func testHideThenEscapeLeavesTheHiddenApplicationHidden() async throws {
