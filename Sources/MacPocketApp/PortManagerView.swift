@@ -16,6 +16,7 @@ final class PortManagerModel: ObservableObject {
     /// `ps` could not be run, so no server kind is shown.
     @Published private(set) var kindsUnknown = false
     @Published private(set) var loading = false
+    private var loadRequests = 0
     @Published private(set) var error: String?
     @Published private(set) var updatedAt: Date?
     static let refreshInterval: Duration = .seconds(5)
@@ -41,19 +42,22 @@ final class PortManagerModel: ObservableObject {
         }
     }
 
-    /// One read at a time. A setting changed while a read runs makes it read again, so the list always matches
-    /// the setting.
+    /// One read at a time. A read requested while one runs (after a stop, say) or a setting changed meanwhile makes
+    /// it read once more, so the list never ends on a read that began before the change.
     func load() async {
+        loadRequests += 1
         guard !loading else { return }
         loading = true
         defer { loading = false }
         do {
             var includedUDP: Bool
+            var requestsSeen: Int
             var result: LocalServerScan
             repeat {
                 includedUDP = includeUDP
+                requestsSeen = loadRequests
                 result = try await scan(includedUDP)
-            } while includedUDP != includeUDP && !Task.isCancelled
+            } while (includedUDP != includeUDP || requestsSeen != loadRequests) && !Task.isCancelled
             let containers = result.servers.contains { $0.containerHost != nil } ? await listContainers() : nil
             servers = result.servers
             entries = ContainerPortAttribution.entries(result.servers, containers: containers)

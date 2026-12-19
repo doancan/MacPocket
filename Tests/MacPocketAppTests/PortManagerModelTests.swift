@@ -46,6 +46,26 @@ final class PortManagerModelTests: XCTestCase {
         XCTAssertEqual(model.lanAddress, "with-udp")
     }
 
+    /// A container is stopped while the automatic refresh is mid-scan: the scan that began before the stop must not
+    /// be the last one shown.
+    func testALoadRequestedDuringAScanRunsOneMoreScanAndShowsIt() async {
+        let scans = Scans()
+        let model = PortManagerModel(scan: { includeUDP in
+            await scans.run(includeUDP)
+            let count = await scans.settings.count
+            return LocalServerScan(servers: [], lanAddress: "scan-\(count)")
+        }, defaults: temporaryDefaults())
+        let refresh = Task { await model.load() }
+        await waitUntil { model.loading }
+        await Task { await model.load() }.value
+        await scans.finishFirst()
+        await refresh.value
+        await waitUntil { !model.loading }
+        let settings = await scans.settings
+        XCTAssertEqual(settings.count, 2)
+        XCTAssertEqual(model.lanAddress, "scan-2")
+    }
+
     func testTheSettingIsKeptInItsDefaults() {
         let defaults = temporaryDefaults()
         let model = PortManagerModel(scan: { _ in LocalServerScan(servers: [], lanAddress: nil) }, defaults: defaults)
