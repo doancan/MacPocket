@@ -155,6 +155,34 @@ final class WindowSwitcherModelTests: XCTestCase {
         return false
     }
 
+    func testGrownCardsCaptureAgainOnceAndKeepTheImageWhenTheLargerCaptureFails() async throws {
+        let capture = try CaptureFixture()
+        let model = WindowSwitcherModel(windows: [window(0)], previews: capture, permitsCapture: { true })
+        model.selection = "w0"
+        let worker = Task { await model.runThumbnails(maxPixels: size, live: false) }
+        let first = await eventually { await capture.requests.count == 1 && model.thumbnails["w0"] != nil }
+        XCTAssertTrue(first)
+
+        model.growThumbnails(to: CGSize(width: size.width / 2, height: size.height / 2))
+        model.growThumbnails(to: CGSize(width: size.width * 2, height: size.height * 2))
+        let grown = await eventually { await capture.requests.count == 2 }
+        XCTAssertTrue(grown, "a smaller size asks for nothing; the larger one captures again")
+
+        await capture.fail("w0")
+        model.growThumbnails(to: CGSize(width: size.width * 3, height: size.height * 3))
+        let failed = await eventually { await capture.requests.count == 3 }
+        XCTAssertTrue(failed)
+        model.requestThumbnails()
+        model.growThumbnails(to: CGSize(width: size.width * 4, height: size.height * 4))
+        let retried = await eventually { await capture.requests.count >= 4 }
+        XCTAssertTrue(retried, "growing again asks again")
+        XCTAssertNotNil(model.thumbnails["w0"], "the smaller image stays when the larger capture fails")
+        model.clearThumbnails()
+        await worker.value
+        let requests = await capture.requests.count
+        XCTAssertEqual(requests, 4, "a failed larger capture is not repeated until the cards grow again")
+    }
+
     func testSnapshotModeCapturesScrolledSelectionBeyondFirstPage() async throws {
         let capture = try CaptureFixture()
         let model = WindowSwitcherModel(windows: (0..<80).map(window), previews: capture, permitsCapture: { true })
