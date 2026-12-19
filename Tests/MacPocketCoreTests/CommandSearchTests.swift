@@ -26,6 +26,26 @@ final class CommandSearchTests: XCTestCase {
         XCTAssertEqual(CommandSearch.results(entries, query: "json", kind: .clipboard).map(\.id), ["c"])
     }
 
+    func testWordInitialsFindMultiWordTitlesBetweenWordStartAndContains() {
+        let entries: [CommandSearchEntry] = [
+            .init(id: "contains", title: "Vscode Helper", kind: .application),
+            .init(id: "initials", title: "Visual Studio Code", kind: .application),
+            .init(id: "chrome", title: "Google Chrome", kind: .application),
+            .init(id: "word", title: "My Vsc Notes", kind: .application)
+        ]
+        XCTAssertEqual(CommandSearch.results(entries, query: "vsc").map(\.id), ["contains", "word", "initials"])
+        XCTAssertEqual(CommandSearch.results(entries, query: "gc").map(\.id), ["chrome"])
+        XCTAssertEqual(CommandSearch.results(entries, query: "GC").map(\.id), ["chrome"])
+        XCTAssertTrue(CommandSearch.results(entries, query: "gx").isEmpty)
+    }
+
+    func testInitialsNeedTwoLettersAndAMultiWordTitle() {
+        let entries: [CommandSearchEntry] = [.init(id: "chrome", title: "Google Chrome", kind: .application),
+                                             .init(id: "single", title: "Terminal", kind: .application)]
+        XCTAssertEqual(CommandSearch.results(entries, query: "g").map(\.id), ["chrome"])
+        XCTAssertTrue(CommandSearch.results(entries, query: "tt").isEmpty)
+    }
+
     func testBoundsAndDuplicateIdentities() {
         let entry = CommandSearchEntry(id: "a", title: "Test", kind: .tool)
         XCTAssertEqual(CommandSearch.results([entry, entry], query: "", limit: 500).count, 1)

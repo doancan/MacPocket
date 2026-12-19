@@ -74,6 +74,56 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertNotNil(WindowSwitchSelection.refreshed(fresh, preserving: nil, queuedSteps: .min))
         XCTAssertNil(WindowSwitchSelection.refreshed([], preserving: "kept", queuedSteps: 100))
     }
+
+    func testSearchMatchesEveryTermIgnoringCaseAndDiacritics() {
+        let input = [window("Google Chrome Issues"), window("Sıkıştırılmış rapor"), window("Günlük RAPOR")]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "goo chr").map(\.id), ["Google Chrome Issues"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "SIKISTIR").map(\.id), ["Sıkıştırılmış rapor"])
+        XCTAssertEqual(Set(WindowFiltering.apply(input, search: "rapor").map(\.id)), ["Sıkıştırılmış rapor", "Günlük RAPOR"])
+        XCTAssertTrue(WindowFiltering.apply(input, search: "chrome mail").isEmpty)
+    }
+
+    func testSearchRanksTitleAndApplicationPrefixesAboveLooserMatches() {
+        let input = [window("Notes about Safari", app: "Notes"), window("Daily report", app: "Safari"),
+                     window("Reading list", app: "Browser"), window("Safari help", app: "Browser")]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "safari").map(\.id), ["Daily report", "Safari help", "Notes about Safari"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "safari", order: .title).map(\.id), ["Daily report", "Safari help", "Notes about Safari"])
+    }
+    func testSearchFindsApplicationsAndWindowsByWordInitials() {
+        let input = [window("Welcome", app: "Visual Studio Code", pid: 1), window("Inbox", app: "Mail", pid: 2),
+                     window("Very serious column", app: "Browser", pid: 3), window("Docs", app: "Google Chrome", pid: 4)]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "vsc").map(\.id), ["Welcome", "Very serious column"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "gc").map(\.id), ["Docs"])
+    }
+    func testSearchRanksInitialsBetweenWordStartAndContains() {
+        let input = [window("Tape deck", app: "Tool"), window("Photo editor", app: "Tool"), window("Big pen", app: "Tool"),
+                     window("Pelican", app: "Tool"), window("Pe", app: "Tool"), window("Unrelated", app: "Tool")]
+        // exact title, title prefix, word start, word initials, contained.
+        XCTAssertEqual(WindowFiltering.apply(input, search: "pe").map(\.id), ["Pe", "Pelican", "Big pen", "Photo editor", "Tape deck"])
+    }
+    func testSearchFoldsTurkishLettersAndDiacritics() {
+        let input = [window("Işık notları"), window("Café menu"), window("Unrelated")]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "isik").map(\.id), ["Işık notları"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "IŞIK NOTLARI").map(\.id), ["Işık notları"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "cafe").map(\.id), ["Café menu"])
+    }
+    func testSearchTiesKeepTheRequestedOrder() {
+        let old = Date(timeIntervalSince1970: 10), recent = Date(timeIntervalSince1970: 20)
+        let input = [window("Report A", focusedAt: old), window("Report B", focusedAt: recent), window("Report C")]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "report").map(\.id), ["Report B", "Report A", "Report C"])
+        XCTAssertEqual(WindowFiltering.apply(input, search: "report", order: .title).map(\.id), ["Report A", "Report B", "Report C"])
+    }
+    func testSearchRankingKeepsTrailingGroupsAndEmptySearchUnchanged() {
+        let input = [window("Memo", focusedAt: Date(timeIntervalSince1970: 5)), window("Memo draft", minimized: true),
+                     window("Plan memo", focusedAt: Date(timeIntervalSince1970: 9)), window("Other")]
+        XCTAssertEqual(WindowFiltering.apply(input, search: "").map(\.id), WindowFiltering.apply(input).map(\.id))
+        XCTAssertEqual(WindowFiltering.apply(input, search: "   ").map(\.id), WindowFiltering.apply(input).map(\.id))
+        XCTAssertEqual(WindowFiltering.apply(input, search: "memo").map(\.id), ["Memo", "Memo draft", "Plan memo"])
+        var filter = WindowListFilter()
+        filter.minimized = .atEnd
+        XCTAssertEqual(WindowFiltering.apply(input, filter: filter, search: "memo").map(\.id), ["Memo", "Plan memo", "Memo draft"])
+        XCTAssertTrue(WindowFiltering.apply(input, search: "zzz").isEmpty)
+    }
 }
 
 final class SwitcherConfigurationTests: XCTestCase {
@@ -96,13 +146,6 @@ final class SwitcherConfigurationTests: XCTestCase {
     func testUnobservedWindowsFollowStackingOrder() {
         let input = [window("back", zOrder: 5), window("offscreen"), window("front", zOrder: 1)]
         XCTAssertEqual(WindowFiltering.apply(input).map(\.id), ["front", "back", "offscreen"])
-    }
-
-    func testSearchMatchesEveryTermIgnoringCaseAndDiacritics() {
-        XCTAssertTrue(WindowFiltering.matches("goo chr", "Google Chrome Issues"))
-        XCTAssertTrue(WindowFiltering.matches("SIKISTIR", "Sıkıştırılmış rapor".replacingOccurrences(of: "ı", with: "i")))
-        XCTAssertTrue(WindowFiltering.matches("rapor", "Günlük RAPOR"))
-        XCTAssertFalse(WindowFiltering.matches("chrome mail", "Google Chrome"))
     }
 
     func testCarbonFlagsAndDisplayName() {

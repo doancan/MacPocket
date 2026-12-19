@@ -143,14 +143,6 @@ public enum WindowFiltering {
             return a.offset < b.offset
         }.map(\.element)
     }
-
-    /// Every whitespace-separated term must appear, diacritic- and case-insensitively ("goo chr" → Google
-    /// Chrome).
-    static func matches(_ query: String, _ text: String) -> Bool {
-        query.split(separator: " ").allSatisfy {
-            text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-    }
 }
 
 public struct WindowCatalogReport: Sendable {
