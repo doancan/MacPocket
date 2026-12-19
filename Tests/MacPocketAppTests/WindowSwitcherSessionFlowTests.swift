@@ -280,6 +280,36 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(focused, ["c"], "chosen from the fresh list, where B is gone")
     }
 
+    // MARK: Thumbnails
+
+    func testThumbnailsAreCapturedAgainAtTheLargerSizeWhenSearchMakesTheCardsGrow() async throws {
+        let a = try dock()
+        foreground = a
+        // Enough windows that the cards shrink to fit any screen.
+        let list = [window("a", pid: a.processIdentifier, z: 0, frontmost: true)]
+            + (1...120).map { window("w\($0)", pid: Int32.max - 1, z: $0) }
+        let captures = try RecordingCaptures()
+        let catalog = SessionCatalog([list])
+        let controller = makeController(catalog: catalog, captures: captures)
+        var shortcut = shortcut()
+        shortcut.presentation.style = .thumbnails
+        shortcut.presentation.autoSize = true
+        press(controller, shortcut)
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        let captured = await eventually { await captures.largestRequest(for: "w7") != nil }
+        XCTAssertTrue(captured)
+        let first = await captures.largestRequest(for: "w7")
+        let small = try XCTUnwrap(first)
+        let smallCard = controller.layout.itemSize
+
+        controller.model.sessionSearch = "Document w7"
+        let grown = await eventually { controller.layout.itemSize.width > smallCard.width }
+        XCTAssertTrue(grown, "one result gets a larger card than 121 windows")
+        let sharp = await eventually { (await captures.largestRequest(for: "w7")?.width ?? 0) > small.width }
+        XCTAssertTrue(sharp, "the larger card asks for a larger image")
+    }
+
     // MARK: Changes during a session
 
     func testEnvironmentChangeMidSessionKeepsTheSelectedWindowAndChoosesItAfterTheRescan() async throws {
@@ -330,36 +360,6 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "c")
         let focused = await catalog.focused
         XCTAssertEqual(focused, [], "modifiers are still held")
-    }
-
-    // MARK: Thumbnails
-
-    func testThumbnailsAreCapturedAgainAtTheLargerSizeWhenSearchMakesTheCardsGrow() async throws {
-        let a = try dock()
-        foreground = a
-        // Enough windows that the cards shrink to fit any screen.
-        let list = [window("a", pid: a.processIdentifier, z: 0, frontmost: true)]
-            + (1...120).map { window("w\($0)", pid: Int32.max - 1, z: $0) }
-        let captures = try RecordingCaptures()
-        let catalog = SessionCatalog([list])
-        let controller = makeController(catalog: catalog, captures: captures)
-        var shortcut = shortcut()
-        shortcut.presentation.style = .thumbnails
-        shortcut.presentation.autoSize = true
-        press(controller, shortcut)
-        let prepared = await eventually { !controller.preparingForAudit }
-        XCTAssertTrue(prepared)
-        let captured = await eventually { await captures.largestRequest(for: "w7") != nil }
-        XCTAssertTrue(captured)
-        let first = await captures.largestRequest(for: "w7")
-        let small = try XCTUnwrap(first)
-        let smallCard = controller.layout.itemSize
-
-        controller.model.sessionSearch = "Document w7"
-        let grown = await eventually { controller.layout.itemSize.width > smallCard.width }
-        XCTAssertTrue(grown, "one result gets a larger card than 121 windows")
-        let sharp = await eventually { (await captures.largestRequest(for: "w7")?.width ?? 0) > small.width }
-        XCTAssertTrue(sharp, "the larger card asks for a larger image")
     }
 
     // MARK: Releasing, cancelling, pointer
