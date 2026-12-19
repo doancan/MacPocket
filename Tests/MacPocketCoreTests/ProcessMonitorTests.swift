@@ -61,6 +61,29 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(entry.name, executable.lastPathComponent)
     }
 
+    /// The Window Switcher skips Accessibility reads for a paused (SIGSTOP) app, which can never answer them.
+    func testAStoppedProcessIsReportedStoppedUntilItContinues() async throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["30"]
+        try child.run()
+        let pid = child.processIdentifier
+        defer { kill(pid, SIGCONT); child.terminate(); child.waitUntilExit() }
+        XCTAssertFalse(ProcessMonitor.isStopped(pid: pid))
+        XCTAssertEqual(kill(pid, SIGSTOP), 0)
+        try await waitUntil { ProcessMonitor.isStopped(pid: pid) }
+        XCTAssertEqual(kill(pid, SIGCONT), 0)
+        try await waitUntil { !ProcessMonitor.isStopped(pid: pid) }
+        child.terminate()
+        child.waitUntilExit()
+        XCTAssertFalse(ProcessMonitor.isStopped(pid: pid), "A process that is gone is not stopped")
+    }
+
+    private func waitUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(condition(), file: file, line: line)
+    }
+
     /// The list showed RSS, which leaves out compressed and swapped pages and so disagrees with the memory macOS
     /// charges to the process (`phys_footprint`, what the Memory card follows).
     func testTheListShowsThePhysicalFootprint() async throws {

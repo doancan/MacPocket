@@ -451,6 +451,11 @@ public actor ProcessMonitor {
         readBSD(pid: pid).map { ($0.pbi_start_tvsec, $0.pbi_start_tvusec) }
     }
 
+    /// Whether the process is stopped by a signal (SIGSTOP or a job-control stop); false when it is gone.
+    public static func isStopped(pid: Int32) -> Bool {
+        readBSD(pid: pid)?.pbi_status == UInt32(SSTOP)
+    }
+
     static func readBSD(pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
