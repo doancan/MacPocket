@@ -147,6 +147,8 @@ public actor ProcessMonitor {
     /// start time), and reading them was most of each snapshot's cost. Termination re-reads both anyway.
     private var executables: [Int32: CachedExecutable] = [:]
 
+    /// The path is read on every sample (about 1 ms for 800 processes): `exec` keeps the pid and the start time,
+    /// so only the path itself shows that a shell became another program. What is derived from it is kept.
     private struct CachedExecutable {
         let startSeconds: UInt64, startMicroseconds: UInt64
         let path: String
@@ -192,12 +194,12 @@ public actor ProcessMonitor {
                 continue
             }
             let sampledAt = mach_absolute_time()
+            let path = Self.executablePath(pid: pid)
             let cached: CachedExecutable
             if let known = executables[pid], known.startSeconds == bsd.pbi_start_tvsec,
-               known.startMicroseconds == bsd.pbi_start_tvusec {
+               known.startMicroseconds == bsd.pbi_start_tvusec, known.path == path {
                 cached = known
             } else {
-                let path = Self.executablePath(pid: pid)
                 cached = CachedExecutable(startSeconds: bsd.pbi_start_tvsec, startMicroseconds: bsd.pbi_start_tvusec,
                                           path: path, sessionCritical: !path.isEmpty && Self.isSessionCritical(path))
             }
@@ -272,13 +274,7 @@ public actor ProcessMonitor {
             guard let info = table[pid], info.kp_eproc.e_ucred.cr_uid != userID, info.kp_proc.p_stat != CChar(SZOMB) else { return nil }
             let start = info.kp_proc.p_starttime
             let startSeconds = UInt64(max(0, start.tv_sec)), startMicroseconds = UInt64(max(0, start.tv_usec))
-            let path: String
-            if let known = executables[pid] ?? self.executables[pid], known.startSeconds == startSeconds,
-               known.startMicroseconds == startMicroseconds {
-                path = known.path
-            } else {
-                path = Self.executablePath(pid: pid)
-            }
+            let path = Self.executablePath(pid: pid)
             executables[pid] = CachedExecutable(startSeconds: startSeconds, startMicroseconds: startMicroseconds, path: path,
                                                 sessionCritical: true)
             let owner = info.kp_eproc.e_ucred.cr_uid
@@ -449,6 +445,11 @@ public actor ProcessMonitor {
     /// A process's start time, to tell whether its PID changed hands; nil when it is gone.
     public static func startTime(of pid: Int32) -> (seconds: UInt64, microseconds: UInt64)? {
         readBSD(pid: pid).map { ($0.pbi_start_tvsec, $0.pbi_start_tvusec) }
+    }
+
+    /// Whether the process is stopped by a signal (SIGSTOP or a job-control stop); false when it is gone.
+    public static func isStopped(pid: Int32) -> Bool {
+        readBSD(pid: pid)?.pbi_status == UInt32(SSTOP)
     }
 
     static func readBSD(pid: Int32) -> proc_bsdinfo? {

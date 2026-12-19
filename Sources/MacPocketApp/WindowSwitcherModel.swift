@@ -86,6 +86,9 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var refreshTask: Task<WindowCatalogReport, Never>?
     @ObservationIgnored private var refreshID = UUID()
     @ObservationIgnored private var appliedRefreshID: UUID?
+    /// A window brought to the front while a scan was running: that scan read the old order, so its report gets the
+    /// same promotion when it arrives.
+    @ObservationIgnored private var promotionAwaitingScan: (refresh: UUID, window: String, time: Date)?
     @ObservationIgnored private var thumbnailGeneration = UUID()
     @ObservationIgnored private var visibleThumbnailIDs = Set<String>()
     @ObservationIgnored private var thumbnailCapturedAt: [String: Date] = [:]
@@ -97,6 +100,12 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var actionReconciliationTask: Task<Void, Never>?
     @ObservationIgnored private var actionReconciliationID = UUID()
     @ObservationIgnored private var thumbnailAttemptedIDs = Set<String>()
+    /// Selection steps closer together than this form one burst (a held Tab repeats every 30–90 ms): after the
+    /// first step, only the step the selection settles on captures the large preview.
+    static let previewSettleInterval: Duration = .milliseconds(120)
+    @ObservationIgnored private var lastPreviewRequest: ContinuousClock.Instant?
+    @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
+    @ObservationIgnored private let sleep: @MainActor (Duration) async throws -> Void
     var thumbnailSessionID: UUID { thumbnailGeneration }
     /// A frozen (stopped) app cannot answer Accessibility: each call would wait out its timeout and the raise
     /// could fail. It is resumed before its window is touched.
@@ -110,8 +119,12 @@ final class WindowSwitcherModel {
          cursorFollower: any WindowCursorFollowing = WindowCursorFollower(),
          badgeReader: any DockApplicationBadgeReading = DockApplicationBadgeReader(),
          permitsCapture: @escaping @MainActor () -> Bool = { WindowPreviewProvider.permitted },
-         resumeFrozen: @escaping @MainActor (pid_t) -> Void = { AppFreezerService.shared.thaw($0) }) {
+         resumeFrozen: @escaping @MainActor (pid_t) -> Void = { AppFreezerService.shared.thaw($0) },
+         now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
+         sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.resumeFrozen = resumeFrozen
+        self.now = now
+        self.sleep = sleep
         self.cursorFollower = cursorFollower
         self.badgeReader = badgeReader
         self.defaults = defaults
@@ -263,6 +276,10 @@ final class WindowSwitcherModel {
         appliedRefreshID = id
         let old = selection
         windows = report.windows
+        if let promotion = promotionAwaitingScan, promotion.refresh == id {
+            windows = SwitchableWindow.promoting(promotion.window, in: windows, at: promotion.time)
+        }
+        promotionAwaitingScan = nil
         // A cold opening has no cached target. Resolve it once from the fresh list; after that
         // moving over the HUD or closing another window cannot switch the captured application.
         if sessionFilter != nil, sessionPointerApplicationPID == nil {
@@ -328,6 +345,8 @@ final class WindowSwitcherModel {
         resumeOwner(of: target)
         do {
             try await catalog.focus(target)
+            // Before the guards: the window is in front even when a newer request replaced this one.
+            promoteFocused(target)
             guard !Task.isCancelled,focusGeneration == generation else { return false }
             failure = nil
             if policy != .never,let origin {
@@ -347,6 +366,14 @@ final class WindowSwitcherModel {
             failure = error.localizedDescription
             return false
         }
+    }
+
+    /// The cached list leads with the focused window, so a switch made before the next scan goes back to the
+    /// window just left instead of following the order from before this one.
+    private func promoteFocused(_ id: String) {
+        let time = Date()
+        windows = SwitchableWindow.promoting(id, in: windows, at: time)
+        promotionAwaitingScan = refreshTask == nil ? nil : (refreshID, id, time)
     }
 
     private func resumeOwner(of id: String) {
@@ -534,7 +561,8 @@ final class WindowSwitcherModel {
         }
     }
 
-    /// Full-size image for the in-place preview of the selected window.
+    /// Full-size image for the in-place preview of the selected window. The caller cancels the previous call when
+    /// the selection moves; within a burst of steps the capture waits for the selection to settle.
     func loadSelectedPreview(maxPixels: CGSize) async {
         guard permitsCapture(), let window = selected, window.windowID != nil, !window.minimized else {
             selectedPreview = nil
@@ -544,6 +572,12 @@ final class WindowSwitcherModel {
         // Never keep another window's full-size image while the new capture is in flight.
         selectedPreview = nil
         if let thumbnail = thumbnails[window.id] { selectedPreview = (window.id, thumbnail) }
+        let requestedAt = now(), previous = lastPreviewRequest
+        lastPreviewRequest = requestedAt
+        if let previous, requestedAt - previous < Self.previewSettleInterval {
+            do { try await sleep(Self.previewSettleInterval) } catch { return }
+            guard !Task.isCancelled, generation == thumbnailGeneration, selected?.id == window.id else { return }
+        }
         let image = try? await previews.image(for: window, maxPixels: maxPixels)
         guard !Task.isCancelled, generation == thumbnailGeneration, selected?.id == window.id else { return }
         guard permitsCapture() else { selectedPreview = nil; return }
@@ -562,6 +596,7 @@ final class WindowSwitcherModel {
         thumbnailAttemptedIDs = []
         unavailableThumbnails = []
         selectedPreview = nil
+        lastPreviewRequest = nil
         if !permitsCapture() { thumbnails = [:]; thumbnailCosts = [:]; thumbnailAccessedAt = [:] }
     }
 

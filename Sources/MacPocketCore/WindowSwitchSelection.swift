@@ -37,15 +37,13 @@ public enum WindowSwitchSelection {
     }
 
     /// Rebuild a live session after its Space/display changes. Preserve the selected target when
-    /// still eligible; otherwise start at the first new result. Queued input is applied once.
-    public static func refreshed(_ windows: [SwitchableWindow], preserving id: String?, queuedSteps: Int = 0) -> String? {
+    /// still eligible; otherwise start at the first new result. Queued input is replayed by `applying`.
+    public static func refreshed(_ windows: [SwitchableWindow], preserving id: String?) -> String? {
         guard !windows.isEmpty else { return nil }
-        let count = windows.count
-        let anchor = windows.firstIndex { $0.id == id } ?? 0
-        return windows[((anchor + queuedSteps % count) % count + count) % count].id
+        return windows.first { $0.id == id }?.id ?? windows[0].id
     }
 
-    public static func initial(_ windows: [SwitchableWindow], foregroundPID: Int32?, backwards: Bool, queuedSteps: Int = 0) -> String? {
+    public static func initial(_ windows: [SwitchableWindow], foregroundPID: Int32?, backwards: Bool) -> String? {
         guard !windows.isEmpty else { return nil }
         let start: Int
         if let foregroundPID,
@@ -54,7 +52,6 @@ public enum WindowSwitchSelection {
             start = index + (backwards ? -1 : 1)
         } else { start = backwards ? windows.count - 1 : 0 }
         let count = windows.count
-        let index = ((start + queuedSteps % count) % count + count) % count
-        return windows[index].id
+        return windows[(start % count + count) % count].id
     }
 }

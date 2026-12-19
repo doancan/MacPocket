@@ -1,6 +1,8 @@
+import AppKit
 import XCTest
 @testable import MacPocketCore
 import MacPocketTestSupport
+import Synchronization
 
 final class WindowCatalogTests: XCTestCase {
     private func window(_ id: String, app: String = "Browser", pid: Int32 = 10, minimized: Bool = false,
@@ -28,15 +30,23 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertEqual(WindowFiltering.apply(input).map(\.id), ["recent", "old", "unknown-A", "unknown-B"])
         XCTAssertEqual(WindowFiltering.apply(input, order: .title).map(\.id), ["old", "recent", "unknown-A", "unknown-B"])
     }
+    func testPromotingAFocusedWindowPutsItFirstAndTheWindowLeftSecond() {
+        let left = Date(timeIntervalSince1970: 20)
+        let input = [window("left", pid: 1, focusedAt: left), window("chosen", pid: 2, focusedAt: Date(timeIntervalSince1970: 10)),
+                     window("other", pid: 3)]
+        let promoted = SwitchableWindow.promoting("chosen", in: input, at: Date(timeIntervalSince1970: 30))
+        XCTAssertEqual(WindowFiltering.apply(promoted).map(\.id), ["chosen", "left", "other"])
+        XCTAssertEqual(promoted.filter(\.frontmost).map(\.id), ["chosen"])
+        XCTAssertEqual(WindowSwitchSelection.initial(WindowFiltering.apply(promoted), foregroundPID: 2, backwards: false), "left")
+        XCTAssertEqual(SwitchableWindow.promoting("gone", in: input, at: left), input, "an unknown window leaves the list as it was")
+    }
     func testSwitchSelectionUsesCapturedForegroundAfterPanelHasTakenFocus() {
         let input = [window("current", pid: 1), window("previous", pid: 2), window("third", pid: 3)]
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false), "previous")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: true), "third")
     }
-    func testSwitchSelectionRetainsRapidPressesWhilePreparing() {
+    func testSwitchSelectionWithoutTheForegroundApplicationStartsAtEitherEnd() {
         let input = [window("a", pid: 1), window("b", pid: 2), window("c", pid: 3)]
-        XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false, queuedSteps: 7), "c")
-        XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 1, backwards: false, queuedSteps: -7), "a")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 99, backwards: false), "a")
         XCTAssertEqual(WindowSwitchSelection.initial(input, foregroundPID: 99, backwards: true), "c")
         XCTAssertNil(WindowSwitchSelection.initial([], foregroundPID: 1, backwards: false))
@@ -49,6 +59,31 @@ final class WindowCatalogTests: XCTestCase {
         }
         do { try await catalog.focus("not-a-live-handle"); XCTFail("Unknown focus accepted") }
         catch WindowCatalogError.expired {} catch { XCTFail("Unexpected error: \(error)") }
+    }
+
+    /// A paused (SIGSTOP) app cannot answer Accessibility, so each read waited out its timeout on every scan.
+    /// It is skipped and the scan stays partial, as it did when those reads timed out.
+    func testAStoppedApplicationIsNotAskedOverAccessibility() async throws {
+        // Without Accessibility permission the catalog never reaches the stopped check.
+        try XCTSkipUnless(AXIsProcessTrusted(), "Needs Accessibility permission for the test runner")
+        let pid = ProcessInfo.processInfo.processIdentifier
+        // Touching NSApplication registers the test runner as a running application the catalog scans.
+        let listed = await MainActor.run { () -> Bool in
+            _ = NSApplication.shared
+            return NSWorkspace.shared.runningApplications.contains { $0.processIdentifier == pid }
+        }
+        XCTAssertTrue(listed)
+        let checked = Mutex<[Int32]>([])
+        let catalog = WindowCatalog(processStopped: { candidate in
+            checked.withLock { $0.append(candidate) }
+            return candidate == pid
+        })
+        let report = await catalog.snapshot(processIDs: [pid], includingCurrentApplication: true)
+        let rows = report.windows.filter { $0.processID == pid }
+        XCTAssertFalse(rows.isEmpty)
+        XCTAssertTrue(rows.allSatisfy { !$0.windowAccessible })
+        XCTAssertTrue(report.partial)
+        XCTAssertEqual(checked.withLock { $0 }, [pid])
     }
 
     /// Native tabs are separate windows stacked at one frame; only such a window is worth reading for a tab bar.
@@ -93,17 +128,12 @@ final class WindowCatalogTests: XCTestCase {
         XCTAssertNil(WindowCatalog.uniqueWindowID(matching: frame.offsetBy(dx: 100, dy: 0), candidates: [first]))
     }
 
-    func testEnvironmentRefreshRetainsTargetAndAppliesQueuedInputOnce() {
-        let old = [window("old"), window("kept"), window("last")]
+    func testEnvironmentRefreshRetainsTargetOrStartsAtTheFirstWindow() {
         let fresh = [window("new"), window("kept"), window("other")]
-        XCTAssertEqual(WindowSwitchSelection.refreshed(old, preserving: "kept", queuedSteps: 1), "last")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept", queuedSteps: 1), "other")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept", queuedSteps: -2), "other")
+        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "kept"), "kept")
         XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "gone"), "new")
-        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: "gone", queuedSteps: -1), "other")
-        XCTAssertNotNil(WindowSwitchSelection.refreshed(fresh, preserving: nil, queuedSteps: .max))
-        XCTAssertNotNil(WindowSwitchSelection.refreshed(fresh, preserving: nil, queuedSteps: .min))
-        XCTAssertNil(WindowSwitchSelection.refreshed([], preserving: "kept", queuedSteps: 100))
+        XCTAssertEqual(WindowSwitchSelection.refreshed(fresh, preserving: nil), "new")
+        XCTAssertNil(WindowSwitchSelection.refreshed([], preserving: "kept"))
     }
 
     func testSearchMatchesEveryTermIgnoringCaseAndDiacritics() {
