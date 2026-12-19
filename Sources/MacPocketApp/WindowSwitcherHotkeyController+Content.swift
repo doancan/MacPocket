@@ -11,6 +11,7 @@ extension WindowSwitcherHotkeyController {
     func listChanged() {
         relayout()
         guard sessionID != nil else { return }
+        hoverAnchor = pointerLocation()
         let visible = model.filtered
         if !visible.contains(where: { $0.id == model.selection }) { model.selection = visible.first?.id }
         model.requestThumbnails()

@@ -47,6 +47,9 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     var heldModifiers: NSEvent.ModifierFlags = []
     var sessionScreen: NSScreen?
     var openedAtMouse = NSPoint.zero
+    /// Where the pointer was when the keyboard, the list or the last hover set the selection; hover selects only
+    /// after the pointer leaves it.
+    var hoverAnchor = NSPoint.zero
     var openingTask: Task<Void, Never>?
     var thumbnailTask: Task<Void, Never>?
     var badgeTask: Task<Void,Never>?
@@ -93,6 +96,8 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     }
 
     static let globalEnabledKey = "switcher.globalEnabled"
+    /// Pointer movement, in points, that hover treats as resting.
+    static let hoverJitter: CGFloat = 3
 
     init(model: WindowSwitcherModel = WindowSwitcherModel(),
          foregroundApplication: @escaping @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },

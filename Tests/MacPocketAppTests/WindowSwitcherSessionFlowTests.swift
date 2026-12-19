@@ -403,9 +403,10 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "a", "Tab wraps from the last card to the first")
         // The list scrolls to the keyboard's selection and another card slides under the unmoved pointer.
         controller.hover("b")
-        XCTExpectFailure("Hover reacts to any card entering under the pointer once it has moved since opening, so it overrides the keyboard while the pointer rests") {
-            XCTAssertEqual(controller.model.selection, "a")
-        }
+        XCTAssertEqual(controller.model.selection, "a", "a card sliding under the resting pointer does not take the selection")
+        pointer.y += 20
+        controller.hover("b")
+        XCTAssertEqual(controller.model.selection, "b", "moving the pointer again selects")
     }
 
     func testFastSecondSwitchReturnsToTheWindowThatWasInFront() async throws {
