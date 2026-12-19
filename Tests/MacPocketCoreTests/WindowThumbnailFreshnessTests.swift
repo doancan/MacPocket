@@ -57,3 +57,40 @@ final class WindowThumbnailFreshnessTests: XCTestCase {
         XCTAssertFalse(needs(refreshed, window(), live: false, secondsIntoSession: 60))
     }
 }
+
+final class WindowThumbnailBackoffTests: XCTestCase {
+    private let start = ContinuousClock.now
+
+    private func key(width: CGFloat = 800) -> WindowThumbnailKey {
+        WindowThumbnailKey(window: .init(id: "w1", processID: 1, application: "Fixture", title: "Document", applicationURL: nil,
+                                         minimized: false, hidden: false, fullScreen: false, frontmost: false, windowAccessible: false,
+                                         canClose: false, canMinimize: false, canFullScreen: false, launchedAt: nil, lastFocusedAt: nil,
+                                         windowID: 1, frame: CGRect(x: 0, y: 0, width: width, height: 600)))
+    }
+
+    func testEachFailureDoublesTheWaitUpToTheCap() {
+        var backoff: WindowThumbnailBackoff?
+        var delays: [Duration] = []
+        for _ in 0..<8 {
+            backoff = .failed(backoff, key: key(), at: start)
+            delays.append(backoff!.retryAt - start)
+        }
+        XCTAssertEqual(delays, [1, 2, 4, 8, 16, 30, 30, 30].map { Duration.seconds($0) })
+        XCTAssertEqual(backoff?.failures, 8)
+    }
+
+    func testAnAttemptWaitsUntilTheDelayIsOver() {
+        let backoff = WindowThumbnailBackoff.failed(.failed(nil, key: key(), at: start), key: key(), at: start)
+        XCTAssertFalse(backoff.allowsAttempt(for: key(), at: start))
+        XCTAssertFalse(backoff.allowsAttempt(for: key(), at: start + .milliseconds(1_999)))
+        XCTAssertTrue(backoff.allowsAttempt(for: key(), at: start + .seconds(2)))
+    }
+
+    func testAChangedWindowIsTriedAgainAtOnceAndStartsOver() {
+        let backoff = WindowThumbnailBackoff.failed(.failed(.failed(nil, key: key(), at: start), key: key(), at: start), key: key(), at: start)
+        XCTAssertTrue(backoff.allowsAttempt(for: key(width: 900), at: start))
+        let changed = WindowThumbnailBackoff.failed(backoff, key: key(width: 900), at: start)
+        XCTAssertEqual(changed.failures, 1)
+        XCTAssertEqual(changed.retryAt - start, WindowThumbnailBackoff.initialDelay)
+    }
+}

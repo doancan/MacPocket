@@ -421,15 +421,17 @@ final class WindowSwitcherModelTests: XCTestCase {
         XCTAssertEqual(model.selectedPreview?.id, "w0")
     }
 
-    func testCaptureFailureIsVisibleAndRecoversOnNextRequest() async throws {
+    func testCaptureFailureIsVisibleAndRecoversOnNextRequestAfterItsDelay() async throws {
         let capture = try CaptureFixture()
         await capture.fail("w0")
-        let model = WindowSwitcherModel(windows: [window(0)], previews: capture, permitsCapture: { true })
+        var clock = ContinuousClock.now
+        let model = WindowSwitcherModel(windows: [window(0)], previews: capture, permitsCapture: { true }, now: { clock })
         let worker = Task { await model.runThumbnails(maxPixels: size, live: false) }
         let failed = await eventually { model.unavailableThumbnails.contains("w0") }
         XCTAssertTrue(failed)
         XCTAssertNil(model.thumbnails["w0"])
         await capture.recover("w0")
+        clock += WindowThumbnailBackoff.initialDelay
         model.requestThumbnails()
         let recovered = await eventually { model.thumbnails["w0"] != nil }
         XCTAssertTrue(recovered)

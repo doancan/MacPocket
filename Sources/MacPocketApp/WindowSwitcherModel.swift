@@ -94,6 +94,10 @@ final class WindowSwitcherModel {
     /// When each cached image was captured and which window state it shows; kept across sessions with the images.
     @ObservationIgnored private var thumbnailRecords: [String: WindowThumbnailRecord] = [:]
     @ObservationIgnored private var thumbnailSessionStartedAt = Date()
+    /// Windows whose capture failed, and when to try again; kept across sessions so a window that cannot be
+    /// captured is not asked for again on every opening.
+    @ObservationIgnored private var thumbnailFailures: [String: WindowThumbnailBackoff] = [:]
+    @ObservationIgnored private var lastThumbnailSessionChange: ContinuousClock.Instant?
     /// The pixel size the running worker asks for; it grows when the cards grow.
     @ObservationIgnored private var thumbnailPixels = CGSize.zero
     /// The pixel size of each window's latest capture request, successful or not, so a failed upsize is not retried
@@ -186,6 +190,8 @@ final class WindowSwitcherModel {
         refreshTask = nil
         refreshID = UUID()
         busy = false
+        // A window that could not be captured may be capturable in the new environment (another Space, a display).
+        thumbnailFailures = [:]
     }
 
     private func lifecycleChanged(_ snapshot: WindowLifecycleSnapshot) {
@@ -207,6 +213,7 @@ final class WindowSwitcherModel {
     private func retainThumbnails(_ present: Set<String>) {
         if thumbnails.keys.contains(where: { !present.contains($0) }) { thumbnails = thumbnails.filter { present.contains($0.key) } }
         thumbnailRecords = thumbnailRecords.filter { present.contains($0.key) }
+        thumbnailFailures = thumbnailFailures.filter { present.contains($0.key) }
         thumbnailRequestedPixels = thumbnailRequestedPixels.filter { present.contains($0.key) }
         thumbnailAccessedAt = thumbnailAccessedAt.filter { present.contains($0.key) }
         thumbnailCosts = thumbnailCosts.filter { present.contains($0.key) }
@@ -475,8 +482,11 @@ final class WindowSwitcherModel {
     }
 
     private func needsThumbnail(_ window: SwitchableWindow, live: Bool) -> Bool {
-        needsLargerThumbnail(window.id)
-            || WindowThumbnailFreshness.needsCapture(thumbnailRecords[window.id], for: WindowThumbnailKey(window: window), live: live,
+        // Larger cards ask again even while a failed capture waits: the failure was at the smaller size.
+        if needsLargerThumbnail(window.id) { return true }
+        let key = WindowThumbnailKey(window: window)
+        if let backoff = thumbnailFailures[window.id], !backoff.allowsAttempt(for: key, at: now()) { return false }
+        return WindowThumbnailFreshness.needsCapture(thumbnailRecords[window.id], for: key, live: live,
                                                      sessionStartedAt: thumbnailSessionStartedAt, now: Date())
     }
 
@@ -537,7 +547,8 @@ final class WindowSwitcherModel {
                 break
             }
             let demand = WindowThumbnailPlan.targets(filtered, selection: selection, visibleIDs: visibleThumbnailIDs, limit: .max)
-            let fillingNewCards = demand.contains { !isThumbnailFilled($0) }
+            // A card waiting out a failed capture does not hold back the refresh of the others.
+            let fillingNewCards = demand.contains { !isThumbnailFilled($0) && needsThumbnail($0, live: live) }
             let candidates = filtered.filter {
                 needsThumbnail($0, live: live) && (!fillingNewCards || !isThumbnailFilled($0) || $0.id == selection)
             }.sorted {
@@ -547,7 +558,7 @@ final class WindowSwitcherModel {
                 return (thumbnailRecords[$0.id]?.capturedAt ?? .distantPast) < (thumbnailRecords[$1.id]?.capturedAt ?? .distantPast)
             }
             let targets = WindowThumbnailPlan.targets(candidates, selection: selection, visibleIDs: visibleThumbnailIDs)
-            await withTaskGroup(of: (SwitchableWindow, CGSize, WindowImage?).self) { group in
+            await withTaskGroup(of: (SwitchableWindow, CGSize, ContinuousClock.Instant, WindowImage?).self) { group in
                 var iterator = targets.makeIterator()
                 var scheduled = Set<String>()
                 @MainActor func nextTarget() -> SwitchableWindow? {
@@ -570,14 +581,14 @@ final class WindowSwitcherModel {
                 // Four concurrent captures keep the first pass fast without flooding ScreenCaptureKit.
                 @MainActor func capture(_ window: SwitchableWindow) {
                     // The current size, which may have grown since this batch began.
-                    let pixels = thumbnailPixels
-                    group.addTask { [previews] in (window, pixels, try? await previews.image(for: window, maxPixels: pixels)) }
+                    let pixels = thumbnailPixels, startedAt = now()
+                    group.addTask { [previews] in (window, pixels, startedAt, try? await previews.image(for: window, maxPixels: pixels)) }
                 }
                 for _ in 0..<4 {
                     guard let window = nextTarget() else { break }
                     capture(window)
                 }
-                for await (window, pixels, image) in group {
+                for await (window, pixels, startedAt, image) in group {
                     let id = window.id
                     // Refresh can remove a closed target while its ScreenCaptureKit reply is pending.
                     if generation == thumbnailGeneration, !Task.isCancelled, permitsCapture(),
@@ -586,8 +597,11 @@ final class WindowSwitcherModel {
                         thumbnailRequestedPixels[id] = pixels
                         if let image {
                             cacheThumbnail(image, of: window)
+                            thumbnailFailures[id] = nil
                             if unavailableThumbnails.contains(id) { unavailableThumbnails.remove(id) }
                         } else {
+                            // The wait counts from when the failed capture started.
+                            thumbnailFailures[id] = .failed(thumbnailFailures[id], key: WindowThumbnailKey(window: window), at: startedAt)
                             unavailableThumbnails.insert(id)
                         }
                     }
@@ -597,8 +611,8 @@ final class WindowSwitcherModel {
                 }
             }
             // More than one batch can fit on a large display. Drain uncaptured visible cards, cached cards still to be
-            // refreshed this session, and cards captured before they grew, even in snapshot mode; failed captures
-            // wait for a new demand or the next live tick.
+            // refreshed this session, and cards captured before they grew, even in snapshot mode; a failed capture
+            // waits out its backoff, then a new demand or the next live tick.
             if WindowThumbnailPlan.targets(filtered, selection: selection, visibleIDs: visibleThumbnailIDs, limit: .max)
                 .contains(where: { (!thumbnailAttemptedIDs.contains($0.id) && needsThumbnail($0, live: live)) || needsLargerThumbnail($0.id) }) {
                 continuation.yield(())
@@ -638,14 +652,19 @@ final class WindowSwitcherModel {
         thumbnailWorkerID = nil
         thumbnailGeneration = UUID()
         thumbnailSessionStartedAt = Date()
+        let changedAt = now()
+        if let last = lastThumbnailSessionChange, changedAt - last >= WindowThumbnailBackoff.resetGap { thumbnailFailures = [:] }
+        lastThumbnailSessionChange = changedAt
         visibleThumbnailIDs = []
         thumbnailPixels = .zero
         thumbnailAttemptedIDs = []
-        unavailableThumbnails = []
+        // A window still waiting out a failed capture keeps showing that its image is unavailable.
+        unavailableThumbnails.formIntersection(thumbnailFailures.keys)
         selectedPreview = nil
         lastPreviewRequest = nil
         if !permitsCapture() {
             thumbnails = [:]; thumbnailRecords = [:]; thumbnailRequestedPixels = [:]; thumbnailCosts = [:]; thumbnailAccessedAt = [:]
+            thumbnailFailures = [:]; unavailableThumbnails = []
         }
     }
 
