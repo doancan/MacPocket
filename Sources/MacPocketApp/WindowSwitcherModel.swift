@@ -86,9 +86,9 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var refreshTask: Task<WindowCatalogReport, Never>?
     @ObservationIgnored private var refreshID = UUID()
     @ObservationIgnored private var appliedRefreshID: UUID?
-    /// A window brought to the front while a scan was running: that scan read the old order, so its report gets the
-    /// same promotion when it arrives.
-    @ObservationIgnored private var promotionAwaitingScan: (refresh: UUID, window: String, time: Date)?
+    /// Windows brought to the front while a scan was running, oldest first: that scan read the old order, so its
+    /// report gets the same promotions, in the same order, when it arrives.
+    @ObservationIgnored private var promotionsAwaitingScan: (refresh: UUID, windows: [(id: String, time: Date)])?
     @ObservationIgnored private var thumbnailGeneration = UUID()
     @ObservationIgnored private var visibleThumbnailIDs = Set<String>()
     @ObservationIgnored private var thumbnailCapturedAt: [String: Date] = [:]
@@ -276,10 +276,10 @@ final class WindowSwitcherModel {
         appliedRefreshID = id
         let old = selection
         windows = report.windows
-        if let promotion = promotionAwaitingScan, promotion.refresh == id {
-            windows = SwitchableWindow.promoting(promotion.window, in: windows, at: promotion.time)
+        if let pending = promotionsAwaitingScan, pending.refresh == id {
+            for promotion in pending.windows { windows = SwitchableWindow.promoting(promotion.id, in: windows, at: promotion.time) }
         }
-        promotionAwaitingScan = nil
+        promotionsAwaitingScan = nil
         // A cold opening has no cached target. Resolve it once from the fresh list; after that
         // moving over the HUD or closing another window cannot switch the captured application.
         if sessionFilter != nil, sessionPointerApplicationPID == nil {
@@ -373,7 +373,9 @@ final class WindowSwitcherModel {
     private func promoteFocused(_ id: String) {
         let time = Date()
         windows = SwitchableWindow.promoting(id, in: windows, at: time)
-        promotionAwaitingScan = refreshTask == nil ? nil : (refreshID, id, time)
+        guard refreshTask != nil else { promotionsAwaitingScan = nil; return }
+        let earlier = promotionsAwaitingScan.flatMap { $0.refresh == refreshID ? $0.windows : nil } ?? []
+        promotionsAwaitingScan = (refreshID, earlier + [(id, time)])
     }
 
     private func resumeOwner(of id: String) {

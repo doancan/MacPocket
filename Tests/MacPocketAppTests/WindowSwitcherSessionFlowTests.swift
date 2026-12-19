@@ -483,6 +483,35 @@ final class WindowSwitcherSessionFlowTests: XCTestCase {
         XCTAssertEqual(controller.model.selection, "a", "the scan's old order does not replace the switch just made")
     }
 
+    func testEverySwitchMadeDuringOneScanIsKeptWhenTheScanArrives() async throws {
+        let a = try dock(), b = try otherApplication(than: a)
+        foreground = a
+        let list = windows(a, b)
+        // The running scan read A, C, B: B was not second before the switches.
+        let catalog = SessionCatalog([list, ranked([list[0], list[2], list[1]])], held: [2])
+        let controller = makeController(catalog: catalog)
+        let shortcut = shortcut()
+        try await warmUp(controller, shortcut, catalog: catalog)
+
+        // A to B, then straight back to A, both chosen from the warm list while scan 2 runs.
+        press(controller, shortcut)
+        release(controller)
+        let first = await eventually { await catalog.focused == ["b"] }
+        XCTAssertTrue(first)
+        foreground = b
+        press(controller, shortcut)
+        release(controller)
+        let second = await eventually { await catalog.focused == ["b", "a"] }
+        XCTAssertTrue(second)
+
+        foreground = a
+        press(controller, shortcut)
+        await catalog.release(2)
+        let prepared = await eventually { !controller.preparingForAudit }
+        XCTAssertTrue(prepared)
+        XCTAssertEqual(controller.model.selection, "b", "B was the window just left, whatever order the scan read")
+    }
+
     func testHideThenEscapeLeavesTheHiddenApplicationHidden() async throws {
         let a = try dock(), b = try otherApplication(than: a)
         foreground = a
