@@ -88,7 +88,9 @@ final class WindowSwitcherModel {
     @ObservationIgnored private var appliedRefreshID: UUID?
     @ObservationIgnored private var thumbnailGeneration = UUID()
     @ObservationIgnored private var visibleThumbnailIDs = Set<String>()
-    @ObservationIgnored private var thumbnailCapturedAt: [String: Date] = [:]
+    /// When each cached image was captured and what it shows; kept across sessions with the images.
+    @ObservationIgnored private var thumbnailRecords: [String: WindowThumbnailRecord] = [:]
+    @ObservationIgnored private var thumbnailSessionStartedAt = Date()
     @ObservationIgnored private var thumbnailAccessedAt: [String: Date] = [:]
     @ObservationIgnored private var thumbnailCosts: [String: Int] = [:]
     @ObservationIgnored private let thumbnailCacheBudget: Int
@@ -186,7 +188,7 @@ final class WindowSwitcherModel {
 
     private func retainThumbnails(_ present: Set<String>) {
         if thumbnails.keys.contains(where: { !present.contains($0) }) { thumbnails = thumbnails.filter { present.contains($0.key) } }
-        thumbnailCapturedAt = thumbnailCapturedAt.filter { present.contains($0.key) }
+        thumbnailRecords = thumbnailRecords.filter { present.contains($0.key) }
         thumbnailAccessedAt = thumbnailAccessedAt.filter { present.contains($0.key) }
         thumbnailCosts = thumbnailCosts.filter { present.contains($0.key) }
         unavailableThumbnails.formIntersection(present)
@@ -418,9 +420,9 @@ final class WindowSwitcherModel {
         thumbnailRequests?.yield(())
     }
 
-    private func cacheThumbnail(_ image: WindowImage, id: String) {
+    private func cacheThumbnail(_ image: WindowImage, id: String, key: WindowThumbnailKey) {
         thumbnails[id] = NSImage(cgImage: image.cgImage, size: .zero)
-        thumbnailCapturedAt[id] = image.capturedAt
+        thumbnailRecords[id] = WindowThumbnailRecord(capturedAt: image.capturedAt, key: key)
         thumbnailAccessedAt[id] = Date()
         thumbnailCosts[id] = image.cgImage.bytesPerRow * image.cgImage.height
         var cost = thumbnailCosts.values.reduce(0, +)
@@ -430,14 +432,20 @@ final class WindowSwitcherModel {
         for candidate in evictable where cost > thumbnailCacheBudget {
             cost -= thumbnailCosts.removeValue(forKey: candidate) ?? 0
             thumbnails.removeValue(forKey: candidate)
-            thumbnailCapturedAt.removeValue(forKey: candidate)
+            thumbnailRecords.removeValue(forKey: candidate)
             thumbnailAccessedAt.removeValue(forKey: candidate)
         }
     }
 
-    private func needsThumbnail(_ window: SwitchableWindow, live: Bool) -> Bool {
-        guard let capturedAt = thumbnailCapturedAt[window.id] else { return true }
-        return live && Date().timeIntervalSince(capturedAt) >= 1
+    private func needsThumbnail(_ window: SwitchableWindow, live: Bool, maxPixels: CGSize) -> Bool {
+        WindowThumbnailFreshness.needsCapture(thumbnailRecords[window.id], for: WindowThumbnailKey(window: window, maxPixels: maxPixels),
+                                              live: live, sessionStartedAt: thumbnailSessionStartedAt, now: Date())
+    }
+
+    /// A card is filled once it shows the window as it is now, or a capture was tried this session.
+    private func isThumbnailFilled(_ window: SwitchableWindow, maxPixels: CGSize) -> Bool {
+        thumbnailAttemptedIDs.contains(window.id) || (thumbnails[window.id] != nil
+            && WindowThumbnailFreshness.isCurrent(thumbnailRecords[window.id], for: WindowThumbnailKey(window: window, maxPixels: maxPixels)))
     }
 
     /// One serial worker owns capture batches. Selection/scroll events coalesce while a batch is in
@@ -467,23 +475,24 @@ final class WindowSwitcherModel {
             guard !Task.isCancelled, generation == thumbnailGeneration else { break }
             guard permitsCapture() else {
                 thumbnails = [:]
-                thumbnailCapturedAt = [:]
+                thumbnailRecords = [:]
                 thumbnailCosts = [:]
                 thumbnailAccessedAt = [:]
                 break
             }
             let demand = WindowThumbnailPlan.targets(filtered, selection: selection, visibleIDs: visibleThumbnailIDs, limit: .max)
-            let fillingNewCards = demand.contains { !thumbnailAttemptedIDs.contains($0.id) }
+            let fillingNewCards = demand.contains { !isThumbnailFilled($0, maxPixels: maxPixels) }
             let candidates = filtered.filter {
-                needsThumbnail($0, live: live) && (!fillingNewCards || !thumbnailAttemptedIDs.contains($0.id) || $0.id == selection)
+                needsThumbnail($0, live: live, maxPixels: maxPixels)
+                    && (!fillingNewCards || !isThumbnailFilled($0, maxPixels: maxPixels) || $0.id == selection)
             }.sorted {
-                // Uncaptured cards must not starve behind a slow refresh of earlier cards.
-                let leftAttempted = thumbnailAttemptedIDs.contains($0.id), rightAttempted = thumbnailAttemptedIDs.contains($1.id)
-                if leftAttempted != rightAttempted { return !leftAttempted }
-                return (thumbnailCapturedAt[$0.id] ?? .distantPast) < (thumbnailCapturedAt[$1.id] ?? .distantPast)
+                // Missing or changed cards must not starve behind a slow refresh of cards that show an image.
+                let leftFilled = isThumbnailFilled($0, maxPixels: maxPixels), rightFilled = isThumbnailFilled($1, maxPixels: maxPixels)
+                if leftFilled != rightFilled { return !leftFilled }
+                return (thumbnailRecords[$0.id]?.capturedAt ?? .distantPast) < (thumbnailRecords[$1.id]?.capturedAt ?? .distantPast)
             }
             let targets = WindowThumbnailPlan.targets(candidates, selection: selection, visibleIDs: visibleThumbnailIDs)
-            await withTaskGroup(of: (String, WindowImage?).self) { group in
+            await withTaskGroup(of: (SwitchableWindow, WindowImage?).self) { group in
                 var iterator = targets.makeIterator()
                 var scheduled = Set<String>()
                 @MainActor func nextTarget() -> SwitchableWindow? {
@@ -491,7 +500,7 @@ final class WindowSwitcherModel {
                     // A key press during a slow batch jumps ahead of the remaining work as soon
                     // as a capture slot frees, including a selection outside the original batch.
                     if let selected, selected.windowID != nil, !selected.minimized,
-                       !scheduled.contains(selected.id), needsThumbnail(selected, live: live) {
+                       !scheduled.contains(selected.id), needsThumbnail(selected, live: live, maxPixels: maxPixels) {
                         scheduled.insert(selected.id)
                         return selected
                     }
@@ -506,29 +515,30 @@ final class WindowSwitcherModel {
                 // Four concurrent captures keep the first pass fast without flooding ScreenCaptureKit.
                 for _ in 0..<4 {
                     guard let window = nextTarget() else { break }
-                    group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: maxPixels)) }
+                    group.addTask { [previews] in (window, try? await previews.image(for: window, maxPixels: maxPixels)) }
                 }
-                for await (id, image) in group {
+                for await (window, image) in group {
+                    let id = window.id
                     // Refresh can remove a closed target while its ScreenCaptureKit reply is pending.
                     if generation == thumbnailGeneration, !Task.isCancelled, permitsCapture(),
                        windows.contains(where: { $0.id == id }) {
                         thumbnailAttemptedIDs.insert(id)
                         if let image {
-                            cacheThumbnail(image, id: id)
+                            cacheThumbnail(image, id: id, key: WindowThumbnailKey(window: window, maxPixels: maxPixels))
                             if unavailableThumbnails.contains(id) { unavailableThumbnails.remove(id) }
                         } else {
                             unavailableThumbnails.insert(id)
                         }
                     }
                     if !Task.isCancelled, generation == thumbnailGeneration, permitsCapture(), let window = nextTarget() {
-                        group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: maxPixels)) }
+                        group.addTask { [previews] in (window, try? await previews.image(for: window, maxPixels: maxPixels)) }
                     }
                 }
             }
-            // More than one batch can fit on a large display. Drain uncaptured visible cards even
-            // in snapshot mode; failed captures wait for a new demand or the next live tick.
+            // More than one batch can fit on a large display, and cards filled from the cache are refreshed after the
+            // missing ones. Drain both even in snapshot mode; failed captures wait for a new demand or the next live tick.
             if WindowThumbnailPlan.targets(filtered, selection: selection, visibleIDs: visibleThumbnailIDs, limit: .max)
-                .contains(where: { !thumbnailAttemptedIDs.contains($0.id) }) {
+                .contains(where: { !thumbnailAttemptedIDs.contains($0.id) && needsThumbnail($0, live: live, maxPixels: maxPixels) }) {
                 continuation.yield(())
             }
         }
@@ -551,18 +561,18 @@ final class WindowSwitcherModel {
         selectedPreview = (window.id, NSImage(cgImage: image.cgImage, size: .zero))
     }
 
-    /// Stops in-flight captures; cached images stay for the next session.
+    /// Stops in-flight captures; cached images and their records stay for the next session.
     func clearThumbnails() {
         thumbnailRequests?.finish()
         thumbnailRequests = nil
         thumbnailWorkerID = nil
         thumbnailGeneration = UUID()
+        thumbnailSessionStartedAt = Date()
         visibleThumbnailIDs = []
-        thumbnailCapturedAt = [:]
         thumbnailAttemptedIDs = []
         unavailableThumbnails = []
         selectedPreview = nil
-        if !permitsCapture() { thumbnails = [:]; thumbnailCosts = [:]; thumbnailAccessedAt = [:] }
+        if !permitsCapture() { thumbnails = [:]; thumbnailRecords = [:]; thumbnailCosts = [:]; thumbnailAccessedAt = [:] }
     }
 
     func capturePreview() async {
