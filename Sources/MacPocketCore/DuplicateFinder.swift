@@ -60,6 +60,7 @@ public struct DuplicateFinder: Sendable {
 
     public init(concurrency: Int = 4) { self.concurrency = max(1, concurrency) }
 
+    /// `progress` is called from the hashing threads, one call at a time and in order; keep it quick.
     public func groups(in files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void = { _ in }) async throws -> [DuplicateGroup] {
         // The hashing blocks on disk reads, so it runs on GCD threads; cancellation reaches them through a flag.
         let cancel = OneWayFlag()
@@ -177,7 +178,7 @@ public struct DuplicateFinder: Sendable {
     }
 }
 
-private final class ProgressTracker: @unchecked Sendable {
+final class ProgressTracker: @unchecked Sendable {
     let total: Int64
     private let report: @Sendable (DuplicateProgress) -> Void
     private let lock = NSLock()
@@ -188,11 +189,12 @@ private final class ProgressTracker: @unchecked Sendable {
         self.report = report
     }
 
+    /// Reports under the lock, so files hashed side by side report in the order they were counted and the
+    /// progress never steps back. `report` must be quick and must not call back into the tracker.
     func add(_ bytes: Int64) {
-        let value = lock.withLock { () -> Int64 in
+        lock.withLock {
             completed = min(total, completed + bytes)
-            return completed
+            report(DuplicateProgress(completedBytes: completed, totalBytes: total))
         }
-        report(DuplicateProgress(completedBytes: value, totalBytes: total))
     }
 }
