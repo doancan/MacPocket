@@ -1,6 +1,7 @@
 import AppKit
 import IOKit.ps
 import MacPocketCore
+import MacPocketUI
 
 /// Owns only the assertion UUID it acquired. Monitoring uses PocketModel's existing tick.
 @MainActor final class AwakeAutomationService: ObservableObject {

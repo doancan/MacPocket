@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import MacPocketCore
+import MacPocketUI
 
 /// Remembers where windows are for each display setup and puts them back when the same displays return.
 ///

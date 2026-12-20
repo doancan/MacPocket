@@ -2,24 +2,28 @@ import AppKit
 import ImageIO
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 @MainActor
-final class ScreenshotPins: ObservableObject {
-    @Published private(set) var items: [PinnedScreenshotModel] = []
+package final class ScreenshotPins: ObservableObject {
+    @Published package private(set) var items: [PinnedScreenshotModel] = []
+    private unowned let service: ScreenshotService
     private var windows: [UUID: PinnedScreenshotWindow] = [:]
     private var screenObserver: NSObjectProtocol?
     private var retired: [PinnedScreenshotModel] = []
     var usedPixels: Int { (items + retired).reduce(0) { $0 + $1.capture.image.width * $1.capture.image.height } }
 
+    init(service: ScreenshotService) { self.service = service }
+
     @discardableResult func pin(_ capture: ScreenshotCapture) -> Bool {
         if let window = windows[capture.id] { window.orderFrontRegardless(); return true }
         guard ScreenshotPinPolicy.allows(width: capture.image.width, height: capture.image.height, count: items.count + retired.count, usedPixels: usedPixels),
               let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else {
-            PocketToast.show(String(localized: "Sabitleme sınırına ulaşıldı. Önce sabit görüntülerden birini kapat."), symbol: "pin.slash")
+            service.host.notify(String(localized: "Sabitleme sınırına ulaşıldı. Önce sabit görüntülerden birini kapat."), "pin.slash")
             return false
         }
-        let model = PinnedScreenshotModel(capture: capture)
+        let model = PinnedScreenshotModel(capture: capture, service: service)
         let window = PinnedScreenshotWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
         window.title = String(localized: "Sabit Ekran Görüntüsü")
         window.isReleasedWhenClosed = false
@@ -44,8 +48,8 @@ final class ScreenshotPins: ObservableObject {
         }
         return true
     }
-    func show(_ id: UUID) { windows[id]?.orderFrontRegardless() }
-    func close(_ id: UUID) {
+    package func show(_ id: UUID) { windows[id]?.orderFrontRegardless() }
+    package func close(_ id: UUID) {
         guard let model = items.first(where: { $0.id == id }) else { return }
         model.cancel()
         if model.working { retired.append(model) }
@@ -56,7 +60,7 @@ final class ScreenshotPins: ObservableObject {
         items.removeAll { $0.id == id }
         if items.isEmpty, let screenObserver { NotificationCenter.default.removeObserver(screenObserver); self.screenObserver = nil }
     }
-    func closeAll() { for item in items { close(item.id) } }
+    package func closeAll() { for item in items { close(item.id) } }
     private func refit() {
         guard let fallback = NSScreen.main else { return }
         for (id, window) in windows {
@@ -68,9 +72,9 @@ final class ScreenshotPins: ObservableObject {
         }
     }
     #if DEBUG
-    var diagnosticResources: [String: Int] { ["pins": items.count, "pinWindows": windows.count, "pinObserver": screenObserver == nil ? 0 : 1,
+    package var diagnosticResources: [String: Int] { ["pins": items.count, "pinWindows": windows.count, "pinObserver": screenObserver == nil ? 0 : 1,
         "pinOutputs": items.filter(\.working).count + retired.filter(\.working).count] }
-    func diagnosticWindow(_ id: UUID) -> NSWindow? { windows[id] }
+    package func diagnosticWindow(_ id: UUID) -> NSWindow? { windows[id] }
     #endif
 }
 
@@ -92,22 +96,23 @@ private final class PinnedScreenshotWindow: OverlayPanel, ScreenshotChrome {
 }
 
 @MainActor
-final class PinnedScreenshotModel: ObservableObject, Identifiable {
-    nonisolated let id: UUID
-    @Published private(set) var capture: ScreenshotCapture
-    @Published var opacity = 1.0 { didSet { opacityChanged?(min(1, max(0.35, opacity))) } }
-    @Published var zoom: Double = 0 // 0 fits; other values scale the capture's logical size.
+package final class PinnedScreenshotModel: ObservableObject, Identifiable {
+    package nonisolated let id: UUID
+    @Published package private(set) var capture: ScreenshotCapture
+    @Published package var opacity = 1.0 { didSet { opacityChanged?(min(1, max(0.35, opacity))) } }
+    @Published package var zoom: Double = 0 // 0 fits; other values scale the capture's logical size.
     @Published private(set) var working = false
     var outputFinished: (() -> Void)?
     var opacityChanged: ((Double) -> Void)?
+    private unowned let service: ScreenshotService
     private var task: Task<Void, Never>?
     private var active = true
-    init(capture: ScreenshotCapture) { self.capture = capture; id = capture.id }
+    init(capture: ScreenshotCapture, service: ScreenshotService) { self.capture = capture; self.service = service; id = capture.id }
     func cancel() { active = false; task?.cancel() }
     func copy() {
         guard active, !working else { return }
         working = true
-        let image = capture.image
+        let image = capture.image, service = service
         task = Task { [weak self] in
             defer { self?.working = false; self?.task = nil; self?.outputFinished?() }
             do {
@@ -116,27 +121,27 @@ final class PinnedScreenshotModel: ObservableObject, Identifiable {
                 guard let self, self.active else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setData(data, forType: .png)
-                PocketToast.show(String(localized: "Panoya kopyalandı"), symbol: "doc.on.doc")
-            } catch is CancellationError {} catch { PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") }
+                service.host.notify(String(localized: "Panoya kopyalandı"), "doc.on.doc")
+            } catch is CancellationError {} catch { service.host.notify(error.localizedDescription, "exclamationmark.triangle") }
         }
     }
     func edit() {
         guard active else { return }
-        ScreenshotEditor.open(capture) { [weak self] updated in self?.capture = updated }
+        ScreenshotEditor.open(capture, service: service) { [weak self] updated in self?.capture = updated }
     }
     func save() {
         guard active, !working else { return }
         if let file = capture.fileURL { NSWorkspace.shared.activateFileViewerSelecting([file]); return }
         working = true
-        let current = capture
+        let current = capture, service = service
         task = Task { [weak self] in
             defer { self?.working = false; self?.task = nil; self?.outputFinished?() }
             do {
-                let file = try await ScreenshotService.shared.saveAsync(current)
+                let file = try await service.saveAsync(current)
                 try Task.checkCancellation()
                 guard let self, self.active else { return }
                 self.capture.fileURL = file
-            } catch is CancellationError {} catch { PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") }
+            } catch is CancellationError {} catch { service.host.notify(error.localizedDescription, "exclamationmark.triangle") }
         }
     }
 }
@@ -219,11 +224,11 @@ private struct PinnedImageCanvas: NSViewRepresentable {
     }
 }
 
-enum ScreenshotAsyncOutput {
+package enum ScreenshotAsyncOutput {
     private struct LoadError: LocalizedError {
         var errorDescription: String? { String(localized: "Görüntü okunamadı veya bellek sınırını aşıyor.") }
     }
-    static func load(_ entry: ScreenshotHistoryEntry) async throws -> ScreenshotCapture {
+    package static func load(_ entry: ScreenshotHistoryEntry) async throws -> ScreenshotCapture {
         let worker = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             let url = URL(fileURLWithPath: entry.path)
@@ -239,7 +244,7 @@ enum ScreenshotAsyncOutput {
         }
         return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
     }
-    static func encode(_ image: CGImage, format: ScreenshotFormat, quality: Double, scale: Double = 1) async throws -> Data {
+    package static func encode(_ image: CGImage, format: ScreenshotFormat, quality: Double, scale: Double = 1) async throws -> Data {
         let worker = Task.detached(priority: .userInitiated) { try Task.checkCancellation(); let data = try ScreenshotEncoder.encode(image, as: format, quality: quality, scale: scale); try Task.checkCancellation(); return data }
         return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
     }

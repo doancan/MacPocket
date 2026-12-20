@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketUI
 import ScreenCaptureKit
 import SwiftUI
 

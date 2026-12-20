@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreText
 import XCTest
 @testable import MacPocketCore
+@testable import MacPocketScreenshot
 
 final class ScrollingScreenshotTests: XCTestCase {
     private func image(top: Int = 0, width: Int = 160, height: Int = 240, header: Int = 0, footer: Int = 0, period: Int? = nil) -> CGImage {

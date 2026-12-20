@@ -3,23 +3,23 @@ import Foundation
 
 /// A bounded vertical panorama. Cropped strips own their pixels instead of retaining entire input frames.
 /// Ambiguous/no-overlap frames never change the accepted image or the reference position.
-public struct ScrollScreenshotStitcher: Sendable {
-    public struct Limits: Sendable {
-        public var pixels: Int
-        public var height: Int
-        public var sections: Int
-        public init(pixels: Int = 40_000_000, height: Int = 60_000, sections: Int = 120) {
+struct ScrollScreenshotStitcher: Sendable {
+    struct Limits: Sendable {
+        var pixels: Int
+        var height: Int
+        var sections: Int
+        init(pixels: Int = 40_000_000, height: Int = 60_000, sections: Int = 120) {
             self.pixels = max(1, min(80_000_000, pixels))
             self.height = max(1, min(100_000, height))
             self.sections = max(1, min(200, sections))
         }
     }
-    public enum Update: Equatable, Sendable {
+    enum Update: Equatable, Sendable {
         case started, appended(pixels: Int), unchanged, revisited, unmatched, ambiguous, limitReached
     }
-    public enum Failure: Error, LocalizedError, Sendable {
+    enum Failure: Error, LocalizedError, Sendable {
         case invalidFrame, sizeChanged, empty, allocation
-        public var errorDescription: String? {
+        var errorDescription: String? {
             switch self {
             case .invalidFrame: String(localized: "Kaydırmalı çekim alanı çok küçük veya çok büyük.")
             case .sizeChanged: String(localized: "Çekim alanının piksel boyutu değişti. Yeni bir çekim başlat.")
@@ -38,14 +38,14 @@ public struct ScrollScreenshotStitcher: Sendable {
     private var fixedTop = 0
     private var fixedBottom = 0
     private var establishedMargins = false
-    public private(set) var width = 0
-    public private(set) var height = 0
-    public private(set) var sections = 0
-    public init(limits: Limits = .init()) { self.limits = limits }
+    private(set) var width = 0
+    private(set) var height = 0
+    private(set) var sections = 0
+    init(limits: Limits = .init()) { self.limits = limits }
 
     /// Useful for waiting until a wheel/keyboard scroll has settled. No screen/event access is performed
     /// here.
-    public static func difference(_ a: CGImage, _ b: CGImage) -> Double {
+    static func difference(_ a: CGImage, _ b: CGImage) -> Double {
         guard a.width == b.width, a.height == b.height, let a = Sample(a), let b = Sample(b) else { return .infinity }
         var sum = 0, count = 0
         for y in stride(from: 0, to: a.height, by: max(1, a.height / 160)) {
@@ -54,7 +54,7 @@ public struct ScrollScreenshotStitcher: Sendable {
         return count == 0 ? .infinity : Double(sum) / Double(count)
     }
 
-    public mutating func append(_ image: CGImage) throws -> Update {
+    mutating func append(_ image: CGImage) throws -> Update {
         try Task.checkCancellation()
         guard image.width >= 32, image.height >= 64, image.height <= 16_384,
               image.width <= 16_384, image.width <= limits.pixels / image.height else { throw Failure.invalidFrame }
@@ -110,7 +110,7 @@ public struct ScrollScreenshotStitcher: Sendable {
         }
     }
 
-    public func render() throws -> CGImage {
+    func render() throws -> CGImage {
         try Task.checkCancellation()
         if let first { return first }
         guard !strips.isEmpty, width > 0, height > 0 else { throw Failure.empty }

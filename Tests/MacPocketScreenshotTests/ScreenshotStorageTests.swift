@@ -2,6 +2,7 @@ import CoreGraphics
 import ImageIO
 import XCTest
 @testable import MacPocketCore
+@testable import MacPocketScreenshot
 
 final class ScreenshotStorageTests: XCTestCase {
     private func directory() throws -> URL {

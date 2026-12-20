@@ -3,7 +3,9 @@ import Combine
 import MacPocketCore
 import MacPocketHomebrew
 import MacPocketMenuBarOrganizer
+import MacPocketScreenshot
 import MacPocketSSH
+import MacPocketUI
 import MacPocketWindowSwitcher
 import SwiftUI
 

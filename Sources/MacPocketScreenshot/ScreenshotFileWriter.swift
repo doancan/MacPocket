@@ -1,10 +1,11 @@
 import Darwin
 import Foundation
+import MacPocketCore
 
 /// Write beside the destination, then commit with an exclusive rename. A concurrent same-name file is
 /// preserved.
-public enum ScreenshotFileWriter {
-    public static func write(_ data: Data, folder: URL, date: Date, prefix: String, format: ScreenshotFormat) throws -> URL {
+enum ScreenshotFileWriter {
+    static func write(_ data: Data, folder: URL, date: Date, prefix: String, format: ScreenshotFormat) throws -> URL {
         try Task.checkCancellation()
         guard folder.isFileURL, !prefix.isEmpty, !prefix.contains("/"), !prefix.contains("\0"), prefix.utf8.count <= 128 else {
             throw CocoaError(.fileWriteInvalidFileName)

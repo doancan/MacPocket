@@ -4,7 +4,7 @@ import SwiftUI
 import MacPocketShared
 
 /// Marks MacPocket's own screenshot windows so captures can leave them out.
-protocol ScreenshotChrome: NSWindow {}
+package protocol ScreenshotChrome: NSWindow {}
 
 /// What the user picked on the frozen screens.
 enum ScreenshotSelection {
@@ -17,11 +17,18 @@ enum ScreenshotSelection {
 }
 
 /// One frozen screen: its image (native pixels) and geometry.
-struct FrozenScreen {
-    let display: CGDirectDisplayID
-    let frame: NSRect // AppKit global, bottom-left origin
-    let scale: CGFloat
-    let image: CGImage
+package struct FrozenScreen {
+    package let display: CGDirectDisplayID
+    package let frame: NSRect // AppKit global, bottom-left origin
+    package let scale: CGFloat
+    package let image: CGImage
+
+    package init(display: CGDirectDisplayID, frame: NSRect, scale: CGFloat, image: CGImage) {
+        self.display = display
+        self.frame = frame
+        self.scale = scale
+        self.image = image
+    }
 }
 
 /// A window under the pointer at freeze time, in AppKit global coordinates.

@@ -901,27 +901,6 @@ private struct PocketSearchFieldSurface: ViewModifier {
     }
 }
 
-/// Primary and secondary buttons, applied app-wide as the default button style.
-/// The system Liquid Glass styles (`.glassProminent` for the primary action, `.glass` otherwise), which
-/// bring their own press, hover and shimmer feedback.
-struct PocketButtonStyle: PrimitiveButtonStyle {
-    enum Kind { case primary, secondary }
-    let kind: Kind
-
-    @ViewBuilder
-    func makeBody(configuration: Configuration) -> some View {
-        switch kind {
-        case .primary: Button(configuration).buttonStyle(.adaptiveGlassProminent)
-        case .secondary: Button(configuration).buttonStyle(.adaptiveGlass)
-        }
-    }
-}
-
-extension PrimitiveButtonStyle where Self == PocketButtonStyle {
-    static var pocketPrimary: PocketButtonStyle { PocketButtonStyle(kind: .primary) }
-    static var pocketSecondary: PocketButtonStyle { PocketButtonStyle(kind: .secondary) }
-}
-
 // MARK: - Equal-height grid
 
 /// Adaptive grid whose cells in one row share the tallest cell's height (LazyVGrid sizes each cell on its

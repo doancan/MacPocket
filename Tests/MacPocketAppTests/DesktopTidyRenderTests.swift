@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketScreenshot
 
 /// Writes images of the Screenshot page's Desktop tidy group, light and dark, for review. Opt-in
 /// (`MACPOCKET_RENDER_DIR`); the Desktop is not read.

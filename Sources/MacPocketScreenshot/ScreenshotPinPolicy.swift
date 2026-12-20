@@ -1,15 +1,15 @@
 import CoreGraphics
 import Foundation
 
-public enum ScreenshotPinPolicy {
-    public static let maximumCount = 8
-    public static let maximumPixels = 48_000_000
-    public static func allows(width: Int, height: Int, count: Int, usedPixels: Int) -> Bool {
+enum ScreenshotPinPolicy {
+    static let maximumCount = 8
+    static let maximumPixels = 48_000_000
+    static func allows(width: Int, height: Int, count: Int, usedPixels: Int) -> Bool {
         width > 0 && height > 0 && count >= 0 && count < maximumCount && usedPixels >= 0
             && usedPixels < maximumPixels && width <= (maximumPixels - usedPixels) / height
     }
     /// AppKit coordinates, including displays above/left of the main display. Never assumes a 2× source.
-    public static func frame(pixels: CGSize, scale: CGFloat, visible: CGRect, anchor: CGPoint) -> CGRect {
+    static func frame(pixels: CGSize, scale: CGFloat, visible: CGRect, anchor: CGPoint) -> CGRect {
         let scale = scale.isFinite && scale > 0 ? scale : 1
         let area = visible.insetBy(dx: 12, dy: 12)
         let w = pixels.width.isFinite && pixels.width > 0 ? pixels.width / scale : 320
