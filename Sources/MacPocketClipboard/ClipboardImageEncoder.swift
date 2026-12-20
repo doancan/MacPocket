@@ -4,25 +4,25 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// A copied image ready for the clipboard history: PNG bytes named by their content hash.
-public struct ClipboardEncodedImage: Sendable, Equatable {
-    public let png: Data
-    public let pixelWidth: Int
-    public let pixelHeight: Int
+struct ClipboardEncodedImage: Sendable, Equatable {
+    let png: Data
+    let pixelWidth: Int
+    let pixelHeight: Int
 
     /// The history's file name for this image; equal images get equal names, so a repeated copy is found again.
-    public var fileName: String { ClipboardImageEncoder.fileName(forPNG: png) }
+    var fileName: String { ClipboardImageEncoder.fileName(forPNG: png) }
 
-    public var reference: ClipboardImageReference {
+    var reference: ClipboardImageReference {
         ClipboardImageReference(fileName: fileName, pixelWidth: pixelWidth, pixelHeight: pixelHeight, byteCount: png.count)
     }
 }
 
 /// Turns image bytes read from the pasteboard into PNG. Pure and thread-safe: the clipboard runs it off the main
 /// thread, because decoding and encoding a large screenshot takes hundreds of milliseconds.
-public enum ClipboardImageEncoder {
+enum ClipboardImageEncoder {
     /// PNG input is kept byte for byte (no decode, no re-encode); other formats ImageIO reads are converted.
     /// nil when the bytes are not an image ImageIO can read.
-    public static func encode(_ data: Data) -> ClipboardEncodedImage? {
+    static func encode(_ data: Data) -> ClipboardEncodedImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0 else { return nil }
         if (CGImageSourceGetType(source) as String?) == UTType.png.identifier, let size = pixelSize(source) {
             return ClipboardEncodedImage(png: data, pixelWidth: size.width, pixelHeight: size.height)
@@ -31,7 +31,7 @@ public enum ClipboardImageEncoder {
         return ClipboardEncodedImage(png: png, pixelWidth: image.width, pixelHeight: image.height)
     }
 
-    public static func fileName(forPNG png: Data) -> String {
+    static func fileName(forPNG png: Data) -> String {
         SHA256.hash(data: png).prefix(16).map { String(format: "%02x", $0) }.joined() + ".png"
     }
 

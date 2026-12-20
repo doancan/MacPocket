@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 import MacPocketCore
-@testable import MacPocketApp
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 
 /// A credential copied from a terminal reaches the history masked, never the history file, and leaves on time.
@@ -22,7 +22,7 @@ import MacPocketTestSupport
             try? FileManager.default.removeItem(at: directory)
         }
         let archive = ClipboardArchive(directory: directory)
-        let service = ClipboardService(defaults: defaults, archive: archive, pasteboard: board)
+        let service = ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: board)
         service.runWithoutSystemHooksForTesting()
 
         for text in ["first note", token] {

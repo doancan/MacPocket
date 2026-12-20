@@ -1,7 +1,7 @@
 import Foundation
 
 /// In-memory search documents. All text preparation and matching runs on this actor, away from the UI.
-public actor ClipboardSearchIndex {
+actor ClipboardSearchIndex {
     private enum SearchText: Sendable {
         case ascii(Data)
         case unicode(String)
@@ -34,10 +34,10 @@ public actor ClipboardSearchIndex {
     private var preparation: Task<Void, Error>?
     private(set) var preparedDocumentCount = 0
 
-    public init() {}
+    init() {}
 
     /// Monotonic revisions prevent an older panel request from replacing a newer history snapshot.
-    public func prepare(_ history: ClipboardHistory, revision requested: UInt64) async throws {
+    func prepare(_ history: ClipboardHistory, revision requested: UInt64) async throws {
         if let revision, requested < revision { throw CancellationError() }
         let currentLocale = Locale.current.identifier
         if revision != requested || preparation == nil || locale != currentLocale {
@@ -67,8 +67,8 @@ public actor ClipboardSearchIndex {
         }
     }
 
-    public func search(_ query: String, kind: ClipboardContent.Kind? = nil,
-                       in history: ClipboardHistory, revision requested: UInt64) async throws -> [ClipboardItem] {
+    func search(_ query: String, kind: ClipboardContent.Kind? = nil,
+                in history: ClipboardHistory, revision requested: UInt64) async throws -> [ClipboardItem] {
         try await prepare(history, revision: requested)
         let originalNeedle = query.trimmingCharacters(in: .whitespaces)
         let needle = Self.fold(originalNeedle)

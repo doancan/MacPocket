@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 import MacPocketCore
+@testable import MacPocketClipboard
 @testable import MacPocketApp
 import MacPocketTestSupport
 
@@ -27,7 +28,7 @@ import MacPocketTestSupport
         settings.saveToDisk = false
         settings.pasteStackShortcut = KeyCombo(keyCode: 9, modifiers: [.control, .option])
         settings.save(to: defaults)
-        let service = ClipboardService(defaults: defaults, archive: ClipboardArchive(directory: FileManager.default.temporaryDirectory
+        let service = ClipboardService(host: .app, defaults: defaults, archive: ClipboardArchive(directory: FileManager.default.temporaryDirectory
             .appendingPathComponent(suite)), pasteboard: NSPasteboard(name: .init(suite)))
         addTeardownBlock { await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() } }
         service.runWithoutSystemHooksForTesting()

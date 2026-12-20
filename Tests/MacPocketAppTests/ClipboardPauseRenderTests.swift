@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 import MacPocketCore
+@testable import MacPocketClipboard
 @testable import MacPocketApp
 import MacPocketTestSupport
 
@@ -18,7 +19,7 @@ import MacPocketTestSupport
         settings.save(to: defaults)
         let board = NSPasteboard(name: .init(suite))
         addTeardownBlock { await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() } }
-        let service = ClipboardService(defaults: defaults, archive: ClipboardArchive(directory: FileManager.default.temporaryDirectory
+        let service = ClipboardService(host: .app, defaults: defaults, archive: ClipboardArchive(directory: FileManager.default.temporaryDirectory
             .appendingPathComponent(suite)), pasteboard: board)
         service.runWithoutSystemHooksForTesting()
         for text in ["Toplantı notları: yarın 10:00", "https://example.com/rapor", "Teşekkürler!"] {

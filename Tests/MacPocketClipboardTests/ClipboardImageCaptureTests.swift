@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 import MacPocketCore
-@testable import MacPocketApp
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 
 @MainActor final class ClipboardImageCaptureTests: XCTestCase {
@@ -21,7 +21,7 @@ import MacPocketTestSupport
             await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() }
             try? FileManager.default.removeItem(at: directory)
         }
-        let service = ClipboardService(defaults: defaults, archive: archive, pasteboard: board)
+        let service = ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: board)
         service.runWithoutSystemHooksForTesting()
         return (service, board, archive)
     }

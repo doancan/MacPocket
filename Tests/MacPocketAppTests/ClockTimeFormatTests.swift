@@ -1,5 +1,6 @@
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 final class ClockTimeFormatTests: XCTestCase {
     private var utc: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }

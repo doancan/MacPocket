@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
-@testable import MacPocketCore
-@testable import MacPocketApp
+import MacPocketCore
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 
 @MainActor final class ClipboardPersistenceTests: XCTestCase {
@@ -23,7 +23,7 @@ import MacPocketTestSupport
         let writer = onWrite.map { hook in
             ClipboardArchiveWriter(archive: archive, write: { history in try hook(history); try archive.save(history) })
         }
-        return (ClipboardService(defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer), archive)
+        return (ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer), archive)
     }
 
     private func item(_ content: ClipboardContent = .text("fixture"), pinned: Bool = false) -> ClipboardItem {

@@ -1,4 +1,5 @@
 import AppIntents
+import MacPocketClipboard
 import MacPocketCore
 
 /// What the Shortcuts action does. A separate enum so saved shortcuts keep their identifiers.

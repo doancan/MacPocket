@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketClipboard
 import MacPocketCore
 
 /// Performs a button or gesture action. Mouse buttons and trackpad taps share one executor; tests and runtime

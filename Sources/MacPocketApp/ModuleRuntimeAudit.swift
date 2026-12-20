@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import MacPocketClipboard
 import MacPocketCore
 import MacPocketMenuBarOrganizer
 import MacPocketScreenshot
