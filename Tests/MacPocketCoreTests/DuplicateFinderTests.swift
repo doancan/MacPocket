@@ -139,6 +139,27 @@ final class DuplicateFinderTests: StorageFixtureCase {
         XCTAssertTrue(groups.isEmpty)
     }
 
+    /// Files are hashed side by side and finish in any order, yet the progress bar must only move forward: a
+    /// report worked out earlier must never land after a later one.
+    func testProgressNeverStepsBack() throws {
+        let recorder = ProgressRecorder()
+        let slot = TrackerSlot()
+        let secondFile = DispatchGroup()
+        let tracker = ProgressTracker(total: 300) { progress in
+            if progress.completedBytes == 100 {
+                // Another file finishes while the first one is being reported; a tracker that reports under its
+                // lock makes it wait, so this wait runs out.
+                DispatchQueue.global().async(group: secondFile) { slot.tracker?.add(200) }
+                _ = secondFile.wait(timeout: .now() + 0.5)
+            }
+            recorder.add(progress)
+        }
+        slot.tracker = tracker
+        tracker.add(100)
+        XCTAssertEqual(secondFile.wait(timeout: .now() + 5), .success, "the second file was never counted")
+        XCTAssertEqual(recorder.values.map(\.completedBytes), [100, 300])
+    }
+
     func testCancellationThrows() async throws {
         let root = try fixture()
         for index in 0..<12 { try write(root.appendingPathComponent("f\(index)"), bytes: 500_000) }
@@ -157,4 +178,9 @@ private final class ProgressRecorder: @unchecked Sendable {
     private var storage: [DuplicateProgress] = []
     func add(_ progress: DuplicateProgress) { lock.withLock { storage.append(progress) } }
     var values: [DuplicateProgress] { lock.withLock { storage } }
+}
+
+/// Lets the tracker's own report reach the tracker. Set once before the first `add`, read only afterwards.
+private final class TrackerSlot: @unchecked Sendable {
+    var tracker: ProgressTracker?
 }
