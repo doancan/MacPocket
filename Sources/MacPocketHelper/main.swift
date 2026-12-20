@@ -56,6 +56,15 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
         manual = controller?.releaseAll() == false
     }
 
+    /// launchd is stopping the helper. Runs on `queue`, after any fan write already queued, so no later write can
+    /// force a fan again once it is handed back.
+    func releaseAndExit() {
+        queue.async {
+            self.releaseNow()
+            exit(0)
+        }
+    }
+
     // MARK: NSXPCListenerDelegate
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
@@ -168,7 +177,7 @@ nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 for signalNumber in [SIGTERM, SIGINT] {
     signal(signalNumber, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
-    source.setEventHandler { controller?.releaseAll(); exit(0) }
+    source.setEventHandler { service.releaseAndExit() }
     source.resume()
     signalSources.append(source)
 }
