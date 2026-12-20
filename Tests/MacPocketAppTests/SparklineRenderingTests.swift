@@ -3,6 +3,7 @@ import Charts
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 @MainActor final class SparklineRenderingTests: XCTestCase {
     func testRenderersProduceNonemptyImagesWithMatchingDimensions() throws {

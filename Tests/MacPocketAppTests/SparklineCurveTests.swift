@@ -1,5 +1,6 @@
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 final class SparklineCurveTests: XCTestCase {
     private func curve(_ values: [Double], floor: Double = 0, ceiling: Double? = 100) -> SparklineCurve {

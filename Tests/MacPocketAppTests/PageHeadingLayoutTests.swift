@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// A page's tab bar sits under its heading; the heading keeps one height whatever the tab's subtitle says, so the
 /// tabs never move under the pointer when another tab is chosen.
