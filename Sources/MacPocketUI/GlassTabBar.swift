@@ -1,24 +1,23 @@
 import AppKit
-import MacPocketUI
 import SwiftUI
 import MacPocketShared
 
 /// One tab of a `GlassTabBar`.
-struct GlassTab<ID: Hashable>: Identifiable {
-    let id: ID
-    let title: Text
-    var symbol: String?
+package struct GlassTab<ID: Hashable>: Identifiable {
+    package let id: ID
+    package let title: Text
+    package var symbol: String?
     /// nil: the page's module color (`pocketTint`).
-    var tint: Color?
+    package var tint: Color?
 
-    init(id: ID, title: LocalizedStringKey, symbol: String? = nil, tint: Color? = nil) {
+    package init(id: ID, title: LocalizedStringKey, symbol: String? = nil, tint: Color? = nil) {
         self.id = id
         self.title = Text(title)
         self.symbol = symbol
         self.tint = tint
     }
 
-    init(id: ID, text: Text, symbol: String? = nil, tint: Color? = nil) {
+    package init(id: ID, text: Text, symbol: String? = nil, tint: Color? = nil) {
         self.id = id
         title = text
         self.symbol = symbol
@@ -27,7 +26,7 @@ struct GlassTab<ID: Hashable>: Identifiable {
 
     /// Already-localized or user data text, shown verbatim.
     @_disfavoredOverload
-    init<S: StringProtocol>(id: ID, title: S, symbol: String? = nil, tint: Color? = nil) {
+    package init<S: StringProtocol>(id: ID, title: S, symbol: String? = nil, tint: Color? = nil) {
         self.id = id
         self.title = Text(title)
         self.symbol = symbol
@@ -49,7 +48,7 @@ struct GlassTab<ID: Hashable>: Identifiable {
 ///   track, so glass never sits on glass.
 /// - Each tab is a real button (keyboard focus, VoiceOver "selected" trait); arrow keys and ⌘1… are
 ///   handled by the owner through `GlassTabKeyboardShortcuts`.
-struct GlassTabBar<ID: Hashable>: View {
+package struct GlassTabBar<ID: Hashable>: View {
     let tabs: [GlassTab<ID>]
     @Binding var selection: ID
     /// What VoiceOver calls the group ("Görünüm, sekme grubu"). Required, so no bar is announced with a wrong name.
@@ -57,11 +56,11 @@ struct GlassTabBar<ID: Hashable>: View {
     /// false: clear, untinted glass lens and monochrome labels, like the system segmented control.
     var tinted = true
 
-    init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: LocalizedStringKey, tinted: Bool = true) {
+    package init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: LocalizedStringKey, tinted: Bool = true) {
         self.init(tabs: tabs, selection: selection, label: Text(label), tinted: tinted)
     }
 
-    init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: Text, tinted: Bool = true) {
+    package init(tabs: [GlassTab<ID>], selection: Binding<ID>, label: Text, tinted: Bool = true) {
         self.tabs = tabs
         _selection = selection
         self.label = label
@@ -102,7 +101,7 @@ struct GlassTabBar<ID: Hashable>: View {
         return min(max(dragX, inset + segmentWidth / 2), trackWidth - inset - segmentWidth / 2)
     }
 
-    var body: some View {
+    package var body: some View {
         content
             .frame(height: height)
             .background {
@@ -265,12 +264,17 @@ struct GlassTabBar<ID: Hashable>: View {
 }
 
 /// Invisible buttons that give a tab bar ←/→ and ⌘1…⌘9 shortcuts inside its window.
-struct GlassTabKeyboardShortcuts<ID: Hashable>: View {
+package struct GlassTabKeyboardShortcuts<ID: Hashable>: View {
     let tabs: [GlassTab<ID>]
     @Binding var selection: ID
     @PocketReduceMotion private var reduceMotion
 
-    var body: some View {
+    package init(tabs: [GlassTab<ID>], selection: Binding<ID>) {
+        self.tabs = tabs
+        _selection = selection
+    }
+
+    package var body: some View {
         let index = tabs.firstIndex { $0.id == selection } ?? 0
         ZStack {
             Button("") { move(to: index - 1) }.keyboardShortcut(.leftArrow, modifiers: [])

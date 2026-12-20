@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// One tool of the Ağ Yönetimi page. Raw values are the catalog ids the Command Bar and deep links use.

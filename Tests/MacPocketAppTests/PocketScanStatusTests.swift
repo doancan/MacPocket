@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// The shared scan row and empty state at the content width of a 960 pt window (about 690 pt).
 @MainActor

@@ -1,14 +1,14 @@
 import Foundation
 
 /// A monotone cubic curve for decorative sparklines, without a view/mark per sample.
-struct SparklineCurve {
-    struct Segment {
-        let start: CGPoint, control1: CGPoint, control2: CGPoint, end: CGPoint
+package struct SparklineCurve {
+    package struct Segment {
+        package let start: CGPoint, control1: CGPoint, control2: CGPoint, end: CGPoint
     }
-    let points: [CGPoint]
-    let segments: [Segment]
+    package let points: [CGPoint]
+    package let segments: [Segment]
 
-    init(values: [Double], floor: Double, ceiling: Double?, size: CGSize) {
+    package init(values: [Double], floor: Double, ceiling: Double?, size: CGSize) {
         let upper = max(floor + 1, ceiling ?? max(1, values.filter(\.isFinite).max() ?? 1))
         let span = upper - floor
         guard floor.isFinite, upper.isFinite, span.isFinite, span > 0,
