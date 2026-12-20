@@ -126,6 +126,34 @@ runs per side.
 The "new member" edit is on an internal type of the module now; before the move it was a public Core type. Only the
 moved core slice is local to the module: an API edit to the pinned Homebrew types in Core still rebuilds everything.
 
+### Screenshot (`MacPocketScreenshot`)
+
+The fourth extraction. The service, selection overlay, quick-access cards, pins, scrolling session, file promise and
+editor moved from the app, with the scrolling stitcher, file writer and pin policy from Core (`ScreenshotPins` became
+`ScreenshotPinPolicy.swift`, since the app file has the same name). `Screenshot.swift` stays in Core because the
+shortcut clash check names its conflict table, and screen recording stays in the app as its own module page.
+`ScreenshotHost` passes in the toast, the global shortcut per mode and the history file's location; the cards, pins
+and editor reach the service they belong to instead of `shared`. `PocketButtonStyle`, the menu picker and
+`NSScreen.displayID` moved down to `MacPocketUI`. The screens (`ScreenshotView`, the recorder) stay in the app, and
+they are where most of the feature's commits land, so the app-body edit below is the service, not a screen.
+
+Same machine and method, with no other build running. The unrelated core edit was timed in turn from the start, as
+the Homebrew section requires; that row decides the limit.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the screenshot service (`ScreenshotService.checkConflicts`) | 33.1 s | 6.2 s |
+| Body of a moved core file (`ScrollScreenshotStitcher.render`) | 11.3 s | 6.0 s |
+| New member on a moved core type (`ScrollScreenshotStitcher`) | 87.6 s | 25.5 s |
+| Body of an unrelated app file (`PortManagerView`) | 16.7 s | 16.5 s |
+| New public member in an unrelated core file (`ListeningPorts`), before and after in turn | 73.8, 77.5, 82.0 s | 78.9, 73.8, 79.5 s |
+| The same edit, all before runs first, then all after runs | 70.4 s | 86.3 s |
+| Clean release build, `swift build -c release --product MacPocket` | 313, 316 s | 314, 351 s |
+
+The feature-local edits take 81, 47 and 71 % less. The unrelated core edit is 2 % slower by median when the runs
+alternate; run in two blocks it looks 23 % slower, which shows again why the alternating run is the one that counts.
+The clean release build is about 6 % slower by mean.
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
@@ -146,7 +174,7 @@ moved core slice is local to the module: an API edit to the pinned Homebrew type
   extraction measures the same scenarios and continues only with at least 25 % less for feature-local edits and no
   more than 10 % more for the unrelated ones.
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
-  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22), then System Data (18; 22,
+  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22, moved), then System Data (18; 22,
   12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
   code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
   file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types
