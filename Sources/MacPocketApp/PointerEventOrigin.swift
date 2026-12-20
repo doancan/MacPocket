@@ -5,8 +5,7 @@ import MacPocketCore
 /// The HID event behind a session event: which service sent it, and its own scroll values. Neither is public API;
 /// the four functions are looked up at run time, and everything that uses them falls back to leaving events alone
 /// when one is missing (ADR 0023).
-final class HIDEventAccess: @unchecked Sendable {
-    // Safe to share: every stored property is set once in `init` and only read afterwards.
+final class HIDEventAccess: Sendable {
     static let shared = HIDEventAccess()
 
     private typealias CopyHIDEvent = @convention(c) (UnsafeMutableRawPointer) -> UnsafeMutableRawPointer?

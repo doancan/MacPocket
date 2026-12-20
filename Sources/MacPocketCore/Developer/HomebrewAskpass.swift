@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import Synchronization
 
 /// The administrator password for a brew step the person started, asked in MacPocket.
 ///
@@ -84,19 +85,18 @@ public enum HomebrewAskpass {
 public final class HomebrewAskpassListener {
     private var port: CFMessagePort?
 
-    private final class Handler: @unchecked Sendable {
+    private final class Handler: Sendable {
         let answer: @Sendable (HomebrewAskpass.Request) async -> String?
         init(_ answer: @escaping @Sendable (HomebrewAskpass.Request) async -> String?) { self.answer = answer }
     }
 
     /// Hands one answer from the async handler to the waiting port callback.
-    private final class ReplyBox: @unchecked Sendable {
+    private final class ReplyBox: Sendable {
         let ready = DispatchSemaphore(value: 0)
-        private let lock = NSLock()
-        private var value: String?
-        func set(_ value: String?) { lock.withLock { self.value = value }; ready.signal() }
+        private let value = Mutex<String?>(nil)
+        func set(_ answer: String?) { value.withLock { $0 = answer }; ready.signal() }
         /// Hands the value over once and forgets it.
-        func take() -> String? { lock.withLock { defer { value = nil }; return value } }
+        func take() -> String? { value.withLock { defer { $0 = nil }; return $0 } }
     }
 
     public init(portName: String, answer: @escaping @Sendable (HomebrewAskpass.Request) async -> String?) throws(HomebrewAskpass.TransportError) {

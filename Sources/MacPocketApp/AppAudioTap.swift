@@ -26,6 +26,9 @@ final class MixerBuildCancellation: Sendable {
     func check() throws { if isCancelled { throw CancellationError() } }
 }
 
+// @unchecked Sendable: the mixer's setup queue builds the tap; while it is in `taps` only the main actor reads its
+// progress, glitches and needsRebuild; it leaves `taps` before `invalidate()` runs on the release queue, so no two
+// accesses overlap (VolumeMixerService removeTap and finishBuild).
 final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
     enum Stage: Sendable {
         case tap, format, captureDevice, captureStart, outputDevice, outputStart

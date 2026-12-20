@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import IOKit
+import Synchronization
 
 // MARK: - Gamma
 
@@ -172,18 +173,17 @@ public final class DDCChannel: @unchecked Sendable {
         init(_ value: DDCChannel) { self.value = value }
     }
     // Share a live channel without keeping its IOKit service alive after both display modules release it.
-    nonisolated(unsafe) private static var sharedChannels: [UInt64: WeakChannel] = [:]
-    private static let sharedLock = NSLock()
+    private static let sharedChannels = Mutex<[UInt64: WeakChannel]>([:])
 
     /// The one channel for this registry entry in this process. Brightness and volume share it, so their I2C
     /// transactions to the same monitor run on one queue instead of interleaving and garbling each other's
     /// replies.
     public static func shared(registryID: UInt64) -> DDCChannel? {
-        sharedLock.withLock {
-            sharedChannels = sharedChannels.filter { $0.value.value != nil }
-            if let existing = sharedChannels[registryID]?.value { return existing }
+        sharedChannels.withLock { channels in
+            channels = channels.filter { $0.value.value != nil }
+            if let existing = channels[registryID]?.value { return existing }
             guard let channel = DDCChannel(registryID: registryID) else { return nil }
-            sharedChannels[registryID] = WeakChannel(channel)
+            channels[registryID] = WeakChannel(channel)
             return channel
         }
     }

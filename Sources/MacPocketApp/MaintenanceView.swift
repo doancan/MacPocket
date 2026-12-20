@@ -2,6 +2,7 @@ import MacPocketCore
 import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
+import Synchronization
 
 @MainActor
 final class MaintenanceModel: ObservableObject {
@@ -314,9 +315,8 @@ enum MaintenanceAdministrator {
 }
 
 /// What the administrator batch printed so far; the password prompt reads it for sudo's "Sorry, try again".
-final class MaintenanceOutputLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored = ""
-    var text: String { lock.withLock { stored } }
-    func append(_ chunk: String) { lock.withLock { stored += chunk } }
+final class MaintenanceOutputLog: Sendable {
+    private let stored = Mutex("")
+    var text: String { stored.withLock { $0 } }
+    func append(_ chunk: String) { stored.withLock { $0 += chunk } }
 }

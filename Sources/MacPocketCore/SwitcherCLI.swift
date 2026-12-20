@@ -1,6 +1,7 @@
 import CoreFoundation
 import Darwin
 import Foundation
+import Synchronization
 
 /// MacPocket's own command-line protocol. Profile/MRU indexes are one-based.
 public enum SwitcherCLICommand: Codable, Equatable, Sendable {
@@ -146,16 +147,15 @@ public enum SwitcherCLITransport {
 /// The callback waits on a private serial queue; the app's main actor remains free to run async AX work.
 public final class SwitcherCLIListener {
     private var port: CFMessagePort?
-    private final class Handler: @unchecked Sendable {
+    private final class Handler: Sendable {
         let execute: @Sendable (SwitcherCLIRequest) async -> SwitcherCLIResponse
         init(_ execute: @escaping @Sendable (SwitcherCLIRequest) async -> SwitcherCLIResponse) { self.execute = execute }
     }
-    private final class ReplyBox: @unchecked Sendable {
+    private final class ReplyBox: Sendable {
         let ready = DispatchSemaphore(value: 0)
-        private let lock = NSLock()
-        private var value: SwitcherCLIResponse?
-        func set(_ value: SwitcherCLIResponse) { lock.withLock { self.value = value }; ready.signal() }
-        func get() -> SwitcherCLIResponse? { lock.withLock { value } }
+        private let value = Mutex<SwitcherCLIResponse?>(nil)
+        func set(_ response: SwitcherCLIResponse) { value.withLock { $0 = response }; ready.signal() }
+        func get() -> SwitcherCLIResponse? { value.withLock { $0 } }
     }
 
     public init(portName: String = SwitcherCLITransport.portName(), handler: @escaping @Sendable (SwitcherCLIRequest) async -> SwitcherCLIResponse) throws {

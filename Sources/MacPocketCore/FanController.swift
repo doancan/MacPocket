@@ -25,7 +25,7 @@ public enum FanControlError: Error, Equatable, Sendable {
 
 /// Sets and releases fan targets through the SMC. Every manual speed is verified by reading the actual RPM
 /// back; a fan that doesn't follow is handed back to the system.
-public final class FanController: @unchecked Sendable {
+public final class FanController: Sendable {
     private let transport: SMCTransport
     private let sleep: @Sendable (TimeInterval) -> Void
 
