@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import Observation
 
 /// State of Geliştirici › Simülatörler: the device list, what is running, and the URLs and push payloads the person

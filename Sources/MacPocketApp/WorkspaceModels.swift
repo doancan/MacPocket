@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import MacPocketCore
+import MacPocketHomebrew
 import SwiftUI
 
 /// Removes validated requests: mode, administrator prompt text (nil = never elevate), launchd daemons to stop

@@ -2,6 +2,7 @@ import MacPocketCore
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// Bars and rings take their warning colours from `StatusScale` levels, never from how full they are.
 @MainActor

@@ -16,9 +16,10 @@ in `Package.swift`.
 | `MacPocketNetworkPolicy` | library | Rule model and matching for per-app internet control |
 | `MacPocketAIUsage` | library | AI subscription quota tracking (accounts, credentials, refresh) on top of `UsageCore` |
 | `MacPocketSSH` | library | SSH manager UI and runtime on top of `SSHConfigKit` |
-| `MacPocketUI` | library | Design tokens (spacing, radius, density), the app icon view and Reduce Motion, shared by the app and its feature modules |
+| `MacPocketUI` | library | Design tokens (spacing, radius, density, tones), the app icon view and Reduce Motion, shared by the app and its feature modules |
 | `MacPocketWindowSwitcher` | library | Feature module: the Window Switcher's model, controller, panel, overlay, hotkeys and command-line service, with the core logic only it uses ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketMenuBarOrganizer` | library | Feature module: the Menu Bar Organizer's service, visibility control and item mover, with its settings and drag planning ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketHomebrew` | library | Feature module: the Homebrew tab's model, unattended updates and password prompt, with Discover's popular list ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
 | `MacPocketApp` | executable | The app: SwiftUI views, panels, services, menu bar |
 | `MacPocketHelper` | executable | Privileged helper (installed as a launch daemon) |
@@ -26,6 +27,7 @@ in `Package.swift`.
 | `MacPocketWidget` | executable | WidgetKit extension |
 | `MacPocketProbe` | executable | Command-line front end to `MacPocketCore` for diagnostics |
 | `MacPocketTestSupport` | library | Shared test fixtures and doubles |
+| `MacPocketHomebrewTestSupport` | library | Homebrew doubles (scripted brew, fixed analytics) shared by the app and Homebrew tests |
 
 Local packages under `Packages/`:
 
@@ -42,9 +44,10 @@ in-app updates.
 
 ```
 MacPocketApp           ──► MacPocketCore, MacPocketBenchmark, MacPocketNetworkPolicy, MacPocketSSH, MacPocketAIUsage,
-                           MacPocketUI, MacPocketWindowSwitcher, MacPocketMenuBarOrganizer, Sparkle
+                           MacPocketUI, MacPocketWindowSwitcher, MacPocketMenuBarOrganizer, MacPocketHomebrew, Sparkle
 MacPocketWindowSwitcher ─► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketMenuBarOrganizer ─► MacPocketShared, MacPocketCore, MacPocketUI
+MacPocketHomebrew      ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketUI            ──► MacPocketShared
 MacPocketCore          ──► MacPocketShared
 MacPocketBenchmark     ──► MacPocketShared, MacPocketCore, CCoreMark, CBenchKernels
@@ -61,9 +64,10 @@ MacPocketWidget        ──► MacPocketWidgetUI ──► MacPocketShared
   doubles.
 - Feature modules (`SSH`, `AIUsage`) depend only on the public surface of the
   packages they wrap.
-- A feature module that holds a slice of the app (`WindowSwitcher`, `MenuBarOrganizer`) never imports
-  `MacPocketApp`; the app passes in the services it needs (`WindowSwitcherHost`, `MenuBarOrganizerHost`). Its API
-  is `package`, not `public` ([ADR 0033](../decisions/0033-feature-modules.md)).
+- A feature module that holds a slice of the app (`WindowSwitcher`, `MenuBarOrganizer`, `Homebrew`) never imports
+  `MacPocketApp`; the app passes in the services it needs (`WindowSwitcherHost`, `MenuBarOrganizerHost`, and the
+  Homebrew model's and updater's init parameters). Its API is `package`, not `public`
+  ([ADR 0033](../decisions/0033-feature-modules.md)).
 - The compiler enforces these boundaries through the target graph in `Package.swift`.
 
 ## Processes

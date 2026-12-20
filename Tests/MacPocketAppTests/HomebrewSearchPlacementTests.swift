@@ -3,6 +3,8 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 import MacPocketCore
+@testable import MacPocketHomebrew
+import MacPocketHomebrewTestSupport
 import MacPocketTestSupport
 
 /// The Homebrew search fields sit in the page under the section switcher, next to the filters they work with, never in

@@ -3,6 +3,8 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketHomebrew
+import MacPocketHomebrewTestSupport
 import MacPocketTestSupport
 /// Answers simctl from fixtures for page images; nothing runs on this Mac.
 private struct FixtureSimctl: SimctlRunning {
@@ -230,7 +232,9 @@ final class DeveloperRenderTests: XCTestCase {
             Date().addingTimeInterval(-3 * 3600)
         })
         let defaults = temporaryDefaults()
-        let files = MemoryFiles(["/Users/test/.homebrew/brew.env": "HOMEBREW_NO_ENV_HINTS=1\nHOMEBREW_NO_INSTALL_CLEANUP=1\n"])
+        let files = HomebrewLocalFiles(home: "/Users/test", read: { path in
+            path == "/Users/test/.homebrew/brew.env" ? "HOMEBREW_NO_ENV_HINTS=1\nHOMEBREW_NO_INSTALL_CLEANUP=1\n" : nil
+        }, write: { _, _ in }, loginPath: { ["/usr/bin", "/opt/homebrew/bin"] }, startupTexts: { [] })
         var state = HomebrewAutoUpdateState()
         state.record(.init(date: Date(timeIntervalSince1970: 1_797_000_000), outcomes: [
             .init(.init(kind: .formula, name: "node"), .upgraded(from: "26.14.0", to: "26.15.0")),
@@ -241,7 +245,7 @@ final class DeveloperRenderTests: XCTestCase {
         updater.setChosen(.init(kind: .formula, name: "node"), true)
         updater.setChosen(.init(kind: .cask, name: "example-editor"), true)
         let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(1_300_000_000) }, defaults: defaults, busy: { _ in },
-                                  files: files.localFiles(loginPath: ["/usr/bin", "/opt/homebrew/bin"]),
+                                  files: files,
                                   autoUpdater: updater, popularLoader: HomebrewPopularLoader(source: FixedAnalytics(), cache: nil))
         await model.load()
         await model.runDoctor()
@@ -275,15 +279,5 @@ final class DeveloperRenderTests: XCTestCase {
             .buttonStyle(.pocketSecondary)
             .pocketPage(), name: "developer-homebrew-\(section.rawValue)\(query == nil ? "" : "-search")", into: directory, variants: variants)
         }
-    }
-}
-
-/// Homebrew's analytics as formulae.brew.sh sends them, for the popular list without the network.
-struct FixedAnalytics: HomebrewAnalyticsFetching {
-    func data(for kind: HomebrewPackageKind, period: HomebrewAnalyticsPeriod) async throws(HomebrewPopularError) -> Data {
-        let text = kind == .formula
-            ? #"{"items":[{"number":1,"formula":"node","count":"280,132"},{"number":2,"formula":"wget","count":"120,004"},{"number":3,"formula":"owner/tap/tool","count":"90,000"},{"number":4,"formula":"abseil","count":"1,204"}]}"#
-            : #"{"items":[{"number":1,"cask":"example-desktop","count":"242,464"},{"number":2,"cask":"example-editor","count":"98,321"}]}"#
-        return Data(text.utf8)
     }
 }

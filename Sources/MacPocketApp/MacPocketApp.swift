@@ -1,6 +1,7 @@
 import MacPocketBenchmark
 import AppKit
 import Combine
+import MacPocketHomebrew
 import MacPocketUI
 import MacPocketWindowSwitcher
 import SwiftUI

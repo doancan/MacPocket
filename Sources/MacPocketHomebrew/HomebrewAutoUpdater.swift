@@ -10,20 +10,18 @@ import UserNotifications
 /// history the Homebrew tab shows; a failure stays visible there whatever the notification choice.
 @MainActor
 @Observable
-final class HomebrewAutoUpdater {
-    static let shared = HomebrewAutoUpdater()
-
+package final class HomebrewAutoUpdater {
     /// How often the schedule is looked at; a run is due at most once a day.
     static let checkInterval: Duration = .seconds(15 * 60)
 
-    private(set) var settings: HomebrewAutoUpdateSettings
-    private(set) var state: HomebrewAutoUpdateState
+    package private(set) var settings: HomebrewAutoUpdateSettings
+    package private(set) var state: HomebrewAutoUpdateState
     /// A run is upgrading or about to.
-    private(set) var running = false
+    package private(set) var running = false
     /// What the run is doing now, for the tab.
-    private(set) var currentStep: String?
+    package private(set) var currentStep: String?
     /// Why the last run, scheduled or asked for from the tab, did not start; cleared by the next run.
-    private(set) var notStarted: String?
+    package private(set) var notStarted: String?
 
     /// Called on the main actor after a run changed something, so the tab reads its lists again.
     @ObservationIgnored var onFinish: (() -> Void)?
@@ -41,16 +39,14 @@ final class HomebrewAutoUpdater {
     @ObservationIgnored private var runTask: Task<Void, Never>?
     private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "HomebrewAutoUpdate")
 
-    init(defaults: UserDefaults = .standard,
+    package init(defaults: UserDefaults = .standard,
          makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
          now: @escaping () -> Date = Date.init,
          runningApps: @escaping @MainActor () -> Set<String> = { HomebrewAutoUpdater.runningAppNames() },
          ownApps: Set<String> = HomebrewAutoUpdater.ownAppNames,
          permitted: (() -> Bool)? = nil,
-         notify: ((HomebrewAutoUpdateRecord) -> Void)? = nil,
-         busy: @escaping (Bool) -> Void = { running in
-             if running { PocketOperationState.shared.begin(.homebrew) } else { PocketOperationState.shared.end(.homebrew) }
-         }) {
+         notify: @escaping (HomebrewAutoUpdateRecord) -> Void,
+         busy: @escaping (Bool) -> Void) {
         self.defaults = defaults
         self.makeClient = makeClient
         self.now = now
@@ -61,17 +57,17 @@ final class HomebrewAutoUpdater {
                                             isPackagedApp: Bundle.main.bundleURL.pathExtension == "app",
                                             developmentOverride: defaults.bool(forKey: HomebrewAutoUpdateSettings.developmentOverrideKey))
         }
-        self.notify = notify ?? { record in HomebrewAutoUpdater.postNotification(record, defaults: defaults) }
+        self.notify = notify
         self.busy = busy
         settings = HomebrewAutoUpdateSettings.load(from: defaults)
         state = HomebrewAutoUpdateState.load(from: defaults)
     }
 
     /// Whether unattended runs can happen in this copy of MacPocket at all.
-    var isPermitted: Bool { permitted() }
+    package var isPermitted: Bool { permitted() }
 
     /// When the next run is due; nil while nothing is chosen.
-    var nextRun: Date? {
+    package var nextRun: Date? {
         guard settings.isActive else { return nil }
         let earliest = (startedAt ?? now()).addingTimeInterval(HomebrewAutoUpdatePolicy.launchDelay)
         guard let last = state.lastAttempt else { return earliest }
@@ -81,7 +77,7 @@ final class HomebrewAutoUpdater {
     // MARK: Module
 
     /// The Developer module started: runs become possible, the first one no sooner than the launch delay.
-    func start() {
+    package func start() {
         guard loopTask == nil else { return }
         startedAt = now()
         loopTask = Task { [weak self] in
@@ -94,7 +90,7 @@ final class HomebrewAutoUpdater {
     }
 
     /// The Developer module stopped or MacPocket quits: no new run, and a running brew gets SIGINT.
-    func stop() {
+    package func stop() {
         loopTask?.cancel()
         loopTask = nil
         startedAt = nil
@@ -109,29 +105,29 @@ final class HomebrewAutoUpdater {
     }
 
     /// Runs now, from the tab, whatever the schedule; the same rules apply.
-    func runNow() {
+    package func runNow() {
         guard !running, settings.isActive, permitted() else { return }
         begin()
     }
 
     // MARK: Settings
 
-    func setChosen(_ id: HomebrewPackageID, _ chosen: Bool) {
+    package func setChosen(_ id: HomebrewPackageID, _ chosen: Bool) {
         settings.set(id, chosen: chosen)
         settings.save(to: defaults)
     }
 
-    func setSchedule(_ schedule: HomebrewAutoUpdateSettings.Schedule) {
+    package func setSchedule(_ schedule: HomebrewAutoUpdateSettings.Schedule) {
         settings.schedule = schedule
         settings.save(to: defaults)
     }
 
-    func setNotifies(_ notifies: Bool) {
+    package func setNotifies(_ notifies: Bool) {
         settings.notifies = notifies
         settings.save(to: defaults)
     }
 
-    func clearHistory() {
+    package func clearHistory() {
         state.history = []
         state.save(to: defaults)
     }
@@ -227,8 +223,9 @@ final class HomebrewAutoUpdater {
         ["MacPocket.app", "MacPocket Dev.app", Bundle.main.bundleURL.lastPathComponent].filter { $0.hasSuffix(".app") }.reduce(into: []) { $0.insert($1) }
     }
 
-    private static func postNotification(_ record: HomebrewAutoUpdateRecord, defaults: UserDefaults) {
-        guard PocketAlertNotifier.isAvailable else { return }
+    /// Posts the run's outcome as a notification. UserNotifications needs a real app bundle, so the app calls this only
+    /// when it has one.
+    package static func postNotification(_ record: HomebrewAutoUpdateRecord) {
         let content = UNMutableNotificationContent()
         content.title = record.failureCount > 0 ? String(localized: "Otomatik Homebrew güncellemesinde sorun var")
             : String(localized: "Homebrew paketleri güncellendi")
@@ -248,8 +245,8 @@ final class HomebrewAutoUpdater {
 }
 
 /// The words for a run's outcome, shared by the notification and the tab.
-enum HomebrewAutoUpdateText {
-    static func summary(_ record: HomebrewAutoUpdateRecord) -> String {
+package enum HomebrewAutoUpdateText {
+    package static func summary(_ record: HomebrewAutoUpdateRecord) -> String {
         var parts: [String] = []
         let upgraded = record.outcomes.compactMap { outcome -> String? in
             if case .upgraded = outcome.result { outcome.package } else { nil }
@@ -263,7 +260,7 @@ enum HomebrewAutoUpdateText {
         return parts.isEmpty ? String(localized: "Seçili paketlerin hepsi güncel.") : parts.joined(separator: " · ")
     }
 
-    static func detail(_ result: HomebrewAutoUpdateOutcome.Result) -> String {
+    package static func detail(_ result: HomebrewAutoUpdateOutcome.Result) -> String {
         switch result {
         case .upgraded(let from, let to): "\(from) → \(to)"
         case .failed(let message): message

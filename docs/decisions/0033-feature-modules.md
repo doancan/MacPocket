@@ -40,7 +40,9 @@ module that follows:
   internal, and tests use `@testable import`. The pilot opened members to `package` by the names the app uses, so a
   few `package` members share a name with something else the app calls and could be internal.
 - **Tests.** A feature module has its own test target (`MacPocketWindowSwitcherTests`), which depends on the module,
-  Core and `MacPocketTestSupport`. A test that also needs app types stays in `MacPocketAppTests`.
+  Core and `MacPocketTestSupport`. A test that also needs app types stays in `MacPocketAppTests`. Fakes that both
+  test targets use go in a small test-support target of the feature (`MacPocketHomebrewTestSupport`), not in
+  `MacPocketTestSupport`, which does not depend on feature modules.
 - **Strings.** Turkish literals stay the keys ([ADR 0004](0004-turkish-source-localization.md)). Modules carry no
   resources: `String(localized:)` and `Text` resolve against the main bundle, the app's `Resources/en.lproj`, as in
   `MacPocketSSH`. `scripts/check/localizations.sh` builds the `MacPocket` product, so it extracts and checks the
@@ -88,6 +90,42 @@ is about 13 % slower (372 s against 421 s), close to the pilot's 9 % and accepte
 Nothing else in Core names the organizer's settings, so unlike the switcher's pinned types, an API change to them
 now rebuilds only the module, the app and their tests.
 
+### Homebrew (`MacPocketHomebrew`)
+
+The third extraction, merged as an exception to the 10 % limit. The model, its features, the auto-updater and the password prompt moved from the
+app; from Core only the popular-packages list (`HomebrewPopular`, 320 lines) could move, because the app's settings,
+toolchain and operation gate name the rest (locator, client, configuration, auto-update state, discover). There is no
+host value: the model's existing closures for measuring a folder and marking the app busy, and the updater's
+notification closure, became required parameters, set in `HomebrewModel+App.swift`. The fakes both test targets use
+live in `MacPocketHomebrewTestSupport`.
+
+Same machine and method. The first "before" run overlapped other work (68.0 s and 55.9 s for the two app bodies) and
+was run again; the table shows the second. The unrelated core edit was then run again three times, before and after
+in turn.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the Homebrew model (`HomebrewModel.loadIfNeeded`) | 33.0 s | 16.9 s |
+| Body of the moved core file (`HomebrewPopular`) | 13.4 s | 9.3 s |
+| New member on a moved core type (`HomebrewPopularList`) | 129.4 s | 46.2 s |
+| Body of an unrelated app file (`PortManagerView`) | 34.4 s | 31.5 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 136.7 s | 156.2 s |
+| The same edit, before and after in turn | 131.1, 134.8, 116.9 s | 221.1, 153.1, 131.1 s |
+| Clean release build, `swift build -c release --product MacPocket` | 517, 372 s | 341, 415 s |
+
+The feature-local edits clear the 25 % bar (49, 31 and 64 % less), but the unrelated core edit is 14 % slower in
+the first run and 17 % slower by median in the alternating one, over the 10 % limit. A timed build of that edit on
+each side (117 s against 127 s) put the whole difference in the last phase, where the test bundles link: one more
+test target and one more test-support target depend on Core. The same edit at the same commit measured 109.7 s as
+the organizer's "after" and 131 to 137 s here, so this scenario spreads by about 20 % between sessions, more than the
+limit it is held to. The owner merged the move as a recorded exception: the feature-local gains are large and the
+regression sits in a scenario that cannot resolve 10 %. Later extractions time that edit before and after in turn
+from the start, and the next miss is not waived the same way. The clean release build shows no regression in two
+runs per side.
+
+The "new member" edit is on an internal type of the module now; before the move it was a public Core type. Only the
+moved core slice is local to the module: an API edit to the pinned Homebrew types in Core still rebuilds everything.
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
@@ -108,7 +146,9 @@ now rebuilds only the module, the app and their tests.
   extraction measures the same scenarios and continues only with at least 25 % less for feature-local edits and no
   more than 10 % more for the unrelated ones.
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
-  Organizer (9; 5, moved), Homebrew (5; 8), then System Data (18; 22, 12 of them in Core, with the largest core slice at about
-  8,000 lines) and Screenshot (6; 22). The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types
+  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22), then System Data (18; 22,
+  12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
+  code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
+  file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types
   out of `ClipboardHistory.swift`. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
   little and wait until they are worked on.

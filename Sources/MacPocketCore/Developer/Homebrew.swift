@@ -20,7 +20,7 @@ public enum HomebrewPackageKind: String, Sendable, Hashable, CaseIterable {
     case formula, cask
 
     /// The flag that keeps brew from guessing between a formula and a cask of the same name.
-    var flag: String { self == .formula ? "--formula" : "--cask" }
+    public var flag: String { self == .formula ? "--formula" : "--cask" }
 }
 
 /// A formula by its full name (`node`, `owner/tap/tool`) or a cask by its token.
