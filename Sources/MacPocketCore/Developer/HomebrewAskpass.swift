@@ -84,7 +84,7 @@ public enum HomebrewAskpass {
 public final class HomebrewAskpassListener {
     private var port: CFMessagePort?
 
-    private final class Handler: @unchecked Sendable {
+    private final class Handler: Sendable {
         let answer: @Sendable (HomebrewAskpass.Request) async -> String?
         init(_ answer: @escaping @Sendable (HomebrewAskpass.Request) async -> String?) { self.answer = answer }
     }

@@ -146,7 +146,7 @@ public enum SwitcherCLITransport {
 /// The callback waits on a private serial queue; the app's main actor remains free to run async AX work.
 public final class SwitcherCLIListener {
     private var port: CFMessagePort?
-    private final class Handler: @unchecked Sendable {
+    private final class Handler: Sendable {
         let execute: @Sendable (SwitcherCLIRequest) async -> SwitcherCLIResponse
         init(_ execute: @escaping @Sendable (SwitcherCLIRequest) async -> SwitcherCLIResponse) { self.execute = execute }
     }

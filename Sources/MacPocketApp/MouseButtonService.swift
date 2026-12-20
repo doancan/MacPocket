@@ -83,8 +83,8 @@ final class MouseButtonService: ObservableObject {
     }
 
     /// The handler's way back to the service without keeping it alive.
-    private final class WeakBox: @unchecked Sendable {
-        // Safe to share: written once on the main actor before the handler can call, then only read on the main actor.
+    @MainActor private final class WeakBox {
+        // Written once on the main actor before the handler can call, then only read on the main actor.
         weak var service: MouseButtonService?
     }
 

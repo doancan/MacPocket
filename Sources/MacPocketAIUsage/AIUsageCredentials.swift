@@ -2,6 +2,7 @@ import Foundation
 import Security
 import LocalAuthentication
 import CryptoKit
+import Synchronization
 import UsageCore
 
 public struct ClaudeKeychainEntry: Identifiable, Equatable, Sendable {
@@ -236,16 +237,15 @@ enum ClaudeSessionRenewal {
         return environment
     }
 
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var attemptsBySource: [String: RenewAttempts] = [:]
+    private static let attemptsBySource = Mutex<[String: RenewAttempts]>([:])
     /// Rebuilding a provider after a settings change must not reset the hourly gap.
     static func attempts(for source: AIUsageSource) -> RenewAttempts {
-        lock.lock()
-        defer { lock.unlock() }
-        if let existing = attemptsBySource[source.identity] { return existing }
-        let created = RenewAttempts()
-        attemptsBySource[source.identity] = created
-        return created
+        attemptsBySource.withLock { attempts in
+            if let existing = attempts[source.identity] { return existing }
+            let created = RenewAttempts()
+            attempts[source.identity] = created
+            return created
+        }
     }
 }
 

@@ -35,7 +35,7 @@ public enum LiquidGlass {
         public private(set) var isEnabled: Bool
 
         @ObservationIgnored private let defaults: UserDefaults
-        @ObservationIgnored nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
+        @ObservationIgnored private var observer: (any NSObjectProtocol)?
 
         init(defaults: UserDefaults = .standard) {
             self.defaults = defaults
@@ -48,7 +48,7 @@ public enum LiquidGlass {
             }
         }
 
-        deinit {
+        isolated deinit {
             if let observer { NotificationCenter.default.removeObserver(observer) }
         }
 
