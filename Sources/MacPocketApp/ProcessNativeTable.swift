@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import SwiftUI
+import MacPocketUI
 
 /// AppKit provides virtualized rows and native column resizing for large process lists.
 struct ProcessNativeTable: NSViewRepresentable {

@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import SwiftUI
+import MacPocketUI
 
 /// The views of the Alan Haritası tab. Raw values are stored, so they stay stable.
 enum AreaMapMode: String, CaseIterable, Identifiable {

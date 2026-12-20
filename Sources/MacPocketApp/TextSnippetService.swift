@@ -4,6 +4,7 @@ import Carbon.HIToolbox
 import Combine
 import MacPocketCore
 import Synchronization
+import MacPocketUI
 
 /// Tools → Metin Kısayolları: expands a typed trigger into its text in any app.
 ///

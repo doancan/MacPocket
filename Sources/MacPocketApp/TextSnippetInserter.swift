@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import MacPocketCore
+import MacPocketUI
 
 /// Replaces a typed trigger with its expansion in the frontmost app: backspaces for the trigger, then the text by
 /// pasting, then left arrows for `{cursor}` ([ADR 0025](../../docs/decisions/0025-text-snippet-insertion.md)).

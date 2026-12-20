@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import MacPocketScreenshot
 import MacPocketShared
+import MacPocketUI
 
 /// Covers every screen with its frozen picture and measures on it: hovering shows how far the surface under the
 /// pointer reaches left, right, up and down; dragging measures an area. ⌘C copies the size in points, Esc closes.

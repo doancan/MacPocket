@@ -1,5 +1,6 @@
 import MacPocketCore
 import MacPocketWindowSwitcher
+import MacPocketUI
 
 extension WindowSwitcherHost {
     /// The app services the switcher talks to: the toast, the shortcut list in Settings › Kısayollar and the

@@ -1,6 +1,7 @@
 import AppKit
 import CoreAudio
 import MacPocketCore
+import MacPocketUI
 
 /// Ses Çıkışı › Mikrofon: mutes the default input device from a global shortcut, the page, the menu bar indicator or
 /// Shortcuts. Part of the Ses Çıkışı module: the mute exists only while the module runs, and stopping the module,

@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import MacPocketCore
 import OSLog
+import MacPocketUI
 
 /// Ses Çıkışı › "Apple Music kendiliğinden açılınca kapat": quits Music when macOS opens it without being asked (the
 /// play key with no player open, headphones or a Bluetooth device connecting). A Music the person opens is never

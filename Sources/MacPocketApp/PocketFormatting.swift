@@ -4,8 +4,6 @@ import MacPocketUI
 import SwiftUI
 import MacPocketShared
 
-// MARK: - Icons
-
 // MARK: - Formatting
 
 /// See `AppLocale.current`: the app language with the user's region, shared with the core formatters.
@@ -14,42 +12,6 @@ let pocketLocale: Locale = AppLocale.current
 /// The "Boyut birimi" choice (Stats Bar › Genel) for network rates and transferred data on every surface, so the
 /// menu bar, Overview and the traffic page print the same number. Disk sizes stay decimal like Finder's.
 @MainActor var pocketBinaryUnits: Bool { MenuBarSettingsStore.shared.preferences.binaryUnits }
-
-@MainActor private let pocketByteFormatter: ByteCountFormatter = {
-    let formatter = ByteCountFormatter()
-    formatter.countStyle = .binary
-    formatter.allowsNonnumericFormatting = false
-    return formatter
-}()
-
-/// Disk and file sizes: macOS (Finder, System Settings) reports them in decimal units. Memory keeps
-/// `pocketBytes`.
-@MainActor private let pocketDiskByteFormatter: ByteCountFormatter = {
-    let formatter = ByteCountFormatter()
-    formatter.countStyle = .file
-    formatter.allowsNonnumericFormatting = false
-    return formatter
-}()
-
-@MainActor
-func pocketDiskBytes(_ value: UInt64) -> String {
-    pocketDiskByteFormatter.string(fromByteCount: Int64(clamping: value))
-}
-
-@MainActor
-func pocketDiskBytes(_ value: Int64) -> String {
-    pocketDiskByteFormatter.string(fromByteCount: max(0, value))
-}
-
-@MainActor
-func pocketBytes(_ value: UInt64) -> String {
-    pocketByteFormatter.string(fromByteCount: Int64(clamping: value))
-}
-
-@MainActor
-func pocketBytes(_ value: Int64) -> String {
-    pocketByteFormatter.string(fromByteCount: max(0, value))
-}
 
 func pocketPercent(_ value: Double, decimals: Bool = false) -> String {
     MenuBarFormatter.percentValue(value, fractionDigits: decimals ? 1 : 0)
@@ -130,16 +92,3 @@ func pocketPowerSourceTitle(_ source: String?) -> String {
     case let value?: value
     }
 }
-
-func pocketDuration(_ seconds: Double) -> String {
-    let minutes = Int(max(0, seconds) / 60)
-    let days = minutes / 1440, hours = (minutes % 1440) / 60, rest = minutes % 60
-    if days > 0 { return hours > 0 ? String(localized: "\(days) gün \(hours) sa") : String(localized: "\(days) gün") }
-    if hours > 0 { return rest > 0 ? String(localized: "\(hours) sa \(rest) dk") : String(localized: "\(hours) sa") }
-    return String(localized: "\(rest) dk")
-}
-
-// Note: never apply `.clipShape` to a container holding a Table/List/NSScrollView. It forces the whole
-// scrolled content into an offscreen mask (measured: +230 MB GPU memory on the Applications table).
-// Use a stroked overlay for the rounded frame instead.
-

@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import MacPocketSSH
 import SwiftUI
+import MacPocketUI
 
 /// Settings › Kısayollar: every shortcut MacPocket owns, read from where the app registers or binds them. Global
 /// shortcuts are grouped by the tool that sets them, with a way there and a warning when they cannot work; the

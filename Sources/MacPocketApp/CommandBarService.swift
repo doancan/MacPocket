@@ -3,6 +3,7 @@ import ApplicationServices
 import MacPocketClipboard
 import MacPocketCore
 import MacPocketSSH
+import MacPocketUI
 
 @MainActor
 final class CommandBarService: ObservableObject {
