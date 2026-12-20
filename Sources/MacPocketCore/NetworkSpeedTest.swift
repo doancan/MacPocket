@@ -192,13 +192,6 @@ public enum SpeedTestRunError: Error, LocalizedError, Equatable {
 /// Runs `/usr/bin/networkQuality` with argument-array options (no shell). Cancelling the task stops the tool;
 /// a run longer than its limit plus 30 s is stopped and reported as timed out.
 public enum SpeedTestRunner {
-    private final class Flag: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = false
-        func set() { lock.withLock { value = true } }
-        var isSet: Bool { lock.withLock { value } }
-    }
-
     public static func run(_ options: SpeedTestOptions) async throws -> SpeedTestResult {
         // networkQuality waits forever on an interface that doesn't exist, even with -M: refuse it up front.
         if let interface = options.interface, if_nametoindex(interface) == 0 {
@@ -211,7 +204,7 @@ public enum SpeedTestRunner {
         process.standardOutput = output
         process.standardError = errors
         let limit = options.maximumSeconds.map { Double($0) + 15 } ?? 90
-        let timedOut = Flag()
+        let timedOut = OneWayFlag()
         let watchdog = Task {
             try await Task.sleep(for: .seconds(limit))
             timedOut.set()

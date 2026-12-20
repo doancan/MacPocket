@@ -27,13 +27,6 @@ public enum BoundedProcess {
         }
     }
 
-    private final class Flag: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = false
-        func set() { lock.withLock { value = true } }
-        var isSet: Bool { lock.withLock { value } }
-    }
-
     /// Whether the time limit ended a run. Only a tool still running when the limit passes counts: on a busy
     /// machine the watchdog can wake long after the tool exited, and a run that finished in time is a result.
     private final class Deadline: @unchecked Sendable {
@@ -67,7 +60,7 @@ public enum BoundedProcess {
         process.standardOutput = output
         process.standardError = errors
         process.standardInput = FileHandle.nullDevice
-        let deadline = Deadline(), cancelled = Flag()
+        let deadline = Deadline(), cancelled = OneWayFlag()
         let outputReader = PipeReader(output.fileHandleForReading)
         let errorReader = PipeReader(errors.fileHandleForReading)
         let watchdog = Task.detached {

@@ -3,6 +3,7 @@ import Combine
 import MacPocketCore
 import MacPocketHomebrew
 import SwiftUI
+import Synchronization
 
 /// Removes validated requests: mode, administrator prompt text (nil = never elevate), launchd daemons to stop
 /// first.
@@ -427,11 +428,10 @@ final class ApplicationWorkspaceModel {
 }
 
 /// The output of one `brew uninstall --cask`, written as brew prints it and read by the password prompt.
-final class HomebrewUninstallLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored = ""
+final class HomebrewUninstallLog: Sendable {
+    private let stored = Mutex("")
 
-    var text: String { lock.withLock { stored } }
+    var text: String { stored.withLock { $0 } }
 
-    func append(_ chunk: String) { lock.withLock { stored += chunk } }
+    func append(_ chunk: String) { stored.withLock { $0 += chunk } }
 }

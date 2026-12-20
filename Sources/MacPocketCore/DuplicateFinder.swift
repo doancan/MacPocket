@@ -62,7 +62,7 @@ public struct DuplicateFinder: Sendable {
 
     public func groups(in files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void = { _ in }) async throws -> [DuplicateGroup] {
         // The hashing blocks on disk reads, so it runs on GCD threads; cancellation reaches them through a flag.
-        let cancel = CancelFlag()
+        let cancel = OneWayFlag()
         return try await withTaskCancellationHandler {
             try await compare(files, progress: progress, cancel: cancel)
         } onCancel: { cancel.set() }
@@ -96,7 +96,7 @@ public struct DuplicateFinder: Sendable {
     private static let temporaryRoots = ["/private/var/folders/", "/private/tmp/", "/tmp/", "/var/folders/"]
 
     private func compare(_ files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void,
-                         cancel: CancelFlag) async throws -> [DuplicateGroup] {
+                         cancel: OneWayFlag) async throws -> [DuplicateGroup] {
         let eligible = files.filter { $0.logicalBytes > 0 && !Self.isInsideDeveloperInternals($0.path) && !Self.isInTrash($0.path) }
         let candidates = Dictionary(grouping: eligible, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
         let tracker = ProgressTracker(total: candidates.reduce(0) { $0 + $1.logicalBytes }, report: progress)
@@ -148,7 +148,7 @@ public struct DuplicateFinder: Sendable {
     /// Nil when the file changed, vanished or is unreadable. `limit` nil reads the whole file and adds each chunk
     /// to the tracker; a file that drops out counts as done so progress still reaches 100%. A prefix read
     /// counts nothing: a file is done once its prefix proves it unique, or once it is fully read.
-    private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker, cancel: CancelFlag) -> String? {
+    private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker, cancel: OneWayFlag) -> String? {
         var info = stat()
         guard lstat(file.path, &info) == 0, !info.isDataless,
               (try? FileIdentity.read(file.url)) == file.identity,
@@ -195,11 +195,4 @@ private final class ProgressTracker: @unchecked Sendable {
         }
         report(DuplicateProgress(completedBytes: value, totalBytes: total))
     }
-}
-
-private final class CancelFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var flag = false
-    func set() { lock.withLock { flag = true } }
-    var isSet: Bool { lock.withLock { flag } }
 }
