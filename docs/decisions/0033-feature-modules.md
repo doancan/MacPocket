@@ -154,6 +154,33 @@ The feature-local edits take 81, 47 and 71 % less. The unrelated core edit is 2 
 alternate; run in two blocks it looks 23 % slower, which shows again why the alternating run is the one that counts.
 The clean release build is about 6 % slower by mean.
 
+### Clipboard (`MacPocketClipboard`)
+
+The fifth extraction, after `KeyCombo` moved to its own Core file: twelve other Core files name it, so while it lived
+in `ClipboardHistory.swift` the whole clipboard core was pinned. Then all nine clipboard Core files moved, with the
+service, pause menu, search model and paste-stack panel from the app (the app file became
+`ClipboardPasteStackPanel.swift`, since Core has a `ClipboardPasteStack.swift`). `ClipboardHost` passes in the two
+global shortcuts and the panel; `pocketClockTime` moved down to `MacPocketUI`. The panel and item preview stay in
+the app because their kind colours come from the app theme, the history screen and the menu bar detail are built from
+the design system, and the App Intents stay because the intents metadata step reads only `MacPocketApp`.
+
+Same machine and method. The unrelated core edit was timed in turn. Its first three pairs split, with two "after"
+runs about 20 s slower than the rest, so five more pairs were fixed in advance and the limit decided on the median of
+all eight.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the clipboard service (`ClipboardService.poll`) | 28.3 s | 6.1 s |
+| Body of a moved core file (`ClipboardHistory`) | 12.9 s | 6.0 s |
+| New member on a moved core type (`ClipboardSettings`) | 84.7 s | 24.1 s |
+| Body of an unrelated app file (`PortManagerView`) | 16.4 s | 15.8 s |
+| New public member in an unrelated core file (`ListeningPorts`), 8 pairs in turn, median | 70.9 s | 71.3 s |
+| The same edit, all before runs first, then all after runs | 78.8 s | 73.8 s |
+| Clean release build, `swift build -c release --product MacPocket` | 364, 288 s | 325, 274 s |
+
+The feature-local edits take 78, 53 and 72 % less; the unrelated core edit is within 1 %. The eight pairs were
+74.9/95.3, 70.5/73.7, 74.2/93.2, 69.8/69.5, 69.4/70.5, 70.5/68.3, 73.8/72.0 and 71.2/70.4 s (before/after).
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
@@ -177,6 +204,6 @@ The clean release build is about 6 % slower by mean.
   Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22, moved), then System Data (18; 22,
   12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
   code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
-  file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types
-  out of `ClipboardHistory.swift`. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
+  file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) moved after `KeyCombo` left
+  `ClipboardHistory.swift`. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
   little and wait until they are worked on.
