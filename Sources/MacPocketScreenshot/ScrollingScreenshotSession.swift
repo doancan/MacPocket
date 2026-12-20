@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 @preconcurrency import ScreenCaptureKit
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 private actor ScrollImageAssembler {
@@ -26,9 +27,9 @@ private actor ScrollImageAssembler {
 }
 
 @MainActor
-final class ScrollingScreenshotSession: ObservableObject {
-    typealias FrameSource = @MainActor () async throws -> CGImage
-    struct Result { let image: CGImage; let partial: Bool; let limited: Bool }
+package final class ScrollingScreenshotSession: ObservableObject {
+    package typealias FrameSource = @MainActor () async throws -> CGImage
+    package struct Result { package let image: CGImage; package let partial: Bool; package let limited: Bool }
     @Published private(set) var height = 0
     @Published private(set) var sections = 0
     @Published private(set) var status = String(localized: "Çekim hazırlanıyor…")
@@ -39,10 +40,12 @@ final class ScrollingScreenshotSession: ObservableObject {
     private var keyMonitor: Any?
     private var assembler = ScrollImageAssembler()
 
-    func requestFinish() { guard finishAt == nil else { return }; finishAt = ProcessInfo.processInfo.systemUptime; finishing = true }
+    package init() {}
+
+    package func requestFinish() { guard finishAt == nil else { return }; finishAt = ProcessInfo.processInfo.systemUptime; finishing = true }
     func cancel() { cancelled = true; close() }
 
-    func run(frame: CGRect, source: @escaping FrameSource, maximumDuration: TimeInterval = 90) async throws -> Result? {
+    package func run(frame: CGRect, source: @escaping FrameSource, maximumDuration: TimeInterval = 90) async throws -> Result? {
         show(near: frame)
         defer { close(); assembler = ScrollImageAssembler() }
         let start = ProcessInfo.processInfo.systemUptime
@@ -146,8 +149,8 @@ final class ScrollingScreenshotSession: ObservableObject {
         window = nil
     }
     #if DEBUG
-    var diagnosticWindow: NSWindow? { window }
-    var diagnosticResources: Int { (window == nil ? 0 : 1) + (keyMonitor == nil ? 0 : 1) }
+    package var diagnosticWindow: NSWindow? { window }
+    package var diagnosticResources: Int { (window == nil ? 0 : 1) + (keyMonitor == nil ? 0 : 1) }
     #endif
 }
 

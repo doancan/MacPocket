@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketScreenshot
 
 /// Screenshot tool → Masaüstü düzeni: moves screenshots and screen recordings older than a few days off the
 /// Desktop, once an hour while the screenshot tool runs, and can put the last run's files back.

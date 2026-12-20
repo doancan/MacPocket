@@ -7,19 +7,19 @@ import MacPocketShared
 
 /// The annotation editor: arrow, highlighter, pixelate and text over a capture, with undo, copy and save.
 @MainActor
-enum ScreenshotEditor {
+package enum ScreenshotEditor {
     private static var windows: [NSWindow] = []
     private static var models: [Int: ScreenshotEditorModel] = [:]
     static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil } }
-    static func closeAll() { for window in windows { window.close() } }
+    package static func closeAll() { for window in windows { window.close() } }
     #if DEBUG
-    static var diagnosticWindows: Int { windows.count }
-    static var diagnosticModel: ScreenshotEditorModel? { models.values.first }
+    package static var diagnosticWindows: Int { windows.count }
+    package static var diagnosticModel: ScreenshotEditorModel? { models.values.first }
     #endif
 
-    static func open(_ capture: ScreenshotCapture, onSave: @escaping (ScreenshotCapture) -> Void = { _ in }) {
-        guard ScreenshotService.shared.moduleRunning, !ScreenshotService.shared.busy else { return }
-        let model = ScreenshotEditorModel(capture: capture, onSave: onSave)
+    package static func open(_ capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void = { _ in }) {
+        guard service.moduleRunning, !service.busy else { return }
+        let model = ScreenshotEditorModel(capture: capture, service: service, onSave: onSave)
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let pointSize = NSSize(width: CGFloat(capture.image.width) / capture.scale, height: CGFloat(capture.image.height) / capture.scale)
@@ -80,7 +80,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
 }
 
 @MainActor
-final class ScreenshotEditorModel: ObservableObject {
+package final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var capture: ScreenshotCapture
     @Published private(set) var annotations: [Annotation] = [] { didSet { render() } }
     @Published private(set) var rendered: CGImage
@@ -95,11 +95,13 @@ final class ScreenshotEditorModel: ObservableObject {
     private var outputTask: Task<Void, Never>?
     private var closed = false
     private var redoStack: [Annotation] = []
+    private unowned let service: ScreenshotService
     private let onSave: (ScreenshotCapture) -> Void
     weak var window: NSWindow?
 
-    init(capture: ScreenshotCapture, onSave: @escaping (ScreenshotCapture) -> Void) {
+    init(capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void) {
         self.capture = capture
+        self.service = service
         self.onSave = onSave
         rendered = capture.image
     }
@@ -114,7 +116,7 @@ final class ScreenshotEditorModel: ObservableObject {
     var canUndo: Bool { !annotations.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
 
-    func add(_ annotation: Annotation) {
+    package func add(_ annotation: Annotation) {
         guard !outputBusy, !closed else { return }
         annotations.append(annotation)
         redoStack.removeAll()
@@ -165,7 +167,7 @@ final class ScreenshotEditorModel: ObservableObject {
                 guard !self.closed else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setData(data, forType: .png)
-                PocketToast.show(String(localized: "Panoya kopyalandı"), symbol: "doc.on.doc")
+                self.service.host.notify(String(localized: "Panoya kopyalandı"), "doc.on.doc")
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
     }
@@ -174,7 +176,7 @@ final class ScreenshotEditorModel: ObservableObject {
         commitText()
         guard !renderFailed else { return }
         let current = dirty ? ScreenshotCapture(image: rendered, scale: capture.scale, fileURL: nil, date: Date(), mode: capture.mode) : capture
-        _ = ScreenshotService.shared.pin(current)
+        _ = service.pin(current)
     }
 
     /// Overwrites the capture's file, or saves a new one in the screenshot folder when it has none.
@@ -190,7 +192,7 @@ final class ScreenshotEditorModel: ObservableObject {
         commitText()
         guard !renderFailed else { return }
         let panel = NSSavePanel()
-        let format = ScreenshotService.shared.settings.format
+        let format = service.settings.format
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
         panel.nameFieldStringValue = capture.fileURL?.lastPathComponent
             ?? ScreenshotFiles.url(in: URL(fileURLWithPath: "/"), at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) { _ in false }.lastPathComponent
@@ -208,7 +210,7 @@ final class ScreenshotEditorModel: ObservableObject {
         guard !outputBusy, !closed, !renderFailed else { return }
         var updated = capture
         updated.image = rendered
-        let settings = ScreenshotService.shared.settings
+        let settings = service.settings
         outputBusy = true
         outputTask = Task { [weak self] in
             guard let self else { return }
@@ -219,11 +221,11 @@ final class ScreenshotEditorModel: ObservableObject {
                     try await ScreenshotAsyncOutput.write(updated.image, to: url, format: format, quality: settings.quality, scale: Double(updated.scale))
                     updated.fileURL = url
                 } else {
-                    updated.fileURL = try await ScreenshotService.shared.saveAsync(updated)
+                    updated.fileURL = try await self.service.saveAsync(updated)
                 }
                 try Task.checkCancellation()
                 guard !self.closed else { return }
-                if let url = updated.fileURL { ScreenshotService.shared.noteSaved(url, image: updated.image, mode: updated.mode) }
+                if let url = updated.fileURL { self.service.noteSaved(url, image: updated.image, mode: updated.mode) }
                 self.finishSave(updated)
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
@@ -232,7 +234,7 @@ final class ScreenshotEditorModel: ObservableObject {
     func cancelOutput() { closed = true; outputTask?.cancel() }
     private func showOutputError(_ error: Error) {
         guard !closed else { return }
-        PocketToast.show(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), symbol: "exclamationmark.triangle")
+        service.host.notify(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
     }
 
     private func finishSave(_ updated: ScreenshotCapture) {
@@ -242,7 +244,7 @@ final class ScreenshotEditorModel: ObservableObject {
         dirty = false
         window?.title = updated.fileURL?.lastPathComponent ?? window?.title ?? ""
         onSave(updated)
-        PocketToast.show(String(localized: "Kaydedildi"), symbol: "checkmark.circle")
+        service.host.notify(String(localized: "Kaydedildi"), "checkmark.circle")
     }
 }
 

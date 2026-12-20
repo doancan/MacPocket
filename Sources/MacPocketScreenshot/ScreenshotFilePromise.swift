@@ -4,13 +4,13 @@ import UniformTypeIdentifiers
 
 /// AppKit owns the provider through fulfillment; its userInfo retains the otherwise weak delegate.
 /// Encoding starts only after a drop, on a serial background queue, rather than blocking mouseDragged.
-final class ScreenshotFilePromise: NSObject, NSFilePromiseProviderDelegate, Sendable {
+package final class ScreenshotFilePromise: NSObject, NSFilePromiseProviderDelegate, Sendable {
     private let capture: ScreenshotCapture
     private let settings: ScreenshotSettings
     private let name: String
     private let queue: OperationQueue
 
-    @MainActor init(capture: ScreenshotCapture, settings: ScreenshotSettings) {
+    @MainActor package init(capture: ScreenshotCapture, settings: ScreenshotSettings) {
         self.capture = capture
         self.settings = settings
         name = ScreenshotFiles.url(in: URL(fileURLWithPath: "/"), at: capture.date, prefix: String(localized: "Ekran Resmi"), format: settings.format) { _ in false }.lastPathComponent
@@ -20,17 +20,17 @@ final class ScreenshotFilePromise: NSObject, NSFilePromiseProviderDelegate, Send
         self.queue = queue
         super.init()
     }
-    @MainActor func provider() -> NSFilePromiseProvider {
+    @MainActor package func provider() -> NSFilePromiseProvider {
         let provider = NSFilePromiseProvider(fileType: UTType(filenameExtension: settings.format.fileExtension)?.identifier ?? UTType.png.identifier, delegate: self)
         provider.userInfo = self
         return provider
     }
-    @MainActor func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, fileNameForType fileType: String) -> String { name }
-    @MainActor func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue { queue }
-    nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) {
+    @MainActor package func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, fileNameForType fileType: String) -> String { name }
+    @MainActor package func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue { queue }
+    nonisolated package func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) {
         do { try write(to: url); completionHandler(nil) } catch { completionHandler(error) }
     }
-    nonisolated func write(to url: URL) throws {
+    nonisolated package func write(to url: URL) throws {
         var coordinationError: NSError?, writeError: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordinationError) { target in
             do {

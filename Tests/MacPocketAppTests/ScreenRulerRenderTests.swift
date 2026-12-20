@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 import MacPocketCore
+import MacPocketScreenshot
 @testable import MacPocketApp
 
 /// The ruler over a made-up screen (a card on a page), and the Grab from Screen page with its Ruler tile, light and

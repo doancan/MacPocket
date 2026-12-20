@@ -7,12 +7,14 @@ import MacPocketShared
 /// Hover for Copy, Save, Edit and Close; drag the picture into another app to hand over the file.
 @MainActor
 final class ScreenshotQuickAccess {
-    static let shared = ScreenshotQuickAccess()
+    private unowned let service: ScreenshotService
     private var cards: [QuickAccessCard] = []
     static let cardSize = NSSize(width: 236, height: 168)
 
+    init(service: ScreenshotService) { self.service = service }
+
     func show(_ capture: ScreenshotCapture) {
-        let card = QuickAccessCard(capture: capture) { [weak self] card in self?.close(card) }
+        let card = QuickAccessCard(capture: capture, service: service) { [weak self] card in self?.close(card) }
         cards.insert(card, at: 0)
         if cards.count > 5 { close(cards[cards.count - 1]) }
         layout(animated: true)
@@ -43,11 +45,13 @@ final class ScreenshotQuickAccess {
 @MainActor
 final class QuickAccessCard {
     let model: QuickAccessModel
+    private unowned let service: ScreenshotService
     private let panel: QuickAccessPanel
     private var closeWork: DispatchWorkItem?
 
-    init(capture: ScreenshotCapture, close: @escaping (QuickAccessCard) -> Void) {
-        model = QuickAccessModel(capture: capture)
+    init(capture: ScreenshotCapture, service: ScreenshotService, close: @escaping (QuickAccessCard) -> Void) {
+        self.service = service
+        model = QuickAccessModel(capture: capture, service: service)
         panel = QuickAccessPanel()
         model.close = { [weak self] in if let self { close(self) } }
         model.hoverChanged = { [weak self] hovering in self?.scheduleAutoClose(paused: hovering) }
@@ -86,7 +90,7 @@ final class QuickAccessCard {
 
     private func scheduleAutoClose(paused: Bool) {
         closeWork?.cancel()
-        guard !paused, let seconds = ScreenshotService.shared.settings.overlayAutoClose else { return }
+        guard !paused, let seconds = service.settings.overlayAutoClose else { return }
         let work = DispatchWorkItem { [weak self] in self?.model.close?() }
         closeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds), execute: work)
@@ -113,12 +117,16 @@ final class QuickAccessModel: ObservableObject {
     @Published var capture: ScreenshotCapture
     @Published var savedFlash = false
     @Published private(set) var working = false
+    private unowned let service: ScreenshotService
     private var outputTask: Task<Void, Never>?
     private var active = true
     var close: (() -> Void)?
     var hoverChanged: ((Bool) -> Void)?
 
-    init(capture: ScreenshotCapture) { self.capture = capture }
+    init(capture: ScreenshotCapture, service: ScreenshotService) {
+        self.capture = capture
+        self.service = service
+    }
 
     var thumbnail: NSImage {
         NSImage(cgImage: capture.image, size: NSSize(width: CGFloat(capture.image.width) / capture.scale,
@@ -138,7 +146,7 @@ final class QuickAccessModel: ObservableObject {
                 guard self.active else { return }
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setData(data, forType: .png)
-                PocketToast.show(String(localized: "Panoya kopyalandı"), symbol: "doc.on.doc")
+                self.service.host.notify(String(localized: "Panoya kopyalandı"), "doc.on.doc")
                 self.close?()
             } catch is CancellationError {} catch { self.showError(error) }
         }
@@ -156,7 +164,7 @@ final class QuickAccessModel: ObservableObject {
             guard let self else { return }
             defer { self.working = false; self.outputTask = nil }
             do {
-                let url = try await ScreenshotService.shared.saveAsync(capture)
+                let url = try await self.service.saveAsync(capture)
                 try Task.checkCancellation()
                 guard self.active else { return }
                 self.capture.fileURL = url
@@ -168,25 +176,25 @@ final class QuickAccessModel: ObservableObject {
     func cancelOutput() { active = false; outputTask?.cancel() }
     private func showError(_ error: Error) {
         guard active else { return }
-        PocketToast.show(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), symbol: "exclamationmark.triangle")
+        service.host.notify(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
     }
 
     func edit() {
         guard active, !working else { return }
-        ScreenshotEditor.open(capture) { [weak self] updated in self?.capture = updated }
+        ScreenshotEditor.open(capture, service: service) { [weak self] updated in self?.capture = updated }
         close?()
     }
-    func pin() { guard active, !working else { return }; if ScreenshotService.shared.pin(capture) { close?() } }
+    func pin() { guard active, !working else { return }; if service.pin(capture) { close?() } }
 
     /// Saved files are immediate; unsaved long images use AppKit's background file-promise protocol.
     func dragWriter() -> (any NSPasteboardWriting)? {
         guard active, !working else { return nil }
         if let url = capture.fileURL, FileManager.default.fileExists(atPath: url.path) { return url as NSURL }
-        return ScreenshotFilePromise(capture: capture, settings: ScreenshotService.shared.settings).provider()
+        return ScreenshotFilePromise(capture: capture, settings: service.settings).provider()
     }
 
     func dragEnded(moved: Bool) {
-        if moved && ScreenshotService.shared.settings.closeOverlayAfterDrag { close?() }
+        if moved && service.settings.closeOverlayAfterDrag { close?() }
     }
 }
 

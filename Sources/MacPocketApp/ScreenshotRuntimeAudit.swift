@@ -2,6 +2,7 @@
 import AppKit
 import ImageIO
 import MacPocketCore
+import MacPocketScreenshot
 import SwiftUI
 
 /// Synthetic frames through the production session and output pipeline. Never captures the desktop or writes
@@ -118,7 +119,7 @@ import SwiftUI
         preview.close()
         preview.contentView = nil
 
-        ScreenshotEditor.open(pinned)
+        ScreenshotEditor.open(pinned, service: service)
         checks["screenshotEditorTracked"] = ScreenshotEditor.diagnosticWindows == 1
         if let editor = ScreenshotEditor.diagnosticModel {
             editor.add(.highlight(CGRect(x: 5, y: 5, width: 40, height: 40), color: .red))

@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketUI
 import SwiftUI
 
@@ -515,7 +516,7 @@ private struct HistoryTile: View {
     }
 
     private func edit() {
-        perform { capture in ScreenshotEditor.open(capture) }
+        perform { capture in ScreenshotEditor.open(capture, service: .shared) }
     }
     private func pin() {
         perform { capture in _ = ScreenshotService.shared.pin(capture) }

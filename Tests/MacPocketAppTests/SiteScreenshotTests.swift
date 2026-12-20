@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketUI
 
 /// Draws the images of the public site (macpocket.app) from made-up readings: a neutral computer name, a
 /// documentation address, round numbers. A screenshot of a real Mac shows its owner's name and network. Opt-in

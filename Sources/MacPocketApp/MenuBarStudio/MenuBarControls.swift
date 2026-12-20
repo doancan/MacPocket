@@ -308,11 +308,3 @@ private struct ThresholdZones: View {
         .accessibilityHidden(true)
     }
 }
-
-extension View {
-    /// A pop-up menu picker drawn in the primary text color. The app-wide accent tint made menu labels accent
-    /// blue on a pale blue fill, which was hard to read in light mode and washed out in dark mode.
-    func pocketMenuPicker() -> some View {
-        pickerStyle(.menu).tint(.primary)
-    }
-}

@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketShared
 
 /// Covers every screen with its frozen picture and measures on it: hovering shows how far the surface under the

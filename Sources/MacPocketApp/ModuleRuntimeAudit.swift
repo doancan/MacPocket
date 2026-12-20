@@ -2,6 +2,7 @@
 import AppKit
 import MacPocketCore
 import MacPocketMenuBarOrganizer
+import MacPocketScreenshot
 import MacPocketWindowSwitcher
 import SwiftUI
 

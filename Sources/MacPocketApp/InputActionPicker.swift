@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The action menu shared by mouse buttons and trackpad taps, grouped as `MouseButtonAction.menuSections`.

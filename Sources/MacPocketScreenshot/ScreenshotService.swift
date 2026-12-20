@@ -1,69 +1,61 @@
 import AppKit
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 @preconcurrency import ScreenCaptureKit
 
 /// MacPocket's screenshot tool: shortcuts, freezing the screens, capturing an area, window or screen with
 /// ScreenCaptureKit, then saving, copying, the preview card and the history.
 @MainActor
-final class ScreenshotService: ObservableObject {
-    static let shared = ScreenshotService()
-    #if DEBUG
-    private let moduleProbe = ModuleServiceProbe("ScreenshotService")
-    #endif
-    private(set) var moduleRunning = false
+package final class ScreenshotService: ObservableObject {
+    let host: ScreenshotHost
+    package private(set) var moduleRunning = false
 
-    @Published var settings: ScreenshotSettings {
+    @Published package var settings: ScreenshotSettings {
         didSet {
             guard settings != oldValue else { return }
             settings.save(to: .standard)
             registerShortcuts()
         }
     }
-    @Published private(set) var history: ScreenshotHistory
+    @Published package private(set) var history: ScreenshotHistory
     /// Modes whose shortcut macOS refused or that macOS's own screenshot shortcuts also use.
-    @Published private(set) var failedShortcuts: Set<ScreenshotMode> = []
+    @Published package private(set) var failedShortcuts: Set<ScreenshotMode> = []
     /// A screenshot app that takes over ⇧⌘3/4/5 while running (e.g. CleanShot X).
-    @Published private(set) var conflictingApp: String?
-    @Published private(set) var message: String?
-    @Published private(set) var busy = false
+    @Published package private(set) var conflictingApp: String?
+    @Published package private(set) var message: String?
+    @Published package private(set) var busy = false
     /// The last capture while it exists only in memory (saving to a folder is off).
-    @Published private(set) var latestCapture: ScreenshotCapture?
+    @Published package private(set) var latestCapture: ScreenshotCapture?
     /// The last capture once it is saved: kept as its file and read again for "Son Çekimi Sabitle", so a 5K or
     /// scrolling capture is not held in memory after its preview closes.
-    @Published private(set) var latestSaved: ScreenshotHistoryEntry?
-    var recordingShortcut = false { didSet { registerShortcuts() } }
-    let pins = ScreenshotPins()
+    @Published package private(set) var latestSaved: ScreenshotHistoryEntry?
+    package var recordingShortcut = false { didSet { registerShortcuts() } }
+    package private(set) lazy var pins = ScreenshotPins(service: self)
+    private lazy var quickAccess = ScreenshotQuickAccess(service: self)
 
-    private var hotKeys: [ScreenshotMode: PocketGlobalHotKey] = [:]
+    private var hotKeys: [ScreenshotMode: any ScreenshotHotKeyRegistering] = [:]
     private var observers: [NSObjectProtocol] = []
     private var overlay: ScreenshotSelectionOverlay?
     private var captureTask: Task<Void, Never>?
     private var captureID: UUID?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
-    private static let historyURL: URL = {
-        #if DEBUG
-        if let url = ModuleRuntimeAudit.dataURL("screenshot-history.json") { return url }
-        #endif
-        let folder = PocketIdentity.supportDirectory
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appendingPathComponent("screenshot-history.json")
-    }()
 
-    private init() {
+    package init(host: ScreenshotHost) {
+        self.host = host
         settings = ScreenshotSettings.load(from: .standard)
-        history = (try? Data(contentsOf: Self.historyURL)).flatMap { try? JSONDecoder().decode(ScreenshotHistory.self, from: $0) } ?? ScreenshotHistory()
+        history = (try? Data(contentsOf: host.historyURL)).flatMap { try? JSONDecoder().decode(ScreenshotHistory.self, from: $0) } ?? ScreenshotHistory()
         history.prune(now: Date()) { FileManager.default.fileExists(atPath: $0) }
     }
 
-    func stopForModule() {
+    package func stopForModule() {
         moduleRunning = false
         cancelCapture()
         pins.closeAll()
         latestCapture = nil
         latestSaved = nil
-        ScreenshotQuickAccess.shared.closeAll()
+        quickAccess.closeAll()
         ScreenshotEditor.closeAll()
         hotKeys.values.forEach { $0.unregister() }
         hotKeys = [:]
@@ -75,7 +67,7 @@ final class ScreenshotService: ObservableObject {
         failedRegistrations = []
     }
 
-    func start() {
+    package func start() {
         guard !moduleRunning, PocketModule.screenshot.isAvailable() else { return }
         moduleRunning = true
         registerShortcuts()
@@ -112,7 +104,7 @@ final class ScreenshotService: ObservableObject {
         guard moduleRunning else { return }
         var failed: Set<ScreenshotMode> = []
         for mode in ScreenshotMode.allCases {
-            let hotKey = hotKeys[mode] ?? PocketGlobalHotKey(owner: .screenshot(mode)) { [weak self] in self?.capture(mode) }
+            let hotKey = hotKeys[mode] ?? host.makeHotKey(mode) { [weak self] in self?.capture(mode) }
             hotKeys[mode] = hotKey
             if let combo = settings.shortcuts[mode], !recordingShortcut {
                 if !hotKey.register(combo) { failed.insert(mode) }
@@ -124,16 +116,16 @@ final class ScreenshotService: ObservableObject {
         checkConflicts()
     }
 
-    var folder: URL {
+    package var folder: URL {
         settings.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
     }
 
-    func dismissMessage() { message = nil }
+    package func dismissMessage() { message = nil }
 
     // MARK: Capturing
 
-    func capture(_ mode: ScreenshotMode) {
+    package func capture(_ mode: ScreenshotMode) {
         guard moduleRunning, !busy, overlay == nil else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
@@ -174,17 +166,17 @@ final class ScreenshotService: ObservableObject {
         } catch {
             guard moduleRunning, !Task.isCancelled else { return }
             message = String(localized: "Ekran görüntüsü alınamadı: \(error.localizedDescription)")
-            PocketToast.show(message ?? error.localizedDescription, symbol: "exclamationmark.triangle")
+            host.notify(message ?? error.localizedDescription, "exclamationmark.triangle")
         }
     }
 
-    func cancelCapture() {
+    package func cancelCapture() {
         captureTask?.cancel()
         overlay?.finish(nil)
         scrollingSession?.cancel()
     }
 
-    var canSuspendModule: Bool { !busy && !ScreenshotEditor.hasUnsavedChanges && !pins.items.contains { $0.working } }
+    package var canSuspendModule: Bool { !busy && !ScreenshotEditor.hasUnsavedChanges && !pins.items.contains { $0.working } }
 
     private func handle(_ selection: ScreenshotSelection?, screens: [FrozenScreen], mode: ScreenshotMode) async throws {
         switch selection {
@@ -280,7 +272,7 @@ final class ScreenshotService: ObservableObject {
             latestSaved = nil
         }
         if settings.playSound { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
-        if settings.showOverlay { ScreenshotQuickAccess.shared.show(capture) }
+        if settings.showOverlay { quickAccess.show(capture) }
     }
 
     func saveAsync(_ capture: ScreenshotCapture, encodedData: Data? = nil) async throws -> URL {
@@ -297,7 +289,7 @@ final class ScreenshotService: ObservableObject {
     }
 
     /// Pins the last capture, reading it from its file when it was saved.
-    func pinLatest() async {
+    package func pinLatest() async {
         if let latestCapture {
             pin(latestCapture)
             return
@@ -313,12 +305,12 @@ final class ScreenshotService: ObservableObject {
         }
     }
 
-    @discardableResult func pin(_ capture: ScreenshotCapture) -> Bool {
+    @discardableResult package func pin(_ capture: ScreenshotCapture) -> Bool {
         guard moduleRunning, !busy else { return false }
         return pins.pin(capture)
     }
 
-    func removeFromHistory(_ id: UUID) {
+    package func removeFromHistory(_ id: UUID) {
         history.remove(id)
         saveHistory()
     }
@@ -330,7 +322,7 @@ final class ScreenshotService: ObservableObject {
     }
 
     private func saveHistory() {
-        if let data = try? JSONEncoder().encode(history) { try? data.write(to: Self.historyURL, options: .atomic) }
+        if let data = try? JSONEncoder().encode(history) { try? data.write(to: host.historyURL, options: .atomic) }
     }
 
     // MARK: Previous area
@@ -351,7 +343,7 @@ final class ScreenshotService: ObservableObject {
 
     /// Every display at the same moment: one content query, then all displays captured side by side.
     /// Also used by the screen ruler (Grab from Screen), which measures on the same frozen pictures.
-    static func freezeScreens() async throws -> [FrozenScreen] {
+    package static func freezeScreens() async throws -> [FrozenScreen] {
         let screens = NSScreen.screens.compactMap { screen in screen.displayID.map { (display: $0, frame: screen.frame) } }
         try Task.checkCancellation()
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -451,24 +443,29 @@ final class ScreenshotService: ObservableObject {
 }
 
 /// One capture handed to the preview card and the editor.
-struct ScreenshotCapture: Identifiable, Sendable {
-    let id = UUID()
-    var image: CGImage
-    var scale: CGFloat
-    var fileURL: URL?
-    let date: Date
-    let mode: ScreenshotMode
-}
+package struct ScreenshotCapture: Identifiable, Sendable {
+    package let id = UUID()
+    package var image: CGImage
+    package var scale: CGFloat
+    package var fileURL: URL?
+    package let date: Date
+    package let mode: ScreenshotMode
 
-extension NSScreen {
-    var displayID: CGDirectDisplayID? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
+    package init(image: CGImage, scale: CGFloat, fileURL: URL?, date: Date, mode: ScreenshotMode) {
+        self.image = image
+        self.scale = scale
+        self.fileURL = fileURL
+        self.date = date
+        self.mode = mode
+    }
 }
 
 #if DEBUG
 extension ScreenshotService {
-    @discardableResult func diagnosticCapture(_ session: ScrollingScreenshotSession, source: @escaping ScrollingScreenshotSession.FrameSource) -> Bool {
-        guard ModuleRuntimeAudit.requested else { return false }
-        return beginCapture { [weak self] in
+    /// Runs a scrolling capture from synthetic frames. Only the app's module checks call it; they run only when
+    /// asked for on the command line.
+    @discardableResult package func diagnosticCapture(_ session: ScrollingScreenshotSession, source: @escaping ScrollingScreenshotSession.FrameSource) -> Bool {
+        beginCapture { [weak self] in
             guard let self else { return }
             self.scrollingSession = session
             defer { session.cancel() }
@@ -477,7 +474,7 @@ extension ScreenshotService {
             } catch is CancellationError {} catch { self.message = error.localizedDescription }
         }
     }
-    var moduleDiagnosticResources: [String: Int] {
+    package var moduleDiagnosticResources: [String: Int] {
         var resources = pins.diagnosticResources
         resources.merge(["observers": observers.count, "hotKeys": hotKeys.count, "overlay": overlay == nil ? 0 : 1,
                          "captureTask": captureTask == nil ? 0 : 1, "scrollHUD": scrollingSession?.diagnosticResources ?? 0,
