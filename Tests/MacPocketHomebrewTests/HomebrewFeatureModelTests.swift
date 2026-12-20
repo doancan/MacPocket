@@ -1,7 +1,8 @@
 import Foundation
 import XCTest
-@testable import MacPocketApp
 import MacPocketCore
+@testable import MacPocketHomebrew
+import MacPocketHomebrewTestSupport
 import MacPocketTestSupport
 
 /// Files in memory, so configuration tests never read or write the home folder.

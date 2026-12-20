@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import Observation
 
 /// State of Geliştirici › Homebrew. It lives as long as the app, not the tab: an upgrade can run for half an hour,
@@ -7,28 +8,26 @@ import Observation
 /// read again only on Refresh or after a change.
 @MainActor
 @Observable
-final class HomebrewModel {
-    static let shared = HomebrewModel(autoUpdater: .shared, passwords: HomebrewPasswordPrompter.shared, popularLoader: .live)
-
-    enum Phase: Equatable {
+package final class HomebrewModel {
+    package enum Phase: Equatable {
         case idle, loading, loaded, notInstalled
         case failed(String)
     }
 
-    enum Section: String, CaseIterable, Identifiable {
+    package enum Section: String, CaseIterable, Identifiable {
         case overview, discover, updates, installed, services, configuration
-        var id: String { rawValue }
+        package var id: String { rawValue }
     }
 
-    enum RequestFilter: String, CaseIterable, Identifiable {
+    package enum RequestFilter: String, CaseIterable, Identifiable {
         case all, requested, dependencies
         /// Formulae nothing installed needs (`brew leaves`).
         case leaves
-        var id: String { rawValue }
+        package var id: String { rawValue }
     }
 
     /// Discover's search.
-    enum SearchState: Equatable {
+    package enum SearchState: Equatable {
         case idle
         case searching(String)
         case results(HomebrewSearchResults)
@@ -38,7 +37,7 @@ final class HomebrewModel {
     }
 
     /// Discover's popular list, from Homebrew's public analytics.
-    enum PopularState: Equatable {
+    package enum PopularState: Equatable {
         case idle, loading
         /// `stale`: the download failed and the list is the one saved before, from `fetchedAt`.
         case loaded(fetchedAt: Date, stale: Bool)
@@ -46,12 +45,12 @@ final class HomebrewModel {
     }
 
     /// The package whose details Discover shows, read with `brew info`.
-    enum Lookup: Equatable {
+    package enum Lookup: Equatable {
         case loading(HomebrewPackageID)
         case loaded(HomebrewPackage)
         case failed(HomebrewPackageID, String)
 
-        var id: HomebrewPackageID {
+        package var id: HomebrewPackageID {
             switch self {
             case .loading(let id), .failed(let id, _): id
             case .loaded(let package): package.id
@@ -59,15 +58,15 @@ final class HomebrewModel {
         }
     }
 
-    struct Notice: Equatable {
-        let text: String
-        let tone: PocketTone
+    package struct Notice: Equatable {
+        package let text: String
+        package let tone: PocketTone
         let id = UUID()
     }
 
     /// The change running now, or the last one, with how it ended.
-    struct Run: Equatable, Identifiable {
-        enum State: Equatable {
+    package struct Run: Equatable, Identifiable {
+        package enum State: Equatable {
             case running
             case succeeded
             case cancelled
@@ -78,22 +77,22 @@ final class HomebrewModel {
             case locked
         }
 
-        let id = UUID()
-        let operation: HomebrewOperation
-        let title: String
-        let command: String
-        var state: State
+        package let id = UUID()
+        package let operation: HomebrewOperation
+        package let title: String
+        package let command: String
+        package var state: State
 
         var isRunning: Bool { state == .running }
     }
 
     /// The removal being decided: dependents are asked from brew first.
-    enum Removal: Equatable {
+    package enum Removal: Equatable {
         case checking(HomebrewPackage)
         case confirm(HomebrewPackage)
         case blocked(HomebrewPackage, dependents: [String])
 
-        var package: HomebrewPackage {
+        package var package: HomebrewPackage {
             switch self {
             case .checking(let package), .confirm(let package), .blocked(let package, _): package
             }
@@ -101,9 +100,9 @@ final class HomebrewModel {
     }
 
     /// The last `brew doctor`, kept across launches for the summary.
-    struct DoctorRecord: Codable, Equatable {
-        let date: Date
-        let warningCount: Int
+    package struct DoctorRecord: Codable, Equatable {
+        package let date: Date
+        package let warningCount: Int
     }
 
     /// The 1.5.0 "include apps that update themselves" switch; such casks are always listed now, the value is removed.
@@ -114,58 +113,58 @@ final class HomebrewModel {
     /// The span Discover's install counts add up (30, 90 or 365 days).
     static let discoverPeriodKey = "MacPocket.developer.homebrew.discoverPeriod"
 
-    private(set) var phase = Phase.idle
-    private(set) var refreshing = false
-    private(set) var summary: HomebrewSummary?
-    private(set) var inventory: HomebrewInventory?
-    private(set) var cacheSize: DeveloperStorageSize?
-    private(set) var run: Run?
+    package private(set) var phase = Phase.idle
+    package private(set) var refreshing = false
+    package private(set) var summary: HomebrewSummary?
+    package private(set) var inventory: HomebrewInventory?
+    package private(set) var cacheSize: DeveloperStorageSize?
+    package private(set) var run: Run?
     /// The output of `run`, kept apart so streaming text redraws only the log.
-    let log = HomebrewLog()
-    private(set) var doctorReport: HomebrewDoctorReport?
-    private(set) var doctorRunning = false
-    private(set) var lastDoctor: DoctorRecord?
-    private(set) var cleanupPreview: HomebrewCleanupPreview?
-    private(set) var autoremovePreview: [String]?
-    private(set) var previewing = false
+    package let log = HomebrewLog()
+    package private(set) var doctorReport: HomebrewDoctorReport?
+    package private(set) var doctorRunning = false
+    package private(set) var lastDoctor: DoctorRecord?
+    package private(set) var cleanupPreview: HomebrewCleanupPreview?
+    package private(set) var autoremovePreview: [String]?
+    package private(set) var previewing = false
     /// `brew cleanup -n`'s estimate, read once with the lists for the overview; never confirms a cleanup.
-    private(set) var reclaimable: HomebrewCleanupPreview?
-    var removal: Removal?
-    var discoverQuery = ""
+    package private(set) var reclaimable: HomebrewCleanupPreview?
+    package var removal: Removal?
+    package var discoverQuery = ""
     // Set by the Discover and Configuration code in HomebrewModelFeatures.swift.
-    var searchState = SearchState.idle
-    var lookup: Lookup?
-    var discoverKind = HomebrewKindFilter.all
-    var popularState = PopularState.idle
-    var popularPeriod = HomebrewAnalyticsPeriod.month {
+    package var searchState = SearchState.idle
+    package var lookup: Lookup?
+    package var discoverKind = HomebrewKindFilter.all
+    package var popularState = PopularState.idle
+    package var popularPeriod = HomebrewAnalyticsPeriod.month {
         didSet { if popularPeriod != oldValue { defaults.set(popularPeriod.rawValue, forKey: Self.discoverPeriodKey) } }
     }
     /// The popular packages brew can install here, per kind, most installed first.
     var popular: [HomebrewPackageKind: [HomebrewPopularity]] = [:]
     /// Why a kind's list is missing while the other one loaded (no download and nothing saved before).
-    var popularFailures: [HomebrewPackageKind: String] = [:]
+    package var popularFailures: [HomebrewPackageKind: String] = [:]
     /// Install counts of every package in the analytics, for the popular list and next to search results.
     var installCounts: [HomebrewPackageID: Int] = [:]
     /// What `brew info` said about packages Discover shows, read in batches; trimmed to the shown packages once it
     /// grows past `discoverDetailsLimit`, so a long run of searches does not keep every answer.
     var discoverDetails: [HomebrewPackageID: HomebrewPackage] = [:]
-    var configuration: HomebrewConfigurationSnapshot?
+    package var configuration: HomebrewConfigurationSnapshot?
     var configurationLoading = false
     /// A change asked for the configuration while it was being read: it is read once more when that read ends.
     @ObservationIgnored var configurationReloadRequested = false
     /// A `brew.env` change waiting for the person to confirm the exact line.
-    var environmentEdit: HomebrewEnvironmentEdit?
+    package var environmentEdit: HomebrewEnvironmentEdit?
     /// A tap to remove, waiting for confirmation.
-    var untapCandidate: String?
-    var exportingBrewfile = false
-    let autoUpdater: HomebrewAutoUpdater
-    var notice: Notice?
-    var section: Section {
+    package var untapCandidate: String?
+    package var exportingBrewfile = false
+    package let autoUpdater: HomebrewAutoUpdater
+    package var notice: Notice?
+    package var section: Section {
         didSet { if section != oldValue { defaults.set(section.rawValue, forKey: Self.sectionKey) } }
     }
-    var installedSearch = ""
-    var kind = HomebrewPackageKind.formula
-    var requestFilter = RequestFilter.all
+    package var installedSearch = ""
+    package var kind = HomebrewPackageKind.formula
+    package var requestFilter = RequestFilter.all
 
     @ObservationIgnored private var client: HomebrewClient?
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -191,14 +190,12 @@ final class HomebrewModel {
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var lookupTask: Task<Void, Never>?
     /// Nil where Discover has no popular list (tests that do not ask for one).
-    @ObservationIgnored let popularLoader: HomebrewPopularLoader?
+    @ObservationIgnored package let popularLoader: HomebrewPopularLoader?
 
-    init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
-         measure: @escaping @Sendable (String) async -> DeveloperStorageSize? = ToolchainModel.measureFolder,
+    package init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
+         measure: @escaping @Sendable (String) async -> DeveloperStorageSize?,
          defaults: UserDefaults = .standard,
-         busy: @escaping (Bool) -> Void = { running in
-             if running { PocketOperationState.shared.begin(.homebrew) } else { PocketOperationState.shared.end(.homebrew) }
-         },
+         busy: @escaping (Bool) -> Void,
          now: @escaping () -> Date = Date.init,
          files: HomebrewLocalFiles = .live,
          autoUpdater: HomebrewAutoUpdater? = nil,
@@ -230,31 +227,31 @@ final class HomebrewModel {
         return HomebrewClient(executable: executable, runner: BrewProcessRunner(executable: executable, environment: environment))
     }
 
-    var isRunning: Bool { run?.isRunning == true }
+    package var isRunning: Bool { run?.isRunning == true }
 
     /// Whether the package behind an Updates row is chosen for automatic updates: `brew outdated` names a cask from
     /// another tap by its short token, the choice by its full one.
-    func isChosenForAutoUpdate(_ item: HomebrewOutdatedItem) -> Bool {
+    package func isChosenForAutoUpdate(_ item: HomebrewOutdatedItem) -> Bool {
         autoUpdater.settings.chosen.contains { id in
             id.kind == item.kind && (id.name == item.name || id.name.split(separator: "/").last.map(String.init) == item.name)
         }
     }
     /// A change from this tab or an unattended run holds Homebrew: buttons that change something wait.
-    var changesBlocked: Bool { isRunning || autoUpdater.running }
-    var brewPath: String? { client?.executable }
+    package var changesBlocked: Bool { isRunning || autoUpdater.running }
+    package var brewPath: String? { client?.executable }
     /// The client for the feature files; nil before the first load or without Homebrew.
     var currentClient: HomebrewClient? { client }
 
     // MARK: Reading
 
     /// Reads once per session; the tab calls it each time it appears.
-    func loadIfNeeded() async {
+    package func loadIfNeeded() async {
         guard phase == .idle else { return }
         await load()
     }
 
     /// Reads everything again: the summary, the lists and the cache size.
-    func load() async {
+    package func load() async {
         generation += 1
         let current = generation
         pendingParts.subtract([.packages, .services, .summary, .configuration])
@@ -398,7 +395,7 @@ final class HomebrewModel {
     // MARK: Lists
 
     /// Installed packages of the chosen kind that match the search and filter, for the Installed section.
-    var visiblePackages: [HomebrewPackage] {
+    package var visiblePackages: [HomebrewPackage] {
         let query = installedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         // The request filter is offered for formulae only; casks are always installed by name.
         let kind = kind, filter = kind == .formula ? requestFilter : .all
@@ -420,7 +417,7 @@ final class HomebrewModel {
     // MARK: Changes
 
     /// Starts a change; refused with a message while another runs.
-    func perform(_ operation: HomebrewOperation) {
+    package func perform(_ operation: HomebrewOperation) {
         guard let client else { return }
         guard !isRunning else {
             notice = Notice(text: String(localized: "Önce süren işlem bitmeli: \(run?.title ?? "")"), tone: .warning)
@@ -485,25 +482,25 @@ final class HomebrewModel {
     #endif
 
     /// Asks brew to stop: SIGINT, then SIGTERM if it does not.
-    func cancelRun() { runTask?.cancel() }
+    package func cancelRun() { runTask?.cancel() }
 
     /// Tries the last change again, after another brew let go of the lock.
-    func retry() {
+    package func retry() {
         guard let run, !run.isRunning else { return }
         perform(run.operation)
     }
 
-    func dismissRun() {
+    package func dismissRun() {
         guard run?.isRunning == false else { return }
         run = nil
         log.reset()
     }
 
     /// At quit: brew gets SIGINT now, not after MacPocket is gone.
-    func stopForQuit() { runTask?.cancel() }
+    package func stopForQuit() { runTask?.cancel() }
 
     /// Upgrades what the Updates list shows, pinned packages left out.
-    func upgradeAll() {
+    package func upgradeAll() {
         let ids = inventory?.upgradable.map(\.id) ?? []
         guard !ids.isEmpty else { return }
         perform(.upgradeAll(ids))
@@ -512,7 +509,7 @@ final class HomebrewModel {
     // MARK: Removal
 
     /// Asks brew which installed packages need it, then asks the person; a needed package is not offered for removal.
-    func requestUninstall(_ package: HomebrewPackage) async {
+    package func requestUninstall(_ package: HomebrewPackage) async {
         guard let client, !isRunning else { return }
         removal = .checking(package)
         do {
@@ -527,14 +524,14 @@ final class HomebrewModel {
 
     /// Removes the package the confirmation named; the alert passes it, so the order in which SwiftUI closes the
     /// alert and runs the button does not matter.
-    func confirmUninstall(_ package: HomebrewPackage) {
+    package func confirmUninstall(_ package: HomebrewPackage) {
         removal = nil
         perform(.uninstall(package.id))
     }
 
     // MARK: Maintenance
 
-    func runDoctor() async {
+    package func runDoctor() async {
         guard let client, !doctorRunning else { return }
         doctorRunning = true
         defer { doctorRunning = false }
@@ -554,7 +551,7 @@ final class HomebrewModel {
     }
 
     /// `brew cleanup -n`: what a cleanup would remove, before anything is removed.
-    func previewCleanup() async {
+    package func previewCleanup() async {
         guard let client, !previewing else { return }
         previewing = true
         defer { previewing = false }
@@ -568,7 +565,7 @@ final class HomebrewModel {
     }
 
     /// `brew autoremove -n`: the dependencies nothing needs any more, before anything is removed.
-    func previewAutoremove() async {
+    package func previewAutoremove() async {
         guard let client, !previewing else { return }
         previewing = true
         defer { previewing = false }
@@ -586,19 +583,19 @@ final class HomebrewModel {
         autoremovePreview = nil
     }
 
-    func dismissCleanupPreview() { cleanupPreview = nil }
-    func dismissAutoremovePreview() { autoremovePreview = nil }
+    package func dismissCleanupPreview() { cleanupPreview = nil }
+    package func dismissAutoremovePreview() { autoremovePreview = nil }
 
     // MARK: Hand-off
 
-    func copy(_ text: String, confirmation: String) {
+    package func copy(_ text: String, confirmation: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         notice = Notice(text: confirmation, tone: .success)
     }
 
     /// `xcode-select --install`: macOS shows its own installer for the command line tools and asks there.
-    func installCommandLineTools() async {
+    package func installCommandLineTools() async {
         let result = try? await BoundedProcess.run("/usr/bin/xcode-select", ["--install"], timeout: 30)
         let said = ((result?.output ?? "") + (result?.errorOutput ?? "")).lowercased()
         notice = if result?.status == 0 {
@@ -610,7 +607,7 @@ final class HomebrewModel {
         }
     }
 
-    func openHomepage(_ package: HomebrewPackage) {
+    package func openHomepage(_ package: HomebrewPackage) {
         guard let url = package.homepage else { return }
         NSWorkspace.shared.open(url)
     }
@@ -618,7 +615,7 @@ final class HomebrewModel {
     // MARK: Text
 
     /// A doctor repair in words, before it runs.
-    func repairText(_ operation: HomebrewOperation) -> String {
+    package func repairText(_ operation: HomebrewOperation) -> String {
         switch operation {
         case .reinstall(let id): String(localized: "\(id.name) yeniden kurularak onarılabilir.")
         case .install(let id): String(localized: "Eksik olan \(id.name) kurulabilir.")
@@ -654,11 +651,11 @@ final class HomebrewModel {
 /// main thread in order, a batch at a time, so a chatty brew does not redraw the page per line.
 @MainActor
 @Observable
-final class HomebrewLog {
+package final class HomebrewLog {
     /// Enough for any upgrade's log, in bytes; older lines are dropped first.
     static let characterLimit = 200_000
 
-    private(set) var text = ""
+    package private(set) var text = ""
     /// Counts appends, so the view scrolls on a number instead of comparing the whole text.
     private(set) var revision = 0
     @ObservationIgnored private let pending = PendingText()

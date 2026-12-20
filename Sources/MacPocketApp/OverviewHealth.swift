@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// The verdict in the Overview header, derived from the same `HealthReport` as the menu bar's Health item so

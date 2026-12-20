@@ -7,10 +7,7 @@ import MacPocketShared
 
 // MARK: - Tokens
 
-/// Semantic tones shared by badges, banners and metric colors.
-enum PocketTone {
-    case neutral, accent, success, warning, critical
-
+extension PocketTone {
     var color: Color {
         switch self {
         case .neutral: .secondary

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// WCAG 2.x contrast of the colors the page uses for small text, in both appearances.
 @MainActor

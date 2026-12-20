@@ -1,29 +1,12 @@
 import AppKit
 import MacPocketCore
 
-/// MacPocket's executable started by sudo as its password helper (`HomebrewAskpass`): it asks the running app, prints
-/// the answer for sudo and exits. It never goes on to start the app, whatever it was given.
-enum HomebrewAskpassEntry {
-    static func runIfRequested() {
-        let environment = ProcessInfo.processInfo.environment
-        guard let request = HomebrewAskpass.request(arguments: CommandLine.arguments, environment: environment) else {
-            // Named as sudo's helper without a run: answer nothing rather than start the app for sudo to wait on.
-            if let helper = environment[HomebrewAskpass.helperVariable], helper == Bundle.main.executablePath { exit(1) }
-            return
-        }
-        let port = HomebrewAskpass.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? PocketIdentity.releaseBundleIdentifier)
-        guard let password = try? HomebrewAskpass.send(request, portName: port) else { exit(1) }
-        FileHandle.standardOutput.write(Data((password + "\n").utf8))
-        exit(0)
-    }
-}
-
 /// Asks for the administrator password when a brew step the person started runs sudo. Only runs begun here are
 /// answered, only while they run, and the password is handed to sudo and not kept.
 @MainActor
-final class HomebrewPasswordPrompter {
+package final class HomebrewPasswordPrompter {
     /// Nil outside the app bundle (tests, `swift run`): there is no helper for sudo to start.
-    static let shared: HomebrewPasswordPrompter? = {
+    package static let shared: HomebrewPasswordPrompter? = {
         guard Bundle.main.bundleURL.pathExtension == "app", let helper = Bundle.main.executablePath else { return nil }
         return HomebrewPasswordPrompter(helper: helper, portName: HomebrewAskpass.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? PocketIdentity.releaseBundleIdentifier),
                                         ask: HomebrewPasswordPrompter.askWithAlert)
@@ -58,7 +41,7 @@ final class HomebrewPasswordPrompter {
     /// Starts answering for one run and returns what brew's environment needs; nil when the helper cannot be
     /// reached, and the step then ends as one that needs a password. `output` is the run's log, read to tell a
     /// rejected password from a second step that asks.
-    func begin(title: String, output: @escaping @MainActor () -> String) -> (run: String, environment: [String: String])? {
+    package func begin(title: String, output: @escaping @MainActor () -> String) -> (run: String, environment: [String: String])? {
         guard listen() else { return nil }
         let run = HomebrewAskpass.newRun()
         runs[run] = ActiveRun(title: title, output: output, outputMark: output().utf8.count)
@@ -67,7 +50,7 @@ final class HomebrewPasswordPrompter {
 
     /// Stops answering for the run; true when the person cancelled a prompt during it.
     @discardableResult
-    func end(_ run: String) -> Bool {
+    package func end(_ run: String) -> Bool {
         runs.removeValue(forKey: run)?.cancelled ?? false
     }
 

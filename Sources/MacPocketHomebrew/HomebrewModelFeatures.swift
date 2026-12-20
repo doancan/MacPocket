@@ -5,14 +5,14 @@ import UniformTypeIdentifiers
 
 extension HomebrewPopularLoader {
     /// formulae.brew.sh, with the last lists kept in `~/Library/Caches/<bundle identifier>`.
-    static let live = HomebrewPopularLoader(
+    package static let live = HomebrewPopularLoader(
         source: HomebrewAnalyticsHTTP(),
         cache: HomebrewPopularCache(directory: URL.cachesDirectory.appending(path: PocketIdentity.appBundleIdentifier, directoryHint: .isDirectory)))
 }
 
 /// The files around Homebrew that the Configuration section reads, and the one it writes. A test points it at a
 /// temporary folder.
-struct HomebrewLocalFiles: Sendable {
+package struct HomebrewLocalFiles: Sendable {
     let home: String
     let read: @Sendable (String) -> String?
     /// Writes the whole file atomically, creating its folder (private to the person) when missing.
@@ -51,43 +51,43 @@ struct HomebrewLocalFiles: Sendable {
 }
 
 /// What the Configuration section shows, read together.
-struct HomebrewConfigurationSnapshot: Equatable {
-    let config: HomebrewConfig?
-    let analyticsEnabled: Bool?
-    let taps: [String]
+package struct HomebrewConfigurationSnapshot: Equatable {
+    package let config: HomebrewConfig?
+    package let analyticsEnabled: Bool?
+    package let taps: [String]
     /// The text of each `brew.env` that exists.
     let environmentTexts: [HomebrewEnvironmentScope: String]
-    let environmentPaths: [HomebrewEnvironmentScope: String]
-    let shellFinding: HomebrewShellCheck.Finding
+    package let environmentPaths: [HomebrewEnvironmentScope: String]
+    package let shellFinding: HomebrewShellCheck.Finding
     /// A start-up file sets `XDG_CONFIG_HOME`; brew in that shell reads another user file.
-    let shellMovesUserFile: Bool
+    package let shellMovesUserFile: Bool
     /// Reads that failed, by what was read.
-    let problems: [String]
+    package let problems: [String]
 
-    var effective: [String: HomebrewEnvironment.Value] { HomebrewEnvironment.effective(environmentTexts) }
+    package var effective: [String: HomebrewEnvironment.Value] { HomebrewEnvironment.effective(environmentTexts) }
     var userFilePath: String { environmentPaths[.user] ?? "" }
 }
 
 /// One `brew.env` change shown before it is written: the file and the exact lines.
-struct HomebrewEnvironmentEdit: Equatable, Identifiable {
+package struct HomebrewEnvironmentEdit: Equatable, Identifiable {
     let setting: HomebrewSetting
-    let path: String
-    let removedLine: String?
-    let addedLine: String?
+    package let path: String
+    package let removedLine: String?
+    package let addedLine: String?
     let newText: String
     /// The same setting as a line for a shell's start-up file, to copy instead.
-    let exportLine: String?
+    package let exportLine: String?
     /// Another file also sets it; brew still reads that one when this line is gone.
-    let alsoSetIn: String?
+    package let alsoSetIn: String?
 
-    var id: String { setting.key + (addedLine ?? "") }
+    package var id: String { setting.key + (addedLine ?? "") }
 }
 
 extension HomebrewModel {
     // MARK: Discover
 
     /// Searches as the person types; a new query stops the one before it. The installed flags come from the lists.
-    func search(_ text: String) async {
+    package func search(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchTask?.cancel()
@@ -129,7 +129,7 @@ extension HomebrewModel {
     /// The popular list: the analytics (from the cache while it is a day old at most) narrowed to what brew can install
     /// here, then the descriptions of the packages shown. Coming back to Discover reads again only when the list shown
     /// is the saved one from a failed download or more than a day old; `force` downloads again (Refresh, Retry).
-    func loadPopular(force: Bool = false) async {
+    package func loadPopular(force: Bool = false) async {
         guard let popularLoader, let client = currentClient else { return }
         let period = popularPeriod
         let previous = popularState
@@ -188,7 +188,7 @@ extension HomebrewModel {
     }
 
     /// Counts installs over another span: the list shown is dropped, the saved one of that span (or a download) replaces it.
-    func choosePopularPeriod(_ period: HomebrewAnalyticsPeriod) async {
+    package func choosePopularPeriod(_ period: HomebrewAnalyticsPeriod) async {
         guard period != popularPeriod else { return }
         popularPeriod = period
         popular = [:]
@@ -224,7 +224,7 @@ extension HomebrewModel {
     }
 
     /// What Discover lists now: the search results while there is a query, otherwise the popular packages.
-    var discoverRows: [HomebrewDiscoverRow] {
+    package var discoverRows: [HomebrewDiscoverRow] {
         let ids: [HomebrewPackageID]
         if case .results(let found) = searchState, !discoverQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             ids = (found.formulae + found.casks).map(\.id)
@@ -235,7 +235,7 @@ extension HomebrewModel {
     }
 
     /// Reads `brew info` for one result; a second click on another result replaces it.
-    func showDetails(_ id: HomebrewPackageID) {
+    package func showDetails(_ id: HomebrewPackageID) {
         lookupTask?.cancel()
         if let installed = inventory?.packages.first(where: { $0.id == id }) {
             lookup = .loaded(installed)
@@ -261,27 +261,27 @@ extension HomebrewModel {
         }
     }
 
-    func closeDetails() {
+    package func closeDetails() {
         lookupTask?.cancel()
         lookup = nil
     }
 
-    func install(_ id: HomebrewPackageID) { perform(.install(id)) }
+    package func install(_ id: HomebrewPackageID) { perform(.install(id)) }
 
     /// Opens Kurulu on the package: its kind, every filter off, its name in the search.
-    func showInInstalled(_ id: HomebrewPackageID) {
+    package func showInInstalled(_ id: HomebrewPackageID) {
         kind = id.kind
         requestFilter = .all
         installedSearch = id.name
         section = .installed
     }
 
-    func isInstalled(_ id: HomebrewPackageID) -> Bool { inventory?.packages.contains { $0.id == id } ?? false }
+    package func isInstalled(_ id: HomebrewPackageID) -> Bool { inventory?.packages.contains { $0.id == id } ?? false }
 
     // MARK: Configuration
 
     /// `brew config`, `brew analytics state`, `brew tap` and the `brew.env` files, read side by side.
-    func loadConfiguration() async {
+    package func loadConfiguration() async {
         guard let client = currentClient else { return }
         guard !configurationLoading else {
             configurationReloadRequested = true
@@ -323,7 +323,7 @@ extension HomebrewModel {
 
     /// Prepares setting `setting` to `value` (nil: back to Homebrew's default) in the person's `brew.env`; nothing
     /// is written until `confirmEnvironmentEdit`.
-    func proposeSetting(_ setting: HomebrewSetting, value: String?) {
+    package func proposeSetting(_ setting: HomebrewSetting, value: String?) {
         guard let configuration else { return }
         if let value, setting.validated(value) == nil {
             notice = Notice(text: String(localized: "Bu değer Homebrew ayarına yazılamaz."), tone: .warning)
@@ -349,7 +349,7 @@ extension HomebrewModel {
     }
 
     /// Writes the line the person saw, then reads the files again.
-    func confirmEnvironmentEdit(_ edit: HomebrewEnvironmentEdit) async {
+    package func confirmEnvironmentEdit(_ edit: HomebrewEnvironmentEdit) async {
         environmentEdit = nil
         // The file may have changed since the preview; the edit is made again on what is there now.
         let current = files.read(edit.path) ?? ""
@@ -364,7 +364,7 @@ extension HomebrewModel {
     }
 
     /// Adds a tap by its `owner/repo` name; anything else is refused before brew sees it.
-    func addTap(_ text: String) -> Bool {
+    package func addTap(_ text: String) -> Bool {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard HomebrewNames.isTap(name) else {
             notice = Notice(text: String(localized: "Depo adı kullanıcı/depo biçiminde olmalı (ör. owner/tools)."), tone: .warning)
@@ -374,17 +374,17 @@ extension HomebrewModel {
         return true
     }
 
-    func confirmUntap(_ name: String) {
+    package func confirmUntap(_ name: String) {
         untapCandidate = nil
         perform(.untap(name))
     }
 
-    func setAnalytics(_ enabled: Bool) { perform(.analytics(enabled: enabled)) }
+    package func setAnalytics(_ enabled: Bool) { perform(.analytics(enabled: enabled)) }
 
     // MARK: Brewfile
 
     /// `brew bundle dump`, saved where the person chooses.
-    func exportBrewfile() async {
+    package func exportBrewfile() async {
         guard let client = currentClient, !exportingBrewfile else { return }
         exportingBrewfile = true
         defer { exportingBrewfile = false }

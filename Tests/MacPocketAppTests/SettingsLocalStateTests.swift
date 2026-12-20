@@ -1,6 +1,7 @@
 import MacPocketCore
 import XCTest
 @testable import MacPocketApp
+@testable import MacPocketHomebrew
 
 /// The app's own records of this Mac stay out of Reset, export and import; their keys are listed in Core by name.
 @MainActor

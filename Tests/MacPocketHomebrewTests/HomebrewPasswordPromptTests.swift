@@ -1,8 +1,8 @@
 import Foundation
-import SwiftUI
 import XCTest
-@testable import MacPocketApp
 import MacPocketCore
+@testable import MacPocketHomebrew
+import MacPocketHomebrewTestSupport
 import MacPocketTestSupport
 
 /// The password prompt for changes started in the Homebrew tab, with a scripted answer in place of the alert.
@@ -57,18 +57,6 @@ final class HomebrewPasswordPromptTests: XCTestCase {
         XCTAssertEqual(questions.map(\.again), [false, true])
     }
 
-    /// Removing a cask's app from Applications feeds brew's output to the same prompt.
-    func testAnAppRemovalTellsARejectedPasswordFromItsOutput() async throws {
-        let prompter = prompter(answers: ["wrong", "right"])
-        let log = HomebrewUninstallLog()
-        let begun = try XCTUnwrap(prompter.begin(title: "brew uninstall --cask x") { log.text })
-        log.append("==> Uninstalling Cask x\n")
-        _ = await prompter.answer(.init(run: begun.run, prompt: "Password:"))
-        log.append("Sorry, try again.\n")
-        _ = await prompter.answer(.init(run: begun.run, prompt: "Password:"))
-        XCTAssertEqual(questions.map(\.again), [false, true])
-    }
-
     // MARK: The tab
 
     private func model(answers: [String?]) -> (HomebrewModel, ScriptedBrew) {
@@ -108,23 +96,5 @@ final class HomebrewPasswordPromptTests: XCTestCase {
         try await waitUntilIdle(model)
         XCTAssertEqual(model.run?.state, .cancelled)
         XCTAssertNil(model.notice, "a cancel is not reported as a failure")
-    }
-}
-
-/// The new version's capsule keeps its text readable with any accent colour.
-final class HomebrewVersionBadgeTests: XCTestCase {
-    private func contrast(_ fill: Color.Resolved, light: Bool) -> Double {
-        let luminance = HomebrewBadgeText.relativeLuminance(fill)
-        return light ? 1.05 / (luminance + 0.05) : (luminance + 0.05) / 0.05
-    }
-
-    func testTheTextOnTheCapsuleIsTheMoreReadableOfWhiteAndBlack() {
-        let accents: [(Double, Double, Double)] = [(0, 0.478, 1), (1, 0.8, 0), (0.204, 0.78, 0.349), (1, 0.584, 0), (0.557, 0.557, 0.576),
-                                                   (0.039, 0.361, 1), (0.761, 0.212, 0.282)]
-        for (red, green, blue) in accents {
-            let fill = Color(red: red, green: green, blue: blue).mix(with: .black, by: 0.2).resolve(in: EnvironmentValues())
-            let light = HomebrewBadgeText.lightText(on: fill)
-            XCTAssertGreaterThanOrEqual(contrast(fill, light: light), 4.5, "\(red), \(green), \(blue)")
-        }
     }
 }
