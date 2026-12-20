@@ -352,14 +352,19 @@ final class PMLogStreamReader: @unchecked Sendable {
     private let lock = NSLock()
     private let limit: Int
     private let timeout: TimeInterval
+    private let willLaunch: @Sendable (PMLogStreamReader) -> Void
     private var cancelled = false
     private var timedOut = false
 
-    init(limit: Int, timeout: TimeInterval) {
+    /// `executable`, `arguments` and `willLaunch` exist for tests: a stand-in command, and a hook that runs after
+    /// the cancellation check and before the launch.
+    init(limit: Int, timeout: TimeInterval, executable: String = PMSetCommand.executable, arguments: [String] = ["-g", "log"],
+         willLaunch: @escaping @Sendable (PMLogStreamReader) -> Void = { _ in }) {
         self.limit = limit
         self.timeout = timeout
-        process.executableURL = URL(fileURLWithPath: PMSetCommand.executable)
-        process.arguments = ["-g", "log"]
+        self.willLaunch = willLaunch
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
         process.environment = ["LC_ALL": "C", "PATH": "/usr/bin:/usr/sbin:/bin:/sbin"]
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -371,6 +376,9 @@ final class PMLogStreamReader: @unchecked Sendable {
         lock.unlock()
         terminate()
     }
+
+    /// Whether the deadline stopped the process.
+    var didTimeOut: Bool { lock.withLock { timedOut } }
 
     private func terminate() {
         if process.isRunning, process.processIdentifier > 1 { Darwin.kill(process.processIdentifier, SIGKILL) }
@@ -384,8 +392,11 @@ final class PMLogStreamReader: @unchecked Sendable {
         if early { throw CancellationError() }
         let pipe = Pipe()
         process.standardOutput = pipe
+        willLaunch(self)
         try process.run()
         try? pipe.fileHandleForWriting.close()
+        // A cancel that landed between the check above and the launch found no process to stop.
+        if lock.withLock({ cancelled }) { terminate() }
         let deadline = DispatchWorkItem { [self] in
             lock.lock()
             timedOut = true
