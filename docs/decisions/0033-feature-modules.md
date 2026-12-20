@@ -92,7 +92,7 @@ now rebuilds only the module, the app and their tests.
 
 ### Homebrew (`MacPocketHomebrew`)
 
-The third extraction, not merged. The model, its features, the auto-updater and the password prompt moved from the
+The third extraction, merged as an exception to the 10 % limit. The model, its features, the auto-updater and the password prompt moved from the
 app; from Core only the popular-packages list (`HomebrewPopular`, 320 lines) could move, because the app's settings,
 toolchain and operation gate name the rest (locator, client, configuration, auto-update state, discover). There is no
 host value: the model's existing closures for measuring a folder and marking the app busy, and the updater's
@@ -118,7 +118,9 @@ the first run and 17 % slower by median in the alternating one, over the 10 % li
 each side (117 s against 127 s) put the whole difference in the last phase, where the test bundles link: one more
 test target and one more test-support target depend on Core. The same edit at the same commit measured 109.7 s as
 the organizer's "after" and 131 to 137 s here, so this scenario spreads by about 20 % between sessions, more than the
-limit it is held to. The move is left unmerged for that reason. The clean release build shows no regression in two
+limit it is held to. The owner merged the move as a recorded exception: the feature-local gains are large and the
+regression sits in a scenario that cannot resolve 10 %. Later extractions time that edit before and after in turn
+from the start, and the next miss is not waived the same way. The clean release build shows no regression in two
 runs per side.
 
 The "new member" edit is on an internal type of the module now; before the move it was a public Core type. Only the
@@ -144,7 +146,7 @@ moved core slice is local to the module: an API edit to the pinned Homebrew type
   extraction measures the same scenarios and continues only with at least 25 % less for feature-local edits and no
   more than 10 % more for the unrelated ones.
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
-  Organizer (9; 5, moved), Homebrew (5; 8, measured above, unmerged), Screenshot (6; 22), then System Data (18; 22,
+  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22), then System Data (18; 22,
   12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
   code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
   file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types

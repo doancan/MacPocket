@@ -36,7 +36,7 @@ is decides how long that takes: a body edit inside a feature module such as `Mac
 `MacPocketMenuBarOrganizer` builds in a fifth to a third of the time the same edit takes inside `MacPocketApp` (5.9 s
 against 32.4 s for the organizer's service), an API change inside a feature module rebuilds only its dependents
 (37 s against 125 s for the organizer's settings), and a public change in `MacPocketCore` still rebuilds nearly
-everything ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
+everything, a little more with each module and its tests (153 s against 131 s after `MacPocketHomebrew`) ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
 
 The release workflow builds the optimized app, which from scratch is most of a release, and a tag run cannot reuse
