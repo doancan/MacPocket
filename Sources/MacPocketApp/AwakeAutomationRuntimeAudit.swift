@@ -2,6 +2,7 @@
 import AppKit
 import IOKit.pwr_mgt
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 @MainActor private final class AwakeAuditEnvironment {

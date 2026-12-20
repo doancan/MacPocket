@@ -10,8 +10,8 @@ enum PocketPreferenceKey {
     static let launchPage = "MacPocket.launchPage"
     static let showWindowAtLaunch = "MacPocket.showWindowAtLaunch"
     static let confirmQuitWhileAwake = "MacPocket.confirmQuitWhileAwake"
-    static let accentStyle = "MacPocket.accentStyle"
-    static let theme = "MacPocket.theme"
+    static let accentStyle = PocketAccentStyle.preferenceKey
+    static let theme = PocketAppTheme.preferenceKey
     static let sidebarIcons = "MacPocket.sidebarIcons"
     static let reduceMotion = PocketReduceMotion.preferenceKey
     static let density = PocketDensity.preferenceKey
@@ -76,15 +76,6 @@ enum PocketRelaunch {
 }
 
 // MARK: - Appearance
-
-enum PocketAccentStyle: String, CaseIterable, Identifiable {
-    case brand, system
-    var id: String { rawValue }
-    var localizedTitle: LocalizedStringKey { self == .brand ? "Tema rengi" : "Sistem vurgu rengi" }
-    static var current: PocketAccentStyle {
-        PocketAccentStyle(rawValue: UserDefaults.standard.string(forKey: PocketPreferenceKey.accentStyle) ?? "") ?? .brand
-    }
-}
 
 enum PocketSidebarIconStyle: String, CaseIterable, Identifiable {
     case colorful, monochrome

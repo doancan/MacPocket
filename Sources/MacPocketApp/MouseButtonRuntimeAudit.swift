@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// No global mouse interception or key posting: the real handler uses an injected action sink.
