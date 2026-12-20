@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 private struct PermissionUsageFixture: View {

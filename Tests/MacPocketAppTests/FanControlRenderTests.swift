@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketUI
 
 /// Writes images of the fan card with the monitor's fan speeds, in both appearances. Opt-in
 /// (`MACPOCKET_RENDER_DIR`).

@@ -3,6 +3,7 @@ import AppKit
 import ImageIO
 import MacPocketCore
 import MacPocketScreenshot
+import MacPocketUI
 import SwiftUI
 
 /// Synthetic frames through the production session and output pipeline. Never captures the desktop or writes

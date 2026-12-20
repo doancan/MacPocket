@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketAIUsage
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 /// Renders menu bar items for the Menü Çubuğu page with the same code the real status items use, so every

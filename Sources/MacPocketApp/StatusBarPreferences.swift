@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import MacPocketClipboard
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 
 extension MenuBarModule {

@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 @MainActor final class PocketAppThemeTests: XCTestCase {
     private func luminance(_ color: Color, dark: Bool = false) -> Double {
