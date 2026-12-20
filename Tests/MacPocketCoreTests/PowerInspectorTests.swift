@@ -122,6 +122,15 @@ final class PowerInspectorTests: XCTestCase {
         XCTAssertFalse(desktop.hasDetails)
         XCTAssertNil(desktop.watts)
     }
+
+    /// A cancel that lands after the reader checked for one but before the process started must still stop it,
+    /// instead of leaving the log to be read until the deadline.
+    func testLogReaderCancelledAsItLaunchesStopsAtOnce() {
+        let reader = PMLogStreamReader(limit: 5, timeout: 10, executable: "/bin/sleep", arguments: ["600"],
+                                       willLaunch: { $0.cancel() })
+        XCTAssertThrowsError(try reader.run()) { XCTAssertTrue($0 is CancellationError, "\($0)") }
+        XCTAssertFalse(reader.didTimeOut, "the cancel stopped the process, not the deadline")
+    }
 }
 
 /// Read-only checks against the real machine. No privileged command is run.
