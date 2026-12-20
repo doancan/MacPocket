@@ -1,5 +1,5 @@
 import XCTest
-@testable import MacPocketCore
+@testable import MacPocketClipboard
 
 final class ClipboardSearchIndexTests: XCTestCase {
     private func item(_ text: String, pinned: Bool = false) -> ClipboardItem {

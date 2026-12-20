@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import MacPocketCore
+@testable import MacPocketClipboard
 
 final class ClipboardPauseTests: XCTestCase {
     func testATimedPauseSkipsCopiesUntilItEnds() {

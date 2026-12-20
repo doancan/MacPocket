@@ -15,7 +15,7 @@ extension ClipboardService {
     }
 
     /// Copies from now on are collected in order; only while history is recording.
-    func startPasteStack() {
+    package func startPasteStack() {
         guard moduleRunning, settings.enabled else { return }
         pasteStack = ClipboardPasteStack()
     }
@@ -40,7 +40,7 @@ extension ClipboardService {
         })
     }
 
-    func endPasteStack() {
+    package func endPasteStack() {
         pasteStack = nil
     }
 }

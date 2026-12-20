@@ -1,5 +1,5 @@
 import XCTest
-@testable import MacPocketCore
+@testable import MacPocketClipboard
 
 final class ClipboardPasteAccessTests: XCTestCase {
     /// Only a setting that would block or prompt on every read stops recording; an app macOS never asked about

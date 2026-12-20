@@ -1,5 +1,5 @@
 import XCTest
-@testable import MacPocketCore
+@testable import MacPocketClipboard
 
 /// Fake credentials are assembled at run time so the source holds nothing that looks like a live key.
 final class ClipboardSecretTests: XCTestCase {

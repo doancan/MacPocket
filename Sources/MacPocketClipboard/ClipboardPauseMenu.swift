@@ -1,13 +1,16 @@
 import MacPocketCore
 import MacPocketShared
+import MacPocketUI
 import SwiftUI
 
 /// Pauses clipboard history (before copying something sensitive from an app the exclusions don't cover) or
 /// resumes it. Used by the history page, the menu bar list and the panel.
-struct ClipboardPauseMenu: View {
+package struct ClipboardPauseMenu: View {
     @ObservedObject var service: ClipboardService
 
-    var body: some View {
+    package init(service: ClipboardService) { self.service = service }
+
+    package var body: some View {
         if service.pause != nil {
             Button { service.resumeHistory() } label: {
                 Label("Sürdür", systemImage: "play.circle")
@@ -29,7 +32,7 @@ struct ClipboardPauseMenu: View {
     }
 
     /// "Paused until 14:30" style line for the history's status.
-    static func status(of pause: ClipboardPause?) -> String {
+    package static func status(of pause: ClipboardPause?) -> String {
         switch pause {
         case nil: ""
         case .untilNextCopy: String(localized: "Pano geçmişi duraklatıldı: sonraki kopya kaydedilmez.")
@@ -39,7 +42,7 @@ struct ClipboardPauseMenu: View {
 }
 
 /// The pauses offered in the menus and in Shortcuts.
-enum ClipboardPauseChoice: String, CaseIterable {
+package enum ClipboardPauseChoice: String, CaseIterable {
     case fifteenMinutes, oneHour, nextCopy
 
     var menuTitle: String {
@@ -50,7 +53,7 @@ enum ClipboardPauseChoice: String, CaseIterable {
         }
     }
 
-    func pause(from now: Date) -> ClipboardPause {
+    package func pause(from now: Date) -> ClipboardPause {
         switch self {
         case .fifteenMinutes: .lasting(.seconds(15 * 60), from: now)
         case .oneHour: .lasting(.seconds(60 * 60), from: now)

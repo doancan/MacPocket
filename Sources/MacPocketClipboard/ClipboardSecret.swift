@@ -2,11 +2,11 @@ import Foundation
 
 /// A credential recognized in copied text. The history keeps it only in memory, for a short time, and shows it
 /// masked.
-public struct ClipboardSecret: Hashable, Sendable {
-    public enum Kind: String, CaseIterable, Sendable {
+struct ClipboardSecret: Hashable, Sendable {
+    enum Kind: String, CaseIterable, Sendable {
         case githubToken, openAIKey, anthropicKey, awsAccessKey, slackToken, webToken, privateKey, environmentSecret
 
-        public var title: String {
+        var title: String {
             switch self {
             case .githubToken: String(localized: "GitHub belirteci")
             case .openAIKey: String(localized: "OpenAI anahtarı")
@@ -20,25 +20,25 @@ public struct ClipboardSecret: Hashable, Sendable {
         }
     }
 
-    public let kind: Kind
+    let kind: Kind
     /// The first and last few characters of the secret only, e.g. `ghp_…a91f`.
-    public let masked: String
+    let masked: String
 
-    public init(kind: Kind, masked: String) {
+    init(kind: Kind, masked: String) {
         self.kind = kind
         self.masked = masked
     }
 
     /// How long a secret stays in the history. The settings and rows say "2 minutes".
-    public static let lifetime: TimeInterval = 120
+    static let lifetime: TimeInterval = 120
 }
 
 /// Recognizes credentials by their documented prefixes and shapes. Every rule needs a fixed prefix or marker plus
 /// a minimum length and character set; there is deliberately no "long random string" rule, which would catch
 /// hashes, IDs and ordinary data.
-public enum ClipboardSecretClassifier {
+enum ClipboardSecretClassifier {
     /// Longer copies (logs, whole files) are not scanned; a credential file is a few KB.
-    public static let maximumScannedLength = 65_536
+    static let maximumScannedLength = 65_536
 
     private struct Rule {
         let kind: ClipboardSecret.Kind
@@ -74,7 +74,7 @@ public enum ClipboardSecretClassifier {
     }
 
     /// The first credential in `text`, or nil.
-    public static func classify(_ text: String) -> ClipboardSecret? {
+    static func classify(_ text: String) -> ClipboardSecret? {
         guard text.utf16.count <= maximumScannedLength else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         for rule in rules {

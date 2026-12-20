@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketAIUsage
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import UsageCore
 

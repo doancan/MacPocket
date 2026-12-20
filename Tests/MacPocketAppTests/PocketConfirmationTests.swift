@@ -1,3 +1,4 @@
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp

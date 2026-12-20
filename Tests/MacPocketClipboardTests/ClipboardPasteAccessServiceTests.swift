@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 import MacPocketCore
-@testable import MacPocketApp
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 
 @MainActor final class ClipboardPasteAccessServiceTests: XCTestCase {
@@ -17,7 +17,7 @@ import MacPocketTestSupport
         let board = NSPasteboard(name: .init(suite))
         addTeardownBlock { await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() } }
         let archive = ClipboardArchive(directory: FileManager.default.temporaryDirectory.appendingPathComponent(suite))
-        let service = ClipboardService(defaults: defaults, archive: archive, pasteboard: board,
+        let service = ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: board,
                                        pasteAccess: { [unowned self] in self.access })
         service.runWithoutSystemHooksForTesting()
         return (service, board)

@@ -1,5 +1,5 @@
 import XCTest
-@testable import MacPocketCore
+@testable import MacPocketClipboard
 
 final class ClipboardTextPreviewTests: XCTestCase {
     private func legacy(_ text: String) -> String {

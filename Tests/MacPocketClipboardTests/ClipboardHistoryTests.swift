@@ -1,6 +1,8 @@
 import AppKit
 import XCTest
-@testable import MacPocketCore
+import MacPocketCore
+@testable import MacPocketClipboard
+import MacPocketShared
 import MacPocketTestSupport
 
 final class ClipboardHistoryTests: XCTestCase {
@@ -301,6 +303,11 @@ final class ClipboardArchiveTests: XCTestCase {
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testTheStandardArchiveLivesInTheIdentitysFolder() {
+        let folder = PocketIdentity.supportDirectory.standardizedFileURL.path
+        XCTAssertTrue(ClipboardArchive.standard.directory.standardizedFileURL.path.hasPrefix(folder))
     }
 
     func testRoundTripWithOwnerOnlyPermissions() throws {

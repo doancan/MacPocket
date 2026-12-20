@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import MacPocketCore
+import MacPocketCore
+@testable import MacPocketClipboard
 import MacPocketTestSupport
 
 final class ClipboardPasteStackTests: XCTestCase {

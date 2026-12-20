@@ -27,7 +27,6 @@ final class PocketIdentityTests: XCTestCase {
 
     func testEveryStoreLivesInTheIdentitysFolder() {
         let folder = PocketIdentity.supportDirectory.standardizedFileURL.path
-        XCTAssertTrue(ClipboardArchive.standard.directory.standardizedFileURL.path.hasPrefix(folder))
         XCTAssertTrue(SystemDataHistoryStore.defaultURL.standardizedFileURL.path.hasPrefix(folder))
         XCTAssertTrue(SystemDataArchiver.defaultManifest.standardizedFileURL.path.hasPrefix(folder))
         XCTAssertTrue(SystemDataSummary.fileURL.standardizedFileURL.path.hasPrefix(folder))

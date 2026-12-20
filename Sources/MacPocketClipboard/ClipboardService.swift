@@ -9,14 +9,10 @@ import MacPocketCore
 /// Writes MacPocket makes itself are remembered by change count and never re-recorded. Images are stored
 /// as PNG named by content hash; with "save to disk" off they live only in memory.
 @MainActor
-final class ClipboardService: ObservableObject {
-    static let shared = ClipboardService()
-    #if DEBUG
-    private let moduleProbe = ModuleServiceProbe("ClipboardService")
-    #endif
-    private(set) var moduleRunning = false
+package final class ClipboardService: ObservableObject {
+    package private(set) var moduleRunning = false
 
-    @Published var settings: ClipboardSettings {
+    @Published package var settings: ClipboardSettings {
         didSet {
             guard settings != oldValue else { return }
             settings.save(to: defaults)
@@ -26,7 +22,7 @@ final class ClipboardService: ObservableObject {
     /// Whether `history` is the one saved on disk, read in, rather than the empty stand-in kept while the module is
     /// off. Disk storage may only be erased once the saved history is in memory.
     private var holdsStoredHistory = false
-    @Published private(set) var history = ClipboardHistory() {
+    @Published package private(set) var history = ClipboardHistory() {
         didSet {
             if history != oldValue {
                 historyNeedsSave = true
@@ -38,23 +34,24 @@ final class ClipboardService: ObservableObject {
             }
         }
     }
-    @Published private(set) var lastError: String?
+    @Published package private(set) var lastError: String?
     /// Whether macOS lets the history read what other apps copy; anything but `.allowed` pauses recording.
-    @Published private(set) var pasteAccess = ClipboardPasteAccess.allowed
+    @Published package private(set) var pasteAccess = ClipboardPasteAccess.allowed
     /// Copies made while set are left out of the history. Never saved: quitting, turning history off or stopping the
     /// module ends it.
-    @Published private(set) var pause: ClipboardPause?
+    @Published package private(set) var pause: ClipboardPause?
     /// Copies collected since the paste stack started; nil when none is running. Never saved.
-    @Published var pasteStack: ClipboardPasteStack? { didSet { pasteStackPanel?.update(pasteStack) } }
+    @Published package var pasteStack: ClipboardPasteStack? { didSet { pasteStackPanel?.update(pasteStack) } }
     /// A stack item is on its way into the app; the shortcut waits for it, so a quick second press can't replace the
     /// clipboard before the first ⌘V lands.
     var stackPasteInFlight = false
     /// The floating counter; nil in tests, which drive the stack without showing a panel.
     var pasteStackPanel: ClipboardPasteStackPanel?
     /// Set while a settings view records a new shortcut, so pressing it doesn't open the panel.
-    var recordingShortcut = false { didSet { registerShortcut() } }
-    @Published private(set) var shortcutRegistered = false
+    package var recordingShortcut = false { didSet { registerShortcut() } }
+    @Published package private(set) var shortcutRegistered = false
 
+    private let host: ClipboardHost
     private let defaults: UserDefaults
     private let archive: ClipboardArchive
     private let pasteboard: NSPasteboard
@@ -102,9 +99,9 @@ final class ClipboardService: ObservableObject {
         return cache
     }()
     private var observers: [NSObjectProtocol] = []
-    private lazy var hotKey = PocketGlobalHotKey(owner: .clipboard) { [weak self] in self?.togglePanel() }
-    private lazy var panel = ClipboardPanelController(service: self)
-    private lazy var pasteStackHotKey = PocketGlobalHotKey(owner: .pasteStack) { [weak self] in self?.pasteStackShortcutPressed() }
+    private lazy var hotKey = host.makePanelHotKey { [weak self] in self?.togglePanel() }
+    private lazy var panel = host.makePanel(self)
+    private lazy var pasteStackHotKey = host.makePasteStackHotKey { [weak self] in self?.pasteStackShortcutPressed() }
 
     private static let pollInterval: TimeInterval = 0.4
     /// nspasteboard.org markers, plus the older transient markers of text expanders that put text on the
@@ -115,14 +112,12 @@ final class ClipboardService: ObservableObject {
                                                       "Pasteboard generator type"]
     private static let sourceType = NSPasteboard.PasteboardType("org.nspasteboard.source")
 
-    init(defaults: UserDefaults = .standard, archive: ClipboardArchive? = nil, pasteboard: NSPasteboard = .general,
-         archiveWriter: ClipboardArchiveWriter? = nil, pasteAccess: (@MainActor () -> ClipboardPasteAccess)? = nil) {
+    package init(host: ClipboardHost, defaults: UserDefaults = .standard, archive: ClipboardArchive? = nil,
+                 pasteboard: NSPasteboard = .general, archiveWriter: ClipboardArchiveWriter? = nil,
+                 pasteAccess: (@MainActor () -> ClipboardPasteAccess)? = nil) {
+        self.host = host
         self.defaults = defaults
-        #if DEBUG
-        self.archive = archive ?? ModuleRuntimeAudit.dataURL("clipboard").map { ClipboardArchive(directory: $0) } ?? .standard
-        #else
         self.archive = archive ?? .standard
-        #endif
         self.archiveWriter = archiveWriter ?? ClipboardArchiveWriter(archive: self.archive)
         self.pasteboard = pasteboard
         readPasteAccess = pasteAccess ?? { ClipboardPasteAccess(systemBehavior: pasteboard.accessBehavior) }
@@ -133,7 +128,7 @@ final class ClipboardService: ObservableObject {
 
     /// With the module: stops watching the pasteboard and lets go of the decoded images. A history saved to disk is
     /// let go too (it is read again when the module starts); a history kept only in memory stays, or it would be lost.
-    func stopForModule() {
+    package func stopForModule() {
         moduleRunning = false
         deactivate()
         imageCache.removeAllObjects()
@@ -148,7 +143,7 @@ final class ClipboardService: ObservableObject {
         memoryImages = [:]
     }
 
-    func start() {
+    package func start() {
         guard !moduleRunning, PocketModule.clipboard.isAvailable() else { return }
         moduleRunning = true
         if settings.enabled { activate() }
@@ -239,7 +234,7 @@ final class ClipboardService: ObservableObject {
     // MARK: Pause
 
     /// Leaves copies out of the history until the pause ends; only while history is recording.
-    func pauseHistory(_ pause: ClipboardPause) {
+    package func pauseHistory(_ pause: ClipboardPause) {
         guard moduleRunning, settings.enabled else { return }
         self.pause = pause
         pauseEnd?.cancel()
@@ -251,7 +246,7 @@ final class ClipboardService: ObservableObject {
         }
     }
 
-    func resumeHistory() {
+    package func resumeHistory() {
         pauseEnd?.cancel()
         pauseEnd = nil
         pause = nil
@@ -447,7 +442,7 @@ final class ClipboardService: ObservableObject {
     /// Longest side of a row thumbnail: the rows show 30–34 pt, so 2x is 68 px.
     nonisolated static let thumbnailPixelSize = ImageThumbnail.maxPixelSize(displayPoints: 34, scale: 2)
 
-    func cachedThumbnail(for reference: ClipboardImageReference) -> NSImage? {
+    package func cachedThumbnail(for reference: ClipboardImageReference) -> NSImage? {
         thumbnailCache.object(forKey: reference.fileName as NSString)
     }
 
@@ -456,7 +451,7 @@ final class ClipboardService: ObservableObject {
 
     /// The image at the panel's preview size, decoded off the main thread and not cached: stepping through large
     /// screenshots must neither stall the panel nor keep full-size images in memory.
-    func previewImage(for reference: ClipboardImageReference) async -> NSImage? {
+    package func previewImage(for reference: ClipboardImageReference) async -> NSImage? {
         let inMemory = memoryImages[reference.fileName]
         let url = archive.imageURL(reference.fileName)
         let decoded = await Task.detached(priority: .userInitiated) { () -> CGImage? in
@@ -468,7 +463,7 @@ final class ClipboardService: ObservableObject {
     }
 
     /// A row-sized thumbnail. The file read and the decode happen off the main thread; nil when the image is gone.
-    func thumbnail(for reference: ClipboardImageReference) async -> NSImage? {
+    package func thumbnail(for reference: ClipboardImageReference) async -> NSImage? {
         if let cached = cachedThumbnail(for: reference) { return cached }
         let name = reference.fileName
         let inMemory = memoryImages[name]
@@ -485,7 +480,7 @@ final class ClipboardService: ObservableObject {
     }
 
     /// Reads macOS's paste setting for MacPocket again, e.g. when the Clipboard page opens after a change in System Settings.
-    func refreshPasteAccess() {
+    package func refreshPasteAccess() {
         let current = readPasteAccess()
         if current != pasteAccess { pasteAccess = current }
     }
@@ -502,7 +497,7 @@ final class ClipboardService: ObservableObject {
 
     /// Puts the item back on the pasteboard. `plain` drops formatting (and turns files into their paths).
     @discardableResult
-    func copy(_ item: ClipboardItem, plain: Bool = false) -> Bool {
+    package func copy(_ item: ClipboardItem, plain: Bool = false) -> Bool {
         guard moduleRunning, writeToPasteboard(item.content, plain: plain) else {
             report(String(localized: "Pano öğesi kopyalanamadı. Kaynak dosya silinmiş veya erişilemez olabilir."))
             return false
@@ -518,8 +513,8 @@ final class ClipboardService: ObservableObject {
     /// activates MacPocket); it is brought back to the front before the keystroke is sent. `onProblem` also hears
     /// why the paste did not happen, for a caller whose window is gone by then (the Command Bar). `finished` hears
     /// once whether the item was pasted (or, with pasting off, copied for ⌘V).
-    func paste(_ item: ClipboardItem, plain: Bool = false, into target: NSRunningApplication? = nil,
-               onProblem: (@MainActor (String) -> Void)? = nil, finished: (@MainActor (Bool) -> Void)? = nil) {
+    package func paste(_ item: ClipboardItem, plain: Bool = false, into target: NSRunningApplication? = nil,
+                       onProblem: (@MainActor (String) -> Void)? = nil, finished: (@MainActor (Bool) -> Void)? = nil) {
         guard copy(item, plain: plain) else {
             if let lastError { onProblem?(lastError) }
             finished?(false)
@@ -631,17 +626,17 @@ final class ClipboardService: ObservableObject {
         }
     }
 
-    func setPinned(_ pinned: Bool, _ item: ClipboardItem) {
+    package func setPinned(_ pinned: Bool, _ item: ClipboardItem) {
         history.setPinned(pinned, for: item.id)
         scheduleSave()
     }
 
-    func remove(_ item: ClipboardItem) {
+    package func remove(_ item: ClipboardItem) {
         deleteImages(history.remove(item.id))
         scheduleSave()
     }
 
-    func clearHistory(includingPinned: Bool) {
+    package func clearHistory(includingPinned: Bool) {
         captureGeneration &+= 1
         deleteImages(history.clear(includingPinned: includingPinned))
         if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
@@ -649,14 +644,14 @@ final class ClipboardService: ObservableObject {
     }
 
     /// Removes tracking parameters from a stored link.
-    func cleanLink(_ item: ClipboardItem) {
+    package func cleanLink(_ item: ClipboardItem) {
         guard case let .link(url) = item.content,
               let cleaned = LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) else { return }
         history.replaceContent(of: item.id, with: .link(cleaned))
         scheduleSave()
     }
 
-    func canClean(_ item: ClipboardItem) -> Bool {
+    package func canClean(_ item: ClipboardItem) -> Bool {
         guard case let .link(url) = item.content else { return false }
         return LinkCleaner(extraParameters: settings.extraTrackingParameters).clean(url) != nil
     }
@@ -711,14 +706,8 @@ final class ClipboardService: ObservableObject {
         clearSystemClipboard()
     }
 
-    /// With the history on, the cleared content stays in it; with the history off it is gone for good, so the
-    /// person is asked first (unless they chose not to be asked again).
-    static func clearNeedsConfirmation(historyEnabled: Bool, defaults: UserDefaults = .standard) -> Bool {
-        !historyEnabled && !PocketConfirmation.clearClipboard.isSkipped(in: defaults)
-    }
-
     /// Empties the system clipboard; the history keeps its copy.
-    func clearSystemClipboard() {
+    package func clearSystemClipboard() {
         guard moduleRunning else { return }
         pasteboard.clearContents()
         ownChangeCount = pasteboard.changeCount
@@ -843,7 +832,7 @@ final class ClipboardService: ObservableObject {
     }
 
     /// Deletes everything stored, including pinned items and images.
-    func eraseEverything() {
+    package func eraseEverything() {
         captureGeneration &+= 1
         invalidatePendingSave()
         history = ClipboardHistory()
@@ -862,11 +851,11 @@ final class ClipboardService: ObservableObject {
         lastError = message
     }
 
-    func dismissError() { lastError = nil }
+    package func dismissError() { lastError = nil }
 
     // MARK: Panel
 
-    func togglePanel() {
+    package func togglePanel() {
         guard moduleRunning, settings.enabled else { return }
         panel.toggle()
     }
@@ -893,6 +882,6 @@ extension ClipboardService {
         pasteStackPanel = nil
     }
 
-    var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0, "pauseTimer": pauseEnd == nil ? 0 : 1] }
+    package var moduleDiagnosticResources: [String: Int] { ["pollTimer": pollTimer?.isValid == true ? 1 : 0, "clearTimer": clearTimer?.isValid == true ? 1 : 0, "secretTimer": secretTimer?.isValid == true ? 1 : 0, "observers": observers.count, "shortcut": shortcutRegistered ? 1 : 0, "pauseTimer": pauseEnd == nil ? 0 : 1] }
 }
 #endif

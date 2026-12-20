@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketClipboard
 import MacPocketCore
 import MacPocketUI
 import SwiftUI

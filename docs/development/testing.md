@@ -6,7 +6,7 @@ either opt-in (below) or asserts only what holds on every Mac.
 
 ## What runs by default
 
-- **App, core, benchmark, SSH, network-policy, widget, AI-usage, Window Switcher, Menu Bar Organizer, Homebrew and Screenshot tests** (`make verify-app`): unit tests with
+- **App, core, benchmark, SSH, network-policy, widget, AI-usage, Window Switcher, Menu Bar Organizer, Homebrew, Screenshot and Clipboard tests** (`make verify-app`): unit tests with
   temporary folders, injected clocks and fake command runners. Mocks sit only at the system's edge: processes,
   the network, the clock, third-party services.
 - **Swift Testing suites on one task thread** (`make verify-app-one-thread`, run by CI's app job on main after

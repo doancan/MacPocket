@@ -3,15 +3,15 @@ import Foundation
 import MacPocketCore
 
 /// Shared asynchronous search and selection for the browser and the floating panel.
-@MainActor final class ClipboardSearchModel: ObservableObject {
-    @Published var query = "" { didSet { if query != oldValue { restart(debounce: true) } } }
-    @Published var kind: ClipboardContent.Kind? { didSet { if kind != oldValue { restart(debounce: false) } } }
-    @Published var selectedIndex = 0
+@MainActor package final class ClipboardSearchModel: ObservableObject {
+    @Published package var query = "" { didSet { if query != oldValue { restart(debounce: true) } } }
+    @Published package var kind: ClipboardContent.Kind? { didSet { if kind != oldValue { restart(debounce: false) } } }
+    @Published package var selectedIndex = 0
     /// The panel shows the selected item in full instead of the list (⌘Y).
-    @Published var previewing = false
-    @Published private(set) var items: [ClipboardItem] = []
-    @Published private(set) var isSearching = false
-    let service: ClipboardService
+    @Published package var previewing = false
+    @Published package private(set) var items: [ClipboardItem] = []
+    @Published package private(set) var isSearching = false
+    package let service: ClipboardService
     private let delay: Duration
     private let search: @MainActor (String, ClipboardContent.Kind?) async throws -> [ClipboardItem]
     private var subscription: AnyCancellable?
@@ -20,8 +20,8 @@ import MacPocketCore
     private var request: UInt64 = 0
     private var snapshot: ClipboardHistory
 
-    init(service: ClipboardService, delay: Duration = .milliseconds(120),
-         search: (@MainActor (String, ClipboardContent.Kind?) async throws -> [ClipboardItem])? = nil) {
+    package init(service: ClipboardService, delay: Duration = .milliseconds(120),
+                 search: (@MainActor (String, ClipboardContent.Kind?) async throws -> [ClipboardItem])? = nil) {
         self.service = service
         self.delay = delay
         self.snapshot = service.history
@@ -29,7 +29,7 @@ import MacPocketCore
         start()
     }
 
-    func start() {
+    package func start() {
         guard !active else { return }
         active = true
         subscription = service.$history.sink { [weak self] history in
@@ -39,7 +39,7 @@ import MacPocketCore
         }
     }
 
-    func stop() {
+    package func stop() {
         active = false
         request &+= 1
         task?.cancel()
@@ -84,12 +84,12 @@ import MacPocketCore
         }
     }
 
-    var selectedItem: ClipboardItem? {
+    package var selectedItem: ClipboardItem? {
         guard !isSearching else { return nil }
         return items.indices.contains(selectedIndex) ? items[selectedIndex] : items.first
     }
 
-    func move(by offset: Int) {
+    package func move(by offset: Int) {
         guard !items.isEmpty, !isSearching else { return }
         selectedIndex = min(max(0, selectedIndex + offset), items.count - 1)
     }
