@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
-@testable import MacPocketApp
-@testable import MacPocketCore
+import MacPocketCore
+@testable import MacPocketMenuBarOrganizer
 import MacPocketTestSupport
 
 /// The private visibility interface, answering at once and counting live assertions.
@@ -118,7 +118,7 @@ final class FakeMenuBarScan: @unchecked Sendable {
     }
 
     private func environment() -> MenuBarOrganizerEnvironment {
-        var environment = MenuBarOrganizerEnvironment.live()
+        var environment = MenuBarOrganizerEnvironment.live(host: .idle)
         environment.visibility = visibility
         environment.ownBundleID = own
         environment.runningBundleIDs = { [unowned self] in running }
@@ -128,7 +128,7 @@ final class FakeMenuBarScan: @unchecked Sendable {
         environment.stillRunning = { _ in true }
         environment.schedule = { [unowned self] in scheduler.schedule($0, $1) }
         environment.sleep = { _ in await Task.yield() }
-        environment.makeHotKey = { [unowned self] action in hotKey.action = action; return hotKey }
+        environment.host.makeHotKey = { [unowned self] action in hotKey.action = action; return hotKey }
         environment.accessibilityTrusted = { [unowned self] in trusted }
         scan.items = scanned
         let scan = scan

@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import MacPocketCore
+import MacPocketMenuBarOrganizer
 import MacPocketSSH
 import MacPocketWindowSwitcher
 import SwiftUI

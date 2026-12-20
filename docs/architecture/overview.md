@@ -18,6 +18,7 @@ in `Package.swift`.
 | `MacPocketSSH` | library | SSH manager UI and runtime on top of `SSHConfigKit` |
 | `MacPocketUI` | library | Design tokens (spacing, radius, density), the app icon view and Reduce Motion, shared by the app and its feature modules |
 | `MacPocketWindowSwitcher` | library | Feature module: the Window Switcher's model, controller, panel, overlay, hotkeys and command-line service, with the core logic only it uses ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketMenuBarOrganizer` | library | Feature module: the Menu Bar Organizer's service, visibility control and item mover, with its settings and drag planning ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
 | `MacPocketApp` | executable | The app: SwiftUI views, panels, services, menu bar |
 | `MacPocketHelper` | executable | Privileged helper (installed as a launch daemon) |
@@ -41,8 +42,9 @@ in-app updates.
 
 ```
 MacPocketApp           ──► MacPocketCore, MacPocketBenchmark, MacPocketNetworkPolicy, MacPocketSSH, MacPocketAIUsage,
-                           MacPocketUI, MacPocketWindowSwitcher, Sparkle
+                           MacPocketUI, MacPocketWindowSwitcher, MacPocketMenuBarOrganizer, Sparkle
 MacPocketWindowSwitcher ─► MacPocketShared, MacPocketCore, MacPocketUI
+MacPocketMenuBarOrganizer ─► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketUI            ──► MacPocketShared
 MacPocketCore          ──► MacPocketShared
 MacPocketBenchmark     ──► MacPocketShared, MacPocketCore, CCoreMark, CBenchKernels
@@ -59,9 +61,9 @@ MacPocketWidget        ──► MacPocketWidgetUI ──► MacPocketShared
   doubles.
 - Feature modules (`SSH`, `AIUsage`) depend only on the public surface of the
   packages they wrap.
-- A feature module that holds a slice of the app (`WindowSwitcher`) never imports `MacPocketApp`; the app passes
-  in the services it needs (`WindowSwitcherHost`). Its API is `package`, not `public`
-  ([ADR 0033](../decisions/0033-feature-modules.md)).
+- A feature module that holds a slice of the app (`WindowSwitcher`, `MenuBarOrganizer`) never imports
+  `MacPocketApp`; the app passes in the services it needs (`WindowSwitcherHost`, `MenuBarOrganizerHost`). Its API
+  is `package`, not `public` ([ADR 0033](../decisions/0033-feature-modules.md)).
 - The compiler enforces these boundaries through the target graph in `Package.swift`.
 
 ## Processes

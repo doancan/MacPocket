@@ -1,31 +1,31 @@
 import CoreGraphics
 
 /// Where the moved item lands relative to the anchor item.
-public enum MenuBarDragPlacement: Equatable, Sendable { case before, after }
+package enum MenuBarDragPlacement: Equatable, Sendable { case before, after }
 
-public enum MenuBarDragDirection: Equatable, Sendable { case left, right }
+enum MenuBarDragDirection: Equatable, Sendable { case left, right }
 
 /// One synthetic event of a ⌘-drag. Locations are global display coordinates with the origin at the top left
 /// of the main display: the space Accessibility frames and `CGEvent` locations share.
-public struct MenuBarDragEvent: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
+struct MenuBarDragEvent: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
         case mouseDown, mouseDragged, mouseUp
         /// A modifier change with no modifiers, so ⌘ never stays logically pressed.
         case flagsCleared
     }
 
-    public let kind: Kind
-    public let location: CGPoint
-    public let command: Bool
+    let kind: Kind
+    let location: CGPoint
+    let command: Bool
 
-    public init(kind: Kind, location: CGPoint, command: Bool) {
+    init(kind: Kind, location: CGPoint, command: Bool) {
         self.kind = kind
         self.location = location
         self.command = command
     }
 }
 
-public enum MenuBarDragPlanError: Error, Equatable, Sendable {
+enum MenuBarDragPlanError: Error, Equatable, Sendable {
     /// A frame or the pointer is empty, infinite or not a number.
     case invalidFrame
     /// The two items are on different displays' menu bars.
@@ -34,19 +34,19 @@ public enum MenuBarDragPlanError: Error, Equatable, Sendable {
     case alreadyInPlace
 }
 
-public struct MenuBarDragPlan: Equatable, Sendable {
+struct MenuBarDragPlan: Equatable, Sendable {
     /// Down, drags, up, all with ⌘ held.
-    public let events: [MenuBarDragEvent]
-    public let target: CGPoint
-    public let direction: MenuBarDragDirection
+    let events: [MenuBarDragEvent]
+    let target: CGPoint
+    let direction: MenuBarDragDirection
     /// Where the pointer was before the drag; it goes back there afterwards.
-    public let restorePointer: CGPoint
+    let restorePointer: CGPoint
 
     /// What to post when the drag ends after `count` events, finished or interrupted, then clear the modifiers.
     /// Safe to call on every path. An interrupted drag (a cancel, a refused event) still holds the item: it is
     /// carried back to where it was grabbed and dropped there, because the menu bar treats any button release as
     /// a drop and would leave it between its old place and the target.
-    public func release(afterPosting count: Int) -> [MenuBarDragEvent] {
+    func release(afterPosting count: Int) -> [MenuBarDragEvent] {
         guard count > 0 else { return [] }
         guard count < events.count else {
             return [MenuBarDragEvent(kind: .flagsCleared, location: target, command: false)]
@@ -66,16 +66,16 @@ public struct MenuBarDragPlan: Equatable, Sendable {
 /// item's width. A drop a couple of points past the anchor's edge is on the correct side of both the anchor's
 /// and its neighbour's midpoints before and after that shift, so the same edge works whether the item travels
 /// left or right. Moving left was verified on macOS 27; moving right follows from the same rule.
-public enum MenuBarDragPlanner {
+enum MenuBarDragPlanner {
     /// How far past the anchor's edge the pointer drops.
-    public static let edgeInset: CGFloat = 2
+    static let edgeInset: CGFloat = 2
     /// Items closer than this are neighbours.
-    public static let neighbourGap: CGFloat = 8
-    public static let stepLength: CGFloat = 12
-    public static let minimumSteps = 6
-    public static let maximumSteps = 40
+    static let neighbourGap: CGFloat = 8
+    static let stepLength: CGFloat = 12
+    static let minimumSteps = 6
+    static let maximumSteps = 40
 
-    public static func plan(source: CGRect, anchor: CGRect, placement: MenuBarDragPlacement, displayBounds: CGRect?,
+    static func plan(source: CGRect, anchor: CGRect, placement: MenuBarDragPlacement, displayBounds: CGRect?,
                             pointer: CGPoint) throws(MenuBarDragPlanError) -> MenuBarDragPlan {
         guard valid(source), valid(anchor), pointer.x.isFinite, pointer.y.isFinite else { throw .invalidFrame }
         guard sameMenuBar(source, anchor) else { throw .differentMenuBars }
@@ -99,7 +99,7 @@ public enum MenuBarDragPlanner {
     }
 
     /// Whether frames read after the drag show the item where it should be.
-    public static func isPlaced(source: CGRect, anchor: CGRect, placement: MenuBarDragPlacement) -> Bool {
+    static func isPlaced(source: CGRect, anchor: CGRect, placement: MenuBarDragPlacement) -> Bool {
         guard valid(source), valid(anchor), sameMenuBar(source, anchor) else { return false }
         return placement == .before ? source.midX < anchor.midX : source.midX > anchor.midX
     }

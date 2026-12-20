@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketMenuBarOrganizer
 import MacPocketTestSupport
 
 /// Images of the organizer page, its settings and the compact list with made-up items, for review. Opt-in
@@ -29,19 +30,19 @@ import MacPocketTestSupport
                                    frame: CGRect(x: 800 + CGFloat(index * 2 + $0) * 34, y: 0, width: 30, height: 24))
             }
         } : []
-        var environment = MenuBarOrganizerEnvironment.live()
-        environment.visibility = FakeMenuBarVisibility()
+        var environment = MenuBarOrganizerEnvironment.live(host: .app)
+        environment.visibility = InertMenuBarVisibility()
         environment.ownBundleID = own
         environment.runningApplications = { running }
         environment.runningBundleIDs = { Set(running.map(\.bundleID)) }
         environment.stillRunning = { _ in true }
-        environment.schedule = { _, _ in FakeMenuBarScheduler.Work(delay: 0) {} }
-        environment.makeHotKey = { _ in FakeHotKey() }
+        environment.schedule = { _, _ in InertMenuBarWork() }
+        environment.host.makeHotKey = { _ in InertMenuBarHotKey() }
         environment.accessibilityTrusted = { trusted }
-        let scan = FakeMenuBarScan()
+        let scan = MenuBarScanResults()
         scan.items = scanned
         environment.scanItems = { _ in MenuBarItemScan(items: scan.items, unanswered: scan.unanswered) }
-        environment.mover = MenuBarItemMover(poster: FakeEventPoster()) { _ in }
+        environment.mover = MenuBarItemMover(poster: InertMenuBarEventPoster()) { _ in }
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: MenuBarOrganizerService.enabledKey)
         var settings = MenuBarOrganizerSettings()

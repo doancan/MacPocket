@@ -1,24 +1,23 @@
 import AppKit
 import Combine
 import MacPocketUI
-import SwiftUI
 import MacPocketCore
 
 // AX handles are immutable CF references; reads are serialized by the inventory worker.
-struct ManagedMenuBarItem: Identifiable, @unchecked Sendable {
-    let id: String
-    let application: String
-    let bundleID: String
-    let processID: Int32
+package struct ManagedMenuBarItem: Identifiable, @unchecked Sendable {
+    package let id: String
+    package let application: String
+    package let bundleID: String
+    package let processID: Int32
     let launchedAt: Date?
-    let title: String
-    let applicationURL: URL?
+    package let title: String
+    package let applicationURL: URL?
     /// nil for a stand-in row: the app is running but hidden, so its items are off the bar and out of AX.
     let element: AXUIElement?
     /// `.null` for a stand-in row.
     let frame: CGRect
 
-    var isPlaceholder: Bool { element == nil }
+    package var isPlaceholder: Bool { element == nil }
 }
 
 struct MenuBarRunningApplication: Sendable {
@@ -31,32 +30,31 @@ struct MenuBarRunningApplication: Sendable {
 
 /// MenuBarAgent owns visibility (an allowlist assertion); AppKit owns ⌘-drag ordering, which MacPocket replays
 /// with synthetic events to move other apps' items.
-@MainActor final class MenuBarOrganizerService: NSObject, ObservableObject {
-    static let shared = MenuBarOrganizerService()
+@MainActor package final class MenuBarOrganizerService: NSObject, ObservableObject {
     static let enabledKey = "MacPocket.menuBarOrganizer.enabled"
     static let controlTipShownKey = "MacPocket.menuBarOrganizer.controlTipShown"
 
-    @Published private(set) var enabled = false
-    @Published private(set) var settings: MenuBarOrganizerSettings
+    @Published package private(set) var enabled = false
+    @Published package private(set) var settings: MenuBarOrganizerSettings
     /// What the restriction should let through right now.
     @Published private(set) var mode = MenuBarVisibilityMode.expanded
-    @Published private(set) var changingVisibility = false
-    @Published private(set) var items: [ManagedMenuBarItem] = []
-    @Published private(set) var error: String?
+    @Published package private(set) var changingVisibility = false
+    @Published package private(set) var items: [ManagedMenuBarItem] = []
+    @Published package private(set) var error: String?
     /// An item could not be opened; separate from `error`, which is about visibility.
-    @Published private(set) var itemError: String? { didSet { itemErrorChanges += 1 } }
+    @Published package private(set) var itemError: String? { didSet { itemErrorChanges += 1 } }
     /// Counts changes to `itemError`, so a scan clears only a message that was there before it started.
     private var itemErrorChanges = 0
-    @Published private(set) var scanning = false
+    @Published package private(set) var scanning = false
     /// Apps with icons that the last scan could not read in time; their rows are the ones read before.
-    @Published private(set) var unansweredApps: [String] = []
+    @Published package private(set) var unansweredApps: [String] = []
     /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
-    @Published private(set) var scanned = false
-    @Published private(set) var permissionGranted: Bool
-    @Published private(set) var movingItemID: String?
-    @Published private(set) var moveFailure: String?
-    @Published private(set) var shortcutFailed = false
-    var recordingShortcut = false { didSet { updateHotKey() } }
+    @Published package private(set) var scanned = false
+    @Published package private(set) var permissionGranted: Bool
+    @Published package private(set) var movingItemID: String?
+    @Published package private(set) var moveFailure: String?
+    @Published package private(set) var shortcutFailed = false
+    package var recordingShortcut = false { didSet { updateHotKey() } }
 
     private let defaults: UserDefaults
     private let autosavePrefix: String
@@ -90,9 +88,9 @@ struct MenuBarRunningApplication: Sendable {
     private var shortcutRegistered = false
     private var lastMove: (item: ManagedMenuBarItem, placement: MenuBarDragPlacement, anchor: ManagedMenuBarItem)?
     private var generation = UUID()
-    private lazy var hotKey = environment.makeHotKey { [weak self] in self?.toggle() }
+    private lazy var hotKey = environment.host.makeHotKey { [weak self] in self?.toggle() }
 
-    init(defaults: UserDefaults = .standard, autosavePrefix: String = "MacPocket.Organizer", environment: MenuBarOrganizerEnvironment = .live()) {
+    package init(defaults: UserDefaults = .standard, autosavePrefix: String = "MacPocket.Organizer", environment: MenuBarOrganizerEnvironment) {
         self.defaults = defaults
         self.autosavePrefix = autosavePrefix
         self.environment = environment
@@ -101,15 +99,15 @@ struct MenuBarRunningApplication: Sendable {
         super.init()
     }
 
-    var isAvailable: Bool { environment.visibility.isAvailable }
-    var collapsed: Bool { mode == .collapsed }
+    package var isAvailable: Bool { environment.visibility.isAvailable }
+    package var collapsed: Bool { mode == .collapsed }
     /// A timed reveal ("Tümünü Geçici Göster", the control, opening a hidden item) is running.
-    var isTemporarilyRevealed: Bool { temporaryMode != nil }
+    package var isTemporarilyRevealed: Bool { temporaryMode != nil }
     var ownBundleID: String? { environment.ownBundleID }
 
     // MARK: Lifecycle
 
-    func start() {
+    package func start() {
         guard defaultsObserver == nil else { return }
         defaultsObserver = DefaultsKeyObserver.shared.observe(MenuBarOrganizerSettings.storageKeys + [Self.enabledKey], in: defaults) { [weak self] in
             self?.reconcile()
@@ -121,7 +119,7 @@ struct MenuBarRunningApplication: Sendable {
         reconcile()
     }
 
-    func stopForModule() {
+    package func stopForModule() {
         defaultsObserver = nil
         runningObservation = nil
         runningChangeTask?.cancel()
@@ -129,7 +127,7 @@ struct MenuBarRunningApplication: Sendable {
         tearDown()
     }
 
-    func setEnabled(_ value: Bool) {
+    package func setEnabled(_ value: Bool) {
         defaults.set(value, forKey: Self.enabledKey)
         reconcile()
     }
@@ -195,7 +193,7 @@ struct MenuBarRunningApplication: Sendable {
 
     // MARK: Settings
 
-    func update(_ change: (inout MenuBarOrganizerSettings) -> Void) {
+    package func update(_ change: (inout MenuBarOrganizerSettings) -> Void) {
         var next = settings
         change(&next)
         next = next.sanitized(ownBundleID: environment.ownBundleID)
@@ -205,11 +203,11 @@ struct MenuBarRunningApplication: Sendable {
         applySettings()
     }
 
-    func setGroup(_ group: MenuBarItemGroup, for bundleID: String) {
+    package func setGroup(_ group: MenuBarItemGroup, for bundleID: String) {
         update { $0.setGroup(group, for: bundleID, ownBundleID: environment.ownBundleID) }
     }
 
-    func canHide(_ bundleID: String) -> Bool { MenuBarOrganizerSettings.canHide(bundleID, ownBundleID: environment.ownBundleID) }
+    package func canHide(_ bundleID: String) -> Bool { MenuBarOrganizerSettings.canHide(bundleID, ownBundleID: environment.ownBundleID) }
 
     private func applySettings() {
         guard enabled else { mode = settings.collapsed ? .collapsed : .expanded; return }
@@ -233,7 +231,7 @@ struct MenuBarRunningApplication: Sendable {
         }
     }
 
-    func setCollapsed(_ value: Bool) {
+    package func setCollapsed(_ value: Bool) {
         guard enabled else { return }
         cancelRehide()
         temporaryMode = nil
@@ -248,9 +246,9 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     /// Lifts the restriction completely until the re-hide delay passes or the person hides the icons again.
-    func revealAllTemporarily() { reveal(.revealAll) }
+    package func revealAllTemporarily() { reveal(.revealAll) }
 
-    func endTemporaryReveal() {
+    package func endTemporaryReveal() {
         cancelRehide()
         guard temporaryMode != nil || !temporaryApplications.isEmpty else { return }
         temporaryMode = nil
@@ -320,7 +318,7 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     /// After a refused or timed-out change: try the same restriction again.
-    func retryVisibility() {
+    package func retryVisibility() {
         error = nil
         lastAllowed = nil
         requestedAllowed = nil
@@ -383,7 +381,7 @@ struct MenuBarRunningApplication: Sendable {
 
     /// Icons the collapsed bar hides. Before the first scan it counts apps instead; after it, an app with no icon
     /// counts nothing.
-    var hiddenIconCount: Int {
+    package var hiddenIconCount: Int {
         let blocked = MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: .collapsed,
                                                ownBundleID: environment.ownBundleID)
         guard scanned else { return blocked.count }
@@ -462,10 +460,9 @@ struct MenuBarRunningApplication: Sendable {
             let tip = NSPopover()
             tip.behavior = .transient
             tip.animates = !PocketReduceMotion.isEnabled
-            tip.contentViewController = NSHostingController(rootView: MenuBarOrganizerControlTip(
-                dismiss: { [weak self] in self?.tipPopover?.close() },
-                openSettings: { [weak self] in self?.tipPopover?.close(); self?.openOrganizerPage() })
-                .onGlassSurface())
+            tip.contentViewController = environment.host.makeControlTip(
+                { [weak self] in self?.tipPopover?.close() },
+                { [weak self] in self?.tipPopover?.close(); self?.openOrganizerPage() })
             tipPopover = tip
             tip.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
@@ -477,22 +474,16 @@ struct MenuBarRunningApplication: Sendable {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.animates = !PocketReduceMotion.isEnabled
-        let host = NSHostingController(rootView: MenuBarOrganizerPopover(service: self) { [weak self] in
+        popover.contentViewController = environment.host.makeItemsList(self) { [weak self] in
             self?.popover?.close()
             self?.openOrganizerPage()
-        })
-        host.sizingOptions = .preferredContentSize
-        popover.contentViewController = host
+        }
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         scheduleRefresh()
     }
 
-    func openOrganizerPage() {
-        let model = PocketApplicationState.shared.model
-        model.navigation.open(.menuBarOrganizer)
-        model.openMainWindow?()
-    }
+    package func openOrganizerPage() { environment.host.openOrganizerPage() }
 
     // MARK: Shortcut
 
@@ -510,7 +501,7 @@ struct MenuBarRunningApplication: Sendable {
     // MARK: Items
 
     /// Called when the page appears or the app becomes active; a newly granted permission starts a scan.
-    func refreshPermission() {
+    package func refreshPermission() {
         let granted = environment.accessibilityTrusted()
         let gained = granted && !permissionGranted
         permissionGranted = granted
@@ -529,7 +520,7 @@ struct MenuBarRunningApplication: Sendable {
 
     /// Returns once a scan that started after this call has finished, so callers that changed the bar (a
     /// reveal, a drag) never read frames from before their change.
-    func refresh() async {
+    package func refresh() async {
         permissionGranted = environment.accessibilityTrusted()
         // Where visibility can't be managed the module stays off, but its items can still be listed and ordered.
         guard permissionGranted, enabled || !isAvailable else { return }
@@ -614,7 +605,7 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     /// Opens an item's menu. A hidden item's app is let through on its own and hides again after the delay.
-    func open(_ item: ManagedMenuBarItem) {
+    package func open(_ item: ManagedMenuBarItem) {
         popover?.close()
         itemError = nil
         let hiddenNow = isHiddenNow(item)
@@ -663,7 +654,7 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     /// Moves `item` next to `anchor` on the real menu bar with a synthetic ⌘-drag, then checks the result.
-    func move(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, relativeTo anchor: ManagedMenuBarItem) {
+    package func move(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, relativeTo anchor: ManagedMenuBarItem) {
         guard enabled || !isAvailable, moveTask == nil, !changingVisibility, item.id != anchor.id else { return }
         lastMove = (item, placement, anchor)
         guard environment.accessibilityTrusted() else {
@@ -700,9 +691,9 @@ struct MenuBarRunningApplication: Sendable {
         }
     }
 
-    func cancelMove() { moveTask?.cancel() }
+    package func cancelMove() { moveTask?.cancel() }
 
-    func retryLastMove() {
+    package func retryLastMove() {
         guard let lastMove else { return }
         move(lastMove.item, lastMove.placement, relativeTo: lastMove.anchor)
     }
@@ -752,14 +743,14 @@ struct MenuBarRunningApplication: Sendable {
     }
 
 #if DEBUG
-    var diagnosticFrames: [String: CGRect] {
+    package var diagnosticFrames: [String: CGRect] {
         var frames: [String: CGRect] = [:]
         frames["control"] = control?.button?.window?.frame
         return frames
     }
 #endif
 
-    var moduleDiagnosticResources: [String: Int] {
+    package var moduleDiagnosticResources: [String: Int] {
         ["assertion": environment.visibility.isActive ? 1 : 0, "rehideTimer": (rehideWork == nil ? 0 : 1) + (openRehideWork == nil ? 0 : 1),
          "shortcut": shortcutRegistered ? 1 : 0, "control": control == nil ? 0 : 1,
          "observers": (defaultsObserver == nil ? 0 : 1) + (runningObservation == nil ? 0 : 1),
@@ -780,12 +771,10 @@ struct MenuBarRunningApplication: Sendable {
 
 extension MenuBarVisibilityController: MenuBarVisibilityClient {}
 
-@MainActor protocol MenuBarHotKeyRegistering: AnyObject {
+@MainActor package protocol MenuBarHotKeyRegistering: AnyObject {
     @discardableResult func register(_ combo: KeyCombo) -> Bool
     func unregister()
 }
-
-extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
 
 @MainActor protocol MenuBarScheduledWork: AnyObject { func cancel() }
 
@@ -805,8 +794,8 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
 }
 
 /// Everything the organizer touches outside itself, so tests can replace the private visibility interface, the
-/// clock, the hotkey, Accessibility and the event poster.
-@MainActor struct MenuBarOrganizerEnvironment {
+/// clock, the app's services (the hotkey among them), Accessibility and the event poster.
+@MainActor package struct MenuBarOrganizerEnvironment {
     var visibility: any MenuBarVisibilityClient
     var ownBundleID: String?
     var runningApplications: @MainActor () -> [MenuBarRunningApplication]
@@ -814,13 +803,13 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
     var stillRunning: @MainActor (ManagedMenuBarItem) -> Bool
     var schedule: @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> any MenuBarScheduledWork
     var sleep: @MainActor (Duration) async throws -> Void
-    var makeHotKey: @MainActor (@escaping @MainActor () -> Void) -> any MenuBarHotKeyRegistering
+    var host: MenuBarOrganizerHost
     var accessibilityTrusted: @MainActor () -> Bool
     var scanItems: @Sendable ([MenuBarRunningApplication]) -> MenuBarItemScan
     var press: @MainActor (ManagedMenuBarItem) -> Bool
     var mover: MenuBarItemMover
 
-    static func live() -> Self {
+    package static func live(host: MenuBarOrganizerHost) -> Self {
         let sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
         return Self(
             visibility: MenuBarVisibilityController(),
@@ -838,7 +827,7 @@ extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
             },
             schedule: { MenuBarTimerWork(after: $0, action: $1) },
             sleep: sleep,
-            makeHotKey: { PocketGlobalHotKey(owner: .menuBarOrganizer, action: $0) },
+            host: host,
             accessibilityTrusted: { AXIsProcessTrusted() },
             scanItems: { MenuBarItemScanner.read(apps: $0) },
             press: { item in item.element.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false },
