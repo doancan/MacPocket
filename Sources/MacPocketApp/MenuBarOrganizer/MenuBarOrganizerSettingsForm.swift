@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketMenuBarOrganizer
 import SwiftUI
 
 extension MenuBarControlSymbol {

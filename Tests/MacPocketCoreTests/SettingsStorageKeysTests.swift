@@ -1,36 +1,11 @@
 import Foundation
 import MacPocketCore
-import Synchronization
 import XCTest
 import MacPocketTestSupport
 
 /// Settings listeners reload only when a key in `storageKeys` changes. A key `load` reads but the list misses would
 /// make that setting stop applying live, so every read of each `load` is checked against its list.
 final class SettingsStorageKeysTests: XCTestCase {
-    /// Records the keys read through it. The typed getters (`string`, `bool`, `data`…) go through `object(forKey:)`.
-    private final class RecordingDefaults: UserDefaults, @unchecked Sendable {
-        // Written and read on the test's thread only; `UserDefaults` itself is not final, hence unchecked.
-        private let reads = Mutex<Set<String>>([])
-        var keysRead: Set<String> { reads.withLock { $0 } }
-        func reset() { reads.withLock { $0 = [] } }
-        override func object(forKey defaultName: String) -> Any? {
-            reads.withLock { _ = $0.insert(defaultName) }
-            return super.object(forKey: defaultName)
-        }
-    }
-
-    private func recordingDefaults() throws -> RecordingDefaults {
-        try XCTUnwrap(RecordingDefaults(suiteName: temporaryDefaultsStore().suiteName))
-    }
-
-    private func assertReads(_ defaults: RecordingDefaults, within keys: [String], _ load: () -> Void,
-                             file: StaticString = #filePath, line: UInt = #line) {
-        defaults.reset()
-        load()
-        XCTAssertFalse(defaults.keysRead.isEmpty, "the recording saw no reads", file: file, line: line)
-        XCTAssertEqual(defaults.keysRead.subtracting(keys), [], file: file, line: line)
-    }
-
     /// The check relies on every typed getter the loads use going through `object(forKey:)`.
     func testEveryGetterIsRecorded() throws {
         let defaults = try recordingDefaults()
@@ -49,13 +24,6 @@ final class SettingsStorageKeysTests: XCTestCase {
         preferences.enabled = Set(MenuBarModule.allCases)
         preferences.save(to: defaults)
         assertReads(defaults, within: MenuBarPreferences.storageKeys) { _ = MenuBarPreferences.load(from: defaults) }
-    }
-
-    func testMenuBarOrganizerSettings() throws {
-        let defaults = try recordingDefaults()
-        assertReads(defaults, within: MenuBarOrganizerSettings.storageKeys) { _ = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: nil) }
-        MenuBarOrganizerSettings().save(to: defaults)
-        assertReads(defaults, within: MenuBarOrganizerSettings.storageKeys) { _ = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: nil) }
     }
 
     func testSwitcherStores() throws {

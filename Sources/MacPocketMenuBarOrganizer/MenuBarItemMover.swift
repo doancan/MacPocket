@@ -1,5 +1,4 @@
 import CoreGraphics
-import MacPocketCore
 
 /// The system edge of a synthetic ⌘-drag: posting events and moving the pointer.
 @MainActor protocol MenuBarEventPosting: AnyObject {

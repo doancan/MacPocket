@@ -24,7 +24,7 @@ final class TemporaryDefaultsTests: XCTestCase {
     /// `temporaryDefaults()` or `TemporaryDefaults`. Only these files open a suite themselves, each at an
     /// absolute path inside a temporary folder.
     func testOnlyTemporaryStoresOpenASuite() throws {
-        let allowed: Set = ["TemporaryDefaults.swift", "TemporaryDefaultsTests.swift", "SettingsStorageKeysTests.swift",
+        let allowed: Set = ["TemporaryDefaults.swift", "TemporaryDefaultsTests.swift", "RecordingDefaults.swift",
                             "TestSupport.swift", "TerminalLaunchingTests.swift", "AppModelTests.swift"]
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let files = try XCTUnwrap(FileManager.default.enumerator(at: tests, includingPropertiesForKeys: nil))

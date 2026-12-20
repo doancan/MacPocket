@@ -1,5 +1,6 @@
 import XCTest
-@testable import MacPocketCore
+import MacPocketCore
+@testable import MacPocketMenuBarOrganizer
 import MacPocketTestSupport
 
 final class MenuBarOrganizerSettingsTests: XCTestCase {
@@ -206,5 +207,13 @@ final class MenuBarOrganizerSettingsTests: XCTestCase {
                        ["org.example.Hidden", "org.example.Never"])
         XCTAssertEqual(MenuBarAllowlist.blocked(running: running, settings: groups(), mode: .expanded, ownBundleID: own), ["org.example.Never"])
         XCTAssertEqual(MenuBarAllowlist.blocked(running: running, settings: groups(), mode: .revealAll, ownBundleID: own), [])
+    }
+
+    /// Settings listeners reload only when a key in `storageKeys` changes, so `load` reads nothing outside it.
+    func testLoadReadsOnlyItsStorageKeys() throws {
+        let defaults = try recordingDefaults()
+        assertReads(defaults, within: MenuBarOrganizerSettings.storageKeys) { _ = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: nil) }
+        MenuBarOrganizerSettings().save(to: defaults)
+        assertReads(defaults, within: MenuBarOrganizerSettings.storageKeys) { _ = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: nil) }
     }
 }

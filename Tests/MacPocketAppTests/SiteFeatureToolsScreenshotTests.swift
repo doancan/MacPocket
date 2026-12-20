@@ -6,6 +6,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketMenuBarOrganizer
 
 /// Feature crops of the tool pages for the public site (see `SiteFeatureShotCase`): made-up data, nothing read from
 /// or changed on this Mac. Opt-in (`MACPOCKET_RENDER_DIR`).
@@ -74,17 +75,17 @@ final class SiteMenuBarOrganizerShotTests: SiteFeatureShotCase {
                                title: app.name, applicationURL: app.url, element: AXUIElementCreateApplication(getpid()),
                                frame: CGRect(x: 800 + CGFloat(index) * 34, y: 0, width: 30, height: 24))
         }
-        var environment = MenuBarOrganizerEnvironment.live()
-        environment.visibility = FakeMenuBarVisibility()
+        var environment = MenuBarOrganizerEnvironment.live(host: .app)
+        environment.visibility = InertMenuBarVisibility()
         environment.ownBundleID = own
         environment.runningApplications = { running }
         environment.runningBundleIDs = { Set(running.map(\.bundleID)) }
         environment.stillRunning = { _ in true }
-        environment.schedule = { _, _ in FakeMenuBarScheduler.Work(delay: 0) {} }
-        environment.makeHotKey = { _ in FakeHotKey() }
+        environment.schedule = { _, _ in InertMenuBarWork() }
+        environment.host.makeHotKey = { _ in InertMenuBarHotKey() }
         environment.accessibilityTrusted = { true }
         environment.scanItems = { _ in MenuBarItemScan(items: scanned) }
-        environment.mover = MenuBarItemMover(poster: FakeEventPoster()) { _ in }
+        environment.mover = MenuBarItemMover(poster: InertMenuBarEventPoster()) { _ in }
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: MenuBarOrganizerService.enabledKey)
         var settings = MenuBarOrganizerSettings()

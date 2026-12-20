@@ -1,6 +1,7 @@
 import CoreGraphics
 import XCTest
-@testable import MacPocketCore
+import MacPocketCore
+@testable import MacPocketMenuBarOrganizer
 
 /// Global top-left coordinates, the space AX frames and CGEvent locations share. The main display's menu bar
 /// spans y 0...24; a display above it has negative y.

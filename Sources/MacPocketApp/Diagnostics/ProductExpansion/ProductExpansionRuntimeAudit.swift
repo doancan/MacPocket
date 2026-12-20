@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import MacPocketMenuBarOrganizer
 import ScreenCaptureKit
 
 @MainActor enum ProductExpansionRuntimeAudit {
@@ -25,7 +26,7 @@ import ScreenCaptureKit
         var diagnostics: [String:Any] = [:]
         let suite = "MacPocket.ExpansionAudit." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
-        let service = MenuBarOrganizerService(defaults: defaults, autosavePrefix: suite)
+        let service = MenuBarOrganizerService(defaults: defaults, autosavePrefix: suite, environment: .live(host: .app))
         var owned: NSRunningApplication?
         func markerPixels() async throws -> Int {
             guard WindowPreviewProvider.permitted else { throw WindowPreviewError.permissionRequired }
