@@ -32,9 +32,11 @@ Compiling the app from scratch is most of the time. The build directory is cache
 one cache for **App tests**, and one for **Packages and localizations** that holds the localization build and each
 local package's `.build` together.
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. Where the change
-is decides how long that takes: a body edit inside a feature module such as `MacPocketWindowSwitcher` builds in about
-a third of the time the same edit takes inside `MacPocketApp`, and a public change in `MacPocketCore` still rebuilds
-nearly everything ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
+is decides how long that takes: a body edit inside a feature module such as `MacPocketWindowSwitcher` or
+`MacPocketMenuBarOrganizer` builds in a fifth to a third of the time the same edit takes inside `MacPocketApp` (5.9 s
+against 32.4 s for the organizer's service), an API change inside a feature module rebuilds only its dependents
+(37 s against 125 s for the organizer's settings), and a public change in `MacPocketCore` still rebuilds nearly
+everything ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
 
 The release workflow builds the optimized app, which from scratch is most of a release, and a tag run cannot reuse

@@ -64,6 +64,30 @@ reverts the edit and rebuilds untimed. The machine was running other work at the
 Thresholds set before the "after" run: a gain is at least 25 % less for each switcher-local edit, and a regression
 is more than 10 % more for either unrelated edit.
 
+### Menu Bar Organizer (`MacPocketMenuBarOrganizer`)
+
+The second extraction. The service, visibility controller and item mover moved with the organizer's settings and
+drag planner from Core; the four screens stay in the app. `MenuBarOrganizerHost` passes in the global shortcut, the
+control's two popovers (as view controllers) and opening the organizer page. 8 of the feature's last 9 commits
+touched the service, so the app-body edit below is the common one.
+
+Same machine and method, measured with no other build running. A second "before" run after the "after" run gave
+34.1, 13.1, 128.2, 34.7 and 133.4 s for the five edits, so the gap is not drift.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the organizer service (`MenuBarOrganizerService.showItems`) | 32.4 s | 5.9 s |
+| Body of an organizer core file (`MenuBarDragPlanner.isPlaced`) | 13.8 s | 5.1 s |
+| New member on an organizer core type (`MenuBarOrganizerSettings`) | 125.0 s | 37.1 s |
+| Body of an unrelated app file (`PortManagerView`) | 35.5 s | 29.4 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 124.4 s | 109.7 s |
+| Clean release build, `swift build -c release --product MacPocket` | 338, 372, 461 s | 539, 362, 421 s |
+
+The release runs overlapped other work on the machine, so they spread widely; by median the clean release build
+is about 13 % slower (372 s against 421 s), close to the pilot's 9 % and accepted for the same reason.
+Nothing else in Core names the organizer's settings, so unlike the switcher's pinned types, an API change to them
+now rebuilds only the module, the app and their tests.
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
@@ -84,7 +108,7 @@ is more than 10 % more for either unrelated edit.
   extraction measures the same scenarios and continues only with at least 25 % less for feature-local edits and no
   more than 10 % more for the unrelated ones.
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
-  Organizer (9; 5), Homebrew (5; 8), then System Data (18; 22, 12 of them in Core, with the largest core slice at about
+  Organizer (9; 5, moved), Homebrew (5; 8), then System Data (18; 22, 12 of them in Core, with the largest core slice at about
   8,000 lines) and Screenshot (6; 22). The clipboard (11; 32) first needs `KeyCombo` and the other shared shortcut types
   out of `ClipboardHistory.swift`. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
   little and wait until they are worked on.
