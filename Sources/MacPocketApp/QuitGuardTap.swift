@@ -46,13 +46,6 @@ final class QuitGuardTapHandler: TrackpadTapHandling, @unchecked Sendable {
         return machine.isHolding
     }
 
-    /// The held shortcut's key, while a hold runs.
-    var heldKey: CGKeyCode? {
-        lock.lock()
-        defer { lock.unlock() }
-        return machine.heldShortcut.map { CGKeyCode(snapshot.keys.keyCode(for: $0)) }
-    }
-
     func attach(_ tap: CFMachPort?) {
         lock.lock()
         self.tap = tap
@@ -72,12 +65,15 @@ final class QuitGuardTapHandler: TrackpadTapHandling, @unchecked Sendable {
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     }
 
-    /// The timer's step, on the main actor. `stillHeld` says whether the held key and ⌘ are down right now.
-    func tick(stillHeld: Bool) -> [QuitGuard.Effect] {
+    /// The timer's step, on the main actor. `isPressed` says whether a key and ⌘ are down right now. It is asked
+    /// under the lock, so the tap thread cannot end the hold and start another between the question and the
+    /// decision. It must be quick and must not call back into this handler.
+    func tick(isPressed: (CGKeyCode) -> Bool) -> [QuitGuard.Effect] {
         lock.lock()
         defer { lock.unlock() }
+        let heldKey = machine.heldShortcut.map { CGKeyCode(snapshot.keys.keyCode(for: $0)) }
         let settings = snapshot.settings
-        return machine.handle(.tick(at: now(), stillHeld: stillHeld), mode: settings.mode(for:),
+        return machine.handle(.tick(at: now(), stillHeld: heldKey.map(isPressed) ?? false), mode: settings.mode(for:),
                               holdDuration: settings.holdDuration, doublePressInterval: settings.doublePressInterval)
     }
 

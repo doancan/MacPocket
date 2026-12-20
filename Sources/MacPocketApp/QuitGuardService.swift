@@ -190,7 +190,7 @@ final class QuitGuardService: ObservableObject {
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let handler = self.handler else { return }
-                self.apply(handler.tick(stillHeld: Self.isPressed(handler.heldKey)))
+                self.apply(handler.tick(isPressed: Self.isPressed))
                 if !handler.isHolding && !self.hud.isVisible { self.stopTicker() }
             }
         }
@@ -201,9 +201,8 @@ final class QuitGuardService: ObservableObject {
     /// Whether `key` and ⌘ are down right now, read from the key state rather than from the events the tap saw.
     /// Either table counts: the hardware one, and the session one that also holds keys other apps post (remote
     /// desktop).
-    private static func isPressed(_ key: CGKeyCode?) -> Bool {
-        guard let key else { return false }
-        return [CGEventSourceStateID.hidSystemState, .combinedSessionState].contains { state in
+    private static func isPressed(_ key: CGKeyCode) -> Bool {
+        [CGEventSourceStateID.hidSystemState, .combinedSessionState].contains { state in
             CGEventSource.flagsState(state).contains(.maskCommand) && CGEventSource.keyState(state, key: key)
         }
     }

@@ -36,11 +36,12 @@ final class QuitGuardTapHandlerTests: XCTestCase {
         func record(_ effects: [QuitGuard.Effect]) { lock.withLock { stored.append(effects) } }
     }
 
-    private func handler(_ box: Box, quit: QuitGuardMode = .hold, frontmost: String? = "com.apple.Safari") -> QuitGuardTapHandler {
+    private func handler(_ box: Box, quit: QuitGuardMode = .hold, close: QuitGuardMode = .doublePress,
+                         frontmost: String? = "com.apple.Safari") -> QuitGuardTapHandler {
         let handler = QuitGuardTapHandler(now: { box.clock }) { box.record($0) }
         var settings = QuitGuardSettings()
         settings.quitMode = quit
-        settings.closeMode = .doublePress
+        settings.closeMode = close
         handler.publish(.init(settings: settings, keys: .ansi, frontmost: frontmost))
         return handler
     }
@@ -122,7 +123,7 @@ final class QuitGuardTapHandlerTests: XCTestCase {
         XCTAssertFalse(handler.isHolding)
         XCTAssertEqual(box.effects.last, [.hideHint])
         box.clock += 5
-        XCTAssertEqual(handler.tick(stillHeld: true), [], "nothing left to fire")
+        XCTAssertEqual(handler.tick { _ in true }, [], "nothing left to fire")
     }
 
     func testATapTurnedOffHidesThePressAgainHintOfADoublePress() throws {
@@ -140,12 +141,36 @@ final class QuitGuardTapHandlerTests: XCTestCase {
         let box = Box()
         let handler = handler(box)
         XCTAssertNil(handler.handle(.keyDown, try key(12, down: true), proxy: nil))
-        XCTAssertEqual(handler.heldKey, 12)
         box.clock += 1
-        XCTAssertEqual(handler.tick(stillHeld: true), [.hideHint, .fire(.quit)])
+        XCTAssertEqual(handler.tick { $0 == 12 }, [.hideHint, .fire(.quit)])
         XCTAssertNil(handler.handle(.keyDown, try key(12, down: true), proxy: nil))
         box.clock += 1
-        XCTAssertEqual(handler.tick(stillHeld: false), [.hideHint])
+        XCTAssertEqual(handler.tick { $0 != 12 }, [.hideHint])
+    }
+
+    /// The tap thread can end the ⌘Q hold and start a ⌘W hold while a tick reads the key state. The tick must
+    /// apply that reading to the hold it was read for, never cancel the new hold with the old key's state.
+    func testATickNeverAppliesTheOldKeyStateToANewHold() throws {
+        let box = Box()
+        let handler = handler(box, close: .hold)
+        XCTAssertNil(handler.handle(.keyDown, try key(12, down: true), proxy: nil))
+        let quitUp = Lent(try key(12, down: false))
+        let closeDown = Lent(try key(13, down: true))
+        let switched = DispatchGroup()
+        var asked: [CGKeyCode] = []
+        _ = handler.tick { key in
+            asked.append(key)
+            DispatchQueue.global(qos: .userInteractive).async(group: switched) {
+                _ = handler.handle(.keyUp, quitUp.event, proxy: nil)
+                _ = handler.handle(.keyDown, closeDown.event, proxy: nil)
+            }
+            // Gives the other thread the chance to slip in; a handler that holds its lock here makes it wait.
+            _ = switched.wait(timeout: .now() + 0.5)
+            return key == 13
+        }
+        XCTAssertEqual(switched.wait(timeout: .now() + 5), .success, "the key events were never handled")
+        XCTAssertEqual(asked, [12], "asked about the ⌘Q key only")
+        XCTAssertTrue(handler.isHolding, "the ⌘W hold must survive")
     }
 
     func testTheSecondPressOfADoublePressPasses() throws {
