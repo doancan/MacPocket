@@ -1,17 +1,21 @@
 import AppKit
 import MacPocketCore
-import MacPocketMenuBarOrganizer
 import MacPocketUI
 import SwiftUI
 
 /// The compact list behind the control's right click and the menu bar panel's footer: its job is reaching hidden
 /// items, so the hidden groups come first and the visible ones fold away.
-struct MenuBarOrganizerPopover: View {
+package struct MenuBarOrganizerPopover: View {
     @ObservedObject var service: MenuBarOrganizerService
     let openOrganizer: () -> Void
     @State private var search = ""
     @State private var showsVisible = false
     @FocusState private var searchFocused: Bool
+
+    package init(service: MenuBarOrganizerService, openOrganizer: @escaping () -> Void) {
+        self.service = service
+        self.openOrganizer = openOrganizer
+    }
 
     static let width: CGFloat = 320
     static let maximumHeight: CGFloat = 440
@@ -24,7 +28,7 @@ struct MenuBarOrganizerPopover: View {
         }
     }
 
-    var body: some View {
+    package var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             header
             if !service.permissionGranted {
@@ -153,11 +157,16 @@ private struct MenuBarOrganizerCompactRow: View {
 }
 
 /// Shown once, next to the control, the first time it appears.
-struct MenuBarOrganizerControlTip: View {
+package struct MenuBarOrganizerControlTip: View {
     let dismiss: () -> Void
     let openSettings: () -> Void
 
-    var body: some View {
+    package init(dismiss: @escaping () -> Void, openSettings: @escaping () -> Void) {
+        self.dismiss = dismiss
+        self.openSettings = openSettings
+    }
+
+    package var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             Text("Gizli simgeler burada").font(.headline)
             Text("Gizlediğin simgeleri göstermek ya da yeniden gizlemek için bu düğmeye tıkla. Sağ tıkla tüm simgeleri listele.")

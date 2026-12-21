@@ -82,9 +82,10 @@ steps close together on both sides, or apart on both). Measured that way, the de
 ### Menu Bar Organizer (`MacPocketMenuBarOrganizer`)
 
 The second extraction. The service, visibility controller and item mover moved with the organizer's settings and
-drag planner from Core; the four screens stay in the app. `MenuBarOrganizerHost` passes in the global shortcut, the
-control's two popovers (as view controllers) and opening the organizer page. 8 of the feature's last 9 commits
-touched the service, so the app-body edit below is the common one.
+drag planner from Core; the four screens followed later, once the design system was in `MacPocketUI`.
+`MenuBarOrganizerHost` passes in the global shortcut, the control's two popovers (as view controllers) and opening
+the organizer page. 8 of the feature's last 9 commits touched the service, so the app-body edit below is the common
+one.
 
 Same machine and method, measured with no other build running. A second "before" run after the "after" run gave
 34.1, 13.1, 128.2, 34.7 and 133.4 s for the five edits, so the gap is not drift.
@@ -216,6 +217,23 @@ A screen body edit takes 76 % less and the unrelated edits do not get slower. Th
 threshold rows: a new declaration, even a private one, changes the module's interface, so the app and both test
 targets compile again, and that costs about 13 % more than the same edit inside the app. Moving a screen pays off for
 the edits made most often, inside a view's body; adding helpers to a moved screen gets a little slower.
+
+### Menu Bar Organizer screens
+
+The second screen move. The page, its items tab, the compact menu bar list with its control tip, and the settings form
+moved into `MacPocketMenuBarOrganizer`. The page no longer falls back to the app's shared service: the app passes it
+in. Nothing else had to be passed in; `pocketLocale` became `AppLocale.current`, as for Homebrew.
+
+Two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of an organizer screen (`MenuBarOrganizerItemsTab.moveEarlier`) | 26.5 s | 6.0 s |
+| Body of an unrelated app file (`PortManagerView`) | 27.5 s | 27.4 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 119.0 s | 115.4 s |
+| Clean release build, `swift build -c release --product MacPocket` | 267.7 s | 270.1 s |
+
+A screen body edit takes 77 % less; the unrelated edits and the release build stay within 3 %.
 
 ## Consequences
 

@@ -16,10 +16,10 @@ in `Package.swift`.
 | `MacPocketNetworkPolicy` | library | Rule model and matching for per-app internet control |
 | `MacPocketAIUsage` | library | AI subscription quota tracking (accounts, credentials, refresh) on top of `UsageCore` |
 | `MacPocketSSH` | library | SSH manager UI and runtime on top of `SSHConfigKit` |
-| `MacPocketUI` | library | Design tokens (spacing, radius, density, tones), the button styles and menu picker, the app icon view, Reduce Motion, a screen's display ID and the 24-hour clock time, shared by the app and its feature modules |
+| `MacPocketUI` | library | The design system shared by the app and its feature modules: design tokens, theme and page surfaces, page heading and tabs, shared components (search field, icon tiles, sparklines, toast, confirmation, permission card, key combination recorder), the button styles and menu picker, the app icon view, byte and duration formatters, Reduce Motion, a screen's display ID and the 24-hour clock time |
 | `MacPocketWindowSwitcher` | library | Feature module: the Window Switcher's model, controller, panel, overlay, hotkeys and command-line service, with the core logic only it uses ([ADR 0033](../decisions/0033-feature-modules.md)) |
-| `MacPocketMenuBarOrganizer` | library | Feature module: the Menu Bar Organizer's service, visibility control and item mover, with its settings and drag planning ([ADR 0033](../decisions/0033-feature-modules.md)) |
-| `MacPocketHomebrew` | library | Feature module: the Homebrew tab's model, unattended updates and password prompt, with Discover's popular list ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketMenuBarOrganizer` | library | Feature module: the Menu Bar Organizer's service, visibility control, item mover and screens, with its settings and drag planning ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketHomebrew` | library | Feature module: the Homebrew tab's model, screens, unattended updates and password prompt, with Discover's popular list ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketScreenshot` | library | Feature module: the screenshot tool's capture service, selection overlay, preview cards, pins and editor, with scrolling capture, the pin limits and the file writer ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketClipboard` | library | Feature module: the clipboard history's service, paste stack, pause menu and search model, with the history, archive, image encoding, search index and credential detection ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
