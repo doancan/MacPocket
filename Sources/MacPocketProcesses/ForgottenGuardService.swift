@@ -78,6 +78,11 @@ struct ForgottenHistoryEntry: Codable, Equatable, Identifiable {
     }
 }
 
+/// The guard's history records what happened on this Mac, so settings export leaves it out and Reset keeps it.
+package enum ProcessesSettingsTransfer {
+    package static let localStateKeys: Set<String> = [ForgottenHistoryEntry.storageKey]
+}
+
 extension ForgottenHistoryEntry.Outcome {
     init(_ summary: ForgottenStopReport.Summary) {
         switch summary {

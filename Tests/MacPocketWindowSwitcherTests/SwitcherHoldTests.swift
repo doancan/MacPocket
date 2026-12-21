@@ -77,15 +77,15 @@ final class SwitcherHoldTests: XCTestCase {
     func testTransferPreservesExplicitHoldBytesAndRejectsInvalidHoldBeforeApplying() throws {
         let store = temporaryDefaultsStore(), defaults = store.defaults, name = store.suiteName
         let profile = SwitcherShortcut(keyCode: 48,modifiers: [.control,.option],holdModifiers: .option)
-        let bytes = try JSONEncoder().encode([profile]),archive = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: bytes])
-        try SettingsTransfer.importAndApply(archive,to: defaults,domain: name)
+        let bytes = try JSONEncoder().encode([profile]),archive = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: bytes],policy: .switcher)
+        try SettingsTransfer.importAndApply(archive,to: defaults,domain: name,policy: .switcher)
         XCTAssertEqual(defaults.data(forKey: SwitcherShortcutStore.key),bytes)
         let before = defaults.persistentDomain(forName: name)!
         for held: SwitcherModifiers in [[],.command,.init(rawValue: 8)] {
             var invalid = profile
             invalid.holdModifiers = held
-            let bad = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: JSONEncoder().encode([invalid]),"MacPocket.appearance": "changed"])
-            XCTAssertThrowsError(try SettingsTransfer.importAndApply(bad,to: defaults,domain: name))
+            let bad = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: JSONEncoder().encode([invalid]),"MacPocket.appearance": "changed"],policy: .switcher)
+            XCTAssertThrowsError(try SettingsTransfer.importAndApply(bad,to: defaults,domain: name,policy: .switcher))
             XCTAssertTrue(NSDictionary(dictionary: before).isEqual(to: defaults.persistentDomain(forName: name)!))
         }
     }

@@ -1,0 +1,22 @@
+import MacPocketCore
+import MacPocketHomebrew
+import MacPocketProcesses
+import MacPocketShared
+import MacPocketWindowSwitcher
+
+extension SettingsTransferPolicy {
+    /// The app's settings export, import and Reset: each feature names the records it keeps on this Mac and the
+    /// values it validates. `SettingsLocalStateTests` holds the keys to the ones earlier builds used.
+    @MainActor static let app = SettingsTransferPolicy(
+        localStateKeys: Set([
+            OnboardingRecord.completedKey, OnboardingRecord.resumeKey,
+            WhatsNewModel.Key.card, WhatsNewModel.Key.lastSeenBuild, WhatsNewModel.Key.lastSeenVersion,
+            WhatsNewModel.Key.relaunchedByUpdate,
+            SpeedTestHistory.storageKey,
+            SystemDataAutomationState.key, SystemDataSummary.key, AreaMapModel.lastSizesKey, MaintenanceModel.lastRunKey,
+            AwakeResume.recordKey, ConnectionWatchService.logKey, LANScannerModel.knownKey,
+            MicrophoneMuteService.restoreMarkerKey, MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
+            WindowArrangementStore.storageKey,
+        ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys),
+        validators: WindowSwitcherSettingsTransfer.validators)
+}

@@ -109,49 +109,51 @@ public enum SettingsTransferError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
+/// What settings transfer needs to know about the features, given by the app: the keys that record this Mac rather
+/// than how the person set MacPocket up, and the checks a value must pass before an import may apply it.
+public struct SettingsTransferPolicy: Sendable {
+    /// What this Mac records about itself rather than how the person set MacPocket up: the setup wizard and
+    /// What's New progress, histories, last results, and the markers that undo a change after a crash. Reset keeps
+    /// them (the wizard would open again and the histories vanish), and export leaves them out, so another Mac
+    /// doesn't take over this one's histories or resume its Keep Awake session.
+    public let localStateKeys: Set<String>
+    /// Checks for decoded values by key; a key without one is kept as it is, so compatible legacy and future
+    /// preferences survive byte-for-byte.
+    public let validators: [String: @Sendable (Any) -> Bool]
+
+    public init(localStateKeys: Set<String>, validators: [String: @Sendable (Any) -> Bool]) {
+        self.localStateKeys = localStateKeys
+        self.validators = validators
+    }
+}
+
 /// Serialises MacPocket's own preferences (keys starting with `MacPocket.` or `switcher.`) to JSON and back.
-/// Data and Date values are wrapped so the file stays plain JSON.
+/// Data and Date values are wrapped so the file stays plain JSON. Every path takes the app's policy, so none can
+/// carry this Mac's own state or skip a value's validation.
 public enum SettingsTransfer {
     public static let format = "MacPocket.settings"
     public static let version = 1
     public static let keyPrefixes = ["MacPocket.", "switcher."]
     public static let maximumFileBytes = 8 * 1024 * 1024
 
-    /// What this Mac records about itself rather than how the person set MacPocket up: the setup wizard and
-    /// What's New progress, histories, last results, and the markers that undo a change after a crash. Reset keeps
-    /// them (the wizard would open again and the histories vanish), and export leaves them out, so another Mac
-    /// doesn't take over this one's histories or resume its Keep Awake session.
-    /// The keys owned by the app target are spelled out here; `SettingsLocalStateTests` checks them against the app.
-    public static let localStateKeys: Set<String> = [
-        OnboardingRecord.completedKey, OnboardingRecord.resumeKey,
-        "MacPocket.whatsNew.card", "MacPocket.whatsNew.lastSeenBuild", "MacPocket.whatsNew.lastSeenVersion",
-        "MacPocket.whatsNew.relaunchedByUpdate",
-        SpeedTestHistory.storageKey, "MacPocket.forgottenProcesses.history",
-        HomebrewAutoUpdateState.key, "MacPocket.developer.homebrew.lastDoctor",
-        SystemDataAutomationState.key, SystemDataSummary.key, "MacPocket.areaMap.lastSizes", "MacPocket.maintenance.lastRun",
-        AwakeResume.recordKey, "MacPocket.network.outageLog", "MacPocket.lan.known",
-        "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
-        WindowArrangementStore.storageKey,
-    ]
-
-    public static func isTransferable(_ key: String) -> Bool {
-        keyPrefixes.contains { key.hasPrefix($0) && key.count > $0.count } && !localStateKeys.contains(key)
+    public static func isTransferable(_ key: String, policy: SettingsTransferPolicy) -> Bool {
+        keyPrefixes.contains { key.hasPrefix($0) && key.count > $0.count } && !policy.localStateKeys.contains(key)
     }
 
     /// Only transferable keys whose values can be represented are kept.
-    public static func filtered(_ values: [String: Any]) -> [String: Any] {
-        values.filter { isTransferable($0.key) && encode($0.value) != nil }
+    public static func filtered(_ values: [String: Any], policy: SettingsTransferPolicy) -> [String: Any] {
+        values.filter { isTransferable($0.key, policy: policy) && encode($0.value) != nil }
     }
 
-    public static func exportData(from values: [String: Any]) throws -> Data {
-        let encoded = values.compactMapValues(encode).filter { isTransferable($0.key) }
+    public static func exportData(from values: [String: Any], policy: SettingsTransferPolicy) throws -> Data {
+        let encoded = values.compactMapValues(encode).filter { isTransferable($0.key, policy: policy) }
         let document: [String: Any] = ["format": format, "version": version, "values": encoded]
         let data = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
         guard data.count <= maximumFileBytes else { throw SettingsTransferError.tooLarge }
         return data
     }
 
-    public static func importValues(from data: Data) throws -> [String: Any] {
+    public static func importValues(from data: Data, policy: SettingsTransferPolicy) throws -> [String: Any] {
         guard data.count <= maximumFileBytes else { throw SettingsTransferError.tooLarge }
         guard let object = try? JSONSerialization.jsonObject(with: data) else { throw SettingsTransferError.unreadable }
         guard let document = object as? [String: Any], document["format"] as? String == format,
@@ -162,8 +164,8 @@ public enum SettingsTransfer {
         } ?? 0
         guard fileVersion >= 1 && fileVersion <= version else { throw SettingsTransferError.unsupportedVersion(fileVersion) }
         var decoded: [String: Any] = [:]
-        for (key,value) in values where isTransferable(key) {
-            guard let result = decode(value),validSwitcherValue(result,for: key) else { throw SettingsTransferError.invalidValue(key) }
+        for (key,value) in values where isTransferable(key, policy: policy) {
+            guard let result = decode(value),policy.validators[key]?(result) ?? true else { throw SettingsTransferError.invalidValue(key) }
             decoded[key] = result
         }
         return decoded
@@ -184,48 +186,30 @@ public enum SettingsTransfer {
     }
 
     /// Parse and validate every selected value before any preference changes.
-    public static func importAndApply(_ data: Data,to defaults: UserDefaults,domain: String) throws {
-        let values = try importValues(from: data)
-        apply(values,to: defaults,domain: domain)
+    public static func importAndApply(_ data: Data,to defaults: UserDefaults,domain: String,policy: SettingsTransferPolicy) throws {
+        let values = try importValues(from: data, policy: policy)
+        apply(values,to: defaults,domain: domain,policy: policy)
     }
 
     /// One domain replacement avoids exposing a reset-then-write intermediate state to observers.
     /// Unrelated defaults, including the language and other applications' keys, are preserved.
-    public static func apply(_ values: [String: Any], to defaults: UserDefaults, domain: String) {
+    public static func apply(_ values: [String: Any], to defaults: UserDefaults, domain: String, policy: SettingsTransferPolicy) {
         var next = defaults.persistentDomain(forName: domain) ?? [:]
-        next = next.filter { !isTransferable($0.key) }
-        next.merge(filtered(values)) { _,new in new }
+        next = next.filter { !isTransferable($0.key, policy: policy) }
+        next.merge(filtered(values, policy: policy)) { _,new in new }
         // Imported disabled shortcuts must survive first module startup instead of being enabled
         // again by the old first-run migration when the archive omitted this internal marker.
         if values["switcher.globalEnabled"] != nil { next["switcher.cardOverlayConfigured"] = true }
         defaults.setPersistentDomain(next,forName: domain)
     }
 
-    public static func reset(_ defaults: UserDefaults, domain: String) {
-        let remaining = (defaults.persistentDomain(forName: domain) ?? [:]).filter { !isTransferable($0.key) }
+    public static func reset(_ defaults: UserDefaults, domain: String, policy: SettingsTransferPolicy) {
+        let remaining = (defaults.persistentDomain(forName: domain) ?? [:]).filter { !isTransferable($0.key, policy: policy) }
         defaults.setPersistentDomain(remaining,forName: domain)
     }
 
-    public static func currentValues(_ defaults: UserDefaults, domain: String) -> [String: Any] {
-        filtered(defaults.persistentDomain(forName: domain) ?? [:])
-    }
-
-    private struct ImportedShortcutIdentity: Decodable { let id: UUID }
-    private static func validSwitcherValue(_ value: Any,for key: String) -> Bool {
-        switch key {
-        case SwitcherShortcutStore.key:
-            guard let data = value as? Data,let identities = try? JSONDecoder().decode([ImportedShortcutIdentity].self,from: data),
-                  let list = try? JSONDecoder().decode([SwitcherShortcut].self,from: data),identities.count == list.count else { return false }
-            return SwitcherShortcutValidation.problems(list).isEmpty && Set(list.map(\.id)).count == list.count
-        case SwitcherActionBindings.key:
-            guard let data = value as? Data,let list = try? JSONDecoder().decode([SwitcherActionBinding].self,from: data) else { return false }
-            let merged = SwitcherActionBinding.defaults.map { original in list.first { $0.action == original.action } ?? original }
-            return SwitcherActionBindings.problems(list).isEmpty && SwitcherActionBindings.problems(merged).isEmpty
-        case SwitcherExceptionStore.key:
-            guard let data = value as? Data,let list = try? JSONDecoder().decode([SwitcherExceptionRule].self,from: data) else { return false }
-            return list.count <= SwitcherExceptionStore.maximumCount && Set(list.map(\.id)).count == list.count && list.allSatisfy { $0.validationMessage == nil }
-        default: return true // Preserve compatible legacy and future preferences byte-for-byte.
-        }
+    public static func currentValues(_ defaults: UserDefaults, domain: String, policy: SettingsTransferPolicy) -> [String: Any] {
+        filtered(defaults.persistentDomain(forName: domain) ?? [:], policy: policy)
     }
 
     private static func encode(_ value: Any) -> Any? {

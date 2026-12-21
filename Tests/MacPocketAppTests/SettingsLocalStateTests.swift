@@ -34,27 +34,28 @@ final class SettingsLocalStateTests: XCTestCase {
             WhatsNewModel.Key.relaunchedByUpdate, ForgottenHistoryEntry.storageKey, HomebrewModel.doctorKey,
             AreaMapModel.lastSizesKey, MaintenanceModel.lastRunKey, MicrophoneMuteService.restoreMarkerKey,
             MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
-            ConnectionWatchService.logKey, LANScannerModel.knownKey,
+            ConnectionWatchService.logKey, LANScannerModel.knownKey, WindowArrangementStore.storageKey,
         ]
         for key in keys {
-            XCTAssertTrue(SettingsTransfer.localStateKeys.contains(key), key)
-            XCTAssertFalse(SettingsTransfer.isTransferable(key), key)
+            XCTAssertTrue(SettingsTransferPolicy.app.localStateKeys.contains(key), key)
+            XCTAssertFalse(SettingsTransfer.isTransferable(key, policy: .app), key)
         }
     }
 
     func testTheLocalStateKeysAreUnchanged() {
-        XCTAssertEqual(SettingsTransfer.localStateKeys, Self.frozenLocalStateKeys)
+        XCTAssertEqual(SettingsTransferPolicy.app.localStateKeys, Self.frozenLocalStateKeys)
     }
 
     /// Unreadable JSON under a validated key rejects the import; under any other key it is kept as it is.
     func testTheValidatedKeysAreUnchanged() throws {
+        XCTAssertEqual(Set(SettingsTransferPolicy.app.validators.keys), Self.frozenValidatedKeys)
         let notJSON: [String: Any] = ["$data": Data("not json".utf8).base64EncodedString()]
         for key in Self.frozenValidatedKeys {
-            XCTAssertThrowsError(try SettingsTransfer.importValues(from: file([key: notJSON])), key) {
+            XCTAssertThrowsError(try SettingsTransfer.importValues(from: file([key: notJSON]), policy: .app), key) {
                 XCTAssertEqual($0 as? SettingsTransferError, .invalidValue(key))
             }
         }
-        let values = try SettingsTransfer.importValues(from: file(["switcher.shortcuts.v1": notJSON, "switcher.future": notJSON]))
+        let values = try SettingsTransfer.importValues(from: file(["switcher.shortcuts.v1": notJSON, "switcher.future": notJSON]), policy: .app)
         XCTAssertEqual(Set(values.keys), ["switcher.shortcuts.v1", "switcher.future"])
     }
 
@@ -66,7 +67,7 @@ final class SettingsLocalStateTests: XCTestCase {
             "MacPocket.speedTest.history": Data([9]), "MacPocket.onboarding.completedVersion": 1,
             "AppleLanguages": ["en"], "MacPocket.": 1,
         ]
-        let exported = try SettingsTransfer.exportData(from: values)
+        let exported = try SettingsTransfer.exportData(from: values, policy: .app)
         XCTAssertEqual(String(decoding: exported, as: UTF8.self), #"""
         {
           "format" : "MacPocket.settings",
@@ -105,7 +106,7 @@ final class SettingsLocalStateTests: XCTestCase {
             "MacPocket.developer.homebrew.lastDoctor": Data([3]),
         ]
         for (key, value) in sourceValues { source.defaults.set(value, forKey: key) }
-        let exported = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source.defaults, domain: source.suiteName))
+        let exported = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source.defaults, domain: source.suiteName, policy: .app), policy: .app)
 
         let target = temporaryDefaultsStore()
         let targetValues: [String: Any] = [
@@ -113,7 +114,7 @@ final class SettingsLocalStateTests: XCTestCase {
             "MacPocket.power.awakeResumeRecord": Data([8]), "AppleLanguages": ["tr"], "Unrelated.key": "keep",
         ]
         for (key, value) in targetValues { target.defaults.set(value, forKey: key) }
-        try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: write(exported)), to: target.defaults, domain: target.suiteName)
+        try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: write(exported)), to: target.defaults, domain: target.suiteName, policy: .app)
 
         let expected: [String: Any] = [
             "MacPocket.appearance": "dark", "MacPocket.refreshSeconds": 5, "switcher.globalEnabled": false,
@@ -124,7 +125,7 @@ final class SettingsLocalStateTests: XCTestCase {
         XCTAssertEqual(NSDictionary(dictionary: try XCTUnwrap(target.defaults.persistentDomain(forName: target.suiteName))),
                        NSDictionary(dictionary: expected))
 
-        SettingsTransfer.reset(target.defaults, domain: target.suiteName)
+        SettingsTransfer.reset(target.defaults, domain: target.suiteName, policy: .app)
         XCTAssertEqual(NSDictionary(dictionary: try XCTUnwrap(target.defaults.persistentDomain(forName: target.suiteName))),
                        NSDictionary(dictionary: ["MacPocket.speedTest.history": Data([7]), "MacPocket.power.awakeResumeRecord": Data([8]),
                                                  "AppleLanguages": ["tr"], "Unrelated.key": "keep"]))
@@ -146,8 +147,8 @@ final class SettingsLocalStateTests: XCTestCase {
         target.defaults.set(true, forKey: "switcher.globalEnabled")
         let before = try XCTUnwrap(target.defaults.persistentDomain(forName: target.suiteName))
         for (key, value) in invalid {
-            let data = try SettingsTransfer.exportData(from: [key: value, "MacPocket.appearance": "dark"])
-            XCTAssertThrowsError(try SettingsTransfer.importAndApply(data, to: target.defaults, domain: target.suiteName), key) {
+            let data = try SettingsTransfer.exportData(from: [key: value, "MacPocket.appearance": "dark"], policy: .app)
+            XCTAssertThrowsError(try SettingsTransfer.importAndApply(data, to: target.defaults, domain: target.suiteName, policy: .app), key) {
                 XCTAssertEqual($0 as? SettingsTransferError, .invalidValue(key))
             }
             XCTAssertEqual(NSDictionary(dictionary: try XCTUnwrap(target.defaults.persistentDomain(forName: target.suiteName))),

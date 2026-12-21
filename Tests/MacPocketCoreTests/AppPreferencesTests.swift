@@ -62,12 +62,12 @@ final class AppPreferencesTests: XCTestCase {
     // MARK: Settings transfer
 
     func testTransferableKeys() {
-        XCTAssertTrue(SettingsTransfer.isTransferable("MacPocket.appearance"))
-        XCTAssertTrue(SettingsTransfer.isTransferable("switcher.style"))
-        XCTAssertFalse(SettingsTransfer.isTransferable("MacPocket."))
-        XCTAssertFalse(SettingsTransfer.isTransferable("AppleLanguages"))
-        XCTAssertFalse(SettingsTransfer.isTransferable("manager.showUser"))
-        XCTAssertFalse(SettingsTransfer.isTransferable("NSWindow Frame main"))
+        XCTAssertTrue(SettingsTransfer.isTransferable("MacPocket.appearance", policy: .test))
+        XCTAssertTrue(SettingsTransfer.isTransferable("switcher.style", policy: .test))
+        XCTAssertFalse(SettingsTransfer.isTransferable("MacPocket.", policy: .test))
+        XCTAssertFalse(SettingsTransfer.isTransferable("AppleLanguages", policy: .test))
+        XCTAssertFalse(SettingsTransfer.isTransferable("manager.showUser", policy: .test))
+        XCTAssertFalse(SettingsTransfer.isTransferable("NSWindow Frame main", policy: .test))
     }
 
     func testExportImportRoundTripFiltersKeys() throws {
@@ -80,7 +80,7 @@ final class AppPreferencesTests: XCTestCase {
         source.set(["en"], forKey: "AppleLanguages")
         source.set("x", forKey: "OtherApp.key")
 
-        let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source, domain: sourceDomain))
+        let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source, domain: sourceDomain, policy: .test), policy: .test)
         let text = String(decoding: data, as: UTF8.self)
         XCTAssertFalse(text.contains("AppleLanguages"))
         XCTAssertFalse(text.contains("OtherApp"))
@@ -89,7 +89,7 @@ final class AppPreferencesTests: XCTestCase {
         target.set("light", forKey: "MacPocket.appearance")
         target.set(true, forKey: "MacPocket.stale")
         target.set("keep", forKey: "Unrelated.key")
-        SettingsTransfer.apply(try SettingsTransfer.importValues(from: data), to: target, domain: targetDomain)
+        SettingsTransfer.apply(try SettingsTransfer.importValues(from: data, policy: .test), to: target, domain: targetDomain, policy: .test)
 
         XCTAssertEqual(target.string(forKey: "MacPocket.appearance"), "dark")
         XCTAssertEqual(target.double(forKey: "MacPocket.refreshSeconds"), 5)
@@ -103,15 +103,15 @@ final class AppPreferencesTests: XCTestCase {
 
     func testImportIgnoresForeignKeysAndRejectsOtherFiles() throws {
         let json = #"{"format":"MacPocket.settings","version":1,"values":{"MacPocket.a":1,"AppleLanguages":["en"],"evil":"x"}}"#
-        let values = try SettingsTransfer.importValues(from: Data(json.utf8))
+        let values = try SettingsTransfer.importValues(from: Data(json.utf8), policy: .test)
         XCTAssertEqual(Set(values.keys), ["MacPocket.a"])
-        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data("nope".utf8))) {
+        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data("nope".utf8), policy: .test)) {
             XCTAssertEqual($0 as? SettingsTransferError, .unreadable)
         }
-        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data(#"{"values":{}}"#.utf8))) {
+        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data(#"{"values":{}}"#.utf8), policy: .test)) {
             XCTAssertEqual($0 as? SettingsTransferError, .wrongFormat)
         }
-        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data(#"{"format":"MacPocket.settings","version":9,"values":{}}"#.utf8))) {
+        XCTAssertThrowsError(try SettingsTransfer.importValues(from: Data(#"{"format":"MacPocket.settings","version":9,"values":{}}"#.utf8), policy: .test)) {
             XCTAssertEqual($0 as? SettingsTransferError, .unsupportedVersion(9))
         }
     }
@@ -121,7 +121,7 @@ final class AppPreferencesTests: XCTestCase {
         defaults.set(1, forKey: "MacPocket.a")
         defaults.set(2, forKey: "switcher.b")
         defaults.set(3, forKey: "manager.c")
-        SettingsTransfer.reset(defaults, domain: domain)
+        SettingsTransfer.reset(defaults, domain: domain, policy: .test)
         XCTAssertNil(defaults.object(forKey: "MacPocket.a"))
         XCTAssertNil(defaults.object(forKey: "switcher.b"))
         XCTAssertEqual(defaults.integer(forKey: "manager.c"), 3)

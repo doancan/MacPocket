@@ -300,7 +300,8 @@ own 152 tests compile again (not timed separately).
   ([CI](../development/ci.md#build-cache)), so the cost is expected mainly when that cache misses; the incremental
   release build was not measured.
 - An edit to a pinned switcher type in Core (a shortcut, an exception rule) still rebuilds everything, like any Core
-  API change. Moving those would need the settings model split first.
+  API change. Settings transfer no longer pins them: it takes the validators and the local-state keys from the app
+  as a `SettingsTransferPolicy`, so only the other Core code that names the shortcuts and exception rules keeps them.
 - `MacPocketApp` shrinks by about 3,600 lines. The app is still one large target, so unrelated app edits cost the same
   as before.
 - Moving the design tokens touched the imports of about 160 app files. Every later feature screen that moves will
@@ -313,7 +314,8 @@ own 152 tests compile again (not timed separately).
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
   Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22, moved), then System Data (18; 22,
   12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
-  code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
+  code (developer storage, the application catalog, the probe; settings transfer no longer, since the app passes it
+  the keys), including `SystemDataRemoval`, the
   file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) moved after `KeyCombo` left
   `ClipboardHistory.swift`. Processes (15; 8) moved with its screens. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
   little and wait until they are worked on.
