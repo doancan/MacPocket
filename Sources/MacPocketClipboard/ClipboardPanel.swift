@@ -1,5 +1,4 @@
 import AppKit
-import MacPocketClipboard
 import MacPocketCore
 import MacPocketUI
 import SwiftUI
@@ -17,7 +16,7 @@ private final class ClipboardPanelWindow: OverlayPanel {
 }
 
 @MainActor
-final class ClipboardPanelController {
+package final class ClipboardPanelController {
     private unowned let service: ClipboardService
     private var window: ClipboardPanelWindow?
     private var state: ClipboardSearchModel?
@@ -25,11 +24,11 @@ final class ClipboardPanelController {
 
     static let size = NSSize(width: 580, height: 460)
 
-    init(service: ClipboardService) { self.service = service }
+    package init(service: ClipboardService) { self.service = service }
 
     var isVisible: Bool { window?.isVisible ?? false }
 
-    func toggle() { isVisible ? close() : show() }
+    package func toggle() { isVisible ? close() : show() }
 
     func show() {
         let window = self.window ?? makeWindow()
@@ -44,7 +43,7 @@ final class ClipboardPanelController {
         installKeyMonitor()
     }
 
-    func close() {
+    package func close() {
         state?.stop()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
@@ -276,14 +275,22 @@ private struct ClipboardPanelSurface: ViewModifier {
 // MARK: - Row
 
 /// The row preview of a clipboard image: a small decode loaded off the main thread, with the kind icon until it arrives.
-struct ClipboardImageThumbnail<Placeholder: View>: View {
+package struct ClipboardImageThumbnail<Placeholder: View>: View {
     let reference: ClipboardImageReference
     @ObservedObject var service: ClipboardService
     var size: CGFloat?
     @ViewBuilder var placeholder: Placeholder
     @State private var loaded: NSImage?
 
-    var body: some View {
+    package init(reference: ClipboardImageReference, service: ClipboardService, size: CGFloat?,
+                 @ViewBuilder placeholder: () -> Placeholder) {
+        self.reference = reference
+        self.service = service
+        self.size = size
+        self.placeholder = placeholder()
+    }
+
+    package var body: some View {
         Group {
             if let image = loaded ?? service.cachedThumbnail(for: reference) {
                 Image(nsImage: image).resizable().scaledToFill()
@@ -362,20 +369,20 @@ struct ClipboardItemRow: View {
     }
 
     private var subtitle: String {
-        let date = item.copiedAt.formatted(.relative(presentation: .named).locale(pocketLocale))
+        let date = item.copiedAt.formatted(.relative(presentation: .named).locale(AppLocale.current))
         return [item.listKind, item.sourceName, date].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
 extension ClipboardItem {
     /// The row symbol: a key for a credential, otherwise the content kind's.
-    var listSymbol: String { secret == nil ? content.kind.symbol : "key" }
+    package var listSymbol: String { secret == nil ? content.kind.symbol : "key" }
     /// The kind shown under a row; a credential says when it leaves instead (its kind is already the title).
-    var listKind: String { secret == nil ? content.kind.title : String(localized: "2 dk içinde silinir") }
+    package var listKind: String { secret == nil ? content.kind.title : String(localized: "2 dk içinde silinir") }
 }
 
 extension ClipboardContent.Kind {
-    var title: String {
+    package var title: String {
         switch self {
         case .text: String(localized: "Metin")
         case .link: String(localized: "Bağlantı")
@@ -384,7 +391,7 @@ extension ClipboardContent.Kind {
         }
     }
 
-    var symbol: String {
+    package var symbol: String {
         switch self {
         case .text: "text.alignleft"
         case .link: "link"
@@ -393,7 +400,7 @@ extension ClipboardContent.Kind {
         }
     }
 
-    var tint: Color {
+    package var tint: Color {
         switch self {
         case .text: PocketTheme.brand
         case .link: Color(hex: 0x00A6C8)

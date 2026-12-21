@@ -6,7 +6,7 @@ import MacPocketCore
     func unregister()
 }
 
-/// The history panel the shortcut opens. It is built from the app's design system, so it stays in the app.
+/// The history panel the shortcut opens. The app passes in `ClipboardPanelController`; tests pass a panel that opens nothing.
 @MainActor package protocol ClipboardPanelPresenting: AnyObject {
     func toggle()
     func close()

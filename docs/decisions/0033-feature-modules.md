@@ -174,9 +174,10 @@ The fifth extraction, after `KeyCombo` moved to its own Core file: twelve other 
 in `ClipboardHistory.swift` the whole clipboard core was pinned. Then all nine clipboard Core files moved, with the
 service, pause menu, search model and paste-stack panel from the app (the app file became
 `ClipboardPasteStackPanel.swift`, since Core has a `ClipboardPasteStack.swift`). `ClipboardHost` passes in the two
-global shortcuts and the panel; `pocketClockTime` moved down to `MacPocketUI`. The panel and item preview stay in
-the app because their kind colours come from the app theme, the history screen and the menu bar detail are built from
-the design system, and the App Intents stay because the intents metadata step reads only `MacPocketApp`.
+global shortcuts and the panel; `pocketClockTime` moved down to `MacPocketUI`. The panel, item preview and history
+screen followed once the theme and design system were in `MacPocketUI` (measured below); the app passes in its shared
+service. The menu bar detail stays because it is built on the app's menu bar platter and popover closer, and the App
+Intents because the intents metadata step reads only `MacPocketApp`.
 
 Same machine and method. The unrelated core edit was timed in turn. Its first three pairs split, with two "after"
 runs about 20 s slower than the rest, so five more pairs were fixed in advance and the limit decided on the median of
@@ -234,6 +235,22 @@ Two fresh worktrees, five pairs in turn for every row, medians.
 | Clean release build, `swift build -c release --product MacPocket` | 267.7 s | 270.1 s |
 
 A screen body edit takes 77 % less; the unrelated edits and the release build stay within 3 %.
+
+### Clipboard screens
+
+The third screen move: the panel, the item preview and the history screen moved into `MacPocketClipboard`. The history
+screen takes the service from the app instead of reaching the app's shared one; nothing else had to be passed in.
+
+Two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of a clipboard screen (`ClipboardHistoryView.chooseApplication`) | 26.1 s | 6.0 s |
+| Body of an unrelated app file (`PortManagerView`) | 27.7 s | 27.4 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 117.0 s | 117.5 s |
+| Clean release build, `swift build -c release --product MacPocket` | 265.7 s | 264.3 s |
+
+A screen body edit takes 77 % less; the unrelated edits and the release build stay within 1 %.
 
 ## Consequences
 
