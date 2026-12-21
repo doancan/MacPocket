@@ -20,8 +20,7 @@ enum SystemDataRouting {
     /// Opens Disk Temizleyici on the rows a search finds: how another page links to data it does not remove
     /// itself (ADR 0016). The search is left in the field, so the person sees why the list is short.
     static func show(search: String, tab: SystemDataViewModel.Tab = .items, expanding group: SystemDataGroup? = nil,
-                     opening open: OpenCatalogTargetAction) {
-        let page = SystemDataViewModel.shared
+                     on page: SystemDataViewModel = .shared, opening open: OpenCatalogTargetAction) {
         page.filter = search
         page.tab = tab
         if let group { page.expandedGroups.insert(group) }
