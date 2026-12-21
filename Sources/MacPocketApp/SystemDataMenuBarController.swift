@@ -6,16 +6,13 @@ import MacPocketCore
 /// switched it on.
 @MainActor
 final class SystemDataMenuBarController: NSObject {
-    static let shared = SystemDataMenuBarController()
-
     private(set) var statusItem: NSStatusItem?
     private var shown: (style: SystemDataMenuBarStyle, summary: SystemDataSummary?)?
     private let statusBar: NSStatusBar
     private let defaults: UserDefaults
     private let openTool: () -> Void
 
-    init(statusBar: NSStatusBar = .system, defaults: UserDefaults = .standard,
-         openTool: @escaping () -> Void = { SystemDataRouting.open(tab: nil) }) {
+    init(statusBar: NSStatusBar = .system, defaults: UserDefaults = .standard, openTool: @escaping () -> Void) {
         self.statusBar = statusBar
         self.defaults = defaults
         self.openTool = openTool

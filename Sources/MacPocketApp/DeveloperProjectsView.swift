@@ -70,6 +70,8 @@ private struct ProjectRootsMenu: View {
 /// Geliştirici › Projeler: every git repository under the project folders, read-only, with what each still needs.
 struct DeveloperProjectsView: View {
     let model: ProjectsBoardModel
+    /// Stops a development server's process after the person confirmed: `LocalServerStopping` on the app's process list.
+    let stopServer: @MainActor (LocalServer) async -> (LocalServerStopping.Outcome, String?)
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -104,7 +106,7 @@ struct DeveloperProjectsView: View {
                 if let notice = model.notice {
                     PocketMessage(notice.text, tone: notice.tone).dismissible { model.notice = nil }
                 }
-                LocalhostCard(model: model)
+                LocalhostCard(model: model, stopServer: stopServer)
                 list
             }
         }
@@ -175,6 +177,7 @@ private struct ProjectRow: View {
     let buildBytes: Int64?
     /// Shows what went wrong opening the project.
     let report: @MainActor (String) -> Void
+    @Environment(\.openCatalogTarget) private var openCatalogTarget
 
     private var name: String { (result.path as NSString).lastPathComponent }
     private var displayPath: String { (result.path as NSString).abbreviatingWithTildeInPath }
@@ -292,7 +295,7 @@ private struct ProjectRow: View {
             // The sizes are Disk Temizleyici's; its Projeler tab removes them (ADR 0016).
             Button("Build Klasörlerini Disk Temizleyici’de Göster", systemImage: "arrow.up.forward.app") {
                 // The plain path, not with a trailing slash: the project's DerivedData rows match only by project.
-                SystemDataRouting.show(search: result.path, tab: .projects)
+                SystemDataRouting.show(search: result.path, tab: .projects, opening: openCatalogTarget)
             }
         }
         if case .read(let status) = result, !status.mergedWorktrees.isEmpty {
@@ -367,7 +370,9 @@ private struct IdentityLabel: View {
 /// Development servers running now, one compact line each: what it is, its port, the project, and a way to open it.
 private struct LocalhostCard: View {
     let model: ProjectsBoardModel
+    let stopServer: @MainActor (LocalServer) async -> (LocalServerStopping.Outcome, String?)
     @ObservedObject private var modules = PocketModuleRuntime.shared
+    @Environment(\.openCatalogTarget) private var openCatalogTarget
     @State private var sharing: SharedAddress?
     @State private var pending: LocalServer?
     @State private var pendingConsequence = ""
@@ -382,7 +387,7 @@ private struct LocalhostCard: View {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
                     if modules.available.contains(.networkTools) {
-                        Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
+                        Button("Portlar’da Aç") { openCatalogTarget(.network(.ports)) }
                             .buttonStyle(.link)
                             .font(.callout)
                             .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
@@ -452,11 +457,7 @@ private struct LocalhostCard: View {
     private func stop(_ server: LocalServer) {
         pending = nil
         Task {
-            await model.stopServer(server) { server in
-                let pocket = PocketApplicationState.shared.model
-                let result = await LocalServerStopping.stop(server, force: false, model: pocket)
-                return (result.outcome, result.status)
-            }
+            await model.stopServer(server, using: stopServer)
         }
     }
 }

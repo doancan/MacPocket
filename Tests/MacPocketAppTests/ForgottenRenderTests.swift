@@ -40,7 +40,7 @@ final class ForgottenRenderTests: XCTestCase {
         settings.exemptions = [ForgottenExemption(target: .executablePath("/opt/homebrew/bin/ollama"), label: "ollama", addedAt: clock.now)]
         settings.save(to: defaults)
         let service = ForgottenGuardService(sampler: sampler, notifier: ForgottenFakeNotifier(), defaults: defaults, interval: 60,
-                                            now: { clock.now })
+                                            now: { clock.now }, showInMainWindow: { _ in })
         for _ in 0..<5 {
             await service.tick()
             clock.advance(60)

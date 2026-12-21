@@ -404,6 +404,7 @@ private struct SystemDataRow: View {
     let item: SystemDataItem
     let selected: Bool
     @State private var hovering = false
+    @Environment(\.openCatalogTarget) private var openCatalogTarget
 
     var body: some View {
         let expanded = model.expandedItems.contains(item.id)
@@ -486,7 +487,7 @@ private struct SystemDataRow: View {
             // Faint at rest, full on hover: always visible, so keyboard and VoiceOver users find them too.
             .opacity(hovering || expanded ? 1 : 0.4)
             if let page = item.managedBy {
-                Button(page.openTitle) { page.open() }
+                Button(page.openTitle) { openCatalogTarget(.developer(page.developerTab)) }
                     .controlSize(.small)
                     .help("Bu veri orada kaldırılır")
             }
@@ -549,7 +550,7 @@ private struct SystemDataRow: View {
 
     @ViewBuilder private var actions: some View {
         if item.isRemovable { Button("Sil…") { model.requestRemoval(of: [item]) } }
-        if let page = item.managedBy { Button(page.openTitle) { page.open() } }
+        if let page = item.managedBy { Button(page.openTitle) { openCatalogTarget(.developer(page.developerTab)) } }
         if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { Task { await model.shrink([item]) } } }
         if item.isArchivable { Button("Arşivle (Tek Dosyaya Al)") { Task { await model.archive([item]) } } }
         if !item.paths.isEmpty { Button("Finder’da Göster") { model.reveal(item) } }
@@ -1031,6 +1032,4 @@ extension SystemDataManagingPage {
         case .developerStorageLocation: "Depolama Yeri’nde Aç"
         }
     }
-
-    @MainActor func open() { PocketApplicationState.shared.model.navigation.open(developerTab) }
 }

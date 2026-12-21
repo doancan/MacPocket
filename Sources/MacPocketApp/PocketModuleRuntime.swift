@@ -20,11 +20,14 @@ final class PocketModuleRuntime: ObservableObject {
     private var lifecycle: ModuleLifecycle?
     private var observer: AnyCancellable?
     private var shuttingDown = false
+    /// The app's model, given by `start`; read when Settings opens, because its window action is set later.
+    private weak var model: PocketModel?
 
     private init() {}
 
     func start(model: PocketModel, statusItem: PocketStatusItemController) {
         guard lifecycle == nil else { return }
+        self.model = model
         AppFreezerService.recoverAfterCrash()
         RemovedFeatureRecovery.run()
         NightModeService.recoverAfterCrashIfDisabled()
@@ -145,7 +148,7 @@ final class PocketModuleRuntime: ObservableObject {
     func showInSettings(_ module: PocketModule? = nil) {
         PocketSettingsNavigation.shared.show(module)
         NSApp.activate(ignoringOtherApps: true)
-        if let open = PocketApplicationState.shared.model.openSettingsWindow {
+        if let open = model?.openSettingsWindow {
             open()
         } else {
             // Before the main window has appeared the SwiftUI action is not set yet, and the old

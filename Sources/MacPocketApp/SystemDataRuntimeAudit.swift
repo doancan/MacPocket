@@ -138,7 +138,8 @@ import SwiftUI
                 let probe = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760), styleMask: [.titled, .closable, .resizable],
                                      backing: .buffered, defer: false)
                 probe.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                probe.contentView = NSHostingView(rootView: SystemDataView(model: model).frame(minWidth: 600, minHeight: 600))
+                probe.contentView = NSHostingView(rootView: SystemDataView(model: model).frame(minWidth: 600, minHeight: 600)
+                    .environment(\.openCatalogTarget, OpenCatalogTargetAction { PocketApplicationState.shared.model.open($0) }))
                 probe.center()
                 probe.makeKeyAndOrderFront(nil)
                 return probe
@@ -169,7 +170,8 @@ import SwiftUI
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 820), styleMask: [.titled, .closable, .resizable],
                                   backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            window.contentView = NSHostingView(rootView: SystemDataView(model: model).frame(minWidth: 600, minHeight: 600))
+            window.contentView = NSHostingView(rootView: SystemDataView(model: model).frame(minWidth: 600, minHeight: 600)
+                .environment(\.openCatalogTarget, OpenCatalogTargetAction { PocketApplicationState.shared.model.open($0) }))
             window.center()
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)

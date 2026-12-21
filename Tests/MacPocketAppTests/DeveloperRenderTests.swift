@@ -111,7 +111,7 @@ final class DeveloperRenderTests: XCTestCase {
             }
             .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
                                 selection: selection, label: "Bölüm")
-            DeveloperProjectsView(model: model)
+            DeveloperProjectsView(model: model) { _ in (.gone, nil) }
         }
         .environment(\.pocketTint, PocketPage.developer.tint)
         .buttonStyle(.pocketSecondary)

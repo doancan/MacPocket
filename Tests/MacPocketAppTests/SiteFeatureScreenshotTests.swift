@@ -552,7 +552,7 @@ final class SiteDeveloperShotTests: SiteFeatureShotCase {
                                        scanServers: { LocalServerScan(servers: servers, lanAddress: "192.0.2.24") })
         await model.load()
         try page("developer-projects", page: .developer, height: 600) {
-            developerPage(.projects, actions: { DeveloperProjectsActions(model: model) }) { DeveloperProjectsView(model: model) }
+            developerPage(.projects, actions: { DeveloperProjectsActions(model: model) }) { DeveloperProjectsView(model: model) { _ in (.gone, nil) } }
         }
     }
 

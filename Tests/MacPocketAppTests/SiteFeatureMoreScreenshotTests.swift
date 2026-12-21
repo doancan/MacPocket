@@ -45,7 +45,7 @@ final class SiteProcessesShotTests: SiteFeatureShotCase {
         settings.sustainedMinutes = 5
         settings.save(to: defaults)
         let service = ForgottenGuardService(sampler: sampler, notifier: ForgottenFakeNotifier(), defaults: defaults, interval: 60,
-                                            now: { clock.now })
+                                            now: { clock.now }, showInMainWindow: { _ in })
         for _ in 0..<5 {
             await service.tick()
             clock.advance(60)

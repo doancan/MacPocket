@@ -28,9 +28,14 @@ struct PocketRootView: View {
 
     private var destinationKey: String { navigation.page.rawValue + "/" + (navigation.tool?.rawValue ?? "") }
 
+    /// Built once, not in `body`: a new closure on every update would count as a changed environment value and
+    /// refresh every row that reads it.
+    private let openCatalogTarget: OpenCatalogTargetAction
+
     init(model: PocketModel) {
         self.model = model
         navigation = model.navigation
+        openCatalogTarget = OpenCatalogTargetAction { [model] in model.open($0) }
     }
 
     var body: some View {
@@ -144,6 +149,7 @@ struct PocketRootView: View {
             Task { await model.refresh() }
         }
         .onDisappear { model.setMainWindowVisible(false) }
+        .environment(\.openCatalogTarget, openCatalogTarget)
     }
 
     /// The row that matches the destination on screen: a starred tool's own row while it is open, otherwise its page.

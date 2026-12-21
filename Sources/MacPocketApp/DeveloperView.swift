@@ -65,7 +65,11 @@ struct DeveloperView: View {
             switch navigation.developerTab {
             case .storageLocation: DeveloperStorageLocationView()
             case .simulators: DeveloperSimulatorsView(model: simulators)
-            case .projects: DeveloperProjectsView(model: projects)
+            case .projects:
+                DeveloperProjectsView(model: projects) { [model] server in
+                    let result = await LocalServerStopping.stop(server, force: false, model: model)
+                    return (result.outcome, result.status)
+                }
             case .containers: DeveloperContainersView(model: containers)
             case .toolchain: DeveloperToolchainView(model: toolchain)
             case .homebrew: DeveloperHomebrewView(model: HomebrewModel.shared)
