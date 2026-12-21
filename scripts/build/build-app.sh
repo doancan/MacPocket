@@ -111,7 +111,8 @@ for macpocket_notes in "$macpocket_notes_work"/*.lproj/ReleaseNotes.json; do
 done
 plutil -lint "$macpocket_app_dir/Contents/Info.plist" >/dev/null
 # App Intents (Shortcuts actions): SwiftPM does not run Xcode's metadata step, so run the processor on the constant
-# values the build already produced. Without them the app still works; it just offers no Shortcuts actions.
+# values the build already produced. The app would still run without them, but with no Shortcuts actions, so a bundle
+# without its actions fails the build instead of shipping quietly.
 if [ "$macpocket_configuration" = release ]; then macpocket_intents_config=Release; else macpocket_intents_config=Debug; fi
 # The intents live in the MacPocketApp library target; the MacPocket executable target holds only the entry point.
 macpocket_intents_objects="$macpocket_root/.build/out/Intermediates.noindex/MacPocket.build/$macpocket_intents_config/MacPocketApp-t.build/Objects-normal/arm64"
@@ -127,9 +128,14 @@ if ls "$macpocket_intents_objects"/*.swiftconstvalues >/dev/null 2>&1; then
         --source-file-list "$macpocket_intents_work/sources.txt" --swift-const-vals-list "$macpocket_intents_work/consts.txt" \
         --metadata-file-list "$macpocket_intents_work/none.txt" --static-metadata-file-list "$macpocket_intents_work/none.txt" --force >&2
     rm -rf "$macpocket_intents_work"
-    [ -f "$macpocket_app_dir/Contents/Resources/Metadata.appintents/extract.actionsdata" ] || echo "warning: App Intents metadata was not generated" >&2
+    macpocket_actions="$macpocket_app_dir/Contents/Resources/Metadata.appintents/extract.actionsdata"
+    if ! python3 -I -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("actions") else 1)' "$macpocket_actions" 2>/dev/null; then
+        echo "error: App Intents metadata has no Shortcuts actions: $macpocket_actions" >&2
+        exit 1
+    fi
 else
-    echo "warning: App Intents const-value files not found; Shortcuts actions not embedded" >&2
+    echo "error: App Intents const-value files not found in $macpocket_intents_objects; Shortcuts actions would be missing" >&2
+    exit 1
 fi
 # The helper is signed on its own, before the app seals it into the bundle.
 macpocket_helper_flags=(--force --identifier "$macpocket_helper_label" --sign "$macpocket_identity")

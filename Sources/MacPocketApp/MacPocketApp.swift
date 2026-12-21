@@ -12,7 +12,7 @@ import MacPocketSSH
 
 /// The app's entry point, called by the MacPocket executable (Sources/MacPocketMain).
 @MainActor
-public func runMacPocket() {
+package func runMacPocket() {
     MacPocketApplication.main()
 }
 

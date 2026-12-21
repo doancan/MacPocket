@@ -43,6 +43,7 @@ old one and update the old record's status.
 | [0032](0032-window-switcher-scans-after-the-environment-settles.md) | The Window Switcher rescans after the environment settles | Accepted |
 | [0033](0033-feature-modules.md) | Features in their own modules | Accepted |
 | [0034](0034-how-app-code-gets-its-dependencies.md) | How app code gets its dependencies | Accepted |
+| [0035](0035-the-app-builds-as-a-library.md) | The app builds as a library with a thin executable | Accepted |
 
 ## Template
 

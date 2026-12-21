@@ -24,7 +24,8 @@ in `Package.swift`.
 | `MacPocketClipboard` | library | Feature module: the clipboard history's service, screens, panel, paste stack, pause menu and search model, with the history, archive, image encoding, search index and credential detection ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketProcesses` | library | Feature module: the Task Manager's page, process table, grouping and finish notices, and the forgotten-process guard's service, sampler, screens and settings, with the guard's detector, stopper and presets, the long-command list, the command line and working folder readers ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
-| `MacPocketApp` | executable | The app: SwiftUI views, panels, services, menu bar |
+| `MacPocketApp` | library | The app: SwiftUI views, panels, services, menu bar ([ADR 0035](../decisions/0035-the-app-builds-as-a-library.md)) |
+| `MacPocketMain` | executable | The `MacPocket` product's entry point: calls `runMacPocket()` in `MacPocketApp` |
 | `MacPocketHelper` | executable | Privileged helper (installed as a launch daemon) |
 | `MacPocketNetworkFilter` | executable | Network Extension content filter for internet control |
 | `MacPocketWidget` | executable | WidgetKit extension |
@@ -46,6 +47,7 @@ in-app updates.
 ## Dependency direction
 
 ```
+MacPocketMain          ──► MacPocketApp
 MacPocketApp           ──► MacPocketCore, MacPocketBenchmark, MacPocketNetworkPolicy, MacPocketSSH, MacPocketAIUsage,
                            MacPocketUI, MacPocketWindowSwitcher, MacPocketMenuBarOrganizer, MacPocketHomebrew,
                            MacPocketScreenshot, MacPocketClipboard, MacPocketProcesses, Sparkle
@@ -55,7 +57,7 @@ MacPocketHomebrew      ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketScreenshot    ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketClipboard     ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketProcesses     ──► MacPocketShared, MacPocketCore, MacPocketUI
-MacPocketUI            ──► MacPocketShared
+MacPocketUI            ──► MacPocketShared, MacPocketCore
 MacPocketCore          ──► MacPocketShared
 MacPocketBenchmark     ──► MacPocketShared, MacPocketCore, CCoreMark, CBenchKernels
 MacPocketAIUsage       ──► MacPocketShared, MacPocketCore, UsageCore (AIUsageKit)
