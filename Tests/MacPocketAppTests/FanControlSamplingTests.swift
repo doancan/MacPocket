@@ -1,6 +1,7 @@
 import Synchronization
 import XCTest
 import MacPocketCore
+import MacPocketUI
 @testable import MacPocketApp
 import MacPocketTestSupport
 

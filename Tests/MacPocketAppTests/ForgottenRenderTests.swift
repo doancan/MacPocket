@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketProcesses
 import MacPocketTestSupport
 
 /// Images of the guard's surfaces with fixture findings, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
@@ -40,7 +41,7 @@ final class ForgottenRenderTests: XCTestCase {
         settings.exemptions = [ForgottenExemption(target: .executablePath("/opt/homebrew/bin/ollama"), label: "ollama", addedAt: clock.now)]
         settings.save(to: defaults)
         let service = ForgottenGuardService(sampler: sampler, notifier: ForgottenFakeNotifier(), defaults: defaults, interval: 60,
-                                            now: { clock.now }, showInMainWindow: { _ in })
+                                            now: { clock.now }, showInMainWindow: {})
         for _ in 0..<5 {
             await service.tick()
             clock.advance(60)
@@ -66,7 +67,7 @@ final class ForgottenRenderTests: XCTestCase {
 
         let settingsVariants = [PageRenderHarness.Variant(name: "light", width: 640, height: 1_500, dark: false),
                                 PageRenderHarness.Variant(name: "dark", width: 640, height: 1_500, dark: true)]
-        try PageRenderHarness.render(Form { ForgottenSettingsSections(service: service) }.formStyle(.grouped),
+        try PageRenderHarness.render(Form { ForgottenSettingsSections(service: service, host: .app) }.formStyle(.grouped),
                                      name: "forgotten-settings", into: directory, variants: settingsVariants)
     }
 

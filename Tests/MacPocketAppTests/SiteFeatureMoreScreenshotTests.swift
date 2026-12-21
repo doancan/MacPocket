@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketProcesses
 
 /// More feature crops for the public site, drawn like `SiteFeatureScreenshotTests` (made-up data, one language per
 /// run, `<feature>-<language>-<light|dark>.png`). Opt-in (`MACPOCKET_RENDER_DIR`).
@@ -45,7 +46,7 @@ final class SiteProcessesShotTests: SiteFeatureShotCase {
         settings.sustainedMinutes = 5
         settings.save(to: defaults)
         let service = ForgottenGuardService(sampler: sampler, notifier: ForgottenFakeNotifier(), defaults: defaults, interval: 60,
-                                            now: { clock.now }, showInMainWindow: { _ in })
+                                            now: { clock.now }, showInMainWindow: {})
         for _ in 0..<5 {
             await service.tick()
             clock.advance(60)
@@ -99,7 +100,9 @@ final class SiteProcessesShotTests: SiteFeatureShotCase {
                     .pocketPageSections(PerformanceTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
                                         selection: .constant(PerformanceTab.processes), label: "Bölüm")
                 ForgottenFindingsSection(service: service)
-                ProcessesView(model: model, state: state, focusSearch: .constant(false))
+                ProcessesView(model: model, state: state, focusSearch: .constant(false),
+                              forgottenGuard: PocketModuleRuntime.shared.available.contains(.forgottenProcesses) ? .shared : nil,
+                              finishWatcher: .shared)
             }
             .pocketPage()
         }

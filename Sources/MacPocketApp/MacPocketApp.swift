@@ -2,6 +2,7 @@ import MacPocketBenchmark
 import AppKit
 import Combine
 import MacPocketHomebrew
+import MacPocketProcesses
 import MacPocketUI
 import MacPocketWindowSwitcher
 import SwiftUI

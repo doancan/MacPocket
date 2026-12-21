@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MacPocketCore
+import MacPocketUI
 import os
 import ServiceManagement
 import Synchronization

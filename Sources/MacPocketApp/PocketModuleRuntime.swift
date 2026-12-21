@@ -4,6 +4,7 @@ import MacPocketClipboard
 import MacPocketCore
 import MacPocketHomebrew
 import MacPocketMenuBarOrganizer
+import MacPocketProcesses
 import MacPocketScreenshot
 import MacPocketSSH
 import MacPocketUI

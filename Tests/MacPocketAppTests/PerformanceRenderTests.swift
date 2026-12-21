@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketProcesses
 
 /// Writes images of every Sistem İzleme tab with this Mac's live data, for review. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor
@@ -35,10 +36,12 @@ final class PerformanceRenderTests: XCTestCase {
         let snapshot = try await model.processMonitor.snapshot(includingOtherUsers: true)
         model.otherUserProcesses = snapshot.otherUserProcesses
         XCTAssertFalse(model.otherUserProcesses.isEmpty)
+        let forgottenGuard: ForgottenGuardService? = PocketModuleRuntime.shared.available.contains(.forgottenProcesses) ? .shared : nil
         for scope in [ProcessScope.system, .all] {
             let state = ProcessListState()
             state.scope = scope
-            let files = try PageRenderHarness.render(ProcessesView(model: model, state: state, focusSearch: .constant(false)).padding(24),
+            let files = try PageRenderHarness.render(ProcessesView(model: model, state: state, focusSearch: .constant(false),
+                                                                   forgottenGuard: forgottenGuard, finishWatcher: .shared).padding(24),
                                                      name: "task-manager-\(scope == .system ? "system" : "all")", into: directory)
             XCTAssertEqual(files.count, PageRenderHarness.Variant.standard.count)
         }

@@ -13,15 +13,6 @@ let pocketLocale: Locale = AppLocale.current
 /// menu bar, Overview and the traffic page print the same number. Disk sizes stay decimal like Finder's.
 @MainActor var pocketBinaryUnits: Bool { MenuBarSettingsStore.shared.preferences.binaryUnits }
 
-func pocketPercent(_ value: Double, decimals: Bool = false) -> String {
-    MenuBarFormatter.percentValue(value, fractionDigits: decimals ? 1 : 0)
-}
-
-/// A process's per-core CPU sample in the scale chosen in Settings → Monitoring.
-func pocketProcessCPU(_ perCorePercent: Double, scale: ProcessCPUScale = .load(from: .standard)) -> String {
-    pocketPercent(scale.value(perCorePercent, logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount), decimals: true)
-}
-
 /// Human description of `ProcessInfo.ThermalState` names produced by the core.
 func pocketThermalTitle(_ state: String?) -> String {
     switch state {

@@ -1,5 +1,6 @@
 import Foundation
 import MacPocketCore
+import MacPocketUI
 import UserNotifications
 
 /// Optional system notifications for low disk space, serious thermal state, critical memory pressure,
