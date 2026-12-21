@@ -286,8 +286,8 @@ Two fresh worktrees, five pairs in turn for every row, medians.
 | New public member in an unrelated core file (`ListeningPorts`) | 117.3 s | 120.0 s |
 | Clean release build, `swift build -c release --product MacPocket` | 286.9 s | 262.4 s |
 
-The feature-local edits take 75, 57 and 39 % less; the unrelated core edit is 2 % slower, within the limit. A new
-member on a moved type still costs 76 s, more than in the other modules, probably because the app, its tests and the module's
+The feature-local edits take 75, 57 and 39 % less; the unrelated core edit is 2 % slower, within the limit. A new member
+on a moved type still costs 76 s, more than in the other modules, probably because the app, its tests and the module's
 own 152 tests compile again (not timed separately).
 
 ## Consequences
