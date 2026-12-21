@@ -141,8 +141,8 @@ public struct OnboardingChoices: Equatable, Sendable {
 public enum OnboardingRecord {
     /// Bumped when the wizard gains a step every user should see once.
     public static let currentVersion = 1
-    static let completedKey = "MacPocket.onboarding.completedVersion"
-    static let resumeKey = "MacPocket.onboarding.resumeStep"
+    package static let completedKey = "MacPocket.onboarding.completedVersion"
+    package static let resumeKey = "MacPocket.onboarding.resumeStep"
 
     public static func needsPresentation(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.integer(forKey: completedKey) < currentVersion

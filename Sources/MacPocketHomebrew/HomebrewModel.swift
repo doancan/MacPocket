@@ -107,7 +107,7 @@ package final class HomebrewModel {
 
     /// The 1.5.0 "include apps that update themselves" switch; such casks are always listed now, the value is removed.
     static let retiredGreedyKey = "MacPocket.developer.homebrew.greedy"
-    static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
+    nonisolated static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
     /// The section shown last, opened again on the next visit and launch.
     static let sectionKey = "MacPocket.developer.homebrew.section"
     /// The span Discover's install counts add up (30, 90 or 365 days).
@@ -645,6 +645,12 @@ package final class HomebrewModel {
         case .autoremove: String(localized: "Gereksiz bağımlılıklar kaldırılıyor")
         }
     }
+}
+
+/// The automatic update's schedule state and the last `brew doctor` describe this Mac's Homebrew, so settings export
+/// leaves them out and Reset keeps them.
+package enum HomebrewSettingsTransfer {
+    package static let localStateKeys: Set<String> = [HomebrewAutoUpdateState.key, HomebrewModel.doctorKey]
 }
 
 /// The streamed output of the current change. Text arrives on a reader thread; it is gathered and handed to the

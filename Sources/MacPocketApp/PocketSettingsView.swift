@@ -543,7 +543,7 @@ private struct PocketAdvancedSettings: View {
         presentFilePanel(panel) {
             guard let url = panel.url else { return }
             do {
-                let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(.standard, domain: PocketDefaults.domain))
+                let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(.standard, domain: PocketDefaults.domain, policy: .app), policy: .app)
                 try data.write(to: url, options: .atomic)
                 message = PocketSettingsMessage(key: "Ayarlar dışa aktarıldı.", tone: .success)
             } catch {
@@ -567,7 +567,7 @@ private struct PocketAdvancedSettings: View {
             guard let url = panel.url else { return }
             do {
                 let data = try SettingsTransfer.readImportData(from: url)
-                try SettingsTransfer.importAndApply(data,to: .standard,domain: PocketDefaults.domain)
+                try SettingsTransfer.importAndApply(data,to: .standard,domain: PocketDefaults.domain,policy: .app)
                 settingsDidChange()
                 message = PocketSettingsMessage(key: "Ayarlar içe aktarıldı.", tone: .success)
             } catch {
@@ -594,7 +594,7 @@ private struct PocketAdvancedSettings: View {
     }
 
     private func resetSettings() {
-        SettingsTransfer.reset(.standard, domain: PocketDefaults.domain)
+        SettingsTransfer.reset(.standard, domain: PocketDefaults.domain, policy: .app)
         settingsDidChange()
         message = PocketSettingsMessage(key: "Tüm ayarlar varsayılanlara döndü.", tone: .success)
     }

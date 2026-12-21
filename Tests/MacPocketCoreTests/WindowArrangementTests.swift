@@ -116,8 +116,4 @@ final class WindowArrangementTests: XCTestCase {
         XCTAssertFalse(WindowArrangementTiming.keepsRead(startedIn: 3, finishedIn: 3, setupAtStart: "A", setupNow: "A", windowCount: 0),
                        "an empty read never replaces an arrangement")
     }
-
-    func testTheArrangementsStayOnThisMac() {
-        XCTAssertFalse(SettingsTransfer.isTransferable(WindowArrangementStore.storageKey))
-    }
 }

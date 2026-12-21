@@ -56,17 +56,17 @@ import SwiftUI
             let url = destination.appendingPathComponent("transfer-owned-settings.json")
             let rows = [SwitcherShortcut.defaultOptionTab,SwitcherShortcut(keyCode: SwitcherKeys.grave,modifiers: .option)]
             let profiles = try JSONEncoder().encode(rows)
-            let data = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: profiles,"switcher.globalEnabled": false,"switcher.showBadges": false,"MacPocket.appearance": "dark"])
+            let data = try SettingsTransfer.exportData(from: [SwitcherShortcutStore.key: profiles,"switcher.globalEnabled": false,"switcher.showBadges": false,"MacPocket.appearance": "dark"],policy: .app)
             try data.write(to: url,options: .atomic)
             defaults.set("keep",forKey: "Unrelated.key")
-            try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: url),to: defaults,domain: suite)
+            try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: url),to: defaults,domain: suite,policy: .app)
             checks["transferOwnedFileRoundTripsCompleteProfiles"] = defaults.data(forKey: SwitcherShortcutStore.key) == profiles && SwitcherShortcutStore.load(defaults) == rows
             checks["transferDisabledShortcutAndUnrelatedDataSurvive"] = !defaults.bool(forKey: "switcher.globalEnabled") && defaults.bool(forKey: "switcher.cardOverlayConfigured") && defaults.string(forKey: "Unrelated.key") == "keep"
             let previous = defaults.persistentDomain(forName: suite)!
             let corrupt = try JSONSerialization.data(withJSONObject: ["format": SettingsTransfer.format,"version": 1,"values": ["MacPocket.appearance": "light",SwitcherShortcutStore.key: ["$data": "%%%"]]])
             try corrupt.write(to: url,options: .atomic)
             var rejected = false
-            do { try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: url),to: defaults,domain: suite) } catch { rejected = true }
+            do { try SettingsTransfer.importAndApply(SettingsTransfer.readImportData(from: url),to: defaults,domain: suite,policy: .app) } catch { rejected = true }
             checks["transferCorruptOwnedFileDoesNotChangeAnyPreferences"] = rejected && NSDictionary(dictionary: previous).isEqual(to: defaults.persistentDomain(forName: suite)!)
         } catch { checks["transferOwnedFileOperationsSucceed"] = false
         evidence.append(["error": error.localizedDescription]) }
@@ -156,27 +156,27 @@ import SwiftUI
         defaults.set(false,forKey: "switcher.showBadges")
         defaults.set(5.0,forKey: "MacPocket.refreshSeconds")
         var evidence: [[String:Any]] = []
-        let baseline = SettingsTransfer.currentValues(defaults,domain: domain)
+        let baseline = SettingsTransfer.currentValues(defaults,domain: domain,policy: .app)
         let cancelURL = directory.appendingPathComponent("cancel-export.json")
         let cancelledExport = await drivePanel(button: "Dışa Aktar…",in: settings,url: cancelURL,kind: .save,cancel: true)
         evidence.append(cancelledExport.evidence)
         checks["transferRealSaveCancelDoesNotWriteFileOrChangeSettings"] = cancelledExport.observed && !cancelledExport.timedOut && !FileManager.default.fileExists(atPath: cancelURL.path)
-            && NSDictionary(dictionary: baseline).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain))
+            && NSDictionary(dictionary: baseline).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain,policy: .app))
         let url = directory.appendingPathComponent("export-nine-profiles.json")
         let exported = await drivePanel(button: "Dışa Aktar…",in: settings,url: url,kind: .save,cancel: false)
         evidence.append(exported.evidence)
         checks["transferRealSavePanelUsesJSONAndWritesChosenFile"] = exported.observed && !exported.timedOut && exported.jsonOnly && exported.selectedURL == url && FileManager.default.fileExists(atPath: url.path)
         guard checks["transferRealSavePanelUsesJSONAndWritesChosenFile"] == true else { return evidence }
-        let exportedValues = try SettingsTransfer.importValues(from: SettingsTransfer.readImportData(from: url))
+        let exportedValues = try SettingsTransfer.importValues(from: SettingsTransfer.readImportData(from: url),policy: .app)
         checks["transferRealExportContainsAllNineProfilesActionsAndExceptions"] = exportedValues[SwitcherShortcutStore.key] as? Data == profiles
             && exportedValues[SwitcherActionBindings.key] as? Data == actions && exportedValues[SwitcherExceptionStore.key] as? Data == exceptions
         defaults.set(try JSONEncoder().encode([SwitcherShortcut.defaultOptionTab]),forKey: SwitcherShortcutStore.key)
         defaults.set(true,forKey: "switcher.showBadges")
-        let beforeCancel = SettingsTransfer.currentValues(defaults,domain: domain)
+        let beforeCancel = SettingsTransfer.currentValues(defaults,domain: domain,policy: .app)
         let cancelledImport = await drivePanel(button: "İçe Aktar…",in: settings,url: url,kind: .open,cancel: true)
         evidence.append(cancelledImport.evidence)
         checks["transferRealOpenCancelPreservesExistingSettings"] = cancelledImport.observed && !cancelledImport.timedOut
-            && NSDictionary(dictionary: beforeCancel).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain))
+            && NSDictionary(dictionary: beforeCancel).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain,policy: .app))
         let imported = await drivePanel(button: "İçe Aktar…",in: settings,url: url,kind: .open,cancel: false)
         evidence.append(imported.evidence)
         checks["transferRealOpenPanelSelectsOneJSONFile"] = imported.observed && !imported.timedOut && imported.jsonOnly && imported.selectedURL == url && imported.singleFile
@@ -188,20 +188,20 @@ import SwiftUI
         _ = WindowSwitcherRuntimeAudit.snapshot(settings,to: destination.appendingPathComponent("transfer-after-valid-import.png"))
         let corrupt = directory.appendingPathComponent("invalid-profiles.json")
         try JSONSerialization.data(withJSONObject: ["format": SettingsTransfer.format,"version": 1,"values": ["MacPocket.appearance": "light",SwitcherShortcutStore.key: ["$data": "%%%"]]]).write(to: corrupt,options: .atomic)
-        let beforeCorrupt = SettingsTransfer.currentValues(defaults,domain: domain)
+        let beforeCorrupt = SettingsTransfer.currentValues(defaults,domain: domain,policy: .app)
         let invalid = await drivePanel(button: "İçe Aktar…",in: settings,url: corrupt,kind: .open,cancel: false)
         evidence.append(invalid.evidence)
         checks["transferRealCorruptImportPreservesEveryManagedSetting"] = invalid.selectedURL == corrupt && !invalid.timedOut
-            && NSDictionary(dictionary: beforeCorrupt).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain))
+            && NSDictionary(dictionary: beforeCorrupt).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain,policy: .app))
         checks["transferRealCorruptImportShowsLocalizedReason"] = contains(SettingsTransferError.invalidValue(SwitcherShortcutStore.key).localizedDescription,in: settings)
         _ = WindowSwitcherRuntimeAudit.snapshot(settings,to: destination.appendingPathComponent("transfer-after-invalid-import.png"))
         try JSONSerialization.data(withJSONObject: ["refreshSeconds": PocketApplicationState.shared.model.refreshSeconds,"nodes": ToolUIAudit.accessibilityNodes(settings)],options: [.prettyPrinted,.sortedKeys]).write(to: directory.appendingPathComponent("settings-after-import.json"),options: .atomic)
         defaults.set(try JSONEncoder().encode([SwitcherShortcut.defaultOptionTab]),forKey: SwitcherShortcutStore.key)
-        let beforeClose = SettingsTransfer.currentValues(defaults,domain: domain)
+        let beforeClose = SettingsTransfer.currentValues(defaults,domain: domain,policy: .app)
         let closed = await drivePanel(button: "İçe Aktar…",in: settings,url: url,kind: .open,cancel: false,closeOwner: true)
         evidence.append(closed.evidence)
         checks["transferRealClosingSettingsCancelsSelectedImport"] = closed.observed && !closed.timedOut && !settings.isVisible
-            && NSDictionary(dictionary: beforeClose).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain))
+            && NSDictionary(dictionary: beforeClose).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain,policy: .app))
         checks["transferRealFilePanelsComplete"] = evidence.count == 6 && evidence.allSatisfy { $0["observed"] as? Bool == true && $0["timedOut"] as? Bool == false }
         checks["transferRealFilePanelsBelongToSettingsWindow"] = evidence.allSatisfy { $0["sheetParentID"] as? Int == ownerWindowID }
         return evidence
