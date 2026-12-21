@@ -37,7 +37,6 @@ extension PocketPage {
 }
 
 extension Notification.Name {
-    static let pocketFind = Notification.Name("MacPocket.find")
     /// Focuses the sidebar's page and tool search.
     static let pocketSidebarSearch = Notification.Name("MacPocket.sidebarSearch")
     static let pocketQuickLook = Notification.Name("MacPocket.quickLook")

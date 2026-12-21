@@ -1,5 +1,4 @@
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketShared
 import MacPocketUI
 import SwiftUI

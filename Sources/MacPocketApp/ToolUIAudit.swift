@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import MacPocketCore
+import MacPocketUI
 
 /// Read-only traversal of the app's own accessibility objects. Does not press controls or request
 /// permissions.

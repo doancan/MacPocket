@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 import XCTest
-@testable import MacPocketApp
 import MacPocketCore
 @testable import MacPocketHomebrew
 import MacPocketHomebrewTestSupport

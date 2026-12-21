@@ -1,5 +1,4 @@
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
 
@@ -193,7 +192,7 @@ private struct HomebrewPackageInspector: View {
                 LabeledContent("Kurulu sürüm", value: package.installedVersion)
                 LabeledContent("Son sürüm", value: package.latestVersion)
                 if let date = package.installedAt {
-                    LabeledContent("Kuruldu", value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+                    LabeledContent("Kuruldu", value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocale.current)))
                 }
                 if package.kind == .formula {
                     LabeledContent("Kurulma nedeni", value: package.installedOnRequest ? String(localized: "Adıyla istendi") : String(localized: "Bağımlılık olarak"))

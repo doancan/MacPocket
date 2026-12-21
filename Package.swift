@@ -40,7 +40,7 @@ let package = Package(
         .target(name: "MacPocketWindowSwitcher", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         // A feature module: the Menu Bar Organizer's service, visibility control and item mover with its core logic (ADR 0033).
         .target(name: "MacPocketMenuBarOrganizer", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
-        // A feature module: Homebrew's tab state, unattended updates, password prompt and popular list (ADR 0033).
+        // A feature module: Homebrew's tab screens and state, unattended updates, password prompt and popular list (ADR 0033).
         .target(name: "MacPocketHomebrew", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         // A feature module: the screenshot tool's capture, selection, preview cards, pins, editor and scrolling capture (ADR 0033).
         .target(name: "MacPocketScreenshot", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),

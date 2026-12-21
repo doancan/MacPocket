@@ -1,6 +1,5 @@
 import AppKit
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
 
@@ -60,7 +59,7 @@ private struct HomebrewStatusSection: View {
 
     private var updateDetail: String {
         guard let date = model.summary?.lastUpdate else { return String(localized: "Listelerin ne zaman yenilendiği bilinmiyor") }
-        return String(localized: "Listeler \(date.formatted(.relative(presentation: .named).locale(pocketLocale))) yenilendi")
+        return String(localized: "Listeler \(date.formatted(.relative(presentation: .named).locale(AppLocale.current))) yenilendi")
     }
 
     private var doctor: some View {
@@ -70,7 +69,7 @@ private struct HomebrewStatusSection: View {
         case 0?: String(localized: "Sorun yok")
         case let count?: String(localized: "\(count) uyarı")
         }
-        let detail = record.map { String(localized: "Doctor \($0.date.formatted(.relative(presentation: .named).locale(pocketLocale))) çalıştı") }
+        let detail = record.map { String(localized: "Doctor \($0.date.formatted(.relative(presentation: .named).locale(AppLocale.current))) çalıştı") }
             ?? String(localized: "Doctor henüz çalışmadı")
         return LabeledContent {
             Text(verbatim: value).foregroundStyle(.secondary)
@@ -129,7 +128,7 @@ private struct HomebrewStatusSection: View {
         } else if settings.isActive, !autoUpdater.isPermitted {
             detail = String(localized: "Bu kopyada çalışmaz (geliştirme sürümü)")
         } else if settings.isActive, let next = autoUpdater.nextRun {
-            detail = String(localized: "Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
+            detail = String(localized: "Sıradaki: \(next.formatted(.relative(presentation: .named).locale(AppLocale.current)))")
         } else {
             detail = String(localized: "Seçtiğin paketleri kendiliğinden günceller")
         }
@@ -153,7 +152,7 @@ private struct HomebrewInstallationSection: View {
         HomebrewCard("Kurulum", icon: "shippingbox") {
             fact("Sürüm", summary?.version.map { "Homebrew \($0)" } ?? "—")
             fact("Konum", summary?.prefix ?? "—")
-            fact("Son güncelleme", summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(pocketLocale)) }
+            fact("Son güncelleme", summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(AppLocale.current)) }
                 ?? String(localized: "Bilinmiyor"))
             fact("Formül", "\(inventory?.formulaCount ?? 0)")
             fact("Cask", "\(inventory?.caskCount ?? 0)")

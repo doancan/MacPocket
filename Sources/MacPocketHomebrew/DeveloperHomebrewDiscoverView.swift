@@ -1,6 +1,5 @@
 import AppKit
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
 
@@ -71,7 +70,7 @@ struct HomebrewDiscoverSection: View {
                     Text("Son \(model.popularPeriod.days) günde en çok kurulanlar · formulae.brew.sh")
                 }
                 if stale {
-                    retryMessage(String(localized: "formulae.brew.sh’e ulaşılamadı; \(fetchedAt.formatted(.relative(presentation: .named).locale(pocketLocale))) alınan liste gösteriliyor."))
+                    retryMessage(String(localized: "formulae.brew.sh’e ulaşılamadı; \(fetchedAt.formatted(.relative(presentation: .named).locale(AppLocale.current))) alınan liste gösteriliyor."))
                 }
                 ForEach(HomebrewPackageKind.allCases.filter { model.popularFailures[$0] != nil && model.discoverKind.includes($0) }, id: \.self) { kind in
                     retryMessage(kind == .formula ? String(localized: "Popüler formüller okunamadı: \(model.popularFailures[kind] ?? "")")
@@ -174,7 +173,7 @@ private struct HomebrewDiscoverTable: View {
 
     @ViewBuilder private func installs(_ row: HomebrewDiscoverRow) -> some View {
         if let installs = row.installs {
-            Text(verbatim: installs.formatted(.number.locale(pocketLocale)))
+            Text(verbatim: installs.formatted(.number.locale(AppLocale.current)))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("Son \(model.popularPeriod.days) günde \(installs) kurulum"))

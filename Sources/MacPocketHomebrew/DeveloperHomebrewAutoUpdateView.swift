@@ -1,5 +1,4 @@
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
 
@@ -114,7 +113,7 @@ struct HomebrewAutoUpdateSections: View {
         } label: {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 if let next = autoUpdater.nextRun, autoUpdater.isPermitted, !autoUpdater.running {
-                    Text("Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
+                    Text("Sıradaki: \(next.formatted(.relative(presentation: .named).locale(AppLocale.current)))")
                 } else {
                     Text("Seçili paketleri şimdi güncelle")
                 }
@@ -132,7 +131,7 @@ private struct HomebrewAutoUpdateRecordRow: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+                Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocale.current)))
                 Text(verbatim: HomebrewAutoUpdateText.summary(record)).foregroundStyle(.secondary)
                 ForEach(record.outcomes) { outcome in
                     if case .upgraded(let from, let to) = outcome.result {
