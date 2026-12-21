@@ -254,6 +254,42 @@ Two fresh worktrees, five pairs in turn for every row, medians.
 
 A screen body edit takes 77 % less; the unrelated edits and the release build stay within 1 %.
 
+### Processes (`MacPocketProcesses`)
+
+The sixth extraction, with its screens from the start. From the app the Task Manager page, its process table,
+grouping and finish watcher, the long-command notices and the forgotten-process guard (service, sampler, debug hooks,
+text, screens and settings section) moved. From Core the guard's detector, grace schedule, settings and findings,
+presets, simulator discovery, stopper and terminal reading moved, with `LongCommands`, `ProcessCommandLine` and
+`ProcessFolder`. `ProcessMonitor.swift` stays: `PocketModel`, the menu bar's top processes, the probe and the window
+catalog name `ProcessEntry`. `ProcessEnergy.swift` stays for the power page and `ProcessDiskActivity.swift` for the
+menu bar's disk detail. Four `ProcessMonitor` helpers, `ProcessIdentity`'s initializer and `SystemDataParsers.isUUID`
+became `package` for the moved readers.
+
+`ProcessesHost` passes in whether notifications work and asking for them. The page reads the live list through
+`ProcessListSource`, which `PocketModel` adopts, and takes the guard (nil while its module is off) and the finish
+watcher from `PerformanceView`. The guard takes its notifier and opening the Task Manager as required parameters, and
+the watcher and the notifier their permission checks; their `shared` instances are built in `+App.swift` files.
+`pocketPercent`, `pocketProcessCPU` and `ProjectOpener` moved down to `MacPocketUI`. The notification center delegate
+with the guard's notifier stays in the app, because it is the app's single delegate for every notification. The guard's
+service tests stay in the app's tests with the fakes its render tests share: moving them would need a test-support
+target and four internal types (the process table and its rows, the sample and its context) opened to `package`, with
+their initializers, only for the fakes.
+
+Two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the Task Manager page (`ProcessesView.regroup`) | 30.1 s | 7.4 s |
+| Body of a moved core file (`ForgottenDetector`) | 13.7 s | 5.9 s |
+| New member on a moved core type (`ForgottenGraceSchedule`) | 125.9 s | 76.4 s |
+| Body of an unrelated app file (`PortManagerView`) | 28.5 s | 27.7 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 117.3 s | 120.0 s |
+| Clean release build, `swift build -c release --product MacPocket` | 286.9 s | 262.4 s |
+
+The feature-local edits take 75, 57 and 39 % less; the unrelated core edit is 2 % slower, within the limit. A new member
+on a moved type still costs 76 s, more than in the other modules, probably because the app, its tests and the module's
+own 152 tests compile again (not timed separately).
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
@@ -278,5 +314,5 @@ A screen body edit takes 77 % less; the unrelated edits and the release build st
   12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
   code (developer storage, the application catalog, the probe, `AppPreferences`), including `SystemDataRemoval`, the
   file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) moved after `KeyCombo` left
-  `ClipboardHistory.swift`. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
+  `ClipboardHistory.swift`. Processes (15; 8) moved with its screens. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
   little and wait until they are worked on.

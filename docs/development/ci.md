@@ -33,9 +33,9 @@ one cache for **App tests**, and one for **Packages and localizations** that hol
 local package's `.build` together.
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. Where the change
 is decides how long that takes: a body edit inside a feature module such as `MacPocketWindowSwitcher`,
-`MacPocketMenuBarOrganizer`, `MacPocketHomebrew`, `MacPocketScreenshot` or `MacPocketClipboard` builds in a fifth to a third of the time the same edit takes
+`MacPocketMenuBarOrganizer`, `MacPocketHomebrew`, `MacPocketScreenshot`, `MacPocketClipboard` or `MacPocketProcesses` builds in a fifth to a third of the time the same edit takes
 inside `MacPocketApp` (5.9 s against 32.4 s for the organizer's service, 6.2 s against 33.1 s for the screenshot
-service, 6.7 s against 28.5 s for a Homebrew screen, 6.0 s against 26.5 s for an organizer screen, 6.0 s against 26.1 s for a clipboard screen), an API change inside a feature module rebuilds only its dependents
+service, 6.7 s against 28.5 s for a Homebrew screen, 6.0 s against 26.5 s for an organizer screen, 6.0 s against 26.1 s for a clipboard screen, 7.4 s against 30.1 s for the Task Manager page), an API change inside a feature module rebuilds only its dependents
 (37 s against 125 s for the organizer's settings), and a public change in `MacPocketCore` still rebuilds nearly
 everything, a little more with each module and its tests (153 s against 131 s after `MacPocketHomebrew`) ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.

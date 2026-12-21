@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketProcesses
 import MacPocketUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -412,7 +413,7 @@ struct PocketMonitoringSettings: View {
             } header: { Text("Uyarılar") }
 
             if modules.available.contains(.forgottenProcesses) {
-                ForgottenSettingsSections(service: ForgottenGuardService.shared)
+                ForgottenSettingsSections(service: ForgottenGuardService.shared, host: .app)
             }
 
             Section {

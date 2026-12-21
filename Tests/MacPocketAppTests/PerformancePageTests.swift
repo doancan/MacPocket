@@ -2,6 +2,7 @@ import XCTest
 @testable import MacPocketCore
 import MacPocketTestSupport
 @testable import MacPocketApp
+@testable import MacPocketProcesses
 
 @MainActor
 final class PerformancePageTests: XCTestCase {

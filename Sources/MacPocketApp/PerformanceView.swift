@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketProcesses
 import MacPocketUI
 import SwiftUI
 
@@ -7,6 +8,7 @@ import SwiftUI
 struct PerformanceView: View {
     let model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     /// ⌘F while another tab is showing: the Görev Yöneticisi tab is not mounted yet, so it picks the request up
     /// when it appears.
     @State private var focusProcessSearch = false
@@ -30,7 +32,10 @@ struct PerformanceView: View {
             switch navigation.performanceTab {
             case .overview: scrolling { PerformanceOverviewTab(model: model, openProcessesByMemory: openProcessesByMemory) }
             case .cpu: scrolling { PerformanceCPUTab(model: model) }
-            case .processes: ProcessesView(model: model, state: processList, focusSearch: $focusProcessSearch)
+            case .processes:
+                ProcessesView(model: model, state: processList, focusSearch: $focusProcessSearch,
+                              forgottenGuard: modules.available.contains(.forgottenProcesses) ? .shared : nil,
+                              finishWatcher: .shared)
             }
         }
         .pocketPage()

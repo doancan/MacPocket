@@ -2,7 +2,7 @@ import Foundation
 
 /// Turns the output of the tools the scanner asks (`simctl`, `tmutil`, `docker`, `ollama`) into values.
 /// Everything here is pure; the scanner decides what to do when a tool is missing or fails.
-enum SystemDataParsers {
+package enum SystemDataParsers {
     struct SimulatorRuntime: Equatable {
         let identifier: String
         let version: String
@@ -148,7 +148,7 @@ enum SystemDataParsers {
         }, uniquingKeysWith: { first, _ in first })
     }
 
-    static func isUUID(_ value: String) -> Bool {
+    package static func isUUID(_ value: String) -> Bool {
         value.range(of: #"^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"#, options: .regularExpression) != nil
     }
 

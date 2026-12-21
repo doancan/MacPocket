@@ -3,6 +3,7 @@ import AppKit
 import MacPocketClipboard
 import MacPocketCore
 import MacPocketMenuBarOrganizer
+import MacPocketProcesses
 import MacPocketScreenshot
 import MacPocketWindowSwitcher
 import SwiftUI

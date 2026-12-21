@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+@testable import MacPocketProcesses
 import MacPocketTestSupport
 
 /// A process table and a stop path in memory: what the guard service sees and what its stopper signals.
@@ -89,7 +90,7 @@ final class ForgottenGuardServiceTests: XCTestCase {
     private var sampler: ForgottenFakeSampler!
     private var defaults: UserDefaults!
     /// What the service asked the main window to show.
-    private var shownInMainWindow: [CatalogTarget] = []
+    private var shownInMainWindow = 0
 
     override func setUp() async throws {
         world = ForgottenFakeWorld()
@@ -111,7 +112,7 @@ final class ForgottenGuardServiceTests: XCTestCase {
                                        pollInterval: .milliseconds(2))
         let clock = clock
         return ForgottenGuardService(sampler: sampler, notifier: notifier, stopper: stopper, defaults: defaults, interval: 60,
-                                     now: { clock.now }, showInMainWindow: { [weak self] in self?.shownInMainWindow.append($0) })
+                                     now: { clock.now }, showInMainWindow: { [weak self] in self?.shownInMainWindow += 1 })
     }
 
     private func ticks(_ service: ForgottenGuardService, _ count: Int) async {
@@ -290,13 +291,13 @@ final class ForgottenGuardServiceTests: XCTestCase {
         await ticks(service, 5)
         let finding = try XCTUnwrap(service.findings.first)
         await service.perform(.openProcesses, on: finding)
-        XCTAssertEqual(shownInMainWindow, [.performance(.processes)])
+        XCTAssertEqual(shownInMainWindow, 1)
         XCTAssertTrue(world.sent.isEmpty)
     }
 
     func testClickingANotificationShowsTheTaskManagerInTheMainWindow() {
         service().showInApp()
-        XCTAssertEqual(shownInMainWindow, [.performance(.processes)])
+        XCTAssertEqual(shownInMainWindow, 1)
     }
 
     func testAnActionForWorkThatIsGoneSaysSo() async {

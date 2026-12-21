@@ -9,6 +9,16 @@ public struct ProcessIdentity: Codable, Hashable, Sendable {
     public let effectiveUserID: UInt32
     public let realUserID: UInt32
     public let executablePath: String
+
+    package init(pid: Int32, startSeconds: UInt64, startMicroseconds: UInt64, effectiveUserID: UInt32, realUserID: UInt32,
+                 executablePath: String) {
+        self.pid = pid
+        self.startSeconds = startSeconds
+        self.startMicroseconds = startMicroseconds
+        self.effectiveUserID = effectiveUserID
+        self.realUserID = realUserID
+        self.executablePath = executablePath
+    }
 }
 
 public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
@@ -383,7 +393,7 @@ public actor ProcessMonitor {
     /// User-owned processes whose termination logs the user out or breaks the session.
     /// OS daemons and agents are never a cleanup target. Apps in /System/Applications (Mail, Music…)
     /// and relaunching shells like Finder/Dock stay terminable, as in Activity Monitor.
-    static func isSessionCritical(_ executable: String) -> Bool {
+    package static func isSessionCritical(_ executable: String) -> Bool {
         let systemRoots = ["/System/Library/PrivateFrameworks/", "/System/Library/Frameworks/",
                            "/usr/libexec/", "/usr/sbin/", "/sbin/"]
         if systemRoots.contains(where: executable.hasPrefix) { return true }
@@ -418,7 +428,7 @@ public actor ProcessMonitor {
         return value.isFinite ? value : nil
     }
 
-    static func listPIDs() throws -> [Int32] {
+    package static func listPIDs() throws -> [Int32] {
         let estimated = proc_listallpids(nil, 0)
         guard estimated > 0 else { throw ProcessMonitorError.enumerationFailed(errno) }
         var capacity = max(1024, Int(estimated) + 256)
@@ -452,7 +462,7 @@ public actor ProcessMonitor {
         readBSD(pid: pid)?.pbi_status == UInt32(SSTOP)
     }
 
-    static func readBSD(pid: Int32) -> proc_bsdinfo? {
+    package static func readBSD(pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
@@ -467,7 +477,7 @@ public actor ProcessMonitor {
         return result == 0 ? usage.ri_phys_footprint : nil
     }
 
-    static func executablePath(pid: Int32) -> String {
+    package static func executablePath(pid: Int32) -> String {
         // PROC_PIDPATHINFO_MAXSIZE is (4 * MAXPATHLEN), a C macro Swift cannot import.
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let size = UInt32(buffer.count)

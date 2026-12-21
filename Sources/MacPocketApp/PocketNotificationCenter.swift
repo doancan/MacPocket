@@ -1,5 +1,6 @@
 import Foundation
 import MacPocketCore
+import MacPocketProcesses
 import UserNotifications
 
 /// The app's one `UNUserNotificationCenterDelegate`: a notification center has a single delegate, so every
