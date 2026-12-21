@@ -1,5 +1,6 @@
 import Foundation
 import MacPocketClipboard
+import MacPocketUI
 
 extension PocketGlobalHotKey: ClipboardHotKeyRegistering {}
 extension ClipboardPanelController: ClipboardPanelPresenting {}

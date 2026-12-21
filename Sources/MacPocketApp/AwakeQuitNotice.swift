@@ -1,5 +1,6 @@
 import Foundation
 import MacPocketCore
+import MacPocketUI
 
 /// The sentence the quit confirmation shows while Keep Awake runs. With "Resume after restart" on, a manual
 /// session is started again at the next launch, so it must not claim the session simply ends.

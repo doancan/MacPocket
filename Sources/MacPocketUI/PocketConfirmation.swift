@@ -4,7 +4,7 @@ import SwiftUI
 /// once they tick the box, that button acts at once. Settings › General shows them all again.
 ///
 /// Stored in `UserDefaults` (one Boolean per confirmation), so the choice survives relaunches.
-enum PocketConfirmation: String, CaseIterable {
+package enum PocketConfirmation: String, CaseIterable {
     case removeApplications, removeApplicationItems, deleteInstallers, deleteLeftovers, clearShelf, clearOutageHistory, clearClipboard
     case changeStartupItems, removeStartupItems
     case sleepMac, ejectDisks
@@ -12,19 +12,19 @@ enum PocketConfirmation: String, CaseIterable {
     case stopLocalServer
     case changeContainers
 
-    var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
+    package var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 
-    var isSkipped: Bool { isSkipped(in: .standard) }
+    package var isSkipped: Bool { isSkipped(in: .standard) }
 
-    func isSkipped(in defaults: UserDefaults) -> Bool { defaults.bool(forKey: storageKey) }
+    package func isSkipped(in defaults: UserDefaults) -> Bool { defaults.bool(forKey: storageKey) }
 
-    func skip(in defaults: UserDefaults) { defaults.set(true, forKey: storageKey) }
+    package func skip(in defaults: UserDefaults) { defaults.set(true, forKey: storageKey) }
 
-    static var anySkipped: Bool { anySkipped(in: .standard) }
+    package static var anySkipped: Bool { anySkipped(in: .standard) }
 
-    static func anySkipped(in defaults: UserDefaults) -> Bool { allCases.contains { $0.isSkipped(in: defaults) } }
+    package static func anySkipped(in defaults: UserDefaults) -> Bool { allCases.contains { $0.isSkipped(in: defaults) } }
 
-    static func resetAll(in defaults: UserDefaults = .standard) {
+    package static func resetAll(in defaults: UserDefaults = .standard) {
         for confirmation in allCases { defaults.removeObject(forKey: confirmation.storageKey) }
     }
 }
@@ -33,7 +33,7 @@ extension View {
     /// A confirmation alert with the system "Don't ask again" checkbox, remembered for `confirmation`.
     /// The alert lives on its own background view so the checkbox applies to this alert only, not to every
     /// dialog the view presents.
-    func pocketConfirmation<Actions: View, Message: View>(
+    package func pocketConfirmation<Actions: View, Message: View>(
         _ title: Text, isPresented: Binding<Bool>, skip confirmation: PocketConfirmation,
         @ViewBuilder actions: @escaping () -> Actions, @ViewBuilder message: @escaping () -> Message
     ) -> some View {

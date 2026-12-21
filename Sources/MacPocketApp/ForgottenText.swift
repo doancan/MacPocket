@@ -1,5 +1,6 @@
 import Foundation
 import MacPocketCore
+import MacPocketUI
 
 /// The guard's wording, in one place for the notifications, the rows, the card and the panel.
 enum ForgottenText {

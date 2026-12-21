@@ -249,3 +249,7 @@ private struct PocketBackgroundExtension: ViewModifier {
         content.backgroundExtensionEffect()
     }
 }
+
+// Note: never apply `.clipShape` to a container holding a Table/List/NSScrollView. It forces the whole
+// scrolled content into an offscreen mask (measured: +230 MB GPU memory on the Applications table).
+// Use a stroked overlay for the rounded frame instead.

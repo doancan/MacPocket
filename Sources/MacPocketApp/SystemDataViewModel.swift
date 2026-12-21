@@ -3,6 +3,7 @@ import MacPocketCore
 import Observation
 import os
 import SwiftUI
+import MacPocketUI
 
 /// Opens Sistem Verisi from a notification, remembering which tab it should show.
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import MacPocketScreenshot
 import MacPocketShared
+import MacPocketUI
 
 extension PocketGlobalHotKey: ScreenshotHotKeyRegistering {}
 

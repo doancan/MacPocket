@@ -2,6 +2,7 @@ import MacPocketCore
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// Which Quick Actions ask before they run. The page, Overview and the Command Bar all go through
 /// `QuickActionService.request`, which asks this. Each test has its own preferences store (see

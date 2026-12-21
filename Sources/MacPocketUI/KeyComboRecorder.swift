@@ -1,11 +1,10 @@
 import AppKit
 import MacPocketCore
-import MacPocketUI
 import SwiftUI
 
 @MainActor
-enum KeyComboPresentation {
-    static func displayName(_ combo: KeyCombo) -> String {
+package enum KeyComboPresentation {
+    package static func displayName(_ combo: KeyCombo) -> String {
         let key: String
         if combo.keyCode == 49 { key = String(localized: "Boşluk") }
         else if combo.keyCode <= 50, ![36, 48].contains(combo.keyCode),
@@ -20,7 +19,7 @@ enum KeyComboPresentation {
 
 /// Click, then press a combination with ⌘, ⌃ or ⌥. Esc cancels; with `allowsClearing`, ⌫ switches it off.
 /// `recording` reports start and end so the owner can suspend its global shortcuts meanwhile.
-struct KeyComboRecorder: View {
+package struct KeyComboRecorder: View {
     private static let recordingBegan = Notification.Name("MacPocket.keyComboRecordingBegan")
     @State private var recordingID = UUID()
     @Binding var combo: KeyCombo?
@@ -37,7 +36,17 @@ struct KeyComboRecorder: View {
     @State private var isRecording = false
     @State private var rejected = false
 
-    var body: some View {
+    package init(combo: Binding<KeyCombo?>, allowsClearing: Bool = false, requiresModifier: Bool = true,
+                 recording: @escaping (Bool) -> Void = { _ in }, placeholder: LocalizedStringKey = "Kapalı", accessibilityTitle: Text? = nil) {
+        _combo = combo
+        self.allowsClearing = allowsClearing
+        self.requiresModifier = requiresModifier
+        self.recording = recording
+        self.placeholder = placeholder
+        self.accessibilityTitle = accessibilityTitle
+    }
+
+    package var body: some View {
         HStack(spacing: PocketSpacing.s) {
             titled(Button {
                 isRecording ? stop() : start()

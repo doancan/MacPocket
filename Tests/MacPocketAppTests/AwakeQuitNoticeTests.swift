@@ -1,6 +1,7 @@
 import XCTest
 import MacPocketCore
 @testable import MacPocketApp
+import MacPocketUI
 
 final class AwakeQuitNoticeTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000_000)

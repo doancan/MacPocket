@@ -35,7 +35,7 @@ let package = Package(
         .executableTarget(name: "MacPocketNetworkFilter", dependencies: ["MacPocketNetworkPolicy"]),
         .target(name: "MacPocketAIUsage", dependencies: ["MacPocketShared", "MacPocketCore", .product(name: "UsageCore", package: "AIUsageKit")]),
         // Design tokens and small view helpers that the app and its feature modules share.
-        .target(name: "MacPocketUI", dependencies: ["MacPocketShared"]),
+        .target(name: "MacPocketUI", dependencies: ["MacPocketShared", "MacPocketCore"]),
         // A feature module: the Window Switcher's runtime with its feature-local core logic (ADR 0033).
         .target(name: "MacPocketWindowSwitcher", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         // A feature module: the Menu Bar Organizer's service, visibility control and item mover with its core logic (ADR 0033).

@@ -2,6 +2,7 @@
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
+import MacPocketUI
 
 /// Each test has its own preferences store: `swift test --parallel` runs tests in separate processes that share
 /// `UserDefaults.standard`, so one test's reset could undo another's "Don't ask again" mid-test.

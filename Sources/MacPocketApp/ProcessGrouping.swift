@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 
 /// The Görev Yöneticisi list with the processes of one application folded into a single row.
 struct ProcessGroups: Equatable {
