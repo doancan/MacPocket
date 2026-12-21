@@ -113,7 +113,8 @@ plutil -lint "$macpocket_app_dir/Contents/Info.plist" >/dev/null
 # App Intents (Shortcuts actions): SwiftPM does not run Xcode's metadata step, so run the processor on the constant
 # values the build already produced. Without them the app still works; it just offers no Shortcuts actions.
 if [ "$macpocket_configuration" = release ]; then macpocket_intents_config=Release; else macpocket_intents_config=Debug; fi
-macpocket_intents_objects="$macpocket_root/.build/out/Intermediates.noindex/MacPocket.build/$macpocket_intents_config/MacPocket-p.build/Objects-normal/arm64"
+# The intents live in the MacPocketApp library target; the MacPocket executable target holds only the entry point.
+macpocket_intents_objects="$macpocket_root/.build/out/Intermediates.noindex/MacPocket.build/$macpocket_intents_config/MacPocketApp-t.build/Objects-normal/arm64"
 if ls "$macpocket_intents_objects"/*.swiftconstvalues >/dev/null 2>&1; then
     macpocket_intents_work="$(mktemp -d)"
     ls "$macpocket_intents_objects"/*.swiftconstvalues > "$macpocket_intents_work/consts.txt"

@@ -1,0 +1,3 @@
+import MacPocketApp
+
+runMacPocket()

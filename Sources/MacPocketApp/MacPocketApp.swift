@@ -10,7 +10,12 @@ import MacPocketAIUsage
 import MacPocketCore
 import MacPocketSSH
 
-@main
+/// The app's entry point, called by the MacPocket executable (Sources/MacPocketMain).
+@MainActor
+public func runMacPocket() {
+    MacPocketApplication.main()
+}
+
 @MainActor
 struct MacPocketApplication: App {
     @NSApplicationDelegateAdaptor(PocketAppDelegate.self) var delegate

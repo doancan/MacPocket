@@ -7,7 +7,7 @@ let package = Package(
     products: [
         .library(name: "MacPocketCore", targets: ["MacPocketCore"]),
         .executable(name: "macpocket-probe", targets: ["MacPocketProbe"]),
-        .executable(name: "MacPocket", targets: ["MacPocketApp"]),
+        .executable(name: "MacPocket", targets: ["MacPocketMain"]),
         .executable(name: "MacPocketHelper", targets: ["MacPocketHelper"]),
         .executable(name: "MacPocketWidget", targets: ["MacPocketWidget"]),
         .executable(name: "MacPocketNetworkFilter", targets: ["MacPocketNetworkFilter"]),
@@ -50,7 +50,10 @@ let package = Package(
         .target(name: "MacPocketProcesses", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         .target(name: "MacPocketSSH", dependencies: ["MacPocketShared", .product(name: "SSHConfigKit", package: "SSHConfigKit"), "KeyboardShortcuts"]),
         .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore", "MacPocketBenchmark"]),
-        .executableTarget(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", "MacPocketUI", "MacPocketWindowSwitcher", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", .product(name: "Sparkle", package: "Sparkle")]),
+        // The app is a library with a one-file executable on top, so `swift build --build-tests` compiles it once for both
+        // the MacPocket product and the test bundle (an executable target is compiled a second time as a testable module).
+        .executableTarget(name: "MacPocketMain", dependencies: ["MacPocketApp"]),
+        .target(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", "MacPocketUI", "MacPocketWindowSwitcher", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", .product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "MacPocketHelper", dependencies: ["MacPocketShared", "MacPocketCore"]),
         .target(name: "MacPocketTestSupport", path: "Tests/MacPocketTestSupport"),
         .target(name: "MacPocketHomebrewTestSupport", dependencies: ["MacPocketHomebrew", "MacPocketCore"], path: "Tests/MacPocketHomebrewTestSupport"),
