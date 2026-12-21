@@ -66,6 +66,19 @@ reverts the edit and rebuilds untimed. The machine was running other work at the
 Thresholds set before the "after" run: a gain is at least 25 % less for each switcher-local edit, and a regression
 is more than 10 % more for either unrelated edit.
 
+**Method correction (December 2026).** `swift build --build-tests` compiles `MacPocketApp` twice, once for the app
+and once as the testable module the test bundle links. A `.build` that has been built incrementally across many
+commits runs the two compiles side by side; a clean `.build` runs them one after the other. The same edit at the same
+commit then takes about 16 s in the first and about 30 s in the second, with the same jobs and the same output: only
+the build database's history differs. The extractions above timed "before" in a long-lived worktree and "after" in a
+fresh one, so an "after" number can be up to about twice too high. The feature-local gains survive this (they would
+only grow), but an unrelated-edit regression measured that way is not evidence. The Homebrew miss below is most
+likely this effect: its "after" app body (31.5 s) sits in the clean-tree group. From now on both sides are fresh
+worktrees, each given one clean `swift build --build-tests` and the same untimed edit-and-revert cycles, then timed in
+turn; a run counts only if the `-v` logs show the same scheduling (the two "Planning Swift module MacPocketApp"
+steps close together on both sides, or apart on both). Measured that way, the design-system move into `MacPocketUI`
+(#544) left the unrelated app edit at 32.6 against 32.4 s and the unrelated core edit at 125.0 against 117.6 s.
+
 ### Menu Bar Organizer (`MacPocketMenuBarOrganizer`)
 
 The second extraction. The service, visibility controller and item mover moved with the organizer's settings and
@@ -118,7 +131,7 @@ the first run and 17 % slower by median in the alternating one, over the 10 % li
 each side (117 s against 127 s) put the whole difference in the last phase, where the test bundles link: one more
 test target and one more test-support target depend on Core. The same edit at the same commit measured 109.7 s as
 the organizer's "after" and 131 to 137 s here, so this scenario spreads by about 20 % between sessions, more than the
-limit it is held to. The owner merged the move as a recorded exception: the feature-local gains are large and the
+limit it is held to. The owner merged the move as a recorded exception (see the method correction above, which makes the miss likely an artifact): the feature-local gains are large and the
 regression sits in a scenario that cannot resolve 10 %. Later extractions time that edit before and after in turn
 from the start, and the next miss is not waived the same way. The clean release build shows no regression in two
 runs per side.
