@@ -119,7 +119,7 @@ macpocket_intents_objects="$macpocket_root/.build/out/Intermediates.noindex/MacP
 if ls "$macpocket_intents_objects"/*.swiftconstvalues >/dev/null 2>&1; then
     macpocket_intents_work="$(mktemp -d)"
     ls "$macpocket_intents_objects"/*.swiftconstvalues > "$macpocket_intents_work/consts.txt"
-    ls "$macpocket_root"/Sources/MacPocketApp/*.swift > "$macpocket_intents_work/sources.txt"
+    find "$macpocket_root/Sources/MacPocketApp" -name "*.swift" | sort > "$macpocket_intents_work/sources.txt"
     : > "$macpocket_intents_work/none.txt"
     xcrun appintentsmetadataprocessor --output "$macpocket_app_dir/Contents/Resources" \
         --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" --module-name MacPocketApp \

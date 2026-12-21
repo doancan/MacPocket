@@ -7,8 +7,9 @@ Status: Accepted
 `MacPocketApp` was an executable target. `swift build --build-tests` compiles an executable target twice: once for
 the `MacPocket` product and once as a testable module that the test bundle links. Each pass emits the module of about
 280 files (about 10 s). A clean `.build` runs the two passes one after the other; a `.build` with a longer history can
-run them side by side, so the same app edit took about 27 s in one tree and about 15 s in another
-([ADR 0033](0033-feature-modules.md), method correction).
+run them side by side, so the same app edit took about 27 to 30 s in one tree and about 15 s in another (the
+measurements in [ADR 0033](0033-feature-modules.md), method correction, and the ones below were taken on different
+days at different commits).
 
 ## Decision
 
