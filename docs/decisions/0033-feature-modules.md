@@ -312,10 +312,10 @@ own 152 tests compile again (not timed separately).
   extraction measures the same scenarios and continues only with at least 25 % less for feature-local edits and no
   more than 10 % more for the unrelated ones.
 - **Candidates**, in this order (commits out of the last 200; outside files naming the feature's types): Menu Bar
-  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22, moved), then System Data (18; 22,
-  12 of them in Core). System Data waits: 30 of its 40 Core files, about 7,400 of 8,350 lines, are named by staying
-  code (developer storage, the application catalog, the probe; settings transfer no longer, since the app passes it
-  the keys), including `SystemDataRemoval`, the
-  file 9 of its last 19 commits touched, so only about 900 core lines could move. The clipboard (11; 32) moved after `KeyCombo` left
-  `ClipboardHistory.swift`. Processes (15; 8) moved with its screens. Features that rarely change (text snippets, Shelf, Dock previews, Cable Impact) gain
-  little and wait until they are worked on.
+  Organizer (9; 5, moved), Homebrew (5; 8, moved), Screenshot (6; 22, moved), then System Data (18; 22, 12 of them in
+  Core). System Data waits: counted before the settings transfer change, 30 of its 40 Core files, about 7,400 of 8,350
+  lines, are named by staying code (developer storage, the application catalog, the probe; settings transfer no longer,
+  since the app passes it the keys), including `SystemDataRemoval`, the file 9 of its last 19 commits touched, so only
+  about 900 core lines could move. The clipboard (11; 32) moved after `KeyCombo` left `ClipboardHistory.swift`.
+  Processes (15; 8) moved with its screens. Features that rarely change (text snippets, Shelf, Dock previews, Cable
+  Impact) gain little and wait until they are worked on.
