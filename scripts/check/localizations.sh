@@ -120,7 +120,8 @@ for key in plural_gaps:
 print(f"plurals: {len(english_plural_file)} English, {len(turkish_plurals)} Turkish, {len(plural_gaps)} out of step")
 # A relative date ("last week") formatted without the app's locale follows the system language, not the one chosen
 # in MacPocket, so a Turkish window can show English dates.
-app_sources = os.path.join(os.path.dirname(resources), "Sources", "MacPocketApp")
+# Every target, since feature modules show dates too.
+app_sources = os.path.join(os.path.dirname(resources), "Sources")
 unlocalized_dates = []
 for folder, _, files in os.walk(app_sources):
     for name in sorted(files):
@@ -132,7 +133,7 @@ for folder, _, files in os.walk(app_sources):
                 if re.search(r"\.relative\(presentation: \.\w+\)(?!\.locale\()", line):
                     unlocalized_dates.append(f"{os.path.relpath(path, os.path.dirname(resources))}:{number}")
 for location in unlocalized_dates:
-    print(f"relative date without .locale(pocketLocale): {location}")
+    print(f"relative date without the app locale (.locale(AppLocale.current)): {location}")
 print(f"relative dates: {len(unlocalized_dates)} without the app locale")
 sys.exit(1 if missing or mismatched or shortcut_missing or shortcut_mismatched or plural_gaps or unlocalized_dates else 0)
 PY
