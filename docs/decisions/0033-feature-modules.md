@@ -28,8 +28,8 @@ module that follows:
   native ⌘Tab keys, foreground window). Core types that other code names stay in Core: shortcuts and presentation
   (part of `AppPreferences`), exceptions, gestures, the command-line protocol and the signposts. A file stays when a
   staying file names a type in it.
-- **What stays in the app.** Screens built from the app's design system (`WindowSwitcherView`, the settings form, the
-  exceptions editor), the runtime audits built on the app's audit tooling, and app entry points
+- **What stays in the app.** Screens that use parts of the app's design system not yet in `MacPocketUI`
+  (`WindowSwitcherView`, the settings form, the exceptions editor), the runtime audits built on the app's audit tooling, and app entry points
   (`SwitcherNativeKeyEntry`) stay in the app and use the module's `package` API.
 - **App services are passed in.** The module cannot import the executable target. The app builds a
   `WindowSwitcherHost` (toast, Settings › Kısayollar list, trackpad stream) and passes the App Freezer's resume to the
@@ -193,6 +193,29 @@ all eight.
 
 The feature-local edits take 78, 53 and 72 % less; the unrelated core edit is within 1 %. The eight pairs were
 74.9/95.3, 70.5/73.7, 74.2/93.2, 69.8/69.5, 69.4/70.5, 70.5/68.3, 73.8/72.0 and 71.2/70.4 s (before/after).
+
+### Homebrew screens
+
+The first screen move, once the theme, page surfaces, shared components and widgets were in `MacPocketUI` (#542 to
+#544). The seven `DeveloperHomebrew*` screens moved into `MacPocketHomebrew`; the developer page in the app shows
+them through two `package` views. They needed nothing else from the app: `pocketLocale` was a plain alias of
+`AppLocale.current`, which they now use, and the find notification name moved down to `MacPocketUI`. The askpass
+entry point and the app wiring stay in the app.
+
+Measured with the corrected method: two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of a Homebrew screen (`DeveloperHomebrewOverview`, the doctor row) | 28.5 s | 6.7 s |
+| Body of an unrelated app file (`PortManagerView`) | 32.6 s | 31.1 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 126.7 s | 122.3 s |
+| New private declaration at the end of a Homebrew screen file | 34.8 s | 39.2 s |
+| Clean release build, `swift build -c release --product MacPocket` | 293.8 s | 275.8 s |
+
+A screen body edit takes 76 % less and the unrelated edits do not get slower. The last row is not one of the
+threshold rows: a new declaration, even a private one, changes the module's interface, so the app and both test
+targets compile again, and that costs about 13 % more than the same edit inside the app. Moving a screen pays off for
+the edits made most often, inside a view's body; adding helpers to a moved screen gets a little slower.
 
 ## Consequences
 
