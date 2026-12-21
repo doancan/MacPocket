@@ -1,26 +1,25 @@
 import AppKit
 import MacPocketCore
-import MacPocketMenuBarOrganizer
 import MacPocketUI
 import SwiftUI
 
 /// Tools → Menü Çubuğu Düzenleyici: sort other apps' menu bar items and split them into three groups.
-struct MenuBarOrganizerView: View {
+package struct MenuBarOrganizerView: View {
     @ObservedObject var service: MenuBarOrganizerService
     @State private var section: Section
 
-    init(service: MenuBarOrganizerService = .shared, section: Section = .items) {
+    package init(service: MenuBarOrganizerService, section: Section = .items) {
         self.service = service
         _section = State(initialValue: section)
     }
 
-    enum Section: String, CaseIterable, Sendable {
+    package enum Section: String, CaseIterable, Sendable {
         case items, settings
         var title: LocalizedStringKey { self == .items ? "Simgeler" : "Ayarlar" }
         var symbol: String { self == .items ? "menubar.rectangle" : "slider.horizontal.3" }
     }
 
-    var body: some View {
+    package var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "Menü Çubuğu Düzenleyici",
                               subtitle: "Menü çubuğu simgelerini sırala; uygulamaları görünür, gizli ve hep gizli gruplara ayır.",

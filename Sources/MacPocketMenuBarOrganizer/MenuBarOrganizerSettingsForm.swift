@@ -1,5 +1,4 @@
 import MacPocketCore
-import MacPocketMenuBarOrganizer
 import MacPocketUI
 import SwiftUI
 

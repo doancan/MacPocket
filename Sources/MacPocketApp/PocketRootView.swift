@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketMenuBarOrganizer
 import MacPocketUI
 import SwiftUI
 import MacPocketShared
@@ -244,7 +245,7 @@ struct ToolPage: View {
         case .shelf: ShelfSettingsView()
         case .dockPreview: DockPreviewSettingsView()
         case .textSnippets: TextSnippetsView()
-        case .menuBarOrganizer: MenuBarOrganizerView()
+        case .menuBarOrganizer: MenuBarOrganizerView(service: .shared)
         }
     }
 }

@@ -1,6 +1,5 @@
 import AppKit
 import MacPocketCore
-import MacPocketMenuBarOrganizer
 import MacPocketUI
 import SwiftUI
 
@@ -114,7 +113,7 @@ struct MenuBarOrganizerItemsTab: View {
         }
         if !service.unansweredApps.isEmpty {
             // The header's Listeyi Yenile reads them again.
-            PocketMessage("Zamanında yanıt vermeyen uygulamalar: \(service.unansweredApps.formatted(.list(type: .and).locale(pocketLocale))). Simgeleri son okunan hâliyle listeleniyor.",
+            PocketMessage("Zamanında yanıt vermeyen uygulamalar: \(service.unansweredApps.formatted(.list(type: .and).locale(AppLocale.current))). Simgeleri son okunan hâliyle listeleniyor.",
                           tone: .neutral)
         }
         if let failure = service.moveFailure {

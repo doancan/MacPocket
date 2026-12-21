@@ -82,9 +82,10 @@ steps close together on both sides, or apart on both). Measured that way, the de
 ### Menu Bar Organizer (`MacPocketMenuBarOrganizer`)
 
 The second extraction. The service, visibility controller and item mover moved with the organizer's settings and
-drag planner from Core; the four screens stay in the app. `MenuBarOrganizerHost` passes in the global shortcut, the
-control's two popovers (as view controllers) and opening the organizer page. 8 of the feature's last 9 commits
-touched the service, so the app-body edit below is the common one.
+drag planner from Core; the four screens followed later, once the design system was in `MacPocketUI`.
+`MenuBarOrganizerHost` passes in the global shortcut, the control's two popovers (as view controllers) and opening
+the organizer page. 8 of the feature's last 9 commits touched the service, so the app-body edit below is the common
+one.
 
 Same machine and method, measured with no other build running. A second "before" run after the "after" run gave
 34.1, 13.1, 128.2, 34.7 and 133.4 s for the five edits, so the gap is not drift.
