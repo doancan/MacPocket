@@ -144,6 +144,7 @@ struct PocketRootView: View {
             Task { await model.refresh() }
         }
         .onDisappear { model.setMainWindowVisible(false) }
+        .environment(\.openCatalogTarget, OpenCatalogTargetAction { [model] in model.open($0) })
     }
 
     /// The row that matches the destination on screen: a starred tool's own row while it is open, otherwise its page.

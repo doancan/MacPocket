@@ -11,21 +11,21 @@ enum SystemDataRouting {
     nonisolated static let notificationPrefix = "MacPocket.systemData."
     private(set) static var requestedTab: SystemDataViewModel.Tab?
 
-    static func open(tab rawValue: String?) {
+    static func open(tab rawValue: String?, in model: PocketModel) {
         requestedTab = rawValue.flatMap(SystemDataViewModel.Tab.init(rawValue:))
-        let model = PocketApplicationState.shared.model
         model.openMainWindow?()
         model.navigation.open(DiskManagerTab.systemData)
     }
 
     /// Opens Disk Temizleyici on the rows a search finds: how another page links to data it does not remove
     /// itself (ADR 0016). The search is left in the field, so the person sees why the list is short.
-    static func show(search: String, tab: SystemDataViewModel.Tab = .items, expanding group: SystemDataGroup? = nil) {
+    static func show(search: String, tab: SystemDataViewModel.Tab = .items, expanding group: SystemDataGroup? = nil,
+                     opening open: OpenCatalogTargetAction) {
         let page = SystemDataViewModel.shared
         page.filter = search
         page.tab = tab
         if let group { page.expandedGroups.insert(group) }
-        PocketApplicationState.shared.model.navigation.open(DiskManagerTab.systemData)
+        open(.disk(.systemData))
     }
 
     /// The tab a notification asked for, once; nil when the page was opened normally.

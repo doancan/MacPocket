@@ -19,13 +19,14 @@ extension SimulatorDevice.Family {
 /// Geliştirici › Simülatörler heading buttons.
 struct DeveloperSimulatorsActions: View {
     let model: SimulatorPanelModel
+    @Environment(\.openCatalogTarget) private var openCatalogTarget
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
             let unavailable = model.inventory.unavailable.count
             if unavailable > 0 {
                 // Disk Temizleyici removes these (ADR 0016); this only takes the person to its row.
-                Button(action: Self.showUnavailableInDiskCleaner) {
+                Button { Self.showUnavailableInDiskCleaner(opening: openCatalogTarget) } label: {
                     Label("Kullanılamayanlar (\(unavailable))", systemImage: "arrow.up.forward.app")
                 }
                 .help("Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır")
@@ -42,8 +43,8 @@ struct DeveloperSimulatorsActions: View {
 
 extension DeveloperSimulatorsActions {
     /// Disk Temizleyici's row for unavailable devices: the one place MacPocket removes them.
-    static func showUnavailableInDiskCleaner() {
-        SystemDataRouting.show(search: SystemDataScanner.unavailableSimulatorsTitle, expanding: .simulators)
+    static func showUnavailableInDiskCleaner(opening open: OpenCatalogTargetAction) {
+        SystemDataRouting.show(search: SystemDataScanner.unavailableSimulatorsTitle, expanding: .simulators, opening: open)
     }
 }
 
@@ -185,6 +186,7 @@ private struct SimulatorDeviceRow: View {
     let push: () -> Void
     let locate: () -> Void
     let remove: (SimulatorAction) -> Void
+    @Environment(\.openCatalogTarget) private var openCatalogTarget
 
     private var isBusy: Bool { model.busy.contains(device.udid) }
 
@@ -326,7 +328,9 @@ private struct SimulatorDeviceRow: View {
                 Button("Aygıtı Sil…", systemImage: "trash", role: .destructive) { remove(.delete) }
                     .disabled(!device.isShutdown)
             } else {
-                Button("Disk Temizleyici’de Kaldır", systemImage: "arrow.up.forward.app", action: DeveloperSimulatorsActions.showUnavailableInDiskCleaner)
+                Button("Disk Temizleyici’de Kaldır", systemImage: "arrow.up.forward.app") {
+                    DeveloperSimulatorsActions.showUnavailableInDiskCleaner(opening: openCatalogTarget)
+                }
             }
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }

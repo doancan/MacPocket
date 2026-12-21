@@ -119,8 +119,6 @@ enum ForgottenPause: CaseIterable, Identifiable {
 /// docs/decisions/0010-forgotten-processes.md.
 @MainActor @Observable
 final class ForgottenGuardService {
-    static let shared = ForgottenGuardService()
-
     static let sampleInterval: TimeInterval = 60
     nonisolated static let snoozeStorageKey = "MacPocket.forgottenProcesses.snoozed"
 
@@ -169,6 +167,8 @@ final class ForgottenGuardService {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let interval: TimeInterval
+    /// Opens a destination in the main window and brings MacPocket forward.
+    @ObservationIgnored private let showInMainWindow: @MainActor (CatalogTarget) -> Void
     #if DEBUG
     @ObservationIgnored var debugHooks = ForgottenDebugHooks.fromArguments(CommandLine.arguments)
     #endif
@@ -176,11 +176,13 @@ final class ForgottenGuardService {
     private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "ForgottenProcesses")
 
     init(sampler: (any ForgottenSampling)? = nil, notifier: (any ForgottenNotifying)? = nil, stopper: ForgottenStopper? = nil,
-         defaults: UserDefaults = .standard, interval: TimeInterval? = nil, now: @escaping () -> Date = Date.init) {
+         defaults: UserDefaults = .standard, interval: TimeInterval? = nil, now: @escaping () -> Date = Date.init,
+         showInMainWindow: @escaping @MainActor (CatalogTarget) -> Void) {
         let settings = ForgottenGuardSettings.load(from: defaults)
         self.settings = settings
         self.defaults = defaults
         self.now = now
+        self.showInMainWindow = showInMainWindow
         history = ForgottenHistoryEntry.load(from: defaults)
         makeSampler = { sampler ?? ForgottenSystemSampler() }
         self.notifier = notifier ?? ForgottenUserNotifier()
@@ -344,12 +346,7 @@ final class ForgottenGuardService {
     func dismissNotice() { notice = nil }
 
     /// A click on a notification's body: the findings in Görev Yöneticisi.
-    func showInApp() {
-        let model = PocketApplicationState.shared.model
-        model.navigation.open(PerformanceTab.processes)
-        model.openMainWindow?()
-        NSApp.activate(ignoringOtherApps: true)
-    }
+    func showInApp() { showInMainWindow(.performance(.processes)) }
 
     /// A notification action, by the notification's identifier. The finding may be hours old: the stopper checks
     /// every process again, and one that ended meanwhile is reported as already gone.

@@ -88,6 +88,8 @@ final class ForgottenGuardServiceTests: XCTestCase {
     private var notifier = ForgottenFakeNotifier()
     private var sampler: ForgottenFakeSampler!
     private var defaults: UserDefaults!
+    /// What the service asked the main window to show.
+    private var shownInMainWindow: [CatalogTarget] = []
 
     override func setUp() async throws {
         world = ForgottenFakeWorld()
@@ -109,7 +111,7 @@ final class ForgottenGuardServiceTests: XCTestCase {
                                        pollInterval: .milliseconds(2))
         let clock = clock
         return ForgottenGuardService(sampler: sampler, notifier: notifier, stopper: stopper, defaults: defaults, interval: 60,
-                                     now: { clock.now })
+                                     now: { clock.now }, showInMainWindow: { [weak self] in self?.shownInMainWindow.append($0) })
     }
 
     private func ticks(_ service: ForgottenGuardService, _ count: Int) async {
@@ -280,6 +282,21 @@ final class ForgottenGuardServiceTests: XCTestCase {
         XCTAssertTrue(service.findings.isEmpty)
         await ticks(service, 2)
         XCTAssertTrue(service.findings.isEmpty, "paused")
+    }
+
+    func testOpenProcessesShowsTheTaskManagerInTheMainWindowAndStopsNothing() async throws {
+        world.add(500, parent: 1, path: "/usr/local/bin/worker", cpu: 90)
+        let service = service()
+        await ticks(service, 5)
+        let finding = try XCTUnwrap(service.findings.first)
+        await service.perform(.openProcesses, on: finding)
+        XCTAssertEqual(shownInMainWindow, [.performance(.processes)])
+        XCTAssertTrue(world.sent.isEmpty)
+    }
+
+    func testClickingANotificationShowsTheTaskManagerInTheMainWindow() {
+        service().showInApp()
+        XCTAssertEqual(shownInMainWindow, [.performance(.processes)])
     }
 
     func testAnActionForWorkThatIsGoneSaysSo() async {

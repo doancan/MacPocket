@@ -1,5 +1,7 @@
 import AppKit
 import MacPocketCore
+import os
+import SwiftUI
 
 extension PocketModel {
     /// Opens what a catalog id leads to (`CatalogTarget`). A destination whose module is off opens Settings › Modules
@@ -35,4 +37,26 @@ extension PocketModel {
             navigation.open(DiskManagerTab.lens)
         }
     }
+}
+
+/// Opens a destination in the main window, the way `OpenWindowAction` opens a window: a page reads it with
+/// `@Environment(\.openCatalogTarget)` instead of reaching the app's model, and `PocketRootView` sets it.
+struct OpenCatalogTargetAction {
+    private let handler: @MainActor (CatalogTarget) -> Void
+
+    init(_ handler: @escaping @MainActor (CatalogTarget) -> Void) { self.handler = handler }
+
+    @MainActor func callAsFunction(_ target: CatalogTarget) { handler(target) }
+
+    /// A view hosted outside `PocketRootView` without the action: a link that silently did nothing would look
+    /// broken, so the missing value stops a debug build and is logged in a release one.
+    static let missing = OpenCatalogTargetAction { target in
+        Logger(subsystem: "com.doancan.MacPocket", category: "Navigation")
+            .fault("openCatalogTarget is not set in this view's environment; \(String(describing: target), privacy: .public) was not opened")
+        assertionFailure("openCatalogTarget is not set in this view's environment")
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var openCatalogTarget = OpenCatalogTargetAction.missing
 }
