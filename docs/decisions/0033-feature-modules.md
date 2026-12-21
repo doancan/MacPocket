@@ -75,9 +75,11 @@ fresh one, so an "after" number can be up to about twice too high. The feature-l
 only grow), but an unrelated-edit regression measured that way is not evidence. The Homebrew miss below is most
 likely this effect: its "after" app body (31.5 s) sits in the clean-tree group. From now on both sides are fresh
 worktrees, each given one clean `swift build --build-tests` and the same untimed edit-and-revert cycles, then timed in
-turn; a run counts only if the `-v` logs show the same scheduling (the two "Planning Swift module MacPocketApp"
-steps close together on both sides, or apart on both). Measured that way, the design-system move into `MacPocketUI`
-(#544) left the unrelated app edit at 32.6 against 32.4 s and the unrelated core edit at 125.0 against 117.6 s.
+turn. The unrelated app-body row is the check that both sides schedule alike: its before and after medians must be
+within 10 % of each other, or the trees are recreated (a `-v` build shows the cause: the two "Planning Swift module
+MacPocketApp" steps close together on one side and apart on the other). Measured that way, the design-system move
+into `MacPocketUI` (#544) left the unrelated app edit at 32.6 against 32.4 s and the unrelated core edit at 125.0
+against 117.6 s.
 
 ### Menu Bar Organizer (`MacPocketMenuBarOrganizer`)
 
