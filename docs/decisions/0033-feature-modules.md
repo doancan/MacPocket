@@ -66,18 +66,19 @@ reverts the edit and rebuilds untimed. The machine was running other work at the
 Thresholds set before the "after" run: a gain is at least 25 % less for each switcher-local edit, and a regression
 is more than 10 % more for either unrelated edit.
 
-**Method correction (December 2026).** `swift build --build-tests` compiles `MacPocketApp` twice, once for the app
-and once as the testable module the test bundle links. A `.build` that has been built incrementally across many
-commits runs the two compiles side by side; a clean `.build` runs them one after the other. The same edit at the same
-commit then takes about 16 s in the first and about 30 s in the second, with the same jobs and the same output: only
-the build database's history differs. The extractions above timed "before" in a long-lived worktree and "after" in a
-fresh one, so an "after" number can be up to about twice too high. The feature-local gains survive this (they would
-only grow), but an unrelated-edit regression measured that way is not evidence. The Homebrew miss below is most
-likely this effect: its "after" app body (31.5 s) sits in the clean-tree group. From now on both sides are fresh
-worktrees, each given one clean `swift build --build-tests` and the same untimed edit-and-revert cycles, then timed in
-turn. The unrelated app-body row is the check that both sides schedule alike: its before and after medians must be
-within 10 % of each other, or the trees are recreated (a `-v` build shows the cause: the two "Planning Swift module
-MacPocketApp" steps close together on one side and apart on the other). Measured that way, the design-system move
+**Method correction (December 2026).** Since [ADR 0035](0035-the-app-builds-as-a-library.md) the app compiles once and
+this no longer applies; it explains the numbers measured before it. `swift build --build-tests` compiles `MacPocketApp`
+twice, once for the app and once as the testable module the test bundle links. A `.build` that has been built
+incrementally across many commits runs the two compiles side by side; a clean `.build` runs them one after the other.
+The same edit at the same commit then takes about 16 s in the first and about 30 s in the second, with the same jobs and
+the same output: only the build database's history differs. The extractions above timed "before" in a long-lived
+worktree and "after" in a fresh one, so an "after" number can be up to about twice too high. The feature-local gains
+survive this (they would only grow), but an unrelated-edit regression measured that way is not evidence. The Homebrew
+miss below is most likely this effect: its "after" app body (31.5 s) sits in the clean-tree group. From now on both
+sides are fresh worktrees, each given one clean `swift build --build-tests` and the same untimed edit-and-revert cycles,
+then timed in turn. The unrelated app-body row is the check that both sides schedule alike: its before and after medians
+must be within 10 % of each other, or the trees are recreated (a `-v` build shows the cause: the two "Planning Swift
+module MacPocketApp" steps close together on one side and apart on the other). Measured that way, the design-system move
 into `MacPocketUI` (#544) left the unrelated app edit at 32.6 against 32.4 s and the unrelated core edit at 125.0
 against 117.6 s.
 
