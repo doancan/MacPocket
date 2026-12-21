@@ -218,6 +218,23 @@ threshold rows: a new declaration, even a private one, changes the module's inte
 targets compile again, and that costs about 13 % more than the same edit inside the app. Moving a screen pays off for
 the edits made most often, inside a view's body; adding helpers to a moved screen gets a little slower.
 
+### Menu Bar Organizer screens
+
+The second screen move. The page, its items tab, the compact menu bar list with its control tip, and the settings form
+moved into `MacPocketMenuBarOrganizer`. The page no longer falls back to the app's shared service: the app passes it
+in. Nothing else had to be passed in; `pocketLocale` became `AppLocale.current`, as for Homebrew.
+
+Two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of an organizer screen (`MenuBarOrganizerItemsTab.moveEarlier`) | 26.5 s | 6.0 s |
+| Body of an unrelated app file (`PortManagerView`) | 27.5 s | 27.4 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 119.0 s | 115.4 s |
+| Clean release build, `swift build -c release --product MacPocket` | 267.7 s | 270.1 s |
+
+A screen body edit takes 77 % less; the unrelated edits and the release build stay within 3 %.
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
