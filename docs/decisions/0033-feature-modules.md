@@ -275,6 +275,21 @@ service tests stay in the app's tests with the fakes its render tests share: mov
 target and four internal types (the process table and its rows, the sample and its context) opened to `package`, with
 their initializers, only for the fakes.
 
+Two fresh worktrees, five pairs in turn for every row, medians.
+
+| Edit | Before | After |
+| --- | --- | --- |
+| Body of the Task Manager page (`ProcessesView.regroup`) | 30.1 s | 7.4 s |
+| Body of a moved core file (`ForgottenDetector`) | 13.7 s | 5.9 s |
+| New member on a moved core type (`ForgottenGraceSchedule`) | 125.9 s | 76.4 s |
+| Body of an unrelated app file (`PortManagerView`) | 28.5 s | 27.7 s |
+| New public member in an unrelated core file (`ListeningPorts`) | 117.3 s | 120.0 s |
+| Clean release build, `swift build -c release --product MacPocket` | 286.9 s | 262.4 s |
+
+The feature-local edits take 75, 57 and 39 % less; the unrelated core edit is 2 % slower, within the limit. A new
+member on a moved type still costs 76 s, more than in the other modules, probably because the app, its tests and the module's
+own 152 tests compile again (not timed separately).
+
 ## Consequences
 
 - A body edit inside the switcher builds in about a third of the time it took inside the app target. An API change
