@@ -64,3 +64,7 @@ private struct PocketSearchFieldSurface: ViewModifier {
             .overlay { if showBorders { Capsule().strokeBorder(.primary.opacity(0.6), lineWidth: 1) } }
     }
 }
+
+extension Notification.Name {
+    package static let pocketFind = Notification.Name("MacPocket.find")
+}

@@ -1,6 +1,6 @@
 import SwiftUI
 import XCTest
-@testable import MacPocketApp
+@testable import MacPocketHomebrew
 
 /// The new version's capsule keeps its text readable with any accent colour.
 final class HomebrewVersionBadgeTests: XCTestCase {

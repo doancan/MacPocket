@@ -1,14 +1,17 @@
 import AppKit
 import MacPocketCore
-import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
 
 /// Geliştirici › Homebrew heading button.
-struct DeveloperHomebrewActions: View {
+package struct DeveloperHomebrewActions: View {
     let model: HomebrewModel
 
-    var body: some View {
+    package init(model: HomebrewModel) {
+        self.model = model
+    }
+
+    package var body: some View {
         HStack(spacing: PocketSpacing.s) {
             if model.refreshing, model.phase == .loaded {
                 ProgressView().controlSize(.small).accessibilityLabel("Yenileniyor")
@@ -22,10 +25,14 @@ struct DeveloperHomebrewActions: View {
 
 /// Geliştirici › Homebrew: what is installed, what can be upgraded, the services and the maintenance commands.
 /// One change runs at a time with its progress on screen; brew's output stays one click away.
-struct DeveloperHomebrewView: View {
+package struct DeveloperHomebrewView: View {
     let model: HomebrewModel
 
-    var body: some View {
+    package init(model: HomebrewModel) {
+        self.model = model
+    }
+
+    package var body: some View {
         content
             .task { await model.loadIfNeeded() }
             .task(id: model.notice) {
