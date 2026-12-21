@@ -21,7 +21,7 @@ in `Package.swift`.
 | `MacPocketMenuBarOrganizer` | library | Feature module: the Menu Bar Organizer's service, visibility control, item mover and screens, with its settings and drag planning ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketHomebrew` | library | Feature module: the Homebrew tab's model, screens, unattended updates and password prompt, with Discover's popular list ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketScreenshot` | library | Feature module: the screenshot tool's capture service, selection overlay, preview cards, pins and editor, with scrolling capture, the pin limits and the file writer ([ADR 0033](../decisions/0033-feature-modules.md)) |
-| `MacPocketClipboard` | library | Feature module: the clipboard history's service, paste stack, pause menu and search model, with the history, archive, image encoding, search index and credential detection ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketClipboard` | library | Feature module: the clipboard history's service, screens, panel, paste stack, pause menu and search model, with the history, archive, image encoding, search index and credential detection ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
 | `MacPocketApp` | executable | The app: SwiftUI views, panels, services, menu bar |
 | `MacPocketHelper` | executable | Privileged helper (installed as a launch daemon) |

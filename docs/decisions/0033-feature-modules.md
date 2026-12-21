@@ -174,9 +174,9 @@ The fifth extraction, after `KeyCombo` moved to its own Core file: twelve other 
 in `ClipboardHistory.swift` the whole clipboard core was pinned. Then all nine clipboard Core files moved, with the
 service, pause menu, search model and paste-stack panel from the app (the app file became
 `ClipboardPasteStackPanel.swift`, since Core has a `ClipboardPasteStack.swift`). `ClipboardHost` passes in the two
-global shortcuts and the panel; `pocketClockTime` moved down to `MacPocketUI`. The panel and item preview stay in
-the app because their kind colours come from the app theme, the history screen and the menu bar detail are built from
-the design system, and the App Intents stay because the intents metadata step reads only `MacPocketApp`.
+global shortcuts and the panel; `pocketClockTime` moved down to `MacPocketUI`. The panel, item preview and history screen followed once the theme
+and design system were in `MacPocketUI`; the app passes in its shared service. The menu bar detail stays because it is
+built on the app's menu bar hub, and the App Intents because the intents metadata step reads only `MacPocketApp`.
 
 Same machine and method. The unrelated core edit was timed in turn. Its first three pairs split, with two "after"
 runs about 20 s slower than the rest, so five more pairs were fixed in advance and the limit decided on the median of

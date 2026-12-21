@@ -1,5 +1,4 @@
 import AppKit
-import MacPocketClipboard
 import MacPocketCore
 import MacPocketShared
 import MacPocketUI
@@ -21,7 +20,7 @@ struct ClipboardItemPreview: View {
             HStack(spacing: PocketSpacing.s) {
                 Label(item.content.kind.title, systemImage: item.content.kind.symbol).font(.headline)
                 Spacer()
-                Text(item.copiedAt.formatted(.relative(presentation: .named).locale(pocketLocale)))
+                Text(item.copiedAt.formatted(.relative(presentation: .named).locale(AppLocale.current)))
                     .font(.caption).glassLegibleSecondary()
             }
             content

@@ -44,7 +44,7 @@ let package = Package(
         .target(name: "MacPocketHomebrew", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         // A feature module: the screenshot tool's capture, selection, preview cards, pins, editor and scrolling capture (ADR 0033).
         .target(name: "MacPocketScreenshot", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
-        // A feature module: the clipboard history's service, paste stack, pause and its history, search and secret logic (ADR 0033).
+        // A feature module: the clipboard history's screens, panel, service, paste stack, pause and its history, search and secret logic (ADR 0033).
         .target(name: "MacPocketClipboard", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         .target(name: "MacPocketSSH", dependencies: ["MacPocketShared", .product(name: "SSHConfigKit", package: "SSHConfigKit"), "KeyboardShortcuts"]),
         .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore", "MacPocketBenchmark"]),

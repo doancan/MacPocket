@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketClipboard
 import MacPocketCore
 import MacPocketMenuBarOrganizer
 import MacPocketUI
@@ -222,7 +223,7 @@ struct ToolPage: View {
         case .screenCleaning: ScreenCleaningView()
         case .windowSwitcher: WindowSwitcherView()
         case .hiddenSettings: HiddenSettingsView()
-        case .clipboard: ClipboardHistoryView()
+        case .clipboard: ClipboardHistoryView(service: .shared)
         case .windowLayout: WindowLayoutView()
         case .quickActions: QuickActionsView()
         case .quitGuard: QuitGuardView()

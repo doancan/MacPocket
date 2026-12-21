@@ -1,19 +1,22 @@
 import AppKit
 import ApplicationServices
-import MacPocketClipboard
 import MacPocketCore
 import MacPocketUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 /// Tools → Pano Geçmişi: browse the history and configure capture, privacy and the panel shortcut.
-struct ClipboardHistoryView: View {
+package struct ClipboardHistoryView: View {
     private enum Section: String, CaseIterable { case history, settings }
 
-    @ObservedObject private var service = ClipboardService.shared
+    @ObservedObject private var service: ClipboardService
     @State private var section = Section.history
 
-    var body: some View {
+    package init(service: ClipboardService) {
+        self.service = service
+    }
+
+    package var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "Pano Geçmişi",
                               subtitle: "Kopyaladıkların aranabilir bir geçmişte kalır; kısayolla açıp istediğini yapıştır.",
