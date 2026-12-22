@@ -109,6 +109,25 @@ final class VolumeSamplerTests: XCTestCase {
         XCTAssertEqual(reads.paths.count, 2)
     }
 
+    func testShareIsReadAgainWhenTheClockIsSetBack() async {
+        let reads = ReadLog()
+        let firstRead = expectation(description: "the first read is stored")
+        let secondRead = expectation(description: "the share is read again")
+        let stored = Mutex(0)
+        let shares = NetworkVolumeReads(access: access(gate: nil, reads: reads), readStored: { _ in
+            let count = stored.withLock { $0 += 1; return $0 }
+            (count == 1 ? firstRead : secondRead).fulfill()
+        })
+        let start = Date(timeIntervalSinceReferenceDate: 10_000)
+
+        _ = shares.volumes(at: [Self.share], now: start)
+        await fulfillment(of: [firstRead], timeout: 10)
+        _ = shares.volumes(at: [Self.share], now: start.addingTimeInterval(-3_600))
+        // Without the fix no second read starts; the bound only turns that wait into a failure.
+        await fulfillment(of: [secondRead], timeout: 10)
+        XCTAssertEqual(reads.paths, [Self.share, Self.share])
+    }
+
     func testMountTableKeepsBrowsableMountsAndMarksNetworkOnes() {
         XCTAssertEqual(MountTable.volume(path: "/", flags: UInt32(MNT_LOCAL | MNT_ROOTFS)),
                        MountEntry(path: "/", isLocal: true))

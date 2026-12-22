@@ -161,7 +161,8 @@ final class NetworkVolumeReads: Sendable {
                     }
                     continue
                 }
-                if share.readAt.map({ now.timeIntervalSince($0) >= Self.refreshInterval }) ?? true {
+                // A clock set back makes the age negative: read again instead of waiting for the clock to catch up.
+                if share.readAt.map({ let age = now.timeIntervalSince($0); return age >= Self.refreshInterval || age < 0 }) ?? true {
                     share.startedAt = now
                     shares[path] = share
                     due.append(path)
