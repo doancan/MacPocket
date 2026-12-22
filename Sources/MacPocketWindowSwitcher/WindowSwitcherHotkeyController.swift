@@ -268,7 +268,8 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         }
     }
 
-    package func stopForModule() {
+    /// `quitting` waits, bounded, for ⌘Tab to be back with macOS before returning; turning the module off does not.
+    package func stopForModule(quitting: Bool = false) {
         cancelFocus()
         moduleRunning = false
         suspension.cancel()
@@ -282,7 +283,7 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         auditReduceTransparency = nil
 #endif
         subscriptions = []
-        registrar.stop()
+        registrar.stop(waitingForCommandTab: quitting)
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         if configuredGestureOptions != nil { gestureMonitor.stop() }
@@ -409,7 +410,7 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let problems = SwitcherShortcutValidation.problems(shortcuts)
         guard problems.isEmpty else { registrationMessage = problems.joined(separator: " "); return }
         attempted = true
-        registrationMessage = registrar.register(shortcuts, signature: signature)
+        registrationMessage = registrar.register(shortcuts, signature: signature) { [weak self] in self?.configure() }
     }
 
     private static func usesNativeCommandTab(_ shortcut: SwitcherShortcut) -> Bool {

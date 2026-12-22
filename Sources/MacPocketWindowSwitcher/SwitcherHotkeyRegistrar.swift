@@ -20,7 +20,15 @@ final class SwitcherHotkeyRegistrar {
     private var handler: EventHandlerRef?
     private var onHotkey: (@MainActor (UInt32, TimeInterval) -> Void)?
     private var registeredSignature = ""
+    /// The guardian holding ⌘Tab now. Starting and stopping guardians runs on `nativeWork`, never inside a main
+    /// thread call, so a helper slow to start (after wake, under load) cannot freeze menus and other shortcuts.
     private var nativeKeyLease: (any SwitcherNativeKeyOwning)?
+    /// A guardian whose stop was not confirmed; no new one starts until a later stop confirms it has exited.
+    private var unreleasedNativeKeyLease: (any SwitcherNativeKeyOwning)?
+    /// Changes whenever the wanted ⌘Tab state does, so a start that finishes late is stopped instead of applied.
+    private var nativeGeneration = 0
+    /// The last queued start or stop; each one waits for the one before, so two guardians never overlap.
+    private var nativeWork: Task<Void, Never>?
     private var nativeKeyTimer: Timer?
     private var nativeFailureSignature: String?
     private var nativeFailureMessage: String?
@@ -70,14 +78,13 @@ final class SwitcherHotkeyRegistrar {
     // MARK: Registration
 
     /// Whether `signature` differs from what is registered; when it does, records it as the new registration,
-    /// forgets a ⌘Tab failure that belonged to another signature, and gives ⌘Tab back to macOS. Restoring
-    /// system switching comes before releasing the Carbon pairs, so a guardian still exiting cannot overlap a
-    /// new owner.
+    /// forgets a ⌘Tab failure that belonged to another signature, and gives ⌘Tab back to macOS. The guardian stops
+    /// on the queue, ahead of any new start, so a guardian still exiting cannot overlap a new owner.
     func beginUpdate(signature: String) -> Bool {
         guard signature != registeredSignature else { return false }
         registeredSignature = signature
         if nativeFailureSignature != signature { nativeFailureSignature = nil; nativeFailureMessage = nil }
-        if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
+        releaseNativeKeys()
         return true
     }
 
@@ -87,9 +94,10 @@ final class SwitcherHotkeyRegistrar {
         hotkeyMap = [:]
     }
 
-    /// Registers each shortcut's forward and reverse pair, and the ⌘Tab guardian for a ⌘Tab shortcut; a shortcut
-    /// whose pair or guardian fails keeps none of its keys. Returns the message for Settings.
-    func register(_ shortcuts: [SwitcherShortcut], signature: String) -> String {
+    /// Registers each shortcut's forward and reverse pair, and queues the ⌘Tab guardian for a ⌘Tab shortcut; a
+    /// shortcut whose pair fails keeps none of its keys. Returns the message for Settings. A guardian that fails to
+    /// start is recorded for this signature and `nativeKeysFailed` runs, so the caller registers again without ⌘Tab.
+    func register(_ shortcuts: [SwitcherShortcut], signature: String, nativeKeysFailed: @escaping @MainActor () -> Void) -> String {
         var failures: [String] = []
         var nativeErrors: [String] = []
         for (index, shortcut) in shortcuts.enumerated() where index < SwitcherShortcut.maximumCount {
@@ -111,17 +119,7 @@ final class SwitcherHotkeyRegistrar {
                     failures.append("\(backwards ? "⇧" : "")\(shortcut.displayName) (\(status))")
                 }
             }
-            if !failed,commandTab {
-                do {
-                    guard nativeKeyLease == nil else { throw SwitcherNativeKeyError.unavailable }
-                    nativeKeyLease = try registration.acquireNative()
-                } catch {
-                    failed = true
-                    nativeFailureSignature = signature
-                    nativeFailureMessage = error.localizedDescription
-                    nativeErrors.append(error.localizedDescription)
-                }
-            }
+            if !failed,commandTab { takeNativeKeys(signature: signature, failed: nativeKeysFailed) }
             if failed { for entry in pair { registration.unregister(entry.ref) } }
             else { for entry in pair { keyRefs.append(entry.ref); hotkeyMap[entry.id] = (index, entry.backwards) } }
         }
@@ -152,11 +150,20 @@ final class SwitcherHotkeyRegistrar {
         reportShortcuts(entries)
     }
 
-    /// Releases every key and the guardian, clears the Settings entries, and removes the Carbon handler.
-    func stop() {
+    /// Releases every key and the guardian, clears the Settings entries, and removes the Carbon handler. On quit
+    /// (`waitingForCommandTab`) the guardian is stopped here with its bounded wait, so ⌘Tab is back with macOS
+    /// before MacPocket exits; otherwise it stops on the queue. A start still on the queue is stopped when it lands;
+    /// one cut off by the exit restores ⌘Tab itself when its pipe closes.
+    func stop(waitingForCommandTab: Bool) {
         nativeKeyTimer?.invalidate()
         nativeKeyTimer = nil
-        if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
+        if waitingForCommandTab {
+            nativeGeneration += 1
+            if nativeKeyLease?.stop() == true { nativeKeyLease = nil }
+            if unreleasedNativeKeyLease?.stop() == true { unreleasedNativeKeyLease = nil }
+        } else {
+            releaseNativeKeys()
+        }
         nativeFailureSignature = nil
         nativeFailureMessage = nil
         unregisterAll()
@@ -168,6 +175,53 @@ final class SwitcherHotkeyRegistrar {
     }
 
     // MARK: ⌘Tab guardian
+
+    /// Gives ⌘Tab back without waiting: the guardian stops on the queue, and a start still running is stopped
+    /// when it lands.
+    private func releaseNativeKeys() {
+        nativeGeneration += 1
+        guard let lease = nativeKeyLease else { return }
+        nativeKeyLease = nil
+        enqueueNativeWork { [self] in await retire(lease) }
+    }
+
+    private func takeNativeKeys(signature: String, failed: @escaping @MainActor () -> Void) {
+        let generation = nativeGeneration
+        enqueueNativeWork { [self] in
+            guard generation == nativeGeneration else { return }
+            let lease: any SwitcherNativeKeyOwning
+            do {
+                if let old = unreleasedNativeKeyLease {
+                    guard await old.stopInBackground() else { throw SwitcherNativeKeyError.unavailable }
+                    unreleasedNativeKeyLease = nil
+                }
+                lease = try await registration.acquireNative()
+            } catch {
+                // A failure that belongs to a state no longer wanted is not the person's to retry.
+                guard generation == nativeGeneration else { return }
+                nativeFailureSignature = signature
+                nativeFailureMessage = error.localizedDescription
+                registeredSignature = ""
+                failed()
+                return
+            }
+            guard generation == nativeGeneration else { await retire(lease); return }
+            nativeKeyLease = lease
+        }
+    }
+
+    private func retire(_ lease: any SwitcherNativeKeyOwning) async {
+        if !(await lease.stopInBackground()) { unreleasedNativeKeyLease = lease }
+    }
+
+    private func enqueueNativeWork(_ operation: @escaping @MainActor () async -> Void) {
+        let previous = nativeWork
+        nativeWork = Task { @MainActor in
+            await previous?.value
+            await operation()
+        }
+    }
+
 
     /// Forces the next update to register again, also after a ⌘Tab failure (Yeniden Dene).
     func resetNativeFailure() {
@@ -209,8 +263,16 @@ final class SwitcherHotkeyRegistrar {
     }
 
 #if DEBUG
+    /// Returns once every queued guardian start and stop has finished, including any they queued in turn.
+    func nativeKeysSettled() async {
+        while let work = nativeWork {
+            await work.value
+            if nativeWork == work { nativeWork = nil }
+        }
+    }
+
     var diagnosticResources: [String: Int] {
-        ["nativeKeyLease": nativeKeyLease?.isRunning == true ? 1 : 0, "nativeKeyTimer": nativeKeyTimer == nil ? 0 : 1,
+        ["nativeKeyLease": nativeKeyLease?.isRunning == true || unreleasedNativeKeyLease?.isRunning == true ? 1 : 0, "nativeKeyTimer": nativeKeyTimer == nil ? 0 : 1,
          "hotKeys": keyRefs.count, "handler": handler == nil ? 0 : 1]
     }
 #endif

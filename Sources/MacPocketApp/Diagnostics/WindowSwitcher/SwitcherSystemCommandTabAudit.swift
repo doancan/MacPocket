@@ -31,7 +31,7 @@ import MacPocketWindowSwitcher
             checks["systemCommandTabStartsWithBothNativeKeysEnabled"] = true
             var registration = SwitcherHotkeyRegistration.system
             registration.acquireNative = {
-                let lease = try SwitcherNativeKeyLease.acquire(executable: executable)
+                let lease = try await SwitcherNativeKeyLease.acquire(executable: executable)
                 leases.append(lease)
                 return lease
             }
@@ -50,23 +50,29 @@ import MacPocketWindowSwitcher
                 evidence["physicalKeyboardVerified"] = result["physicalKeyboardVerified"] as? Bool ?? false
             } else {
             live.beginRegistrationAudit()
+            await live.nativeKeysSettledForAudit()
             evidence["registrationMessage"] = live.registrationMessage
             checks["systemCommandTabRegistersBothRealCarbonKeys"] = live.moduleDiagnosticResources["hotKeys"] == 2
             checks["systemCommandTabOwnHelperDisablesBothNativeKeys"] = leases.count == 1 && leases[0].isActive && SwitcherNativeKeyGuard.currentState() == .init(forward: false,reverse: false)
             guard checks["systemCommandTabOwnHelperDisablesBothNativeKeys"] == true else { throw WindowCatalogError.unsupported }
             evidence["nativeWhileOwned"] = state()
             _ = live.setRecording(true)
+            await live.nativeKeysSettledForAudit()
             checks["systemCommandTabRecorderRestoresActualNativeKeys"] = SwitcherNativeKeyGuard.currentState() == ordinary && live.moduleDiagnosticResources["hotKeys"] == 0
             _ = live.setRecording(false)
+            await live.nativeKeysSettledForAudit()
             checks["systemCommandTabRecorderExitReacquiresActualNativeKeys"] = leases.count == 2 && SwitcherNativeKeyGuard.currentState() == .init(forward: false,reverse: false)
             guard leases.count == 2 else { throw WindowCatalogError.unsupported }
             checks["systemCommandTabOwnedGuardCanBeTerminated"] = leases[1].terminateOwnedSystemGuardForAudit()
             checks["systemCommandTabParentRestoresAfterRealGuardDeath"] = await wait { SwitcherNativeKeyGuard.currentState() == ordinary }
             checks["systemCommandTabWatchReleasesDeadGuardsCarbonKeys"] = await wait { live.moduleDiagnosticResources["hotKeys"] == 0 && live.canRetryNativeKeys }
+            await live.nativeKeysSettledForAudit()
             checks["systemCommandTabDoesNotCrashLoop"] = leases.count == 2
             live.retryNativeKeys()
+            await live.nativeKeysSettledForAudit()
             checks["systemCommandTabExplicitRetryReacquires"] = leases.count == 3 && SwitcherNativeKeyGuard.currentState() == .init(forward: false,reverse: false)
             live.stopForModule()
+            await live.nativeKeysSettledForAudit()
             checks["systemCommandTabModuleStopRestoresActualNativeKeys"] = SwitcherNativeKeyGuard.currentState() == ordinary
             checks["systemCommandTabModuleStopReleasesResources"] = live.moduleDiagnosticResources.values.allSatisfy { $0 == 0 }
             }
