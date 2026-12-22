@@ -10,6 +10,9 @@ final class WeatherService {
     private static let basketKey = "MacPocket.weather.sources"
     /// No source is asked again sooner than this, however the refresh was triggered.
     private static let minimumAttemptSpacing: TimeInterval = 60
+    /// A fetch that was dropped (source switched, module toggled) still holds its source back this long, so quick
+    /// switching cannot hammer a provider; after that the source loads at once instead of waiting out the minute.
+    private static let droppedFetchCooldown: TimeInterval = 5
     private(set) var location: WeatherLocation?
     private(set) var snapshot: WeatherSnapshot?
     private(set) var loading = false
@@ -113,11 +116,13 @@ final class WeatherService {
         refresh()
     }
 
-    /// Stops the fetch in flight. Its request is dropped, so it no longer counts against the rate limit: the same
-    /// source asked for again right away is fetched, not held back for a minute with nothing to show.
+    /// Stops the fetch in flight. Its request is dropped, so it holds its source back only for the short cooldown,
+    /// not for the whole minute with nothing to show.
     private func cancelFetch() {
         fetch?.cancel()
-        if loading, let fetchKey { attempts[fetchKey] = nil }
+        if loading, let fetchKey {
+            attempts[fetchKey] = now().addingTimeInterval(Self.droppedFetchCooldown - Self.minimumAttemptSpacing)
+        }
         fetchKey = nil
         loading = false
     }
@@ -210,6 +215,11 @@ final class WeatherService {
                 self.scheduleRefresh(at: retryAt)
             }
         }
+    }
+
+    /// Nothing to show and nothing failed: the source is held back for a moment and loads by itself at `nextRefreshAt`.
+    var isWaitingToLoad: Bool {
+        enabled && location != nil && snapshot == nil && !loading && error == nil && nextRefreshAt != nil
     }
 
     var canRefresh: Bool {

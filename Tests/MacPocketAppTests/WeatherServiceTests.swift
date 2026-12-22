@@ -212,11 +212,11 @@ private actor WeatherFetchFixture {
         XCTAssertFalse(service.loading)
         service.setEnabled(false)
     }
-    func testReturningToASourceAbandonedMidFetchLoadsAtOnce() async throws {
+    func testReturningToASourceAbandonedMidFetchLoadsAfterTheShortCooldown() async throws {
         let fetch = WeatherFetchFixture()
         await fetch.setHolding(.visualCrossing)
-        let fixedNow = Date(timeIntervalSince1970: 1_794_182_400)
-        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { fixedNow })
+        var date = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
         service.select(location)
         service.setEnabled(true)
         let started = await wait { await fetch.count() == 1 }
@@ -226,19 +226,30 @@ private actor WeatherFetchFixture {
         XCTAssertTrue(other)
         try await fetch.release(location)
         await fetch.setHolding(nil)
+
+        // Straight back: the dropped request still holds the source back, but the panel waits instead of failing.
+        service.selectSource(.visualCrossing)
+        var count = await fetch.count()
+        XCTAssertEqual(count, 2)
+        XCTAssertTrue(service.isWaitingToLoad)
+        XCTAssertFalse(service.canRefresh)
+
+        service.selectSource(.metNorway)
+        date += 6
         service.selectSource(.visualCrossing)
         let returned = await wait { service.snapshot?.source == .visualCrossing }
         XCTAssertTrue(returned)
         XCTAssertNil(service.error)
-        let sources = await fetch.calledSources()
-        XCTAssertEqual(sources, [.visualCrossing, .metNorway, .visualCrossing])
+        XCTAssertFalse(service.isWaitingToLoad)
+        count = await fetch.count()
+        XCTAssertEqual(count, 3)
         service.setEnabled(false)
     }
     func testEnablingAgainAfterDisablingMidFetchFetchesAtOnce() async throws {
         let fetch = WeatherFetchFixture()
         await fetch.setHolding(.visualCrossing)
-        let fixedNow = Date(timeIntervalSince1970: 1_794_182_400)
-        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { fixedNow })
+        var date = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
         service.select(location)
         service.setEnabled(true)
         let started = await wait { await fetch.count() == 1 }
@@ -246,6 +257,7 @@ private actor WeatherFetchFixture {
         service.setEnabled(false)
         try await fetch.release(location)
         await fetch.setHolding(nil)
+        date += 6
         service.setEnabled(true)
         let loaded = await wait { service.snapshot?.source == .visualCrossing }
         XCTAssertTrue(loaded)
