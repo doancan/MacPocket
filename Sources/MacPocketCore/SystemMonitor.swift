@@ -132,8 +132,23 @@ enum SystemCPUDelta {
     }
 }
 
+/// System CPU usage between consecutive tick readings. A read right after the last one repeats its usage.
+/// Ticks stop while the Mac sleeps, so an interval spanning sleep still gives the usage of the time awake.
+struct CPUSampler {
+    typealias Usage = (percentages: (user: Double, system: Double, idle: Double)?, cores: [Double]?)
+    private var baseline = SampleBaseline<[SystemCPUTicks]>()
+    private var last: Usage = (nil, nil)
+
+    mutating func sample(_ ticks: [SystemCPUTicks], at now: Date) -> Usage {
+        guard case let .measured(previous, _) = baseline.advance(to: ticks, at: now) else { return last }
+        last = (SystemCPUDelta.percentages(previous: previous, current: ticks),
+                SystemCPUDelta.perCore(previous: previous, current: ticks))
+        return last
+    }
+}
+
 public actor SystemMonitor {
-    private var previousCPU: [SystemCPUTicks]?
+    private var cpuSampler = CPUSampler()
     private var network = NetworkSampler()
     private var diskIO = DiskIOSampler()
     private var swapActivity = SwapActivity()
@@ -154,16 +169,16 @@ public actor SystemMonitor {
     public func snapshot() throws -> SystemSnapshot {
         let host = mach_host_self()
         defer { mach_port_deallocate(mach_task_self_, host) }
+        // One time for every rate in this snapshot, so they all measure the same interval.
+        let now = Date()
         let cpu = try Self.cpuTicks(host: host)
-        let percentages = SystemCPUDelta.percentages(previous: previousCPU, current: cpu)
         let memory = try Self.memory(host: host)
         let model = try Self.hardwareModel()
-        let cores = SystemCPUDelta.perCore(previous: previousCPU, current: cpu)
-        previousCPU = cpu
+        let (percentages, cores) = cpuSampler.sample(cpu, at: now)
         let swap = Self.swapUsage()
         let pressure = Self.memoryPressure()
         var snapshot = SystemSnapshot(
-            capturedAt: Date(), hardwareModel: model, logicalCPUCount: cpu.count,
+            capturedAt: now, hardwareModel: model, logicalCPUCount: cpu.count,
             cpuUserPercent: percentages?.user, cpuSystemPercent: percentages?.system,
             cpuIdlePercent: percentages?.idle, physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory,
             freeMemoryBytes: memory.free, wiredMemoryBytes: memory.wired,
@@ -179,8 +194,8 @@ public actor SystemMonitor {
         snapshot.cpuCorePercents = cores
         snapshot.loadAverages = Self.loadAverages()
         // A getifaddrs pass plus one sysctl per counted interface, and one IOKit registry pass: cheap enough for every tick.
-        snapshot.network = network.sample()
-        snapshot.diskIO = diskIO.sample()
+        snapshot.network = network.sample(now: now)
+        snapshot.diskIO = diskIO.sample(now: now)
         snapshot.fans = fanSensor.sample()
         snapshot.temperatures = temperatureThrottle.value(now: snapshot.capturedAt) { temperatureSensor.sample() }
         (snapshot.systemPowerWatts, snapshot.powerInputWatts) = fanSensor.power()

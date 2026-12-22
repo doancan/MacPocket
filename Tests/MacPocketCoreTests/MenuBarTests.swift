@@ -114,7 +114,8 @@ final class NetworkCounterTests: XCTestCase {
         let first = try await monitor.snapshot()
         XCTAssertNil(first.cpuCorePercents)
         XCTAssertNil(first.network?.receivedBytesPerSecond)
-        try await Task.sleep(for: .milliseconds(200))
+        // Reads closer than the minimum interval repeat the first one's (absent) rates.
+        try await Task.sleep(for: .seconds(SampleInterval.minimum + 0.15))
         let second = try await monitor.snapshot()
         let cores = try XCTUnwrap(second.cpuCorePercents)
         XCTAssertEqual(cores.count, second.logicalCPUCount)

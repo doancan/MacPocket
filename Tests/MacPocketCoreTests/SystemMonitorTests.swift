@@ -39,7 +39,8 @@ final class SystemMonitorTests: XCTestCase {
             XCTAssertNil(first.power.chargePercent)
             XCTAssertNil(first.power.isCharging)
         }
-        try await Task.sleep(for: .milliseconds(150))
+        // Reads closer than the minimum interval repeat the first one's (absent) usage.
+        try await Task.sleep(for: .seconds(SampleInterval.minimum + 0.15))
         let second = try await monitor.snapshot()
         let user = try XCTUnwrap(second.cpuUserPercent)
         let system = try XCTUnwrap(second.cpuSystemPercent)
