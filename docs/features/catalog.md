@@ -110,8 +110,8 @@ All network tools live on one page with tabs.
 ## Utilities
 
 Offline helpers in Tools: case converter (14 formats, Turkish and English casing
-rules), JSON format and minify, Base64 and URL encoding, JWT inspection, SHA-256 and
-SHA-512, UUID v4, secure password and token generator, Unix time, line diff, and
+rules), JSON format and minify, Base64 and URL encoding, JWT inspection, text SHA-256 and
+SHA-512, file checksums (MD5, SHA-1, SHA-256, SHA-512, compared with a pasted value), UUID v4, secure password and token generator, Unix time, line diff, and
 QR / Wi-Fi QR with PNG export.
 
 ## AI usage tracking
