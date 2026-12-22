@@ -155,6 +155,7 @@ final class PerformancePageTests: XCTestCase {
 
 /// The legend says the split-scene growth is over the window the chart shows, but it was taken from the first sample
 /// of the whole history (about five minutes at the default interval, against a 60-second chart).
+@MainActor
 final class SplitSceneGrowthTests: XCTestCase {
     func testGrowthCountsOnlyTheWindowTheChartShows() {
         let newest = Date(timeIntervalSince1970: 10_000)
