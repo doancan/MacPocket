@@ -32,9 +32,12 @@ final class WindowLayoutService: ObservableObject {
     private let system: WindowLayoutSystem
     private let arrangements: WindowArrangementService
     private let mover: WindowLayoutMover
-    /// The newest press still being carried out. Each press waits for the one before it, so repeated presses
-    /// apply in order and a cycle steps on from the frame the previous press left.
-    private var pending: Task<Void, Never>?
+    /// The press being carried out. Every other press waits for it, so presses apply in order and a cycle steps on
+    /// from the frame the previous press left.
+    private var running: (id: UInt64, task: Task<Void, Never>)?
+    /// The one press allowed to wait behind the running one. A newer press replaces it, so an app that stops
+    /// answering never builds a backlog that replays through every position once it recovers.
+    private var waiting: (id: UInt64, task: Task<Void, Never>)?
     /// Every press not finished yet, so turning the module off stops each one, including the one in progress.
     private var unfinished: [UInt64: Task<Void, Never>] = [:]
     private var nextPress: UInt64 = 0
@@ -135,13 +138,15 @@ final class WindowLayoutService: ObservableObject {
         return enqueue({ await mover.resize(to: size, centered: centered, screens: screens) }, preset: preset)
     }
 
-    /// Runs `move` after every earlier press has finished, then reports its outcome here on the main actor.
+    /// Runs `move` once the running press has finished, then reports its outcome here on the main actor. At most
+    /// one press waits: a newer one takes its place, and the replaced press does nothing.
     @discardableResult
     private func enqueue(_ move: @escaping @Sendable () async -> WindowLayoutOutcome, preset: WindowSizePreset?) -> Task<Void, Never> {
-        let previous = pending, id = nextPress
+        let id = nextPress
         nextPress &+= 1
+        let previous = running?.task
         let press = Task { [weak self] in
-            defer { self?.unfinished[id] = nil }
+            defer { self?.finish(id) }
             await previous?.value
             guard !Task.isCancelled else { return }
             let outcome = await move()
@@ -150,8 +155,20 @@ final class WindowLayoutService: ObservableObject {
         }
         // Added before the press can run: it starts on the main actor only after this method returns.
         unfinished[id] = press
-        pending = press
+        if running == nil {
+            running = (id, press)
+        } else {
+            waiting?.task.cancel()
+            waiting = (id, press)
+        }
         return press
+    }
+
+    private func finish(_ id: UInt64) {
+        unfinished[id] = nil
+        guard running?.id == id else { return }
+        running = waiting
+        waiting = nil
     }
 
     private func show(_ outcome: WindowLayoutOutcome, preset: WindowSizePreset?) {

@@ -131,6 +131,27 @@ private final class FakeWindow: Sendable {
         XCTAssertFalse(window.calledOnMainThread, "no Accessibility call runs on the main thread")
     }
 
+    /// The front app stops answering and the shortcut is pressed again and again: only the press being carried out
+    /// and the latest one apply, so the window does not replay every position once the app recovers.
+    func testPressesWhileTheAppIsHungCoalesceToTheLatestOne() async {
+        let gate = BlockingGate()
+        defer { gate.open() }
+        let window = FakeWindow(frame: startFrame, firstRead: gate)
+        let layout = service(window: window)
+
+        let first = layout.perform(.leftHalf)
+        await gate.reached()
+        let middle = [layout.perform(.rightHalf), layout.perform(.maximize), layout.perform(.rightHalf)]
+        let last = layout.perform(.leftHalf)
+        gate.open()
+        await first?.value
+        for press in middle { await press?.value }
+        await last?.value
+
+        let firstFrame = leftHalf(step: 0, from: startFrame)
+        XCTAssertEqual(window.placed, [firstFrame, leftHalf(step: 1, from: firstFrame)], "the final state matches the last press")
+    }
+
     /// Turned off while the first press waits for the app and a second press is queued behind it.
     func testTurningWindowLayoutOffDropsPressesThatHaveNotMovedTheWindowYet() async {
         let gate = BlockingGate()
