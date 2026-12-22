@@ -363,13 +363,14 @@ public actor SystemDataRemover {
         // Read now, not at the scan: a tool may have been moved since, and its old folder is then the Storage
         // Location's to remove.
         let oldCopies = items.contains(where: \.isRemovable) ? keptOldCopies() : []
+        let explained = items.contains(where: SystemDataScanner.offersUnexplainedFolder) ? Set(explainedLocations()) : []
         for item in items {
             if item.isRemovable, !SystemDataDeveloperManaged.shownOnly(item, keptOldCopies: oldCopies).isRemovable {
                 skip(item, SystemDataRemovalError.managedByDeveloper)
                 continue
             }
             guard item.isRemovable, !item.paths.contains(where: isInstallFolder),
-                  !SystemDataScanner.offersExplainedFolder(item, explained: explainedLocations) else { skip(item, SystemDataRemovalError.notRemovable); continue }
+                  !SystemDataScanner.offersExplainedFolder(item, explained: explained) else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let refusal = SystemDataVolumeIdentity.refusal(for: item, volumeID: volumeID) {
                 skip(item, refusal)
                 continue

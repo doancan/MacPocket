@@ -2,6 +2,19 @@ import Foundation
 import Testing
 @testable import MacPocketCore
 
+/// Gives a new file `bytes` of allocated disk without writing them. The unexplained-folder scan compares allocated
+/// sizes, so a sparse file would stay under its threshold, and writing hundreds of megabytes would make these
+/// tests slow.
+private func reserveDisk(_ bytes: Int64, at url: URL) throws {
+    let descriptor = open(url.path, O_CREAT | O_WRONLY | O_TRUNC, 0o644)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    defer { close(descriptor) }
+    var store = fstore_t(fst_flags: UInt32(F_ALLOCATEALL), fst_posmode: F_PEOFPOSMODE, fst_offset: 0, fst_length: bytes, fst_bytesalloc: 0)
+    guard fcntl(descriptor, F_PREALLOCATE, &store) == 0, ftruncate(descriptor, bytes) == 0 else {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+}
+
 /// `~/.ollama` holds the models the Ollama rows remove one by one, plus Ollama's key pair and history. The
 /// unexplained-folder scan must not count it again or offer to delete it whole.
 @Suite struct SystemDataOllamaFolderTests {
@@ -22,8 +35,7 @@ import Testing
         try FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: fixture.home.appending(path: "tmp"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: fixture.tools, withIntermediateDirectories: true)
-        // Real bytes: the unexplained-folder scan compares allocated sizes, so a sparse file would stay under the threshold.
-        try Data(count: Int(Self.modelBytes)).write(to: blobs.appending(path: "sha256-model"))
+        try reserveDisk(Self.modelBytes, at: blobs.appending(path: "sha256-model"))
         try Data("private key".utf8).write(to: fixture.home.appending(path: ".ollama/id_ed25519"))
         return fixture
     }
@@ -77,8 +89,9 @@ import Testing
 /// Rancher Desktop and Podman keep their machines' disks (every image, container and volume) in these folders; the
 /// Docker rows explain what is inside them, and the folders are never offered whole as unexplained ones.
 @Suite struct SystemDataContainerMachineFolderTests {
-    @Test(arguments: ["Library/Application Support/rancher-desktop/lima/0", ".local/share/containers/podman/machine"])
-    func aMachineFolderIsNotOfferedAsAnUnexplainedFolder(_ disk: String) async throws {
+    @Test(arguments: [("Library/Application Support/rancher-desktop/lima/0", SystemDataScanner.libraryFolderThreshold),
+                      (".local/share/containers/podman/machine", SystemDataScanner.homeFolderThreshold)])
+    func aMachineFolderIsNotOfferedAsAnUnexplainedFolder(_ disk: String, threshold: Int64) async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
         let root = URL(fileURLWithPath: base).appending(path: "system-data-machines-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -86,8 +99,7 @@ import Testing
         let folder = home.appending(path: disk, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
-        // Real bytes over the home threshold, which is above the Application Support one.
-        try Data(count: Int(SystemDataScanner.homeFolderThreshold) + 1_000_000).write(to: folder.appending(path: "diffdisk"))
+        try reserveDisk(threshold + 1_000_000, at: folder.appending(path: "diffdisk"))
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system", directoryHint: .isDirectory),
                                                 temporaryDirectory: home.appending(path: "tmp"), toolSearchPaths: [],
                                                 externalVolumes: { [] }, run: { _, _ in nil }, capacity: { nil })

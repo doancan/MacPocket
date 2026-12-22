@@ -325,16 +325,10 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     public func restored(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String] = [],
                          pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
                          explainedLocations: () -> [String] = SystemDataScanner.liveExplainedLocations) -> SystemDataReport {
-        var explained: [String]?
-        func explainedNow() -> [String] {
-            if let explained { return explained }
-            let locations = explainedLocations()
-            explained = locations
-            return locations
-        }
+        let explained = items.contains(where: SystemDataScanner.offersUnexplainedFolder) ? Set(explainedLocations()) : []
         let kept = items.filter { item in
             !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
-                && !SystemDataScanner.offersExplainedFolder(item, explained: explainedNow)
+                && !SystemDataScanner.offersExplainedFolder(item, explained: explained)
         }.map {
             SystemDataDeveloperManaged.shownOnly(SystemDataInstallRoots.shownOnly($0, kind: SystemDataInstallRoots.liveKind), keptOldCopies: keptOldCopies)
         }
