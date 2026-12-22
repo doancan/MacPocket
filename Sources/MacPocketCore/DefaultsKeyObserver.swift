@@ -113,3 +113,21 @@ package final class DefaultsKeyObserver {
         } while subscription.pending
     }
 }
+
+extension DefaultsKeyObserver {
+    /// Keeps `owner[keyPath: keyPath]` equal to the value stored under `keys`. Settings › Import and Reset write the
+    /// preferences directly; an owner that saves its whole in-memory copy on the next change would otherwise write
+    /// the older value back over them. Only a value that differs is assigned, so the owner's own save reads back
+    /// equal and changes nothing, and a value its stored form normalizes settles after one more save.
+    package func follow<Owner: AnyObject, Value: Equatable>(
+        _ keys: some Sequence<String>, in defaults: UserDefaults = .standard,
+        into owner: Owner, _ keyPath: ReferenceWritableKeyPath<Owner, Value>,
+        load: @escaping @MainActor (UserDefaults) -> Value
+    ) -> AnyCancellable {
+        observe(keys, in: defaults) { [weak owner] in
+            guard let owner else { return }
+            let stored = load(defaults)
+            if owner[keyPath: keyPath] != stored { owner[keyPath: keyPath] = stored }
+        }
+    }
+}

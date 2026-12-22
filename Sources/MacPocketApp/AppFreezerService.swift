@@ -60,11 +60,8 @@ final class AppFreezerService: ObservableObject {
         controller.recordChanged = { [guardian] stamps in guardian.update(stamps) }
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
         // save the older copy over them. The service's own save reads back equal and changes nothing.
-        settingsObserver = DefaultsKeyObserver.shared.observe([AppFreezerSettings.storageKey], in: defaults) { [weak self] in
-            guard let self else { return }
-            let stored = AppFreezerSettings.load(from: self.defaults)
-            if self.settings != stored { self.settings = stored }
-        }
+        settingsObserver = DefaultsKeyObserver.shared.follow([AppFreezerSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: AppFreezerSettings.load(from:))
     }
 
     func stopForModule() {

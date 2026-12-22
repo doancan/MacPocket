@@ -49,11 +49,8 @@ final class LastWindowQuitService: ObservableObject {
         settings = LastWindowQuitSettings.load(from: defaults)
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
         // save the older copy over them. The service's own save reads back equal and changes nothing.
-        settingsObserver = DefaultsKeyObserver.shared.observe([LastWindowQuitSettings.storageKey], in: defaults) { [weak self] in
-            guard let self else { return }
-            let stored = LastWindowQuitSettings.load(from: self.defaults)
-            if self.settings != stored { self.settings = stored }
-        }
+        settingsObserver = DefaultsKeyObserver.shared.follow([LastWindowQuitSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: LastWindowQuitSettings.load(from:))
     }
 
     func start() {
