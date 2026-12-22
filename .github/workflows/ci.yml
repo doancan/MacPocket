@@ -74,6 +74,7 @@ jobs:
       # A fresh checkout gives every file a new time, which would make the restored cache useless.
       - name: Keep unchanged files unchanged for the build system
         run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
+      # Also fails on a compiler warning. It must stay before the save: a file compiled from the cache prints nothing.
       - run: make verify-app
       - name: Save build cache
         if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
