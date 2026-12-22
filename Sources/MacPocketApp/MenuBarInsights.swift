@@ -13,6 +13,9 @@ final class MenuBarInsights {
 
     private(set) var history = MetricHistory()
     private(set) var events = SystemEventLog()
+    /// Days until the startup disk is full at the pace of the last week; nil while there is no shrinking
+    /// trend. Kept with `history`, so the regression runs once per change rather than once per reader.
+    private(set) var diskDaysLeft: Double?
 
     @ObservationIgnored private var detector = SystemEventDetector()
     @ObservationIgnored private var lastSave = Date.distantPast
@@ -27,12 +30,21 @@ final class MenuBarInsights {
     init(directory: URL? = nil) {
         self.directory = directory ?? PocketIdentity.supportDirectory
         history = load(MetricHistory.self, "metric-history.json") ?? MetricHistory()
+        diskDaysLeft = Self.daysUntilFull(history)
         events = load(SystemEventLog.self, "system-events.json") ?? SystemEventLog()
         observeWorkspace()
     }
 
     func record(_ snapshot: SystemSnapshot) {
-        history.record(MetricPoint(snapshot))
+        // Recorded into a copy: an in-place mutation would redraw every reader of the trend even when the free
+        // space is the same as in the last sample.
+        var updated = history
+        updated.record(MetricPoint(snapshot))
+        if updated != history {
+            history = updated
+            let days = Self.daysUntilFull(updated)
+            if days != diskDaysLeft { diskDaysLeft = days }
+        }
         // Appending even nothing writes `events`, which redraws every menu bar item and the open Events views.
         let newEvents = detector.events(from: snapshot)
         if !newEvents.isEmpty { events.append(newEvents, now: snapshot.capturedAt) }
@@ -40,9 +52,7 @@ final class MenuBarInsights {
         if abs(snapshot.capturedAt.timeIntervalSince(lastSave)) >= Self.saveInterval { save(now: snapshot.capturedAt) }
     }
 
-    /// Days until the startup disk is full at the pace of the last week; nil while there is no shrinking
-    /// trend.
-    var diskDaysLeft: Double? {
+    private static func daysUntilFull(_ history: MetricHistory) -> Double? {
         DiskForecast.daysUntilFull(history.points.compactMap { point in point.diskFree.map { (point.date, $0) } })
     }
 
