@@ -114,7 +114,7 @@ struct AIUsageLimitCustomizeList: View {
         .padding(.leading, 23).padding(.top, 2)
     }
 
-    private func check(isOn: Bool, label: String, set: @escaping (Bool) -> Void) -> some View {
+    private func check(isOn: Bool, label: String, set: @escaping @MainActor (Bool) -> Void) -> some View {
         Toggle(label, isOn: Binding(get: { isOn }, set: set))
             .toggleStyle(.checkbox).labelsHidden()
             .frame(width: Self.column)
