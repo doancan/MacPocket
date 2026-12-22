@@ -443,6 +443,25 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertTrue(model.policyReadable)
     }
 
+    func testInternetControlReadsAgainWhenAnImportReplacesUnreadableRules() throws {
+        let key = "MacPocket.internetControl.policy"
+        defaults.set(Data("not a policy".utf8), forKey: key)
+        let model = InternetControlModel(defaults: defaults)
+        XCTAssertFalse(model.policyReadable)
+
+        let rule = AppNetworkRule(identity: AppNetworkIdentity(identifier: "com.example.updater", teamIdentifier: "TEAM123456"), name: "Updater")
+        defaults.set(try JSONEncoder().encode(AppNetworkPolicy(rules: [rule])), forKey: key)
+        XCTAssertTrue(model.policyReadable, "valid imported rules end the unreadable state")
+        XCTAssertNil(model.message)
+        XCTAssertEqual(model.policy.rules, [rule])
+
+        model.setAction(.allow, for: rule.id)
+        XCTAssertEqual(try AppNetworkPolicy.decode(try XCTUnwrap(defaults.data(forKey: key))).rules.map(\.action), [.allow])
+
+        defaults.set(Data("still not a policy".utf8), forKey: key)
+        XCTAssertFalse(model.policyReadable, "unreadable data blocks edits again")
+    }
+
     func testLANScannerKeepsImportedRangesAfterTheNextChange() throws {
         let model = LANScannerModel(defaults: defaults)
         let kept = LANScannerModel.CustomRange(cidr: "10.0.30.0/24", name: "Lab")

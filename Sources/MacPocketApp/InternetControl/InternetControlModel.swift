@@ -39,13 +39,27 @@ import SystemExtensions
         // Follows Settings › Import and Reset, so the next rule change does not save the older rules over them. Data
         // that cannot be read keeps the rules in memory; persist() then leaves the stored data alone.
         policyObserver = DefaultsKeyObserver.shared.follow([Self.policyKey], in: defaults, into: self, \.policy,
-                                                           load: { [weak self] in Self.storedPolicy(in: $0) ?? self?.policy ?? .init() })
+                                                           load: { [weak self] in self?.loadStoredPolicy(from: $0) ?? .init() })
     }
 
     /// The saved rules; none saved is an empty policy, saved but undecodable is nil.
     private static func storedPolicy(in defaults: UserDefaults) -> AppNetworkPolicy? {
         guard let stored = defaults.object(forKey: policyKey) else { return .init() }
         return (stored as? Data).flatMap { try? AppNetworkPolicy.decode($0) }
+    }
+
+    /// What the follow assigns: the stored rules, which also makes the model readable again after an import replaced
+    /// data it could not read; for data still unreadable, the rules in memory.
+    private func loadStoredPolicy(from defaults: UserDefaults) -> AppNetworkPolicy {
+        guard let stored = Self.storedPolicy(in: defaults) else {
+            markPolicyUnreadable()
+            return policy
+        }
+        if !policyReadable {
+            policyReadable = true
+            message = nil
+        }
+        return stored
     }
 
     private func markPolicyUnreadable() {
