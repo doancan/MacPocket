@@ -178,7 +178,7 @@ public actor SystemMonitor {
         snapshot.memoryPressurePercent = pressure.percent
         snapshot.cpuCorePercents = cores
         snapshot.loadAverages = Self.loadAverages()
-        // Both samplers are a single getifaddrs / IOKit registry pass: cheap enough for every tick.
+        // A getifaddrs pass plus one sysctl per interface, and one IOKit registry pass: cheap enough for every tick.
         snapshot.network = network.sample()
         snapshot.diskIO = diskIO.sample()
         snapshot.fans = fanSensor.sample()
