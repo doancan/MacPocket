@@ -47,7 +47,8 @@ final class PocketGlobalHotKey {
     isolated deinit { unregister() }
 
     /// Registers `combo`, replacing any previous one. Returns false when macOS refuses it (another app owns
-    /// it). While suspended the keys are taken when the suspension ends, and the registration counts as accepted.
+    /// it). While suspended the keys are tried and given straight back, so the answer is macOS's own, and taken
+    /// for good when the suspension ends.
     @discardableResult
     func register(_ combo: KeyCombo) -> Bool {
         if registered == combo, reference != nil || Self.isSuspended { return true }
@@ -57,10 +58,6 @@ final class PocketGlobalHotKey {
         registered = combo
         Self.actions[id] = action
         Self.wanting[id] = WeakHotKey(self)
-        if Self.isSuspended {
-            PocketShortcutRegistry.shared.record(owner, combo: combo, registered: true)
-            return true
-        }
         guard takeKeys() else {
             registered = nil
             Self.actions[id] = nil
@@ -68,6 +65,8 @@ final class PocketGlobalHotKey {
             Self.removeUnusedHandler()
             return false
         }
+        // Held only to hear macOS's answer: the recorder must still see this press.
+        if Self.isSuspended { releaseKeys() }
         return true
     }
 
