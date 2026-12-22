@@ -300,12 +300,19 @@ private struct KeyComboNoticeView: View {
 
     var body: some View {
         VStack(alignment: alignment, spacing: PocketSpacing.xs) {
-            message
-                .font(.caption)
-                .foregroundStyle(notice == .noKeyArrived ? AnyShapeStyle(.secondary) : AnyShapeStyle(PocketTone.warning.color))
-                .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 240, alignment: Alignment(horizontal: alignment, vertical: .center))
+            // The tone is in the symbol: orange caption text is too faint to read on a light surface.
+            HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.xs) {
+                Image(systemName: notice == .noKeyArrived ? "info.circle" : PocketTone.warning.symbol)
+                    .foregroundStyle(notice == .noKeyArrived ? AnyShapeStyle(.secondary) : AnyShapeStyle(PocketTone.warning.color))
+                    .accessibilityHidden(true)
+                message
+                    .foregroundStyle(notice == .noKeyArrived ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                    .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.caption)
+            .frame(maxWidth: 240, alignment: Alignment(horizontal: alignment, vertical: .center))
+            .accessibilityElement(children: .combine)
             if notice == .usedBySystem {
                 Button("Klavye Kısayolları…") { NSWorkspace.shared.open(SystemShortcuts.settingsURL) }
                     .controlSize(.small)
