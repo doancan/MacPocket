@@ -2,6 +2,7 @@ import MacPocketAIUsage
 import MacPocketCore
 import MacPocketHomebrew
 import MacPocketProcesses
+import MacPocketScreenshot
 import MacPocketShared
 import MacPocketWindowSwitcher
 
@@ -19,6 +20,7 @@ extension SettingsTransferPolicy {
             MicrophoneMuteService.restoreMarkerKey, MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
             WindowArrangementStore.storageKey, AppFreezerController.recordKey, AppFreezerController.legacyRecordKey,
             DesktopTidyService.lastRunKey, DesktopTidyService.keptBackKey, NightModeService.nightShiftSnapshotKey,
+            ScreenshotService.askFolderKey,
         ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys)
             .union(AIUsageSettingsTransfer.localStateKeys),
         validators: WindowSwitcherSettingsTransfer.validators)

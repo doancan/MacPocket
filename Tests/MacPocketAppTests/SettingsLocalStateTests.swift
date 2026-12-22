@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
@@ -23,6 +24,7 @@ final class SettingsLocalStateTests: XCTestCase {
         "MacPocket.windowLayout.arrangements", "MacPocket.aiUsage.settings.v1.unreadable",
         "MacPocket.freezer.frozenProcesses", "MacPocket.freezer.frozen",
         "MacPocket.screenshot.tidyLastRun", "MacPocket.screenshot.tidyKeptBack", "MacPocket.night.nightShiftSnapshot",
+        "MacPocket.screenshot.askFolder",
     ]
     private static let frozenValidatedKeys: Set<String> = ["switcher.shortcuts.v2", "switcher.actions.v1", "switcher.exceptions.v1"]
 
@@ -38,6 +40,7 @@ final class SettingsLocalStateTests: XCTestCase {
             MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
             ConnectionWatchService.logKey, LANScannerModel.knownKey, WindowArrangementStore.storageKey,
             DesktopTidyService.lastRunKey, DesktopTidyService.keptBackKey, NightModeService.nightShiftSnapshotKey,
+            ScreenshotService.askFolderKey,
         ]
         for key in keys {
             XCTAssertTrue(SettingsTransferPolicy.app.localStateKeys.contains(key), key)

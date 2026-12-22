@@ -46,8 +46,8 @@ package final class ScreenshotService: ObservableObject {
     private var captureID: UUID?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
-    /// The folder last chosen in the save panel ("Ask each time").
-    private static let askFolderKey = "MacPocket.screenshot.askFolder"
+    /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
+    package static let askFolderKey = "MacPocket.screenshot.askFolder"
     private let defaults: UserDefaults
     private var settingsObserver: AnyCancellable?
 
