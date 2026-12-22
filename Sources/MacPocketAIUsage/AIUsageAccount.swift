@@ -169,29 +169,69 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public var limitPlacements: [String: AIUsageLimitPlacement] = [:]
     /// Alerts also for limits hidden from both the menu bar and the panels.
     public var alertsForHiddenLimits = false
+    /// Stored accounts this build cannot read, written back after `accounts` so that no save drops them.
+    var unreadAccounts: [AIUsageUnreadAccount] = []
     static let dismissedLimit = 128
+    static let storedLimit = 256 * 1024
+    /// Stored settings that could not be read at all, kept here before new settings first replace them.
+    package static let unreadableKey = key + ".unreadable"
     public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
         case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, resetAlertsEnabled, floatingPanel, floatingHorizontal
         case renewsExpiredSessions, dismissedSources, limitPlacements, alertsForHiddenLimits
     }
+    /// Each value is read on its own: one written by a newer version, or a damaged one, falls back to its default
+    /// instead of losing every other setting with it.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        accounts = try c.decodeIfPresent([AIUsageAccount].self, forKey: .accounts) ?? []
-        mode = try c.decodeIfPresent(AIUsageDisplayMode.self, forKey: .mode) ?? .remaining
-        refreshMinutes = try c.decodeIfPresent(Int.self, forKey: .refreshMinutes) ?? 5
-        warning = try c.decodeIfPresent(Double.self, forKey: .warning) ?? 65
-        critical = try c.decodeIfPresent(Double.self, forKey: .critical) ?? 85
-        alertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .alertsEnabled) ?? false
-        resetAlertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .resetAlertsEnabled) ?? true
-        floatingPanel = try c.decodeIfPresent(Bool.self, forKey: .floatingPanel) ?? false
-        floatingHorizontal = try c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal) ?? false
-        renewsExpiredSessions = try c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions) ?? true
-        dismissedSources = try c.decodeIfPresent([String].self, forKey: .dismissedSources) ?? []
-        // A damaged value shows every limit again rather than losing the accounts with it.
+        (accounts, unreadAccounts) = try Self.decodeAccounts(c)
+        mode = (try? c.decodeIfPresent(AIUsageDisplayMode.self, forKey: .mode)) ?? .remaining
+        refreshMinutes = (try? c.decodeIfPresent(Int.self, forKey: .refreshMinutes)) ?? 5
+        warning = (try? c.decodeIfPresent(Double.self, forKey: .warning)) ?? 65
+        critical = (try? c.decodeIfPresent(Double.self, forKey: .critical)) ?? 85
+        alertsEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .alertsEnabled)) ?? false
+        resetAlertsEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .resetAlertsEnabled)) ?? true
+        floatingPanel = (try? c.decodeIfPresent(Bool.self, forKey: .floatingPanel)) ?? false
+        floatingHorizontal = (try? c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal)) ?? false
+        renewsExpiredSessions = (try? c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions)) ?? true
+        dismissedSources = (try? c.decodeIfPresent([String].self, forKey: .dismissedSources)) ?? []
         limitPlacements = (try? c.decodeIfPresent([String: AIUsageLimitPlacement].self, forKey: .limitPlacements)) ?? [:]
         alertsForHiddenLimits = (try? c.decodeIfPresent(Bool.self, forKey: .alertsForHiddenLimits)) ?? false
+    }
+
+    /// Reads the accounts one by one; one this build cannot read is kept as stored rather than failing the others.
+    /// Accounts that are not a list fail the whole value, so it is kept as unreadable instead of saved without them.
+    private static func decodeAccounts(_ c: KeyedDecodingContainer<CodingKeys>) throws -> ([AIUsageAccount], [AIUsageUnreadAccount]) {
+        guard c.contains(.accounts), try !c.decodeNil(forKey: .accounts) else { return ([], []) }
+        var list = try c.nestedUnkeyedContainer(forKey: .accounts)
+        var accounts: [AIUsageAccount] = [], unread: [AIUsageUnreadAccount] = []
+        while !list.isAtEnd {
+            // A failed decode does not move past the element, so the same element is then kept as stored.
+            if let account = try? list.decode(AIUsageAccount.self) { accounts.append(account) }
+            else if let account = try? list.decode(AIUsageUnreadAccount.self) { unread.append(account) }
+            else { break }
+        }
+        return (accounts, unread)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        var list = c.nestedUnkeyedContainer(forKey: .accounts)
+        try list.encode(contentsOf: accounts)
+        try list.encode(contentsOf: unreadAccounts)
+        try c.encode(mode, forKey: .mode)
+        try c.encode(refreshMinutes, forKey: .refreshMinutes)
+        try c.encode(warning, forKey: .warning)
+        try c.encode(critical, forKey: .critical)
+        try c.encode(alertsEnabled, forKey: .alertsEnabled)
+        try c.encode(resetAlertsEnabled, forKey: .resetAlertsEnabled)
+        try c.encode(floatingPanel, forKey: .floatingPanel)
+        try c.encode(floatingHorizontal, forKey: .floatingHorizontal)
+        try c.encode(renewsExpiredSessions, forKey: .renewsExpiredSessions)
+        try c.encode(dismissedSources, forKey: .dismissedSources)
+        try c.encode(limitPlacements, forKey: .limitPlacements)
+        try c.encode(alertsForHiddenLimits, forKey: .alertsForHiddenLimits)
     }
     public var normalized: Self {
         var value = self
@@ -212,7 +252,10 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         var dismissed = Set<String>()
         value.dismissedSources = Array(dismissedSources.filter { !tracked.contains($0) && dismissed.insert($0).inserted }
             .suffix(Self.dismissedLimit))
-        value.limitPlacements = normalizedPlacements(accounts: Set(value.accounts.map(\.id)))
+        let accountIDs = Set(value.accounts.map(\.id))
+        value.unreadAccounts = Array(unreadAccounts.filter { $0.id.map { !accountIDs.contains($0) } ?? true }
+            .prefix(Self.accountLimit))
+        value.limitPlacements = normalizedPlacements(accounts: accountIDs.union(value.unreadAccounts.compactMap(\.id)))
         return value
     }
 
@@ -243,15 +286,27 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         return value
     }
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: key), data.count <= 256 * 1024,
-              let settings = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
-        return settings.normalized
+        decoded(defaults.data(forKey: key))?.normalized ?? Self()
     }
     public func save(to defaults: UserDefaults) {
-        if let data = try? JSONEncoder().encode(normalized), data != defaults.data(forKey: Self.key) {
-            defaults.set(data, forKey: Self.key)
+        guard let data = try? JSONEncoder().encode(normalized) else { return }
+        let stored = defaults.data(forKey: Self.key)
+        guard data != stored else { return }
+        // Only the first unreadable value is kept; a later one must not replace it.
+        if let stored, Self.decoded(stored) == nil, defaults.object(forKey: Self.unreadableKey) == nil {
+            defaults.set(stored, forKey: Self.unreadableKey)
         }
+        defaults.set(data, forKey: Self.key)
     }
+    private static func decoded(_ data: Data?) -> Self? {
+        guard let data, data.count <= storedLimit else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }
+}
+
+/// The copy of unreadable settings belongs to this Mac, so settings export leaves it out and Reset and import keep it.
+package enum AIUsageSettingsTransfer {
+    package static let localStateKeys: Set<String> = [AIUsageSettings.unreadableKey]
 }
 
 public enum AIUsageText {
