@@ -58,6 +58,17 @@ final class NetworkCounterTests: XCTestCase {
         XCTAssertNil(counters)
     }
 
+    func testLinkIndexComesFromTheLinkAddress() {
+        var link = sockaddr_dl()
+        link.sdl_len = UInt8(MemoryLayout<sockaddr_dl>.size)
+        link.sdl_family = UInt8(AF_LINK)
+        link.sdl_index = 17
+        XCTAssertEqual(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: $0) }, 17)
+        XCTAssertNil(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: UnsafeRawBufferPointer(rebasing: $0.prefix(3))) })
+        link.sdl_index = 0
+        XCTAssertNil(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: $0) })
+    }
+
     func testRatesSumMatchedInterfacesOverInterval() throws {
         let old = [InterfaceCounters(name: "en0", receivedBytes: 1_000, sentBytes: 500),
                    InterfaceCounters(name: "en1", receivedBytes: 0, sentBytes: 0)]

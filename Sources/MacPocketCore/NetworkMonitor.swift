@@ -86,7 +86,7 @@ public enum CounterDelta {
 public enum LocalNetwork {
     /// This Mac's IPv4 address on the default-route interface, the one other devices on the network reach it at.
     public static func ipv4Address() -> String? {
-        NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces().ipv4[$0] }
+        NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces(includingCounters: false).ipv4[$0] }
     }
 
     /// The resolvers macOS asks by default, from the local System Configuration store (no network I/O).
@@ -112,8 +112,8 @@ struct NetworkSampler {
     private static let primaryRefreshInterval: TimeInterval = 10
 
     mutating func sample(now: Date = Date()) -> NetworkSnapshot {
-        let reading = Self.readInterfaces()
-        let counters = reading.counters.filter { CounterDelta.countsTowardThroughput($0.name) }
+        let reading = Self.readInterfaces(includingCounters: true)
+        let counters = reading.counters
         var receivedRate: Double?
         var sentRate: Double?
         if let previous, let previousAt,
@@ -134,9 +134,9 @@ struct NetworkSampler {
                                totalReceivedBytes: totalReceived, totalSentBytes: totalSent)
     }
 
-    /// One `getifaddrs` pass: AF_LINK entries name the interfaces whose 64-bit counters are read, AF_INET
-    /// entries carry the addresses.
-    static func readInterfaces() -> (counters: [InterfaceCounters], ipv4: [String: String]) {
+    /// One `getifaddrs` pass: AF_LINK entries name the interfaces whose 64-bit counters are read (only those that
+    /// count toward throughput, and only when `includingCounters`), AF_INET entries carry the addresses.
+    static func readInterfaces(includingCounters: Bool) -> (counters: [InterfaceCounters], ipv4: [String: String]) {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return ([], [:]) }
         defer { freeifaddrs(head) }
@@ -150,10 +150,12 @@ struct NetworkSampler {
                   let address = entry.pointee.ifa_addr else { continue }
             let name = String(cString: entry.pointee.ifa_name)
             switch Int32(address.pointee.sa_family) {
-            case AF_LINK:
+            case AF_LINK where includingCounters && CounterDelta.countsTowardThroughput(name):
                 // An interface whose statistics cannot be read is left out, never filled in from the 32-bit
                 // `ifa_data` counters: mixing widths would look like a reset on the next sample.
-                guard let interfaceCounters = InterfaceStatistics.read(name: name) else { continue }
+                let link = UnsafeRawBufferPointer(start: address, count: Int(address.pointee.sa_len))
+                guard let index = InterfaceStatistics.linkIndex(from: link),
+                      let interfaceCounters = InterfaceStatistics.read(name: name, index: index) else { continue }
                 counters.append(interfaceCounters)
             case AF_INET where ipv4[name] == nil:
                 var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
@@ -228,10 +230,16 @@ struct DiskIOSampler {
 /// `getifaddrs` and the `NET_RT_IFLIST2` routing dump only give apps the low 32 bits of each byte counter, so
 /// they wrap every 4 GiB; the interface MIB returns the full `if_data64` values.
 enum InterfaceStatistics {
-    static func read(name: String) -> InterfaceCounters? {
-        let index = if_nametoindex(name)
-        guard index != 0 else { return nil }
-        var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(bitPattern: index), IFDATA_GENERAL]
+    /// The interface index stored in a link-layer `sockaddr_dl`, or nil when it is missing or truncated.
+    static func linkIndex(from bytes: UnsafeRawBufferPointer) -> UInt16? {
+        guard let offset = MemoryLayout<sockaddr_dl>.offset(of: \sockaddr_dl.sdl_index),
+              bytes.count >= offset + MemoryLayout<UInt16>.size else { return nil }
+        let index = bytes.loadUnaligned(fromByteOffset: offset, as: UInt16.self)
+        return index == 0 ? nil : index
+    }
+
+    static func read(name: String, index: UInt16) -> InterfaceCounters? {
+        var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(index), IFDATA_GENERAL]
         var statistics = ifmibdata()
         var size = MemoryLayout<ifmibdata>.size
         guard sysctl(&mib, u_int(mib.count), &statistics, &size, nil, 0) == 0 else { return nil }
