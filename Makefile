@@ -11,15 +11,18 @@ test:
 verify: verify-app verify-packages verify-localizations
 
 # XCTest classes run in parallel processes (Swift Testing already runs in parallel): same tests, about half the time.
+# `swift test` builds what it runs: a separate `swift build --build-tests` then `--skip-build` can leave a new test
+# file out of the bundle and run the old one without a word. Its compiler output goes through
+# scripts/ci/compiler-warnings.sh, so a warning fails the job before CI saves the build cache.
 verify-app:
-	swift test --parallel
+	./scripts/ci/compiler-warnings.sh swift test --parallel
 
 # Swift tasks share a pool of one thread per core. Code or a test that parks one of those threads (a semaphore, a
 # synchronous wait for a process) only starves the others on a loaded runner, as a slow, flaky test; with one thread
 # it hangs every time the wait depends on another Swift task. The Swift Testing suites share one process, so they
 # run once more that way. Only the test process gets the single thread, not the build.
 verify-app-one-thread:
-	swift build --build-tests
+	swift test --disable-xctest --list-tests >/dev/null
 	LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 swift test --skip-build --disable-xctest
 
 verify-packages:
@@ -32,6 +35,7 @@ verify-localizations:
 	./scripts/check/pr-rules.sh --self-test
 	./scripts/release/prepare.sh --self-test
 	./scripts/ci/needs-build.sh --self-test
+	./scripts/ci/compiler-warnings.sh --self-test
 	python3 -I scripts/ci/release-bump-only.py --self-test
 	python3 -I scripts/site/build-changelog.py --self-test
 	./scripts/release/release-checks.sh --self-test

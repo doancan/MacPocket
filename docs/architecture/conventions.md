@@ -7,7 +7,9 @@
   comment explaining the invariant that makes it safe.
 - Warnings are errors: every first-party Swift target compiles with
   `treatAllWarnings(as: .error)` (the loop at the end of `Package.swift`). Fix the cause; do not
-  silence it. A new Xcode release that adds a warning fails the build until the code is updated.
+  silence it. A new Xcode release that adds a warning fails the build until the code is updated. The setting
+  leaves some concurrency diagnostics as warnings, so `make verify-app` also fails on any warning the build
+  prints (`scripts/ci/compiler-warnings.sh`).
 - MacPocket runs on macOS 26 and is built with the macOS 27 SDK. An API newer than macOS 26 sits behind
   `if #available(macOS 27, *)` with the closest macOS 26 equivalent; a SwiftUI one used in many places gets a
   helper in `MacPocketShared/OSCompatibility.swift` (`pocketRoundedTextField()`), so call sites stay plain.

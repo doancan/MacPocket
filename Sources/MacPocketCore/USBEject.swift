@@ -385,8 +385,8 @@ private final class NativeDiskEjection: @unchecked Sendable {
 
     func start() {
         DASessionSetDispatchQueue(session, queue)
-        let context = Unmanaged.passRetained(self).toOpaque()
-        queue.async { self.unmountNextContainer(context: context) }
+        // Retained here, on the queue that runs every callback, and released by `finish` after the last one.
+        queue.async { self.unmountNextContainer(context: Unmanaged.passRetained(self).toOpaque()) }
     }
 
     /// Containers one at a time; a container that is already unmounted is not an error.

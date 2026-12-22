@@ -7,7 +7,7 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 | Job | What it runs |
 | --- | --- |
 | **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`). A `chore/release-*` pull request that changes only what `prepare.sh` changes (the two version keys of `Resources/Info.plist`, the changelogs, deleted fragments, `site/`) skips the build too (`scripts/ci/release-bump-only.py`): the push to `main` that merges it runs everything, and the release gate checks that run |
-| **App tests** | `make verify-app`; on `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
+| **App tests** | `make verify-app`, which also fails on any compiler warning the build prints (`scripts/ci/compiler-warnings.sh`); on `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
 | **Packages and localizations** | `make verify-localizations` (translations, installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
 | **Release build cache** | Only on `main`: the release configuration build, see [Build cache](#build-cache) |
 | **verify** | The one check name branch protection requires. It passes when **App tests** and **Packages and localizations** passed, or when `Changes` succeeded and said nothing needs building and both were skipped |
@@ -39,6 +39,8 @@ service, 6.7 s against 28.5 s for a Homebrew screen, 6.0 s against 26.5 s for an
 (37 s against 125 s for the organizer's settings), and a public change in `MacPocketCore` still rebuilds nearly
 everything, a little more with each module and its tests (153 s against 131 s after `MacPocketHomebrew`) ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
+Only files a run compiles print their warnings, so the warning check runs inside `make verify-app`, before the cache
+is saved: a cache holding a file that warned would keep that warning quiet in every later run.
 
 The release workflow builds the optimized app, which from scratch is most of a release, and a tag run cannot reuse
 a cache saved by another tag. So every push to `main` also runs **Release build cache**: it builds the release
