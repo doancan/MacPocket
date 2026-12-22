@@ -1,8 +1,12 @@
-import Foundation
+import AppKit
 import MacPocketCore
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
+@testable import MacPocketClipboard
+@testable import MacPocketHomebrew
+@testable import MacPocketProcesses
+@testable import MacPocketScreenshot
 
 /// Settings › Import and Reset write the stored preferences directly, without going through the services that
 /// hold them. Each service follows its key, so an edit made before the relaunch keeps what was imported. No test
@@ -104,6 +108,264 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertEqual(stored.maximumMinutes, 30)
         XCTAssertTrue(stored.keepDisplayAwake)
     }
+
+    /// The pause-ending check runs on the guard's minute timer, with no edit by the person: it must not save the
+    /// settings that were there before the import.
+    func testForgottenProcessesKeepImportedExemptionsWhenAPauseEnds() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var now = start
+        var paused = ForgottenGuardSettings()
+        paused.pausedUntil = start.addingTimeInterval(60 * 60)
+        paused.save(to: defaults)
+        let service = ForgottenGuardService(notifier: ForgottenFakeNotifier(), defaults: defaults, interval: 60, now: { now },
+                                            showInMainWindow: {})
+        var imported = paused
+        imported.cpuPercent = 60
+        imported.exemptions = [ForgottenExemption(target: .executablePath("/opt/homebrew/bin/ollama"), label: "ollama", addedAt: start)]
+        imported.save(to: defaults)
+
+        now = start.addingTimeInterval(2 * 60 * 60)
+        service.endExpiredPause()
+        let stored = ForgottenGuardSettings.load(from: defaults)
+        XCTAssertEqual(stored.exemptions.map(\.label), ["ollama"], "ending the pause must not save the older copy")
+        XCTAssertEqual(stored.cpuPercent, 60)
+        XCTAssertNil(stored.pausedUntil)
+    }
+
+    func testMicrophoneMuteKeepsImportedSettingsAfterTheNextEdit() {
+        let service = MicrophoneMuteService(defaults: defaults)
+        var imported = MicrophoneMuteSettings()
+        imported.shortcut = KeyCombo(keyCode: 46, modifiers: [.control, .option])
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.showsMenuBarIndicator = false
+        let stored = MicrophoneMuteSettings.load(from: defaults)
+        XCTAssertEqual(stored.shortcut, KeyCombo(keyCode: 46, modifiers: [.control, .option]), "the edit must not save the older copy")
+        XCTAssertFalse(stored.showsMenuBarIndicator)
+    }
+
+    func testWindowLayoutKeepsImportedSettingsAfterTheNextEdit() {
+        let system = WindowLayoutSystem(accessibilityTrusted: { false }, screens: { [] }, beep: {}, focusedWindow: { nil })
+        let arrangements = WindowArrangementService(defaults: temporaryDefaults(), system: WindowArrangementSystem(
+            accessibilityTrusted: { false }, displays: { [] }, applications: { [] }, windows: { _ in [] }))
+        let service = WindowLayoutService(defaults: defaults, system: system, arrangements: arrangements)
+        var imported = WindowLayoutSettings()
+        imported.gap = 12
+        imported.arrangementExcludedBundleIDs = ["com.example.editor"]
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.cycleOnRepeat = false
+        let stored = WindowLayoutSettings.load(from: defaults)
+        XCTAssertEqual(stored.arrangementExcludedBundleIDs, ["com.example.editor"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.gap, 12)
+        XCTAssertFalse(stored.cycleOnRepeat)
+    }
+
+    func testVolumeMixerKeepsImportedVolumesAfterTheNextEdit() {
+        let service = VolumeMixerService(defaults: defaults, observesHardware: false,
+                                         readInventory: { _ in MixerInventory(apps: [], devices: [], defaultUID: nil) })
+        var imported = VolumeMixerSettings()
+        imported.entries["com.example.player"] = .init(volume: 0.4)
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.entries["com.example.browser"] = .init(muted: true)
+        let stored = VolumeMixerSettings.load(from: defaults)
+        XCTAssertEqual(stored.entries["com.example.player"], .init(volume: 0.4), "the edit must not save the older copy")
+        XCTAssertEqual(stored.entries["com.example.browser"], .init(muted: true))
+    }
+
+    func testMouseButtonsKeepImportedBindingsAfterTheNextEdit() {
+        let service = MouseButtonService(defaults: defaults, usesHardware: false, tapStarter: { _ in nil })
+        var imported = MouseButtonSettings()
+        imported.excludedBundleIDs = ["com.example.game"]
+        imported.bindings["5"] = .init(.missionControl)
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.bindings["3"] = .init(.forward)
+        let stored = MouseButtonSettings.load(from: defaults)
+        XCTAssertEqual(stored.excludedBundleIDs, ["com.example.game"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.bindings["5"], .init(.missionControl))
+        XCTAssertEqual(stored.bindings["3"], .init(.forward))
+    }
+
+    func testMouseScrollingKeepsImportedSettingsAfterTheNextEdit() {
+        let service = MouseScrollService(defaults: defaults, isTrusted: { false }, tapInstaller: { _ in false }, systemNatural: { true })
+        var imported = MouseScrollSettings()
+        imported.linesPerNotch = 6
+        imported.excludedBundleIDs = ["com.example.game"]
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.smooth = true
+        let stored = MouseScrollSettings.load(from: defaults)
+        XCTAssertEqual(stored.excludedBundleIDs, ["com.example.game"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.linesPerNotch, 6)
+        XCTAssertTrue(stored.smooth)
+    }
+
+    func testClickFilterKeepsImportedSettingsAfterTheNextEdit() {
+        let service = MouseClickFilterService(defaults: defaults, isTrusted: { false }, tapStarter: { _ in nil })
+        var imported = MouseClickFilterSettings()
+        imported.buttons = [.left, .right]
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.windowMilliseconds = 90
+        let stored = MouseClickFilterSettings.load(from: defaults)
+        XCTAssertEqual(stored.buttons, [.left, .right], "the edit must not save the older copy")
+        XCTAssertEqual(stored.windowMilliseconds, 90)
+    }
+
+    func testTrackpadGesturesKeepImportedSettingsAfterTheNextEdit() {
+        let service = TrackpadGestureService(defaults: defaults, usesHardware: false, frontmostApplication: { nil },
+                                             systemPreferences: { [] }, secureInput: { false })
+        var imported = TrackpadGestureSettings()
+        imported.excludedBundleIDs = ["com.example.game"]
+        imported.pinchFingers = 3
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.invertSwipe = true
+        let stored = TrackpadGestureSettings.load(from: defaults)
+        XCTAssertEqual(stored.excludedBundleIDs, ["com.example.game"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.pinchFingers, 3)
+        XCTAssertTrue(stored.invertSwipe)
+    }
+
+    func testPointerSpeedKeepsImportedSettingsAfterTheNextEdit() {
+        let service = MousePointerService(defaults: defaults, access: UntouchedPointerAccess(), monitor: nil)
+        var imported = PointerSettings()
+        imported.speed = 2.5
+        imported.save(to: defaults, key: MousePointerService.settingsKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.accelerationOff = true
+        let stored = PointerSettings.load(from: defaults, key: MousePointerService.settingsKey)
+        XCTAssertEqual(stored.speed, 2.5, "the edit must not save the older copy")
+        XCTAssertTrue(stored.accelerationOff)
+    }
+
+    func testScreenshotsKeepImportedSettingsAfterTheNextEdit() {
+        let host = ScreenshotHost(notify: { _, _ in }, makeHotKey: { _, _ in UntouchedHotKey() },
+                                  historyURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let service = ScreenshotService(host: host, defaults: defaults)
+        var imported = ScreenshotSettings()
+        imported.format = .heic
+        imported.folder = "/Users/test/Captures"
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.playSound = false
+        let stored = ScreenshotSettings.load(from: defaults)
+        XCTAssertEqual(stored.format, .heic, "the edit must not save the older copy")
+        XCTAssertEqual(stored.folder, "/Users/test/Captures")
+        XCTAssertFalse(stored.playSound)
+    }
+
+    func testScreenCleaningKeepsImportedSettingsAfterTheNextEdit() {
+        let service = ScreenCleaningController(defaults: defaults)
+        var imported = ScreenCleaningSettings()
+        imported.color = .white
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.locksInput = true
+        let stored = ScreenCleaningSettings.load(from: defaults)
+        XCTAssertEqual(stored.color, .white, "the edit must not save the older copy")
+        XCTAssertTrue(stored.locksInput)
+    }
+
+    func testAudioDevicesKeepImportedSettingsAfterTheNextEdit() {
+        let service = AudioOutputService(defaults: defaults)
+        var imported = AudioOutputSettings()
+        imported.preferredOutputs = [PreferredAudioDevice(uid: "example-headphones", name: "Kulaklık")]
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.speakerVolumeAfterHeadphones = 0.5
+        let stored = AudioOutputSettings.load(from: defaults)
+        XCTAssertEqual(stored.preferredOutputs.map(\.uid), ["example-headphones"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.speakerVolumeAfterHeadphones, 0.5)
+    }
+
+    func testClipboardKeepsImportedSettingsAfterTheNextEdit() {
+        let suite = "MacPocket.SettingsImport." + UUID().uuidString
+        let board = NSPasteboard(name: .init(suite))
+        addTeardownBlock { await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() } }
+        let service = ClipboardService(host: .app, defaults: defaults,
+                                       archive: ClipboardArchive(directory: FileManager.default.temporaryDirectory.appendingPathComponent(suite)),
+                                       pasteboard: board)
+        var imported = ClipboardSettings()
+        imported.capacity = 50
+        imported.excludedBundleIDs = ["com.example.vault"]
+        imported.save(to: defaults)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.cleanCopiedLinks = true
+        let stored = ClipboardSettings.load(from: defaults)
+        XCTAssertEqual(stored.excludedBundleIDs, ["com.example.vault"], "the edit must not save the older copy")
+        XCTAssertEqual(stored.capacity, 50)
+        XCTAssertTrue(stored.cleanCopiedLinks)
+    }
+
+    func testSpeedTestKeepsImportedOptionsAfterTheNextEdit() {
+        let model = SpeedTestModel(defaults: defaults)
+        var imported = SpeedTestOptions()
+        imported.mode = .sequential
+        imported.maximumSeconds = 20
+        defaults.set(try? JSONEncoder().encode(imported), forKey: SpeedTestModel.optionsKey)
+        XCTAssertEqual(model.options, imported)
+
+        model.options.usePrivateRelay = true
+        let stored = SpeedTestOptions.stored(in: defaults, key: SpeedTestModel.optionsKey)
+        XCTAssertEqual(stored.mode, .sequential, "the edit must not save the older copy")
+        XCTAssertEqual(stored.maximumSeconds, 20)
+        XCTAssertTrue(stored.usePrivateRelay)
+    }
+
+    func testApplicationUpdatesKeepImportedSourcesAfterTheNextEdit() {
+        let model = ApplicationWorkspaceModel(defaults: defaults)
+        var imported = ApplicationUpdateSettings()
+        imported.sources = [.homebrew, .sparkle]
+        imported.save(to: defaults)
+        XCTAssertEqual(model.updateSettings, imported)
+
+        model.updateSettings.includePrereleases = true
+        let stored = ApplicationUpdateSettings.load(from: defaults)
+        XCTAssertEqual(stored.sources, [.homebrew, .sparkle], "the edit must not save the older copy")
+        XCTAssertTrue(stored.includePrereleases)
+    }
+
+    func testHomebrewAutoUpdateKeepsImportedPackagesAfterTheNextEdit() {
+        let updater = HomebrewAutoUpdater(defaults: defaults, makeClient: { nil }, permitted: { false }, notify: { _ in }, busy: { _ in })
+        var imported = HomebrewAutoUpdateSettings()
+        imported.set(.init(kind: .formula, name: "node"), chosen: true)
+        imported.save(to: defaults)
+        XCTAssertEqual(updater.settings, imported)
+
+        updater.setNotifies(true)
+        let stored = HomebrewAutoUpdateSettings.load(from: defaults)
+        XCTAssertEqual(stored.packages, imported.packages, "the edit must not save the older copy")
+        XCTAssertTrue(stored.notifies)
+    }
+}
+
+/// Fails a test that reaches the pointer: no module is started, so nothing may be read or written.
+@MainActor private final class UntouchedPointerAccess: PointerPropertyAccess {
+    func pointerServices() -> [PointerService] { XCTFail("the pointer was read"); return [] }
+    func value(forKey key: String, service: UInt64) -> Int? { XCTFail("the pointer was read"); return nil }
+    func setValue(_ value: Int, forKey key: String, service: UInt64) -> Bool { XCTFail("the pointer was changed"); return false }
+    func systemValue(forKey key: String) -> Int? { XCTFail("the pointer was read"); return nil }
+}
+
+/// Fails a test that registers a screenshot shortcut: the module is not started.
+@MainActor private final class UntouchedHotKey: ScreenshotHotKeyRegistering {
+    func register(_ combo: KeyCombo) -> Bool { XCTFail("a shortcut was registered"); return false }
+    func unregister() {}
 }
 
 /// Never holds a session; the automation stays off in these tests, so it is not asked to start one.

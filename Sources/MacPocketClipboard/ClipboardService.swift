@@ -59,6 +59,7 @@ package final class ClipboardService: ObservableObject {
 
     private let host: ClipboardHost
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let archive: ClipboardArchive
     private let pasteboard: NSPasteboard
     private let archiveWriter: ClipboardArchiveWriter
@@ -130,6 +131,9 @@ package final class ClipboardService: ObservableObject {
         settings = ClipboardSettings.load(from: defaults)
         lastChangeCount = pasteboard.changeCount
         pasteStackPanel = ClipboardPasteStackPanel(service: self)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([ClipboardSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: ClipboardSettings.load(from:))
     }
 
     /// With the module: stops watching the pasteboard and lets go of the decoded images. A history saved to disk is

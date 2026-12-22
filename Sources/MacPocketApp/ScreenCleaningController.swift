@@ -34,9 +34,11 @@ final class ScreenCleaningController: ObservableObject {
     @Published private(set) var phase = Phase.idle
     @Published private(set) var remaining = 0
     @Published private(set) var failure: String?
-    @Published var settings = ScreenCleaningSettings.load(from: .standard) {
-        didSet { if settings != oldValue { settings.save(to: .standard) } }
+    @Published var settings: ScreenCleaningSettings {
+        didSet { if settings != oldValue { settings.save(to: defaults) } }
     }
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private var lockTap: CFMachPort?
     private var lockSource: CFRunLoopSource?
     private var panels: [CleaningPanel] = []
@@ -45,7 +47,10 @@ final class ScreenCleaningController: ObservableObject {
     private var session: Task<Void, Never>?
     private var hold: Task<Void, Never>?
     private var subscriptions = Set<AnyCancellable>()
-    private init() {
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = ScreenCleaningSettings.load(from: defaults)
         for name in [NSApplication.didResignActiveNotification, NSApplication.willTerminateNotification,
                      NSApplication.didChangeScreenParametersNotification] {
             NotificationCenter.default.publisher(for: name).sink { [weak self] _ in
@@ -55,6 +60,9 @@ final class ScreenCleaningController: ObservableObject {
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification).sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.stop() }
         }.store(in: &subscriptions)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([ScreenCleaningSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: ScreenCleaningSettings.load(from:))
     }
     func start(seconds: Int) {
         guard phase == .idle else { return }

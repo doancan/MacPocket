@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import MacPocketCore
 import MacPocketUI
@@ -25,6 +26,7 @@ final class MicrophoneMuteService: ObservableObject {
     var recordingShortcut = false { didSet { registerShortcut() } }
 
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let controller: MicrophoneMuteController
     private lazy var hotKey = PocketGlobalHotKey(owner: .microphone) { [weak self] in self?.toggle() }
     private let systemObservers = AudioPropertyObservers()
@@ -34,10 +36,14 @@ final class MicrophoneMuteService: ObservableObject {
     private let deviceObservers = AudioPropertyObservers()
     private var indicator: MicrophoneMuteIndicator?
 
-    private init(defaults: UserDefaults = .standard) {
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         settings = MicrophoneMuteSettings.load(from: defaults)
         controller = MicrophoneMuteController(access: MicrophoneInputSystem(), defaults: defaults, markerKey: Self.restoreMarkerKey)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([MicrophoneMuteSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: MicrophoneMuteSettings.load(from:))
     }
 
     /// Unmutes what a crashed or killed run left muted. Runs at launch, whatever the module's state.

@@ -1,3 +1,4 @@
+import Combine
 import MacPocketCore
 import MacPocketUI
 import SwiftUI
@@ -6,14 +7,19 @@ import SystemConfiguration
 @MainActor
 final class SpeedTestModel: ObservableObject {
     @Published var options: SpeedTestOptions {
-        didSet { if let data = try? JSONEncoder().encode(options) { UserDefaults.standard.set(data, forKey: Self.optionsKey) } }
+        didSet {
+            guard options != oldValue, let data = try? JSONEncoder().encode(options) else { return }
+            defaults.set(data, forKey: Self.optionsKey)
+        }
     }
     @Published private(set) var history: SpeedTestHistory
     @Published private(set) var running = false
     @Published private(set) var startedAt: Date?
     @Published private(set) var error: String?
     private var task: Task<Void, Never>?
-    private static let optionsKey = "MacPocket.speedTest.options"
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
+    static let optionsKey = "MacPocket.speedTest.options"
 
     static var shared: SpeedTestModel {
         if let created { return created }
@@ -24,9 +30,14 @@ final class SpeedTestModel: ObservableObject {
     /// Nil until something uses the model; the network tools module asks it whether a test is running.
     private(set) static var created: SpeedTestModel?
 
-    private init() {
-        options = SpeedTestOptions.stored(in: .standard, key: Self.optionsKey)
-        history = SpeedTestHistory.load(from: .standard)
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        options = SpeedTestOptions.stored(in: defaults, key: Self.optionsKey)
+        history = SpeedTestHistory.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([Self.optionsKey], in: defaults, into: self, \.options,
+                                                             load: { SpeedTestOptions.stored(in: $0, key: SpeedTestModel.optionsKey) })
     }
 
     var latest: SpeedTestResult? { history.results.first }
@@ -57,17 +68,17 @@ final class SpeedTestModel: ObservableObject {
         self.error = error
         guard let result else { return }
         history.add(result)
-        history.save(to: .standard)
+        history.save(to: defaults)
     }
 
     func remove(_ result: SpeedTestResult) {
         history.remove(result.id)
-        history.save(to: .standard)
+        history.save(to: defaults)
     }
 
     func clearHistory() {
         history.clear()
-        history.save(to: .standard)
+        history.save(to: defaults)
     }
 
     /// Network interfaces with their user-facing names (Wi-Fi, Ethernet, Thunderbolt Bridge…).

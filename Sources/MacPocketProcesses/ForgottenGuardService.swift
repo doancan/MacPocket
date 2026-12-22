@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Darwin
 import MacPocketCore
 import OSLog
@@ -169,6 +170,7 @@ package final class ForgottenGuardService {
     @ObservationIgnored private let notifier: any ForgottenNotifying
     @ObservationIgnored private let stopper: ForgottenStopper
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var settingsObserver: AnyCancellable?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let interval: TimeInterval
     /// Opens a destination in the main window and brings MacPocket forward.
@@ -205,6 +207,9 @@ package final class ForgottenGuardService {
         self.interval = interval
         detector.restoreSnoozes(Self.loadSnoozes(from: defaults))
         self.detector = detector
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([ForgottenGuardSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: ForgottenGuardSettings.load(from:))
     }
 
     var isRunning: Bool { loop != nil }

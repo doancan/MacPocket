@@ -46,11 +46,8 @@ import MacPocketUI
         settings = AwakeAutomationSettings.load(from: defaults)
         // Settings › Import and Reset write the preferences directly; this follows them at once rather than at the
         // next monitoring tick, so an edit made meanwhile does not save the older copy over them.
-        settingsObserver = DefaultsKeyObserver.shared.observe([AwakeAutomationSettings.key], in: defaults) { [weak self] in
-            guard let self else { return }
-            let stored = AwakeAutomationSettings.load(from: self.defaults)
-            if self.settings != stored { self.settings = stored }
-        }
+        settingsObserver = DefaultsKeyObserver.shared.follow([AwakeAutomationSettings.key], in: defaults, into: self, \.settings,
+                                                             load: AwakeAutomationSettings.load(from:))
     }
     /// Also called before awaiting a manual controller operation, invalidating any in-flight automatic claim.
     func pauseForManualControl() { policy.pauseForManualControl(); revision += 1; startRetryAt = 0; stopRetryAt = 0; scheduleRefresh() }

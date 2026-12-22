@@ -114,6 +114,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// The recognizer the relay runs now; nil while not listening.
     private(set) var activeConfiguration: TrackpadGestureArbiter.Configuration?
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let stream: TrackpadContactStream
     private let executor: any InputActionPerforming
     private let usesHardware: Bool
@@ -205,6 +206,9 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         settings = TrackpadGestureSettings.load(from: defaults)
         pause = TrackpadGesturePause.load(from: defaults, now: now())
         performer.service = self
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([TrackpadGestureSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: TrackpadGestureSettings.load(from:))
     }
 
     var isAvailable: Bool { stream.isAvailable }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import MacPocketCore
 import MacPocketUI
@@ -11,10 +12,10 @@ final class AudioOutputService: ObservableObject {
     private let moduleProbe = ModuleServiceProbe("AudioOutputService")
     #endif
 
-    @Published var settings = AudioOutputSettings.load(from: .standard) {
+    @Published var settings: AudioOutputSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             registerShortcut()
             if settings.followsPreferredDevices && !oldValue.followsPreferredDevices { followPreferredDevices() }
         }
@@ -34,8 +35,17 @@ final class AudioOutputService: ObservableObject {
     /// device list changes; a default change this soon after is answered with the preferred device again.
     private var devicesChangedAt: TimeInterval?
     private static let followWindow: TimeInterval = 3
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
 
-    private init() {}
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = AudioOutputSettings.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([AudioOutputSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: AudioOutputSettings.load(from:))
+    }
 
     func start() {
         guard !moduleRunning, PocketModule.audioOutput.isAvailable() else { return }

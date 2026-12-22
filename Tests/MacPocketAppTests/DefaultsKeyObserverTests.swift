@@ -96,4 +96,24 @@ final class DefaultsKeyObserverTests: XCTestCase {
         XCTAssertEqual(reloads, 3)
         withExtendedLifetime(token) {}
     }
+
+    /// `follow` assigns the stored value when it differs, and only then; it stops with its owner.
+    func testFollowAssignsOnlyADifferentStoredValue() {
+        final class Owner {
+            var assignments = 0
+            var value = 0 { didSet { assignments += 1 } }
+        }
+        var owner: Owner? = Owner()
+        let load: @MainActor (UserDefaults) -> Int = { $0.integer(forKey: "MacPocket.followed") }
+        let token = observer.follow(["MacPocket.followed"], in: defaults, into: owner!, \.value, load: load)
+        defaults.set(3, forKey: "MacPocket.followed")
+        XCTAssertEqual(owner?.value, 3)
+        XCTAssertEqual(owner?.assignments, 1)
+        owner?.value = 4
+        defaults.set(4, forKey: "MacPocket.followed")
+        XCTAssertEqual(owner?.assignments, 2, "the owner's own save reads back equal and is not assigned again")
+        owner = nil
+        defaults.set(5, forKey: "MacPocket.followed")
+        withExtendedLifetime(token) {}
+    }
 }

@@ -16,11 +16,12 @@ public struct ApplicationUpdateSettings: DefaultedSettings, Equatable, Sendable 
     public var sources: Set<ApplicationUpdateSource> = [.homebrew]
     public var includePrereleases = false
     public var country = Locale.current.region?.identifier ?? "TR"
+    public static let storageKey = "MacPocket.applicationUpdateSources"
     public init() {}
     public static func load(from defaults: UserDefaults) -> Self {
-        stored(in: defaults, key: "MacPocket.applicationUpdateSources")
+        stored(in: defaults, key: storageKey)
     }
-    public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: "MacPocket.applicationUpdateSources") } }
+    public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) } }
 }
 
 public enum ApplicationUpdateError: LocalizedError {

@@ -53,11 +53,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         super.init()
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
         // save the older copy over them. The service's own save reads back equal and changes nothing.
-        settingsObserver = DefaultsKeyObserver.shared.observe([ScreenRecordingSettings.storageKey], in: defaults) { [weak self] in
-            guard let self else { return }
-            let stored = ScreenRecordingSettings.load(from: self.defaults)
-            if self.settings != stored { self.settings = stored }
-        }
+        settingsObserver = DefaultsKeyObserver.shared.follow([ScreenRecordingSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: ScreenRecordingSettings.load(from:))
     }
 
     var isRecording: Bool { startedAt != nil }

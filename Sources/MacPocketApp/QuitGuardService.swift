@@ -62,11 +62,8 @@ final class QuitGuardService: ObservableObject {
         }
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
         // save the older copy over them. The service's own save reads back equal and changes nothing.
-        settingsObserver = DefaultsKeyObserver.shared.observe([QuitGuardSettings.storageKey], in: defaults) { [weak self] in
-            guard let self else { return }
-            let stored = QuitGuardSettings.load(from: self.defaults)
-            if self.settings != stored { self.settings = stored }
-        }
+        settingsObserver = DefaultsKeyObserver.shared.follow([QuitGuardSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: QuitGuardSettings.load(from:))
     }
 
     private func publishSnapshot() {

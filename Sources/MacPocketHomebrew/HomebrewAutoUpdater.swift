@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import Observation
 import OSLog
@@ -27,6 +28,7 @@ package final class HomebrewAutoUpdater {
     @ObservationIgnored var onFinish: (() -> Void)?
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var settingsObserver: AnyCancellable?
     @ObservationIgnored private let makeClient: @Sendable () async -> HomebrewClient?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let runningApps: @MainActor () -> Set<String>
@@ -61,6 +63,9 @@ package final class HomebrewAutoUpdater {
         self.busy = busy
         settings = HomebrewAutoUpdateSettings.load(from: defaults)
         state = HomebrewAutoUpdateState.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([HomebrewAutoUpdateSettings.key], in: defaults, into: self, \.settings,
+                                                             load: HomebrewAutoUpdateSettings.load(from:))
     }
 
     /// Whether unattended runs can happen in this copy of MacPocket at all.

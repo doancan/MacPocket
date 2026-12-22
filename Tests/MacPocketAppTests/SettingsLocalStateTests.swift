@@ -21,6 +21,7 @@ final class SettingsLocalStateTests: XCTestCase {
         "MacPocket.power.awakeResumeRecord", "MacPocket.network.outageLog", "MacPocket.lan.known",
         "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
         "MacPocket.windowLayout.arrangements", "MacPocket.aiUsage.settings.v1.unreadable",
+        "MacPocket.freezer.frozenProcesses", "MacPocket.freezer.frozen",
     ]
     private static let frozenValidatedKeys: Set<String> = ["switcher.shortcuts.v2", "switcher.actions.v1", "switcher.exceptions.v1"]
 
@@ -175,5 +176,33 @@ final class SettingsLocalStateTests: XCTestCase {
         let afterReset = MenuBarPreferences.load(from: store.defaults).enabled
         XCTAssertEqual(afterReset, MenuBarPreferences().enabled, "the declared defaults")
         XCTAssertTrue(afterReset.contains(.weather), "a fresh install shows the weather item")
+    }
+
+    /// App Freezer's record names this Mac's frozen processes; recovery after a crash resumes them from it. Reset must
+    /// keep it while apps are stopped, and another Mac's record must neither travel nor replace it.
+    func testTheFrozenAppsRecordStaysOnThisMac() throws {
+        let store = temporaryDefaultsStore()
+        let record = Data("[{\"pid\":412}]".utf8)
+        store.defaults.set(record, forKey: AppFreezerController.recordKey)
+        store.defaults.set("412:com.example.editor", forKey: AppFreezerController.legacyRecordKey)
+        AppFreezerSettings().save(to: store.defaults)
+        for key in [AppFreezerController.recordKey, AppFreezerController.legacyRecordKey] {
+            XCTAssertFalse(SettingsTransfer.isTransferable(key, policy: .app), key)
+        }
+        XCTAssertTrue(SettingsTransfer.isTransferable(AppFreezerSettings.storageKey, policy: .app), "the freezer's rules still travel")
+
+        let exported = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(store.defaults, domain: store.suiteName, policy: .app),
+                                                       policy: .app)
+        let carried = try SettingsTransfer.importValues(from: exported, policy: .app)
+        XCTAssertNil(carried[AppFreezerController.recordKey])
+        XCTAssertNil(carried[AppFreezerController.legacyRecordKey])
+
+        try SettingsTransfer.importAndApply(file([AppFreezerController.recordKey: ["$data": Data([1]).base64EncodedString()]]),
+                                            to: store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(store.defaults.data(forKey: AppFreezerController.recordKey), record, "another Mac's record must not replace it")
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(store.defaults.data(forKey: AppFreezerController.recordKey), record, "reset keeps the record of stopped apps")
+        XCTAssertEqual(store.defaults.string(forKey: AppFreezerController.legacyRecordKey), "412:com.example.editor")
     }
 }
