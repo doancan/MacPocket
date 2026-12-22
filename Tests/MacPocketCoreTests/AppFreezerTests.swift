@@ -811,3 +811,18 @@ final class AppFreezerGuardianProcessTests: XCTestCase {
         XCTAssertFalse(isStopped(victim.processIdentifier))
     }
 }
+
+final class AppFreezerRuleAddingTests: XCTestCase {
+    func testPickingTheSameAppTwiceAddsOneRule() {
+        var settings = AppFreezerSettings()
+        settings.addRules(for: ["com.example.foo", "com.example.foo", "com.example.bar"])
+        XCTAssertEqual(settings.rules.map(\.bundleID), ["com.example.foo", "com.example.bar"])
+    }
+
+    func testAnAppThatAlreadyHasARuleKeepsIt() {
+        var settings = AppFreezerSettings()
+        settings.rules = [AppFreezeRule(bundleID: "com.example.foo", delayMinutes: 30)]
+        settings.addRules(for: ["com.example.foo"])
+        XCTAssertEqual(settings.rules, [AppFreezeRule(bundleID: "com.example.foo", delayMinutes: 30)])
+    }
+}

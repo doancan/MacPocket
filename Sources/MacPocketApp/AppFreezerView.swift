@@ -289,9 +289,7 @@ struct AppFreezerView: View {
         guard panel.runModal() == .OK else { return }
         let chosen = panel.urls.compactMap { url in Bundle(url: url)?.bundleIdentifier.map { (url: url, bundleID: $0) } }
         let refused = chosen.filter { !AppFreezer.canFreeze($0.bundleID) }
-        let ids = chosen.map(\.bundleID)
-            .filter { AppFreezer.canFreeze($0) && !service.settings.rules.map(\.bundleID).contains($0) }
-        service.settings.rules.append(contentsOf: ids.map { AppFreezeRule(bundleID: $0) })
+        service.settings.addRules(for: chosen.map(\.bundleID).filter { AppFreezer.canFreeze($0) })
         // One sentence per reason, so a terminal and Finder chosen together each get their own explanation.
         let byReason = Dictionary(grouping: refused) { AppFreezer.protection(for: $0.bundleID) }
         let sentences = [AppFreezer.Protection.developerTool, .system, .macPocket].compactMap { protection -> String? in
