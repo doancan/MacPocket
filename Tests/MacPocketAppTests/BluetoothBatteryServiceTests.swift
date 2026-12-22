@@ -29,14 +29,29 @@ final class BluetoothBatteryServiceTests: XCTestCase {
         }
     }
 
-    private func makeService(_ gate: RegistryGate) -> BluetoothBatteryService {
-        BluetoothBatteryService(defaults: temporaryDefaults(), sources: .init(
-            registry: { await gate.read() }, profiler: { nil }, logitech: { .none }))
+    /// Counts the ends of `refresh` calls so a test can wait for the one it expects.
+    @MainActor private final class RefreshEnds {
+        private(set) var count = 0
+        private var waiter: CheckedContinuation<Void, Never>?
+
+        func record() {
+            count += 1
+            waiter?.resume()
+            waiter = nil
+        }
+
+        func wait(for total: Int) async {
+            while count < total { await withCheckedContinuation { waiter = $0 } }
+        }
     }
 
-    /// The reader work was resumed on the main actor ahead of this call, so one yield lets it run to its end.
-    private func letResumedReadsRun() async {
-        for _ in 0..<3 { await Task.yield() }
+    private func makeService(_ gate: RegistryGate, _ ends: RefreshEnds) -> BluetoothBatteryService {
+        let service = BluetoothBatteryService(defaults: temporaryDefaults(), sources: .init(
+            registry: { await gate.read() }, profiler: { nil }, logitech: { .none }))
+        service.onRefreshFinished = { ends.record() }
+        // An early failure must not leave the refresh timer running.
+        addTeardownBlock { @MainActor in service.stopForModule() }
+        return service
     }
 
     /// Read A starts, the module is turned off and on, read B starts: A and B are both held at the registry.
@@ -50,11 +65,12 @@ final class BluetoothBatteryServiceTests: XCTestCase {
 
     func testOlderReadFinishingDoesNotClearTheNewerReadsLoadingFlag() async {
         let gate = RegistryGate()
-        let service = makeService(gate)
+        let ends = RefreshEnds()
+        let service = makeService(gate, ends)
         await startReadAThenRestartIntoReadB(service, gate)
 
         gate.finishRead(0, with: [:])
-        await letResumedReadsRun()
+        await ends.wait(for: 1)
         XCTAssertTrue(service.loading, "read B is still running")
 
         // With read B running, another request waits for it instead of starting a third read.
@@ -62,24 +78,23 @@ final class BluetoothBatteryServiceTests: XCTestCase {
         XCTAssertEqual(gate.calls, 2)
 
         gate.finishRead(1, with: [:])
-        await letResumedReadsRun()
+        await ends.wait(for: 3)
         XCTAssertFalse(service.loading)
-        service.stopForModule()
     }
 
     func testOlderReadDoesNotStartTheRequestQueuedForTheNewerRead() async {
         let gate = RegistryGate()
-        let service = makeService(gate)
+        let ends = RefreshEnds()
+        let service = makeService(gate, ends)
         await startReadAThenRestartIntoReadB(service, gate)
         await service.refresh(forceProfile: true)
 
         gate.finishRead(0, with: [:])
-        await letResumedReadsRun()
+        await ends.wait(for: 2)
         XCTAssertEqual(gate.calls, 2, "only read B is running")
 
         gate.finishRead(1, with: [:])
-        await letResumedReadsRun()
+        await ends.wait(for: 3)
         XCTAssertEqual(gate.calls, 3, "the queued request runs after read B")
-        service.stopForModule()
     }
 }

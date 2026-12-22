@@ -70,6 +70,9 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     private var unmatchedLogitechNames: Set<String> = []
     private var refreshGeneration = UUID()
     private var timer: Timer?
+    /// Test hook: called whenever a `refresh` call ends, on every path (skipped, queued, stale or finished), so a test
+    /// can wait for the end of a read and whatever it chains next instead of guessing at scheduling.
+    var onRefreshFinished: (@MainActor () -> Void)?
     private let defaults: UserDefaults
     private let sources: Sources
 
@@ -116,6 +119,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     /// `onDemand`: someone opened the list, so the profiler's accessories (AirPods, Logitech) are re-read when
     /// older than a minute.
     func refresh(forceProfile: Bool = false, onDemand: Bool = false) async {
+        defer { onRefreshFinished?() }
         guard moduleRunning else { return }
         guard !loading else {
             pendingRefresh.add(forceProfile: forceProfile, onDemand: onDemand)
