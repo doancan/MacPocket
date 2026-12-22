@@ -58,8 +58,8 @@ jobs:
         run: |
           # The compiler decides whether cached objects are usable; runner images change more often than it does.
           compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
-          echo "compiler=build-app-v3-${compiler}" >> "$GITHUB_OUTPUT"
-          echo "prefix=build-app-v3-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+          echo "compiler=build-app-v4-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-app-v4-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
       # A change to the package manifests (a new target, a dependency bump) falls back to the newest cache of the
       # same compiler: SwiftPM rebuilds what the change affects instead of the whole app.
       - name: Restore build cache

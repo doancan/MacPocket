@@ -19,6 +19,7 @@ ESC=$'\033'
 
 # Prints each distinct warning header in the log, colours removed.
 warnings_in() {
+    [[ -r "$1" ]] || { echo "compiler-warnings: cannot read $1" >&2; return 2; }
     sed -e "s/${ESC}\[[0-9;]*m//g" "$1" \
         | grep -E '^([^[:space:]|][^:]*:[0-9]+:[0-9]+|<unknown>:0): warning: ' \
         | sort -u || true
