@@ -29,8 +29,8 @@ public struct CalculatorAnswer: Equatable, Sendable {
 ///   (`1.234` is 1234 in Turkish, 1.234 in English); any other lone separator is the decimal one.
 ///
 /// Nil means "not a calculation", and no row is shown: a plain number (`42`, `-5`, `(42)`, `50%`) or words
-/// (`ssh 2`); a date, phone number or fraction written as unspaced numbers joined by `-` or `/` (`2024-12-22`,
-/// `555-1234`, `24/7`), while `12 - 5` and `(12-5)` calculate; a conversion without its target unit (`5 km in`);
+/// (`ssh 2`); a date or phone number written as unspaced numbers joined by `-`, or by `/` three or more times
+/// (`2024-12-22`, `555-1234`, `22/12/2024`), while `12 - 5`, `(12-5)` and `1/3` calculate; a conversion without its target unit (`5 km in`);
 /// anything that does not parse; and division by zero, overflow and over-large exponents.
 public enum CommandCalculator {
     /// The same input bound as `ParameterCommand.parse`.
@@ -53,9 +53,11 @@ public enum CommandCalculator {
         return conversion(quantity: Array(tokens.dropLast(wordCount)), words: Array(tokens.suffix(wordCount)), locale: locale)
     }
 
-    /// Numbers joined by `-` or `/` with no spaces: how dates, phone numbers and fractions are written, not sums.
+    /// Numbers joined with no spaces by `-` (`2024-12-22`, `555-1234`), or by `/` three or more times (`22/12/2024`):
+    /// how dates and phone numbers are written, not sums. Two numbers and one `/` (`1/3`) stay a division.
     private static func isDateOrNumberShape(_ text: String) -> Bool {
         let parts = text.split(omittingEmptySubsequences: false) { $0 == "-" || $0 == "/" }
+        guard text.contains("-") || parts.count > 2 else { return false }
         return parts.count > 1 && parts.allSatisfy { part in
             part.first.map { $0.isASCII && $0.isNumber } == true
                 && part.allSatisfy { ($0.isASCII && $0.isNumber) || $0 == "." || $0 == "," }
