@@ -161,8 +161,15 @@ public actor SystemMonitor {
     private let connectivityMonitor = ConnectivityMonitor()
     /// The ping leaves the Mac, so it runs only while something the user turned on shows latency.
     private var pingEnabled = false
+    private var volumeSampler: VolumeSampler
 
-    public init() {}
+    public init() {
+        self.init(volumeAccess: .live)
+    }
+
+    init(volumeAccess: VolumeAccess) {
+        volumeSampler = VolumeSampler(access: volumeAccess, shares: NetworkVolumeReads(access: volumeAccess))
+    }
 
     public func setPingEnabled(_ enabled: Bool) { pingEnabled = enabled }
 
@@ -184,7 +191,7 @@ public actor SystemMonitor {
             freeMemoryBytes: memory.free, wiredMemoryBytes: memory.wired,
             compressedMemoryBytes: memory.compressed, appMemoryBytes: memory.app, swapUsedBytes: swap?.used,
             uptimeSeconds: Self.uptime(),
-            thermalState: Self.thermalDescription(), volumes: volumes(), power: Self.power()
+            thermalState: Self.thermalDescription(), volumes: volumeSampler.sample(now: now), power: Self.power()
         )
         snapshot.swapTotalBytes = swap?.total
         snapshot.swapOutBytesPerSecond = swapActivity.record(swappedOutBytes: memory.swappedOut, at: snapshot.capturedAt)
@@ -304,34 +311,6 @@ public actor SystemMonitor {
         case .critical: return "critical"
         @unknown default: return "unknown"
         }
-    }
-
-    /// Purgeable space per volume. The "important usage" query makes the system size purgeable data
-    /// and is far costlier than the other capacity keys, so it is refreshed at most once a minute.
-    private var purgeableCache: [String: (bytes: Int64, measuredAt: Date)] = [:]
-    private static let purgeableRefreshInterval: TimeInterval = 60
-
-    private func volumes() -> [VolumeSnapshot] {
-        let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys),
-                                                        options: [.skipHiddenVolumes]) ?? [URL(fileURLWithPath: "/")]
-        let now = Date()
-        return urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: keys),
-                  let total = values.volumeTotalCapacity, let available = values.volumeAvailableCapacity,
-                  total > 0 else { return nil }
-            var purgeable = purgeableCache[url.path]
-            if purgeable == nil || now.timeIntervalSince(purgeable!.measuredAt) >= Self.purgeableRefreshInterval {
-                // Finder reports "important usage" capacity, which includes purgeable space.
-                let important = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
-                    .volumeAvailableCapacityForImportantUsage ?? 0
-                purgeable = (max(0, important - Int64(available)), now)
-                purgeableCache[url.path] = purgeable
-            }
-            let free = min(Int64(total), Int64(available) + (purgeable?.bytes ?? 0))
-            return VolumeSnapshot(name: values.volumeName ?? url.lastPathComponent, path: url.path,
-                                  totalBytes: Int64(total), availableBytes: free)
-        }.sorted { $0.path < $1.path }
     }
 
     public static func power() -> PowerSnapshot {
