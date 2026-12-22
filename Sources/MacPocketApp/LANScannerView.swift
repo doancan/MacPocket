@@ -174,13 +174,11 @@ final class LANScannerModel {
             }
             // Complete every normal scan through the installed helper; no separate button or password prompt.
             results = scanned
-            do {
-                scanned = try await LANHelperDiscovery.complete(scanned) { network in
-                    try await LANHelperClient.shared.discover(network)
-                }
-            } catch {
-                self.error = error.localizedDescription
+            let completion = await LANHelperDiscovery.complete(scanned) { network in
+                try await LANHelperClient.shared.discover(network)
             }
+            scanned = completion.results
+            if let failure = completion.error { self.error = failure.localizedDescription }
             results = scanned
             let found = scanned.flatMap(\.devices)
             var store = known

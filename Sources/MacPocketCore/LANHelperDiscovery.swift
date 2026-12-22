@@ -46,15 +46,28 @@ public enum LANHelperError: Error, LocalizedError, Equatable {
 public enum LANHelperDiscovery {
     public typealias Discover = @Sendable (LANNetworkInfo) async throws -> [String: String]
 
+    /// The results with every successful range completed, and the first error a range failed with. A range that
+    /// failed keeps its ordinary scan results, so one bad range never discards what the others found.
+    public struct Completion: Sendable {
+        public let results: [LANScanResult]
+        public let error: (any Error)?
+    }
+
     /// Every ordinary scan completes routed ranges through the helper, including hosts silent to routed ICMP.
-    public static func complete(_ results: [LANScanResult], discover: Discover) async throws -> [LANScanResult] {
+    public static func complete(_ results: [LANScanResult], discover: Discover) async -> Completion {
         var completed: [LANScanResult] = []
+        var firstError: (any Error)?
         for result in results {
             guard !result.network.isLocal else { completed.append(result); continue }
-            let addresses = try await discover(result.network)
-            let entries = addresses.map { ARPEntry(ip: $0.key, mac: $0.value, interface: result.network.viaInterface) }
-            completed.append(result.mergingARP(entries))
+            do {
+                let addresses = try await discover(result.network)
+                let entries = addresses.map { ARPEntry(ip: $0.key, mac: $0.value, interface: result.network.viaInterface) }
+                completed.append(result.mergingARP(entries))
+            } catch {
+                firstError = firstError ?? error
+                completed.append(result)
+            }
         }
-        return completed
+        return Completion(results: completed, error: firstError)
     }
 }
