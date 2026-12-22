@@ -332,8 +332,9 @@ package final class ScreenshotService: ObservableObject {
         panel.nameFieldStringValue = ScreenshotFiles.url(in: directory, at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) {
             FileManager.default.fileExists(atPath: $0.path)
         }.lastPathComponent
-        // A menu bar app is not active after a shortcut: bring it forward so the panel takes the keyboard.
-        NSApp.activateUnlessHidden()
+        // A menu bar app is not active after a shortcut: bring it forward (unhiding it) so the panel shows and
+        // takes the keyboard.
+        NSApp.activate(ignoringOtherApps: true)
         let response = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 panel.begin { continuation.resume(returning: $0) }

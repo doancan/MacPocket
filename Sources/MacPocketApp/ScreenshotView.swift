@@ -130,7 +130,8 @@ struct ScreenshotView: View {
                 Toggle("Panoya kopyala", isOn: copyBinding).labelsHidden()
             }
             .disabled(service.settings.quickCopy)
-            Group {
+            // Quick copy shows its own brief picture instead of the card, so the card's options go away.
+            if !service.settings.quickCopy {
                 SettingsRow(symbol: "rectangle.inset.bottomleft.filled", color: .purple, title: "Köşede önizleme göster") {
                     Toggle("Köşede önizleme göster", isOn: $service.settings.showOverlay).labelsHidden()
                 }
@@ -149,8 +150,6 @@ struct ScreenshotView: View {
                 }
                 .disabled(!service.settings.showOverlay)
             }
-            // Quick copy shows its own brief picture instead of the card.
-            .disabled(service.settings.quickCopy)
             SettingsRow(symbol: "speaker.wave.2.fill", color: .red, title: "Deklanşör sesi") {
                 Toggle("Deklanşör sesi", isOn: $service.settings.playSound).labelsHidden()
             }
@@ -194,15 +193,14 @@ struct ScreenshotView: View {
                 .labelsHidden().fixedSize()
                 .pocketMenuPicker()
             }
-            if service.settings.saveDestination == .folder {
-                SettingsRow(symbol: "folder.fill", color: .blue, title: "Klasör",
-                            detail: service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
-                    HStack(spacing: PocketSpacing.xs) {
-                        Button("Değiştir…") { chooseFolder() }
-                        Button { NSWorkspace.shared.open(service.folder) } label: { Image(systemName: "arrow.up.forward.app") }
-                            .help("Klasörü aç")
-                            .accessibilityLabel("Klasörü aç")
-                    }
+            // Also where the preview card's Save and the editor put a capture, whatever the destination.
+            SettingsRow(symbol: "folder.fill", color: .blue, title: "Klasör",
+                        detail: service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
+                HStack(spacing: PocketSpacing.xs) {
+                    Button("Değiştir…") { chooseFolder() }
+                    Button { NSWorkspace.shared.open(service.folder) } label: { Image(systemName: "arrow.up.forward.app") }
+                        .help("Klasörü aç")
+                        .accessibilityLabel("Klasörü aç")
                 }
             }
             Text("Saydam pencere gölgeleri PNG ve HEIC’te korunur; JPG’de beyaz zemine basılır.")
