@@ -33,6 +33,13 @@ package final class ClipboardArchiveWriter: @unchecked Sendable {
         try queue.sync { try saveOnQueue(history, revision: revision) }
     }
 
+    /// Reads on the storage queue, after any write still running, without holding the caller's thread.
+    func load() async throws -> ClipboardHistory {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { [self] in continuation.resume(with: Result { try read() }) }
+        }
+    }
+
     func loadSynchronously() throws -> ClipboardHistory {
         try queue.sync { try read() }
     }

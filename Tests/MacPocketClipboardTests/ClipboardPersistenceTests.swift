@@ -1,4 +1,5 @@
 import AppKit
+import os
 import XCTest
 import MacPocketCore
 @testable import MacPocketClipboard
@@ -133,6 +134,89 @@ import MacPocketTestSupport
         service.flushSave()
 
         XCTAssertEqual(try archive.load().items.map(\.content), [.text("after the damaged file")])
+    }
+
+    /// Starting reads the saved history (up to 64 MB of text) on the storage queue, not on the main thread.
+    func testStartingReadsTheSavedHistoryOffTheMainThread() async throws {
+        let readOnMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        let stored = ClipboardHistory(items: [item()])
+        let (service, _) = try fixture(history: stored, read: { archive in
+            readOnMain.withLock { $0 = Thread.isMainThread }
+            return try archive.load()
+        })
+        service.start()
+        await service.waitForPendingCaptures()
+        service.stopForModule()
+
+        XCTAssertEqual(readOnMain.withLock { $0 }, false)
+    }
+
+    /// Copies made while the saved history is read wait for it, then join it in the order they were made; a copy
+    /// equal to a saved item refreshes that item. Nothing is written before the saved history is in.
+    func testCopiesMadeWhileTheSavedHistoryIsReadAreAddedToIt() async throws {
+        let gate = BlockingGate(), probe = ClipboardWriteProbe()
+        let stored = ClipboardHistory(items: [item(.text("saved twice")), item(.text("pinned"), pinned: true)])
+        let (service, archive) = try fixture(history: stored, onWrite: probe.write, read: { archive in
+            gate.pass()
+            return try archive.load()
+        })
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        await gate.reached()
+
+        try copyText("new", into: service)
+        try copyText("saved twice", into: service)
+        XCTAssertTrue(service.history.items.isEmpty, "Copies wait for the saved history")
+        service.saveInBackground()
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty, "Nothing is written before the saved history is in")
+
+        gate.open()
+        await service.waitForPendingCaptures()
+
+        XCTAssertEqual(service.history.items.map(\.content), [.text("saved twice"), .text("new"), .text("pinned")])
+        XCTAssertEqual(service.history.items.filter(\.pinned).map(\.content), [.text("pinned")])
+        service.flushSave()
+        // The file keeps dates to the second, so the new copies' times are compared by content and order only.
+        XCTAssertEqual(try archive.load().items.map(\.content), service.history.items.map(\.content))
+    }
+
+    /// A background read that fails leaves the unread file protected, as a failed read on the main thread does.
+    func testABackgroundReadThatFailsKeepsTheUnreadHistory() async throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadNoPermission) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        try copyText("while reading", into: service)
+        await service.waitForPendingCaptures()
+
+        XCTAssertNotNil(service.lastError)
+        XCTAssertEqual(service.history.items.map(\.content), [.text("while reading")])
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Turning clipboard history off while the saved history is read drops the read; nothing is written.
+    func testTurningHistoryOffWhileReadingDropsTheRead() async throws {
+        let gate = BlockingGate(), probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write, read: { archive in
+            gate.pass()
+            return try archive.load()
+        })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        await gate.reached()
+        service.settings.enabled = false
+        gate.open()
+        await service.waitForPendingCaptures()
+
+        XCTAssertTrue(service.history.items.isEmpty)
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
     }
 
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {

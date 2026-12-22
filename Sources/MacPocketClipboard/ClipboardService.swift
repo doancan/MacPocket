@@ -22,6 +22,9 @@ package final class ClipboardService: ObservableObject {
     /// How `history` relates to the history saved on disk. Disk storage may only be erased, and written, once the
     /// saved history is in memory.
     private var storedHistory = StoredHistory.notRead
+    /// Identifies the latest read of the saved history; a background read that finishes after a newer one, or after
+    /// it was called off, is dropped.
+    private var storedHistoryRead: UInt64 = 0
     @Published package private(set) var history = ClipboardHistory() {
         didSet {
             if history != oldValue {
@@ -167,10 +170,11 @@ package final class ClipboardService: ObservableObject {
 
     private func activate() {
         guard moduleRunning else { return }
-        if settings.saveToDisk {
-            loadStoredHistory()
+        if settings.saveToDisk, storedHistory != .read {
+            loadStoredHistoryInBackground()
+        } else {
+            enforceLimits()
         }
-        enforceLimits()
         refreshPasteAccess()
         lastChangeCount = pasteboard.changeCount
         pollTimer?.invalidate()
@@ -185,6 +189,7 @@ package final class ClipboardService: ObservableObject {
     }
 
     private func deactivate() {
+        cancelStoredHistoryRead()
         resumeHistory()
         endPasteStack()
         captureGeneration &+= 1
@@ -721,6 +726,8 @@ package final class ClipboardService: ObservableObject {
     private enum StoredHistory {
         /// An empty stand-in: the saved history has not been read (the module is off or has not started).
         case notRead
+        /// Being read in the background. Copies made meanwhile wait in the capture chain behind the read.
+        case loading
         /// The saved history, or what replaces it on purpose (storage switched to disk, everything erased).
         case read
         /// The saved file is still there but could not be read. Writing would put what memory holds over it, pinned
@@ -728,19 +735,57 @@ package final class ClipboardService: ObservableObject {
         case unreadable
     }
 
+    /// Reads the saved history (up to 64 MB of text) off the main thread. The read takes a place in the capture chain,
+    /// so copies made meanwhile are recorded into the history it returns, in the order they were made, and nothing is
+    /// written before it is in.
+    func loadStoredHistoryInBackground() {
+        invalidatePendingSave()
+        storedHistory = .loading
+        storedHistoryRead &+= 1
+        let read = storedHistoryRead, writer = archiveWriter, previous = captureChain
+        pendingCaptures += 1
+        captureChain = Task { [weak self] in
+            await previous?.value
+            let loaded: Result<ClipboardHistory, any Error>
+            do { loaded = .success(try await writer.load()) } catch { loaded = .failure(error) }
+            self?.finishStoredHistoryRead(loaded, read: read)
+        }
+    }
+
+    private func finishStoredHistoryRead(_ loaded: Result<ClipboardHistory, any Error>, read: UInt64) {
+        pendingCaptures -= 1
+        guard read == storedHistoryRead else { return }
+        adoptStoredHistory(loaded)
+        enforceLimits()
+    }
+
+    /// Reads the saved history before the caller goes on; for a storage switch, which needs it before erasing the disk.
     func loadStoredHistory() {
         invalidatePendingSave()
-        do {
-            history = try archiveWriter.loadSynchronously()
+        storedHistoryRead &+= 1
+        adoptStoredHistory(Result { try archiveWriter.loadSynchronously() })
+    }
+
+    private func adoptStoredHistory(_ loaded: Result<ClipboardHistory, any Error>) {
+        switch loaded {
+        case let .success(saved):
+            history = saved
             storedHistory = .read
             historyNeedsSave = false
             if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
-        } catch {
+        case let .failure(error):
             // A file that no longer decodes was moved aside, so nothing is left to protect. One that could not be
             // read at all is still in place.
             storedHistory = FileManager.default.fileExists(atPath: archive.historyFile.path) ? .unreadable : .read
             report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)"))
         }
+    }
+
+    /// Drops a background read still running: its history must not arrive after the module stopped or was erased.
+    private func cancelStoredHistoryRead() {
+        guard storedHistory == .loading else { return }
+        storedHistoryRead &+= 1
+        storedHistory = .notRead
     }
 
     private func enforceLimits() {
@@ -854,6 +899,7 @@ package final class ClipboardService: ObservableObject {
 
     /// Deletes everything stored, including pinned items and images.
     package func eraseEverything() {
+        cancelStoredHistoryRead()
         captureGeneration &+= 1
         invalidatePendingSave()
         history = ClipboardHistory()
