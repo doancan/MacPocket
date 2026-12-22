@@ -15,7 +15,7 @@ final class CommandBarService: ObservableObject {
     struct Entry: Identifiable {
         enum Target {
             case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String, owner: pid_t)
-            case clipboard(UUID), parameter(ParameterCommand), ssh(SSHSection), sshQuickConnect
+            case clipboard(UUID), parameter(ParameterCommand), calculation(CalculatorAnswer), ssh(SSHSection), sshQuickConnect
 
             /// The modules the result belongs to; results of modules that are off are not offered.
             var owners: Set<PocketModule> {
@@ -23,7 +23,7 @@ final class CommandBarService: ObservableObject {
                 case .tool(let id): CatalogTarget.owners(ofCatalogID: id)
                 case .ssh, .sshQuickConnect: [.ssh]
                 case .clipboard: [.clipboard]
-                case .practical, .quick, .application, .window, .parameter: []
+                case .practical, .quick, .application, .window, .parameter, .calculation: []
                 }
             }
         }
@@ -31,7 +31,9 @@ final class CommandBarService: ObservableObject {
         let symbol: String
         let target: Target
         var id: String { search.id }
-        var canRemember: Bool { id != "parameter" && ![.window, .clipboard].contains(search.kind) }
+        var canRemember: Bool { id != Self.fromQueryID && ![.window, .clipboard].contains(search.kind) }
+        /// The row built from the query itself, a parameter command or a calculation: never remembered or pinned.
+        static let fromQueryID = "parameter"
     }
 
     @Published var query = "" { didSet { updateResults(reset: true) } }
@@ -249,8 +251,16 @@ final class CommandBarService: ObservableObject {
     }
 
     private func updateResults(reset: Bool) {
-        var candidates = entries
-        var parameterID: String?
+        let ordered = CommandSearch.results(entries.map(\.search), query: query, kind: kind, recent: recent, pinned: pinned)
+        let map = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        results = ordered.compactMap { map[$0.id] }
+        // A validated parameter command or a calculation is an exact answer to the input, even though its title
+        // does not match the typed text.
+        if kind == nil || kind == .action, let row = queryRow() { results.insert(row, at: 0) }
+        if reset || !results.contains(where: { $0.id == selectedID }) { selectedID = results.first?.id }
+    }
+
+    private func queryRow() -> Entry? {
         if let parameter = ParameterCommand.parse(query) {
             let title: String
             let symbol: String
@@ -260,21 +270,12 @@ final class CommandBarService: ObservableObject {
             case .keepAwake(let minutes): title = String(localized: "\(minutes) dakika uyanık tut")
             symbol = "cup.and.saucer"
             }
-            let row = Entry(search: .init(id: "parameter", title: title, subtitle: String(localized: "Komutu çalıştır"), kind: .action),
-                            symbol: symbol, target: .parameter(parameter))
-            candidates.insert(row, at: 0)
-            parameterID = row.id
+            return Entry(search: .init(id: Entry.fromQueryID, title: title, subtitle: String(localized: "Komutu çalıştır"), kind: .action),
+                         symbol: symbol, target: .parameter(parameter))
         }
-        let ordered = CommandSearch.results(candidates.map(\.search), query: query, kind: kind, recent: recent, pinned: pinned)
-        let map = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        results = ordered.compactMap { map[$0.id] }
-        // A validated parameter command is an exact action, even when its localized title differs from the
-        // input.
-        if let parameterID, kind == nil || kind == .action, let row = map[parameterID] {
-            results.removeAll { $0.id == parameterID }
-            results.insert(row, at: 0)
-        }
-        if reset || !results.contains(where: { $0.id == selectedID }) { selectedID = results.first?.id }
+        guard let answer = CommandCalculator.evaluate(query, locale: pocketLocale) else { return nil }
+        return Entry(search: .init(id: Entry.fromQueryID, title: answer.display, subtitle: String(localized: "Sonucu kopyala"), kind: .action),
+                     symbol: "equal.circle", target: .calculation(answer))
     }
 
     func move(by offset: Int) {
@@ -307,7 +308,7 @@ final class CommandBarService: ObservableObject {
 
     func execute(_ row: Entry, way: Way = .standard) {
         guard moduleRunning else { return }
-        if row.canRemember, row.id != "parameter" {
+        if row.canRemember {
             recent = Array(([row.id] + recent.filter { $0 != row.id }).prefix(30))
             UserDefaults.standard.set(recent, forKey: "MacPocket.commandBar.recent")
         }
@@ -342,6 +343,11 @@ final class CommandBarService: ObservableObject {
                 PocketToast.show(problem, symbol: "exclamationmark.triangle")
             }
         case .parameter(let command): executeParameter(command)
+        case .calculation(let answer):
+            // Copy only, whatever the modifier: pasting into the previous app would need Accessibility.
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(answer.copyValue, forType: .string)
+            PocketToast.show(String(localized: "Panoya kopyalandı: \(answer.copyValue)"), symbol: "doc.on.doc")
         }
     }
 

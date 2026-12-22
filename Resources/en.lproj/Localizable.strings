@@ -2983,6 +2983,8 @@
 "Komut Çubuğu’nu Aç" = "Open Command Bar";
 "Komut Çubuğu’nu kapat" = "Close Command Bar";
 "Komutu çalıştır" = "Run command";
+"Sonucu kopyala" = "Copy result";
+"1920*1080, %17 of 2450, 12,5 km kaç mil veya 3,2 GB in MiB yazınca sonuç ilk satırda görünür; ↩ sonucu kopyalar." = "Type 1920*1080, 17% of 2450, 12.5 km in mi or 3.2 GB in MiB to see the answer in the first row; ↩ copies it.";
 "Kısayol kaydedilemedi. Başka bir uygulama kullanıyor olabilir; farklı bir kısayol seç." = "The shortcut could not be registered. Another app may be using it; choose a different shortcut.";
 "Kısayol ve kullanım" = "Shortcut and Usage";
 "Onaylamak için Hızlı İşlemler’i aç" = "Open Quick Actions to confirm";

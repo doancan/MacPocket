@@ -267,6 +267,8 @@ struct CommandBarSettingsView: View {
                     }
                     Text("Parlaklık 40 veya uyanık tut 30 dk yazarak doğrudan komut çalıştırabilirsin. Parlaklık, imlecin bulunduğu harici ekrana uygulanır.")
                         .foregroundStyle(.secondary)
+                    Text("1920*1080, %17 of 2450, 12,5 km kaç mil veya 3,2 GB in MiB yazınca sonuç ilk satırda görünür; ↩ sonucu kopyalar.")
+                        .foregroundStyle(.secondary)
                     Text("⌘1–⌘9 listedeki sonucu çalıştırır. Pano öğesinde ⌥↩ düz metin yapıştırır, uygulamada ⌘↩ onu Finder’da gösterir.")
                         .foregroundStyle(.secondary)
                 } header: { Text("Kısayol ve kullanım") }
