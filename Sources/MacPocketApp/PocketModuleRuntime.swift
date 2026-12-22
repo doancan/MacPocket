@@ -37,7 +37,9 @@ final class PocketModuleRuntime: ObservableObject {
         MicrophoneMuteService.recoverAfterCrash()
         // Closures defer all singleton access until the module is started.
         lifecycle = ModuleLifecycle(bindings: [
-            .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { WindowSwitcherHotkeyController.shared.stopForModule() }),
+            .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { [weak self] in
+                WindowSwitcherHotkeyController.shared.stopForModule(quitting: self?.shuttingDown == true)
+            }),
             .windowLayout: .init(start: { WindowLayoutService.shared.start() }, stop: { WindowLayoutService.shared.stopForModule() }),
             .clipboard: .init(start: { [weak statusItem] in
                 ClipboardService.shared.start()

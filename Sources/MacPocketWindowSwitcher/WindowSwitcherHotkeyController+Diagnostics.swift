@@ -19,6 +19,8 @@ extension WindowSwitcherHotkeyController {
         configure()
     }
     func refreshRegistrationForAudit() { configure() }
+    /// Returns once the ⌘Tab guardian's queued starts and stops have finished.
+    package func nativeKeysSettledForAudit() async { await registrar.nativeKeysSettled() }
     func checkNativeKeysForAudit() { checkNativeKeys() }
     package func loseNativeKeysForAudit() { guard syntheticAuditInput else { return };auditNativeKeysLost = true }
     package var moduleDiagnosticResources: [String: Int] { registrar.diagnosticResources.merging(["monitor": monitor == nil ? 0 : 1, "subscriptions": subscriptions.count, "prewarmTask": catalogWarmer.isWarming ? 1 : 0, "focusTask": focusTask == nil ? 0 : 1, "conditionalExceptionTask": suspension.isSampling ? 1 : 0, "gestureMonitor": configuredGestureOptions?.enabled == true && gestureMonitor.isRunning ? 1 : 0, "badgeTask": badgeTask == nil ? 0 : 1]) { current, _ in current } }

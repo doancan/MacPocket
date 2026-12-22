@@ -137,6 +137,14 @@ private enum NativeKeyPipe {
         }
         throw SwitcherNativeKeyError.protocolFailure
     }
+    /// The same read on a background thread, so a guardian slow to answer never holds the main thread.
+    static func lineInBackground(from descriptor: Int32,timeout: TimeInterval) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result { try line(from: descriptor,timeout: timeout) })
+            }
+        }
+    }
 }
 
 /// The termination callback runs independently of the UI thread. Its lock also ensures a late
@@ -163,6 +171,7 @@ private final class NativeKeyRestoration: @unchecked Sendable {
     private var restoredAcknowledgement = false
     package var isActive: Bool { !closed && process.isRunning && restoration.isActive }
     package var isRunning: Bool { process.isRunning }
+    /// Starts the guardian; the caller then completes the handshake with `take(ready:)` and `confirm(_:)`.
     private init(executable: URL,arguments: [String],restore: @escaping @Sendable (SwitcherNativeKeyState) -> Bool) throws {
         restoration = NativeKeyRestoration(restore: restore)
         guard fcntl(input.fileHandleForWriting.fileDescriptor,F_SETNOSIGPIPE,1) == 0,
@@ -174,24 +183,41 @@ private final class NativeKeyRestoration: @unchecked Sendable {
         process.standardError = FileHandle.nullDevice
         do {
             try process.run()
-            Self.previous = (process,restoration)
-            try? input.fileHandleForReading.close()
-            try? output.fileHandleForWriting.close()
-            let ready = try NativeKeyPipe.line(from: output.fileHandleForReading.fileDescriptor,timeout: 1)
-            guard ready.hasPrefix("R"),let mask = Int(ready.dropFirst()),let original = SwitcherNativeKeyState(mask: mask) else { throw SwitcherNativeKeyError.unavailable }
-            restoration.arm(original)
-            let restoration = self.restoration
-            process.terminationHandler = { _ in restoration.restoreIfNeeded() }
-            guard NativeKeyPipe.write("A",to: input.fileHandleForWriting.fileDescriptor),
-                  try NativeKeyPipe.line(from: output.fileHandleForReading.fileDescriptor,timeout: 1) == "A" else { throw SwitcherNativeKeyError.unavailable }
         } catch {
             _ = stop()
             throw error
         }
+        Self.previous = (process,restoration)
+        try? input.fileHandleForReading.close()
+        try? output.fileHandleForWriting.close()
     }
-    package static func acquire(executable: URL) throws -> SwitcherNativeKeyLease {
+    private var replies: Int32 { output.fileHandleForReading.fileDescriptor }
+    /// Arms restoration with the state the guardian reported, then asks it to take the keys.
+    private func take(ready: String) throws {
+        guard ready.hasPrefix("R"),let mask = Int(ready.dropFirst()),let original = SwitcherNativeKeyState(mask: mask) else { throw SwitcherNativeKeyError.unavailable }
+        restoration.arm(original)
+        let restoration = self.restoration
+        process.terminationHandler = { _ in restoration.restoreIfNeeded() }
+        guard NativeKeyPipe.write("A",to: input.fileHandleForWriting.fileDescriptor) else { throw SwitcherNativeKeyError.unavailable }
+    }
+    private func confirm(_ taken: String) throws {
+        guard taken == "A" else { throw SwitcherNativeKeyError.unavailable }
+    }
+    /// The handshake's waits happen on a background thread; the main thread stays free while the guardian starts.
+    private func handshakeInBackground() async throws {
+        do {
+            try take(ready: await NativeKeyPipe.lineInBackground(from: replies,timeout: 1))
+            try confirm(await NativeKeyPipe.lineInBackground(from: replies,timeout: 1))
+        } catch {
+            _ = await stopInBackground()
+            throw error
+        }
+    }
+    package static func acquire(executable: URL) async throws -> SwitcherNativeKeyLease {
         try prepareNext()
-        return try .init(executable: executable,arguments: ["--switcher-native-key-guard"],restore: { SwitcherNativeKeyGuard.restore($0) })
+        let lease = try SwitcherNativeKeyLease(executable: executable,arguments: ["--switcher-native-key-guard"],restore: { SwitcherNativeKeyGuard.restore($0) })
+        try await lease.handshakeInBackground()
+        return lease
     }
     private static func prepareNext() throws {
         if let old = previous {
@@ -207,23 +233,33 @@ private final class NativeKeyRestoration: @unchecked Sendable {
     package func pulse() -> Bool { isActive && NativeKeyPipe.write("H",to: input.fileHandleForWriting.fileDescriptor) }
     /// False means the old guardian may still be restoring. Keep this lease and refuse a new
     /// acquisition until a later stop confirms it has exited; no overlapping state owners.
+    /// Waits up to 0.5 s on the calling thread for the guardian's acknowledgement; quit relies on that bound.
     @discardableResult package func stop() -> Bool {
-        if closed { restoration.restoreIfNeeded();return restoredAcknowledgement || (!process.isRunning && !restoration.isActive) }
+        guard let replies = beginStop() else { return stopped }
+        return finishStop(acknowledged: (try? NativeKeyPipe.line(from: replies,timeout: 0.5)) == "Q")
+    }
+    /// `stop()` with the acknowledgement awaited on a background thread.
+    package func stopInBackground() async -> Bool {
+        guard let replies = beginStop() else { return stopped }
+        return finishStop(acknowledged: (try? await NativeKeyPipe.lineInBackground(from: replies,timeout: 0.5)) == "Q")
+    }
+    private var stopped: Bool { restoredAcknowledgement || (!process.isRunning && !restoration.isActive) }
+    /// Asks a running guardian to restore and quit, returning the descriptor its answer arrives on; nil when there is
+    /// nothing to wait for.
+    private func beginStop() -> Int32? {
+        if closed { restoration.restoreIfNeeded();return nil }
         closed = true
-        if process.isRunning {
-            _ = NativeKeyPipe.write("Q",to: input.fileHandleForWriting.fileDescriptor)
-            if (try? NativeKeyPipe.line(from: output.fileHandleForReading.fileDescriptor,timeout: 0.5)) == "Q" {
-                restoration.disarm()
-                restoredAcknowledgement = true
-                try? input.fileHandleForWriting.close()
-                try? output.fileHandleForReading.close()
-                return true
-            }
-        }
+        guard process.isRunning else { _ = finishStop(acknowledged: false);return nil }
+        _ = NativeKeyPipe.write("Q",to: input.fileHandleForWriting.fileDescriptor)
+        return replies
+    }
+    private func finishStop(acknowledged: Bool) -> Bool {
+        if acknowledged { restoration.disarm();restoredAcknowledgement = true }
         try? input.fileHandleForWriting.close()
         try? output.fileHandleForReading.close()
+        if acknowledged { return true }
         restoration.restoreIfNeeded()
-        return !process.isRunning && !restoration.isActive
+        return stopped
     }
     deinit {
         // Closing the owned pipe is enough for a live guardian to restore after owner release.
@@ -261,6 +297,16 @@ package enum SwitcherNativeKeyFixture {
     }
 }
 extension SwitcherNativeKeyLease {
+    /// The fixture handshake waits on the calling thread; audits run it step by step.
+    private func handshake() throws {
+        do {
+            try take(ready: NativeKeyPipe.line(from: replies,timeout: 1))
+            try confirm(NativeKeyPipe.line(from: replies,timeout: 1))
+        } catch {
+            _ = stop()
+            throw error
+        }
+    }
     package func terminateOwnedSystemGuardForAudit() -> Bool {
         guard process.arguments == ["--switcher-native-key-guard"],process.isRunning else { return false }
         process.terminate()
@@ -273,9 +319,11 @@ extension SwitcherNativeKeyLease {
     package static func fixture(executable: URL,file: URL,timeout: TimeInterval = 0.4) throws -> SwitcherNativeKeyLease {
         guard SwitcherNativeKeyFixture.valid(file),(0.15...4).contains(timeout) else { throw SwitcherNativeKeyError.protocolFailure }
         try prepareNext()
-        return try .init(executable: executable,arguments: ["--switcher-native-key-guard-fixture",file.path,String(timeout)],restore: { state in
+        let lease = try SwitcherNativeKeyLease(executable: executable,arguments: ["--switcher-native-key-guard-fixture",file.path,String(timeout)],restore: { state in
             SwitcherNativeKeyTransaction.restore(SwitcherNativeKeyFixture.FileAccess(url: file),original: state)
         })
+        try lease.handshake()
+        return lease
     }
     package func killFixtureChildForAudit() {
         guard process.arguments?.first == "--switcher-native-key-guard-fixture",process.isRunning else { return }
