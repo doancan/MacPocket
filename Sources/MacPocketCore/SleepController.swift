@@ -246,8 +246,19 @@ public enum AwakeBatteryGuard {
 /// "Keep awake until 18:30": the seconds to the next time the clock shows `minuteOfDay` (minutes after
 /// midnight). Today when that is still ahead, tomorrow otherwise; never less than a minute.
 public enum AwakeUntil {
+    /// Today's date whose clock shows `minuteOfDay`. Set by hour and minute rather than by adding elapsed
+    /// minutes to midnight, so a daylight-saving day shows the same time the session ends at.
+    public static func date(forMinuteOfDay minuteOfDay: Int, now: Date, calendar: Calendar = .current) -> Date {
+        let minute = normalized(minuteOfDay)
+        return calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: now) ?? now
+    }
+
+    private static func normalized(_ minuteOfDay: Int) -> Int {
+        ((minuteOfDay % 1440) + 1440) % 1440
+    }
+
     public static func seconds(untilMinuteOfDay minuteOfDay: Int, now: Date, calendar: Calendar = .current) -> Double {
-        let minute = ((minuteOfDay % 1440) + 1440) % 1440
+        let minute = normalized(minuteOfDay)
         let start = calendar.startOfDay(for: now)
         var components = DateComponents()
         components.hour = minute / 60
