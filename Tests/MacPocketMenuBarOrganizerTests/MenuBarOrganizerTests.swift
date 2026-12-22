@@ -1,4 +1,5 @@
 import AppKit
+import os
 import XCTest
 import MacPocketCore
 @testable import MacPocketMenuBarOrganizer
@@ -443,6 +444,33 @@ final class FakeMenuBarScan: @unchecked Sendable {
         organizer.open(item(neverApp))
         XCTAssertEqual(scheduler.pending.map(\.delay), [30], "\"Asla\" covers the button, not a one-off open")
         organizer.stopForModule()
+    }
+
+    func testTurningTheOrganizerOffStopsAScanInProgress() async {
+        let gate = BlockingGate()
+        defer { gate.open() }
+        let appsRead = OSAllocatedUnfairLock(initialState: 0)
+        var environment = environment()
+        environment.scanItems = { apps in
+            MenuBarItemScanner.read(apps: apps, until: ContinuousClock.now.advanced(by: .seconds(60))) { _, _ in
+                if appsRead.withLock({ $0 += 1; return $0 }) == 1 { gate.pass() }
+                return []
+            }
+        }
+        // Untrusted at launch, so only the refresh below starts a scan.
+        let organizer = MenuBarOrganizerService(defaults: enabledDefaults(), autosavePrefix: "MacPocket.MenuBarOrganizerTests." + UUID().uuidString,
+                                                environment: environment)
+        organizer.start()
+        trusted = true
+        let refreshing = Task { await organizer.refresh() }
+        await gate.reached()
+        organizer.stopForModule()
+        gate.open()
+        await refreshing.value
+
+        XCTAssertEqual(appsRead.withLock { $0 }, 1, "no app is read after the organizer is turned off")
+        XCTAssertFalse(organizer.scanned, "a stopped scan publishes nothing")
+        XCTAssertTrue(organizer.items.isEmpty)
     }
 
     func testRescanningKeepsAVisibilityError() async {

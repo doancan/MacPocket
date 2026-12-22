@@ -550,7 +550,9 @@ struct MenuBarRunningApplication: Sendable {
         let errorChangesAtStart = itemErrorChanges
         let scan = environment.scanItems
         scanInFlight = Task { [weak self] in
-            let result = await Task.detached(priority: .userInitiated) { scan(apps) }.value
+            let work = Task.detached(priority: .userInitiated) { scan(apps) }
+            // Turning the organizer off cancels `scanInFlight`; the scan stops reading apps once it sees that.
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             guard let self, generation == token else { return }
             scanInFlight = nil
             scanning = false
