@@ -10,6 +10,9 @@ final class WeatherService {
     private static let basketKey = "MacPocket.weather.sources"
     /// No source is asked again sooner than this, however the refresh was triggered.
     private static let minimumAttemptSpacing: TimeInterval = 60
+    /// A fetch that was dropped (source switched, module toggled) still holds its source back this long, so quick
+    /// switching cannot hammer a provider; after that the source loads at once instead of waiting out the minute.
+    private static let droppedFetchCooldown: TimeInterval = 5
     private(set) var location: WeatherLocation?
     private(set) var snapshot: WeatherSnapshot?
     private(set) var loading = false
@@ -38,6 +41,7 @@ final class WeatherService {
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var fetch: Task<Void, Never>?
+    @ObservationIgnored private var fetchKey: CacheKey?
     #if DEBUG
     @ObservationIgnored private let moduleProbe = ModuleServiceProbe("WeatherService")
     var moduleDiagnosticResources: [String: Int] {
@@ -96,9 +100,8 @@ final class WeatherService {
     }
     private func invalidate() {
         generation = UUID()
-        fetch?.cancel()
+        cancelFetch()
         refreshTimer?.cancel()
-        loading = false
         snapshot = nil
         error = nil
         nextRefreshAt = nil
@@ -109,8 +112,19 @@ final class WeatherService {
         self.enabled = enabled
         refreshTimer?.cancel()
         refreshTimer = nil
-        if !enabled { generation = UUID(); fetch?.cancel(); loading = false; return }
+        if !enabled { generation = UUID(); cancelFetch(); return }
         refresh()
+    }
+
+    /// Stops the fetch in flight. Its request is dropped, so it holds its source back only for the short cooldown,
+    /// not for the whole minute with nothing to show.
+    private func cancelFetch() {
+        fetch?.cancel()
+        if loading, let fetchKey {
+            attempts[fetchKey] = now().addingTimeInterval(Self.droppedFetchCooldown - Self.minimumAttemptSpacing)
+        }
+        fetchKey = nil
+        loading = false
     }
 
     /// With the weather module: no more fetching, and the forecasts kept in memory are let go. The place, the
@@ -170,6 +184,7 @@ final class WeatherService {
         loading = true
         error = nil
         attempts[key] = date
+        fetchKey = key
         nextRefreshAt = date.addingTimeInterval(Self.minimumAttemptSpacing)
         let client = client
         fetch = Task { [weak self] in
@@ -184,11 +199,13 @@ final class WeatherService {
                 self.failures[key] = nil
                 self.snapshot = result
                 self.loading = false
+                self.fetchKey = nil
                 self.nextRefreshAt = refreshAt
                 self.scheduleRefresh(at: refreshAt)
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 self.loading = false
+                self.fetchKey = nil
                 self.error = error.localizedDescription
                 let failureCount = (self.failures[key] ?? 0) + 1
                 self.failures[key] = failureCount
@@ -198,6 +215,11 @@ final class WeatherService {
                 self.scheduleRefresh(at: retryAt)
             }
         }
+    }
+
+    /// Nothing to show and nothing failed: the source is held back for a moment and loads by itself at `nextRefreshAt`.
+    var isWaitingToLoad: Bool {
+        enabled && location != nil && snapshot == nil && !loading && error == nil && nextRefreshAt != nil
     }
 
     var canRefresh: Bool {

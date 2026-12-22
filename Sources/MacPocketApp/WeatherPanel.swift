@@ -112,7 +112,7 @@ struct WeatherDetail: View {
             emptyState("Konumunu seç", message: String(localized: "Şehir veya ilçe ekleyerek hava durumunu menü çubuğundan takip et."), symbol: "mappin.and.ellipse") {
                 Button("Konum Seç") { settings = true }.buttonStyle(.pocketPrimary).controlSize(.small).weatherAuditTarget("weather.choose-location")
             }
-        } else if service.loading {
+        } else if service.loading || service.isWaitingToLoad {
             VStack(spacing: PocketSpacing.m) {
                 ProgressView().controlSize(.small)
                 Text("Hava durumu alınıyor…").font(.callout)

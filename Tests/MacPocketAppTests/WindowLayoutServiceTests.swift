@@ -131,6 +131,51 @@ private final class FakeWindow: Sendable {
         XCTAssertFalse(window.calledOnMainThread, "no Accessibility call runs on the main thread")
     }
 
+    /// The front app stops answering and the shortcut is pressed again and again: only the press being carried out
+    /// and the latest one apply, so the window does not replay every position once the app recovers.
+    func testPressesWhileTheAppIsHungCoalesceToTheLatestOne() async {
+        let gate = BlockingGate()
+        defer { gate.open() }
+        let window = FakeWindow(frame: startFrame, firstRead: gate)
+        let layout = service(window: window)
+
+        let first = layout.perform(.leftHalf)
+        await gate.reached()
+        let middle = [layout.perform(.rightHalf), layout.perform(.maximize), layout.perform(.rightHalf)]
+        let last = layout.perform(.leftHalf)
+        // A replaced press is released while the app is still hung, not when it answers.
+        for press in middle.dropLast() { await press?.value }
+        XCTAssertEqual(window.placed, [])
+        gate.open()
+        await first?.value
+        await middle.last??.value
+        await last?.value
+
+        let firstFrame = leftHalf(step: 0, from: startFrame)
+        XCTAssertEqual(window.placed, [firstFrame, leftHalf(step: 0, from: firstFrame)],
+                       "the final state matches the last press, which counts as a first press once others were dropped")
+    }
+
+    /// Turned off and on again while a press is stuck: the press that was cancelled leaves no cycle behind, so the
+    /// first press after the restart is a first press.
+    func testRestartingWhileAPressIsHungStartsTheNextCycleFresh() async {
+        let gate = BlockingGate()
+        defer { gate.open() }
+        let window = FakeWindow(frame: startFrame, firstRead: gate)
+        let layout = service(window: window)
+
+        let stuck = layout.perform(.leftHalf)
+        await gate.reached()
+        layout.stopForModule()
+        layout.start()
+        let next = layout.perform(.leftHalf)
+        gate.open()
+        await stuck?.value
+        await next?.value
+
+        XCTAssertEqual(window.placed, [leftHalf(step: 0, from: startFrame)])
+    }
+
     /// Turned off while the first press waits for the app and a second press is queued behind it.
     func testTurningWindowLayoutOffDropsPressesThatHaveNotMovedTheWindowYet() async {
         let gate = BlockingGate()

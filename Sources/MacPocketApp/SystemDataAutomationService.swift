@@ -61,18 +61,13 @@ final class SystemDataAutomationService {
         }
         SystemDataSummary(report: report).publish(to: defaults, file: SystemDataSummary.fileURL)
 
-        let remember = defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true
         var history = await store.load()
-        if remember {
-            do { history = try await store.update { $0.record(report) } } catch {
-                Self.logger.error("Could not save the scan history: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        if let updated = await updateHistory("the scan history", { $0.record(report) }) { history = updated }
 
         var state = SystemDataAutomationState.load(from: defaults)
         let actions = SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report, history: history,
                                                         watching: false, now: Date())
-        for action in actions { await perform(action, report: report, state: &state, remember: remember) }
+        for action in actions { await perform(action, report: report, state: &state) }
         state.save(to: defaults)
     }
 
@@ -84,21 +79,15 @@ final class SystemDataAutomationService {
         guard SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(settings, state: &state, freeBytes: free) else { return }
         state.save(to: defaults)
         let message = SystemDataLowSpaceNotice.incompleteLowSpaceScan
-        if defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true {
-            let record = SystemDataDeletionRecord(date: Date(), itemID: SystemDataLowSpaceNotice.incompleteScanRecordID,
-                                                  title: String(localized: "Otomatik temizlik"), bytes: 0, paths: [],
-                                                  status: .skipped, reason: message)
-            do {
-                _ = try await store.update { $0.recordDeletion(record) }
-            } catch {
-                Self.logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        let record = SystemDataDeletionRecord(date: Date(), itemID: SystemDataLowSpaceNotice.incompleteScanRecordID,
+                                              title: String(localized: "Otomatik temizlik"), bytes: 0, paths: [],
+                                              status: .skipped, reason: message)
+        await updateHistory("the removal history") { $0.recordDeletion(record) }
         await notify(id: "lowSpaceCleanIncomplete", title: String(localized: "Boş alan azaldı"), body: message)
     }
 
     private func perform(_ action: SystemDataAutomationAction, report: SystemDataReport,
-                         state: inout SystemDataAutomationState, remember: Bool) async {
+                         state: inout SystemDataAutomationState) async {
         func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
         switch action {
         case .lowSpace(let free, let safe):
@@ -108,17 +97,13 @@ final class SystemDataAutomationService {
             await notify(id: "growth." + alert.group.rawValue, title: String(localized: "Sistem Verisi olağandışı büyüdü"),
                          body: String(localized: "“\(alert.group.localizedTitle)” olağan \(size(alert.medianBytes)) boyutundan \(size(alert.currentBytes)) boyutuna çıktı."),
                          tab: .history)
-            if remember {
-                do { _ = try await store.update { $0.markAlerted(alert) } } catch {
-                    Self.logger.error("Could not save the growth alert: \(error.localizedDescription, privacy: .public)")
-                }
-            }
+            await updateHistory("the growth alert") { $0.markAlerted(alert) }
         case .weeklySummary(let change, let group):
             let detail = group.map { String(localized: "En çok büyüyen: \($0.localizedTitle).") } ?? ""
             await notify(id: "weekly", title: String(localized: "Haftalık Sistem Verisi özeti"),
                          body: String(localized: "Sistem Verisi bu hafta \(size(change)) büyüdü. \(detail)"), tab: .history)
         case .autoClean:
-            let result = await autoClean(report: report, state: &state, remember: remember)
+            let result = await autoClean(report: report, state: &state)
             var body = [SystemDataAutoCleanMessage.weekly(result.tally, size: size)].compactMap { $0 }
             if let restart = result.restart { body.append(restart) }
             state.lastAutoCleanResult = Self.weeklyResult(message: body, failures: result.problems, openAppRows: result.openAppRows,
@@ -127,7 +112,7 @@ final class SystemDataAutomationService {
             guard !body.isEmpty else { return }
             await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
         case .lowSpaceClean(let free, let review):
-            let result = await autoClean(report: report, state: &state, remember: remember)
+            let result = await autoClean(report: report, state: &state)
             let more = review > 0 ? " " + String(localized: "Onaylarsan \(size(review)) daha boşalabilir.") : ""
             // Space is short now, so Safe rows that were skipped (changed since the scan, an app open) are told
             // too, rather than reading as "nothing to remove".
@@ -141,7 +126,7 @@ final class SystemDataAutomationService {
     /// Safe items that need no password, and only while their owning apps are closed. Every attempt goes into
     /// the history; returns what went (split by whether the space came back), a Docker restart hint when one applies, a line about
     /// any that failed, and every row that was skipped or failed.
-    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async
+    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState) async
         -> (tally: SystemDataAutoCleanTally, restart: String?, problems: String?, notRemoved: [SystemDataRemovalOutcome], openAppRows: [String]) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
@@ -155,15 +140,9 @@ final class SystemDataAutomationService {
         let mode = RemovalModePreference.load()
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: mode)
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        if remember {
-            let now = Date()
-            let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now, mode: mode) } }
-            do {
-                _ = try await store.update { history in records.forEach { history.recordDeletion($0) } }
-            } catch {
-                Self.logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        let now = Date()
+        let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now, mode: mode) } }
+        await updateHistory("the removal history") { history in records.forEach { history.recordDeletion($0) } }
         let done = outcomes.filter(\.succeeded)
         let restart = done.isEmpty ? nil
             : SystemDataDockerRestartHint.suggestion(removed: done.compactMap { byID[$0.itemID] }, available: report.items)
@@ -171,6 +150,18 @@ final class SystemDataAutomationService {
         // the history.
         return (SystemDataAutoCleanTally(removed: done, items: byID, mode: mode), restart,
                 SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }), outcomes.filter { !$0.succeeded }, openAppRows)
+    }
+
+    /// Writes to the history only while "remember what changed" is on, read at the moment of the write: a scan or a
+    /// clean runs for a long time, and switching the setting off meanwhile must not bring erased history back.
+    /// Returns the history after the change, or nil when nothing was written.
+    @discardableResult
+    func updateHistory(_ what: String, _ change: @Sendable (inout SystemDataHistory) -> Void) async -> SystemDataHistory? {
+        guard defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true else { return nil }
+        do { return try await store.update(change) } catch {
+            Self.logger.error("Could not save \(what, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     /// What the Automation tab says about a weekly clean: what went, what failed, and which rows waited for an

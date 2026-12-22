@@ -749,8 +749,12 @@ final class SystemDataViewModel {
     // MARK: History
 
     func eraseHistory() async {
-        try? await store.erase()
-        history = SystemDataHistory()
+        do {
+            try await store.erase()
+            history = SystemDataHistory()
+        } catch {
+            errorMessage = String(localized: "Geçmiş silinemedi: \(error.localizedDescription)")
+        }
     }
 
     func setRememberChanges(_ remember: Bool) async {

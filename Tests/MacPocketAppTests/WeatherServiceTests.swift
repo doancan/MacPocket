@@ -212,6 +212,57 @@ private actor WeatherFetchFixture {
         XCTAssertFalse(service.loading)
         service.setEnabled(false)
     }
+    func testReturningToASourceAbandonedMidFetchLoadsAfterTheShortCooldown() async throws {
+        let fetch = WeatherFetchFixture()
+        await fetch.setHolding(.visualCrossing)
+        var date = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
+        service.select(location)
+        service.setEnabled(true)
+        let started = await wait { await fetch.count() == 1 }
+        XCTAssertTrue(started)
+        service.selectSource(.metNorway)
+        let other = await wait { service.snapshot?.source == .metNorway }
+        XCTAssertTrue(other)
+        try await fetch.release(location)
+        await fetch.setHolding(nil)
+
+        // Straight back: the dropped request still holds the source back, but the panel waits instead of failing.
+        service.selectSource(.visualCrossing)
+        var count = await fetch.count()
+        XCTAssertEqual(count, 2)
+        XCTAssertTrue(service.isWaitingToLoad)
+        XCTAssertFalse(service.canRefresh)
+
+        service.selectSource(.metNorway)
+        date += 6
+        service.selectSource(.visualCrossing)
+        let returned = await wait { service.snapshot?.source == .visualCrossing }
+        XCTAssertTrue(returned)
+        XCTAssertNil(service.error)
+        XCTAssertFalse(service.isWaitingToLoad)
+        count = await fetch.count()
+        XCTAssertEqual(count, 3)
+        service.setEnabled(false)
+    }
+    func testEnablingAgainAfterDisablingMidFetchFetchesAtOnce() async throws {
+        let fetch = WeatherFetchFixture()
+        await fetch.setHolding(.visualCrossing)
+        var date = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
+        service.select(location)
+        service.setEnabled(true)
+        let started = await wait { await fetch.count() == 1 }
+        XCTAssertTrue(started)
+        service.setEnabled(false)
+        try await fetch.release(location)
+        await fetch.setHolding(nil)
+        date += 6
+        service.setEnabled(true)
+        let loaded = await wait { service.snapshot?.source == .visualCrossing }
+        XCTAssertTrue(loaded)
+        service.setEnabled(false)
+    }
     func testDisablingModuleRejectsLateResultAndDoesNotFetchNewSelection() async throws {
         let fetch = WeatherFetchFixture()
         await fetch.setHolding(.visualCrossing)
