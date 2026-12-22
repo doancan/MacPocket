@@ -88,3 +88,18 @@ final class QuitGuardTests: XCTestCase {
         XCTAssertTrue(loaded.isActive)
     }
 }
+
+final class QuitGuardAppAddingTests: XCTestCase {
+    func testPickingTheSameAppTwiceListsItOnce() {
+        var settings = QuitGuardSettings()
+        settings.apps = []
+        settings.addApps(["com.example.foo", "com.example.foo", "com.example.bar"])
+        XCTAssertEqual(settings.apps, ["com.example.foo", "com.example.bar"])
+    }
+
+    func testListedAppsAreNotAddedAgain() {
+        var settings = QuitGuardSettings()
+        settings.addApps(["com.apple.finder", "com.example.foo"])
+        XCTAssertEqual(settings.apps, ["com.apple.finder", "com.example.foo"])
+    }
+}

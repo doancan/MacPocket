@@ -276,9 +276,15 @@ final class ShelfService: ObservableObject {
     }
 
     private func addImage(_ data: Data) -> Bool {
-        guard data.count <= 20 * 1_024 * 1_024, shelf.remainingCapacity > preparing else {
+        switch ShelfImageAdmission.check(byteCount: data.count, remainingCapacity: shelf.remainingCapacity, preparing: preparing) {
+        case .full:
+            message = String(localized: "Raf dolu. Yeni öğeler için raftan öğe kaldır.")
+            return false
+        case .tooLarge:
             message = String(localized: "Görsel çok büyük veya okunamıyor. Görseli dosya olarak eklemeyi dene.")
             return false
+        case .ok:
+            break
         }
         let id = UUID()
         let folder = filesDirectory.appendingPathComponent(id.uuidString, isDirectory: true)
@@ -504,4 +510,18 @@ final class ShelfService: ObservableObject {
          "scopes": scopedURLs.count, "visiblePanel": panel.isVisible ? 1 : 0]
     }
     #endif
+}
+
+/// Whether a pasted image can join the shelf; a full shelf is reported before the image's size.
+enum ShelfImageAdmission: Equatable {
+    case ok
+    case full
+    case tooLarge
+
+    static let maximumBytes = 20 * 1_024 * 1_024
+
+    static func check(byteCount: Int, remainingCapacity: Int, preparing: Int) -> ShelfImageAdmission {
+        if remainingCapacity <= preparing { return .full }
+        return byteCount > maximumBytes ? .tooLarge : .ok
+    }
 }

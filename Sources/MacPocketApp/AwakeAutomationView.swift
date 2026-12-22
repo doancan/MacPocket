@@ -82,17 +82,29 @@ struct AwakeAutomationView: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.prompt = String(localized: "Koşula Ekle")
         guard panel.runModal() == .OK else { return }
-        var settings = service.settings
-        for url in panel.urls {
+        let result = AwakeAutomationAppPicking.add(urls: panel.urls, to: service.settings)
+        selectionError = result.hadUnreadableBundle ? String(localized: "Seçilen paketin uygulama kimliği okunamadı.") : nil
+        service.settings = result.settings
+    }
+}
+
+/// Adds the chosen app bundles to the automation's app list; the warning reflects this pick only.
+enum AwakeAutomationAppPicking {
+    static let maximumApplications = 128
+
+    static func add(urls: [URL], to settings: AwakeAutomationSettings) -> (settings: AwakeAutomationSettings, hadUnreadableBundle: Bool) {
+        var settings = settings
+        var hadUnreadableBundle = false
+        for url in urls {
             guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier, ApplicationUpdateURL.validBundleID(id) else {
-                selectionError = String(localized: "Seçilen paketin uygulama kimliği okunamadı.")
+                hadUnreadableBundle = true
                 continue
             }
-            guard settings.applicationIDs.count < 128 || settings.applicationIDs.contains(id) else { break }
+            guard settings.applicationIDs.count < maximumApplications || settings.applicationIDs.contains(id) else { break }
             settings.applicationIDs.insert(id)
             settings.applicationNames[id] = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
                 ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? url.deletingPathExtension().lastPathComponent
         }
-        service.settings = settings
+        return (settings, hadUnreadableBundle)
     }
 }

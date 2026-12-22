@@ -40,6 +40,13 @@ public struct AppFreezerSettings: DefaultedSettings, Equatable, Sendable {
     /// False when nothing can ever be frozen, so the app list needs no periodic scan.
     public var hasWork: Bool { enabled && !rules.isEmpty }
 
+    /// Adds a default rule for each app that has none yet, also skipping repeats inside `bundleIDs` itself.
+    public mutating func addRules(for bundleIDs: [String]) {
+        for bundleID in bundleIDs where !rules.contains(where: { $0.bundleID == bundleID }) {
+            rules.append(AppFreezeRule(bundleID: bundleID))
+        }
+    }
+
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> AppFreezerSettings {

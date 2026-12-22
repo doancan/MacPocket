@@ -752,5 +752,25 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld süreç ölçüm sırasında kapandı ya da okunamadı.</string>
 	</dict>
+	<key>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</string>
+	</dict>
+	<key>%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz.</string>
+	</dict>
+	<key>%lld görev seçili</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld görev seçili</string>
+	</dict>
+	<key>Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir.</string>
+	</dict>
 </dict>
 </plist>

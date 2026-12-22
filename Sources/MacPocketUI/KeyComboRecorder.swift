@@ -17,6 +17,26 @@ package enum KeyComboPresentation {
     }
 }
 
+/// What one key press does to a recording, kept apart from the view so it can be tested.
+package enum KeyComboRecording {
+    package enum Outcome: Equatable {
+        case cancel
+        case clear
+        case accept(KeyCombo)
+        case reject
+    }
+
+    package static func outcome(keyCode: UInt16, modifiers: KeyCombo.Modifiers, allowsClearing: Bool, requiresModifier: Bool) -> Outcome {
+        if keyCode == 53 { return .cancel }
+        if allowsClearing, keyCode == 51, modifiers.isEmpty { return .clear }
+        let candidate = KeyCombo(keyCode: keyCode, modifiers: modifiers)
+        return (requiresModifier ? candidate.isValidGlobalShortcut : SwitcherKeys.isSupported(keyCode)) ? .accept(candidate) : .reject
+    }
+
+    /// The warning belongs to the last press only: a saved or cancelled recording leaves none behind.
+    package static func showsWarning(after outcome: Outcome) -> Bool { outcome == .reject }
+}
+
 /// Click, then press a combination with ⌘, ⌃ or ⌥. Esc cancels; with `allowsClearing`, ⌫ switches it off.
 /// `recording` reports start and end so the owner can suspend its global shortcuts meanwhile.
 package struct KeyComboRecorder: View {
@@ -103,22 +123,24 @@ package struct KeyComboRecorder: View {
 
     /// Every key press is consumed while recording.
     private func record(_ event: NSEvent) {
-        if event.keyCode == 53 { stop(); return }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if allowsClearing, event.keyCode == 51, flags.isEmpty {
-            combo = nil
-            stop()
-            return
-        }
         var modifiers: KeyCombo.Modifiers = []
         if flags.contains(.command) { modifiers.insert(.command) }
         if flags.contains(.option) { modifiers.insert(.option) }
         if flags.contains(.control) { modifiers.insert(.control) }
         if flags.contains(.shift) { modifiers.insert(.shift) }
-        let candidate = KeyCombo(keyCode: event.keyCode, modifiers: modifiers)
-        guard requiresModifier ? candidate.isValidGlobalShortcut : SwitcherKeys.isSupported(candidate.keyCode) else { rejected = true; return }
-        combo = candidate
-        stop()
+        let outcome = KeyComboRecording.outcome(keyCode: event.keyCode, modifiers: modifiers, allowsClearing: allowsClearing, requiresModifier: requiresModifier)
+        rejected = KeyComboRecording.showsWarning(after: outcome)
+        switch outcome {
+        case .cancel: stop()
+        case .clear:
+            combo = nil
+            stop()
+        case .accept(let candidate):
+            combo = candidate
+            stop()
+        case .reject: break
+        }
     }
 
     private func stop() {
