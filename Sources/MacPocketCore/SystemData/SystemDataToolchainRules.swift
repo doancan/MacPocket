@@ -357,12 +357,11 @@ extension SystemDataToolchainRules {
     // MARK: Homebrew
 
     /// The size `brew cleanup --dry-run` reports ("This operation would free approximately 1.7GB of disk
-    /// space"), in bytes. Nil when the output has no such line.
+    /// space"), in bytes, read with the same parser as the Homebrew page so both show one number. Nil when
+    /// the output has no such line.
     static func homebrewFreedBytes(dryRunOutput: String) -> Int64? {
-        guard let match = dryRunOutput.firstMatch(of: #/would free approximately ([0-9][0-9.,]*)\s?([KMGT]?B)/#),
-              let number = Double(match.output.1.replacingOccurrences(of: ",", with: "")) else { return nil }
-        let exponent = ["B": 0, "KB": 1, "MB": 2, "GB": 3, "TB": 4][String(match.output.2)] ?? 0
-        return Int64(number * pow(1024, Double(exponent)))
+        guard let match = dryRunOutput.firstMatch(of: #/would free approximately (\S+)/#) else { return nil }
+        return HomebrewParsers.bytes(String(match.output.1))
     }
 
     /// What `brew cleanup --dry-run` would remove besides what Homebrew makes again on its own.
