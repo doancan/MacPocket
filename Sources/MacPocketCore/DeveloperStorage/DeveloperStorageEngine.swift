@@ -144,6 +144,12 @@ public actor DeveloperStorageEngine {
         await settings.readAll(tools)
     }
 
+    /// The GOPATH saved in Go's own environment file (`go env -w GOPATH=...`), which decides where the module
+    /// cache lives while GOMODCACHE is not set. Nil when it is not set or Go cannot say.
+    public func goEnvironmentPath() async -> String? {
+        try? await settings.goEnvironment.read("GOPATH")
+    }
+
     public func running() -> Set<String> { runningProcesses(Self.allOwnerNames) }
 
     // MARK: Moving

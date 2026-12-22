@@ -191,7 +191,8 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
             return derivedData + "/CompilationCache.noindex"
         case .goBuildCache: return home + "/Library/Caches/go-build"
         case .goModuleCache:
-            let firstPath = context.variable("GOPATH")?.split(separator: ":").first.map(String.init)
+            let gopath = context.variable("GOPATH") ?? context.goEnvironmentPath.flatMap { $0.isEmpty ? nil : $0 }
+            let firstPath = gopath?.split(separator: ":").first.map(String.init)
             return (firstPath ?? home + "/go") + "/pkg/mod"
         case .npmCache: return home + "/.npm"
         case .homebrewCache: return home + "/Library/Caches/Homebrew"
@@ -238,15 +239,19 @@ public struct DeveloperStorageContext: Sendable {
     public let shellValues: [String: String]
     /// Shell files that exist but could not be read.
     public let unreadableShellFiles: [String]
+    /// GOPATH from Go's own environment file; Go uses it when the environment does not set one.
+    public let goEnvironmentPath: String?
 
     public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:],
-                shellVariables: [String: String] = [:], shellValues: [String: String] = [:], unreadableShellFiles: [String] = []) {
+                shellVariables: [String: String] = [:], shellValues: [String: String] = [:], unreadableShellFiles: [String] = [],
+                goEnvironmentPath: String? = nil) {
         self.home = home
         self.environment = environment
         self.currentValues = currentValues
         self.shellVariables = shellVariables
         self.shellValues = shellValues
         self.unreadableShellFiles = unreadableShellFiles
+        self.goEnvironmentPath = goEnvironmentPath
     }
 
     /// A variable as the person's shells see it: their shell files first, then MacPocket's own environment.
