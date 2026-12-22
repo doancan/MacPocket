@@ -199,6 +199,29 @@ public actor GitProjectScanner {
         let common = SafeGit.commonDirectory(of: gitDirectory)
         return ["index", "HEAD", "logs/HEAD", "config.worktree"].map { modificationDate(gitDirectory + "/" + $0) }
             + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes", "config"].map { modificationDate(common + "/" + $0) }
+            + nestedFolderDates(in: ["refs/heads", "refs/remotes"].map { common + "/" + $0 })
+    }
+
+    /// The most nested ref folders the fingerprint looks at. Writing a ref changes the folder that holds it, which
+    /// for `feat/x` is `refs/heads/feat`, not `refs/heads`.
+    static let fingerprintFolderLimit = 200
+
+    /// Modification dates of the folders below the roots, in name order; links are not followed.
+    private static func nestedFolderDates(in roots: [String]) -> [Date?] {
+        var dates: [Date?] = []
+        var pending = roots
+        while let folder = pending.popLast(), dates.count < fingerprintFolderLimit {
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { continue }
+            for name in names.sorted(by: >) {
+                let path = folder + "/" + name
+                var info = stat()
+                guard dates.count < fingerprintFolderLimit else { break }
+                guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
+                dates.append(modificationDate(path))
+                pending.append(path)
+            }
+        }
+        return dates
     }
 
     /// `.git/<name>`, also for a linked worktree whose `.git` is a file pointing elsewhere.

@@ -300,6 +300,47 @@ struct GitProjectScannerTests {
         var now = Date()
     }
 
+    @Test func aCommitOnASlashBranchInAnotherWorktreeChangesTheFingerprint() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        let main = base.appendingPathComponent("main").path, tree = base.appendingPathComponent("wt").path
+        try FileManager.default.createDirectory(atPath: main, withIntermediateDirectories: true)
+        func git(_ directory: String, _ arguments: String...) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+            process.arguments = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"] + arguments
+            process.currentDirectoryURL = URL(fileURLWithPath: directory)
+            process.environment = ["HOME": base.path, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "PATH": "/usr/bin:/bin"]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0, "git \(arguments.joined(separator: " "))")
+        }
+        try git(main, "init", "-q")
+        try git(main, "commit", "-q", "--allow-empty", "-m", "first")
+        try git(main, "worktree", "add", "-q", "-b", "feat/x", tree)
+        let before = GitProjectScanner.fingerprint(main)
+        try git(tree, "commit", "-q", "--allow-empty", "-m", "second")
+        #expect(GitProjectScanner.fingerprint(main) != before, "the repository's status can change with a commit in another worktree")
+    }
+
+    @Test func theFingerprintFollowsNestedRefFoldersAndStaysBounded() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = try makeRepository(root, "App")
+        let nested = path + "/.git/refs/heads/feat/deep"
+        try FileManager.default.createDirectory(atPath: nested, withIntermediateDirectories: true)
+        let before = GitProjectScanner.fingerprint(path)
+        var times = [timeval(tv_sec: 1_700_000_000, tv_usec: 0), timeval(tv_sec: 1_700_000_000, tv_usec: 0)]
+        #expect(utimes(nested, &times) == 0)
+        #expect(GitProjectScanner.fingerprint(path) != before)
+        for index in 0..<(GitProjectScanner.fingerprintFolderLimit + 50) {
+            try FileManager.default.createDirectory(atPath: path + "/.git/refs/remotes/origin/b\(index)", withIntermediateDirectories: true)
+        }
+        #expect(GitProjectScanner.fingerprint(path).count <= GitProjectScanner.fingerprintFolderLimit + 12)
+    }
+
     @Test func linkedWorktreesFindTheirGitFolderThroughThePointerFile() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
