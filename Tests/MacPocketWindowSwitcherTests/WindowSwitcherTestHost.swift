@@ -1,3 +1,4 @@
+import Combine
 import MacPocketCore
 @testable import MacPocketWindowSwitcher
 
@@ -19,13 +20,14 @@ final class RecordingSwitcherHost {
     var host: WindowSwitcherHost {
         WindowSwitcherHost(notify: { [unowned self] message, symbol, _ in notices.append((message, symbol)) },
                            reportShortcuts: { [unowned self] in shortcutReports.append($0) },
-                           gestureMonitor: IdleGestureMonitor())
+                           gestureMonitor: IdleGestureMonitor(), shortcutRecording: Just(false).eraseToAnyPublisher())
     }
 }
 
 extension WindowSwitcherHost {
     /// A host whose services do nothing, for tests that do not look at them.
     static var idle: WindowSwitcherHost {
-        WindowSwitcherHost(notify: { _, _, _ in }, reportShortcuts: { _ in }, gestureMonitor: IdleGestureMonitor())
+        WindowSwitcherHost(notify: { _, _, _ in }, reportShortcuts: { _ in }, gestureMonitor: IdleGestureMonitor(),
+                           shortcutRecording: Just(false).eraseToAnyPublisher())
     }
 }

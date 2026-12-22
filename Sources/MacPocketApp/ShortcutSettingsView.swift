@@ -100,8 +100,7 @@ struct PocketShortcutSettings: View {
     }
 
     private func readSystemShortcuts() {
-        let stored = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
-        systemShortcuts = SystemShortcuts.enabled(in: stored)
+        systemShortcuts = SystemShortcuts.enabled(in: SystemShortcuts.readStored())
     }
 
     private func show(_ destination: CatalogTarget) {

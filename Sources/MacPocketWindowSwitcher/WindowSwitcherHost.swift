@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import MacPocketCore
 
@@ -34,12 +35,16 @@ package struct WindowSwitcherHost {
     package var reportShortcuts: @MainActor (_ shortcuts: [SwitcherShortcutReport]) -> Void
     /// The trackpad contact stream the swipe gesture listens to.
     package var gestureMonitor: any SwitcherGestureMonitoring
+    /// True while a shortcut is recorded anywhere in MacPocket: the switcher gives its keys back meanwhile. Sends the
+    /// current value first.
+    package var shortcutRecording: AnyPublisher<Bool, Never>
 
     package init(notify: @escaping @MainActor (_ message: String, _ symbol: String, _ duration: Duration) -> Void,
                  reportShortcuts: @escaping @MainActor (_ shortcuts: [SwitcherShortcutReport]) -> Void,
-                 gestureMonitor: any SwitcherGestureMonitoring) {
+                 gestureMonitor: any SwitcherGestureMonitoring, shortcutRecording: AnyPublisher<Bool, Never>) {
         self.notify = notify
         self.reportShortcuts = reportShortcuts
         self.gestureMonitor = gestureMonitor
+        self.shortcutRecording = shortcutRecording
     }
 }

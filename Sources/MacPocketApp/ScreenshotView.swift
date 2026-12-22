@@ -100,11 +100,7 @@ struct ScreenshotView: View {
             if !service.failedShortcuts.isEmpty {
                 ScreenshotNotice(symbol: PocketTone.warning.symbol,
                                  text: Text("Bazı kısayolları macOS’un kendi ekran görüntüsü kısayolları da kullanıyor. Sistem Ayarları → Klavye → Klavye Kısayolları → Ekran Resimleri’nden kapat ya da başka bir kısayol seç.")) {
-                    Button("Klavye Kısayolları…") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
+                    Button("Klavye Kısayolları…") { NSWorkspace.shared.open(SystemShortcuts.settingsURL) }
                     .controlSize(.small)
                 }
             }
@@ -273,19 +269,12 @@ private struct CaptureModeTile: View {
             .buttonStyle(.plain)
             .disabled(service.busy)
             .help(Text("\(mode.localizedTitle) çek"))
-            Button { editingShortcut = true } label: { ShortcutCaps(combo: service.settings.shortcuts[mode], conflict: service.failedShortcuts.contains(mode)) }
+            let holder = service.shortcutHolders[mode]
+            Button { editingShortcut = true } label: { ShortcutCaps(combo: service.settings.shortcuts[mode], holder: holder) }
                 .buttonStyle(.plain)
-                .help("Kısayolu değiştir")
+                .help(holder.map { Text("Kısayolu değiştir. \($0.explanation)") } ?? Text("Kısayolu değiştir"))
                 .popover(isPresented: $editingShortcut, arrowEdge: .bottom) {
-                    VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                        Text("\(mode.localizedTitle) kısayolu").font(.headline)
-                        KeyComboRecorder(combo: Binding(get: { service.settings.shortcuts[mode] }, set: { service.settings.shortcuts[mode] = $0 }),
-                                         allowsClearing: true, recording: { service.recordingShortcut = $0 })
-                        Text("Tıkla ve yeni kısayola bas; kapatmak için kayıt sırasında ⌫.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(PocketSpacing.m)
-                    .frame(width: 260)
-                    .onGlassSurface()
+                    ScreenshotShortcutEditor(mode: mode, service: service)
                 }
         }
         .padding(.vertical, PocketSpacing.m)
@@ -305,10 +294,61 @@ private struct CaptureModeTile: View {
     }
 }
 
+/// The popover that changes one mode's shortcut: the recorder, and a way back to the keys the mode ships with.
+struct ScreenshotShortcutEditor: View {
+    let mode: ScreenshotMode
+    @ObservedObject var service: ScreenshotService
+    /// Image tests show the recorder's states that otherwise need key presses.
+    var recorderStatus = KeyComboRecorder.Status()
+    @Environment(\.keyComboRecording) private var recordingSupport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Text("\(mode.localizedTitle) kısayolu").font(.headline)
+            KeyComboRecorder(combo: Binding(get: { service.settings.shortcuts[mode] }, set: { service.settings.shortcuts[mode] = $0 }),
+                             allowsClearing: true, recording: { service.recordingShortcut = $0 }, noticeAlignment: .leading,
+                             initialStatus: recorderStatus)
+            Text("Tıkla ve yeni kısayola bas; kapatmak için kayıt sırasında ⌫.").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let standard = ScreenshotSettings.defaultShortcuts[mode], !service.settings.hasDefaultShortcut(mode) {
+                resetButton(to: standard)
+            }
+        }
+        .padding(PocketSpacing.m)
+        .frame(width: 260)
+        .onGlassSurface()
+    }
+
+    /// Another tool may have taken the default keys since; they are not given to two tools at once.
+    @ViewBuilder private func resetButton(to standard: KeyCombo) -> some View {
+        let keys = KeyComboPresentation.displayName(standard)
+        let taker: String? = if case .pocket(let owner) = recordingSupport.clash(standard) { owner } else { nil }
+        Divider()
+        Button("Varsayılana Döndür (\(keys))") { service.settings.resetShortcut(mode) }
+            .disabled(taker != nil)
+        if let taker {
+            Text("\(keys), \(taker) için kullanılıyor").font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension ScreenshotShortcutHolder {
+    /// Who else answers the shortcut, for the warning next to it.
+    var explanation: String {
+        switch self {
+        case .app(let name): String(localized: "Bu kısayolu şu uygulama da kullanıyor: \(name)")
+        case .macOS: String(localized: "macOS’un kendi ekran görüntüsü kısayolu da bu tuşları kullanıyor.")
+        case .unknown: String(localized: "macOS bu kısayolu kaydetmedi; başka bir uygulama kullanıyor olabilir.")
+        }
+    }
+}
+
 /// A shortcut drawn as keyboard keys, or "Kısayol ekle" when none is set.
 private struct ShortcutCaps: View {
     let combo: KeyCombo?
-    var conflict = false
+    /// Who else uses the keys, shown as a warning.
+    var holder: ScreenshotShortcutHolder?
 
     var body: some View {
         HStack(spacing: 3) {
@@ -324,8 +364,9 @@ private struct ShortcutCaps: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .overlay { RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous).strokeBorder(PocketTheme.line, style: StrokeStyle(lineWidth: 1, dash: [3])) }
             }
-            if conflict {
+            if let holder {
                 Image(systemName: PocketTone.warning.symbol).font(.caption).foregroundStyle(PocketTone.warning.color)
+                    .accessibilityLabel(holder.explanation)
             }
         }
         .foregroundStyle(.secondary)

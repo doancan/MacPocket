@@ -104,6 +104,7 @@ struct PocketAppearanceRoot: ViewModifier {
             .preferredColorScheme(appearance.colorScheme)
             .tint(PocketTheme.accent)
             .environment(\.locale, pocketLocale)
+            .environment(\.keyComboRecording, PocketShortcutRecording.support)
     }
 }
 

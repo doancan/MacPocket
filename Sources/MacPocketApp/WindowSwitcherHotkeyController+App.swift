@@ -14,7 +14,8 @@ extension WindowSwitcherHost {
                 }
                 PocketShortcutRegistry.shared.replace(prefix: PocketShortcutOwner.windowSwitcherPrefix, with: entries)
             },
-            gestureMonitor: TrackpadSwipeMonitor.shared)
+            gestureMonitor: TrackpadSwipeMonitor.shared,
+            shortcutRecording: PocketShortcutRecording.shared.switcherSuspended)
     }
 }
 

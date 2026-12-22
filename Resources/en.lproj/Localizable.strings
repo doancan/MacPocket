@@ -7995,3 +7995,12 @@
 "Mac, %@ bitene kadar uyanık tutulacak." = "The Mac will stay awake until %@ ends.";
 "Uyanık tutma başlatılamadı." = "Keep Awake could not be started.";
 "“%@” bitene kadar" = "Until “%@” ends";
+"%@ için kullanılıyor" = "Already used for “%@”";
+"Kaydedildi; macOS da bu kısayolu kullanıyor." = "Saved, but macOS also uses this shortcut.";
+"Tuş gelmedi: bu kısayolu macOS ya da başka bir uygulama kullanıyor olabilir." = "No key came through: macOS or another app may be using this shortcut.";
+"Kısayolu değiştir. %@" = "Change the shortcut. %@";
+"Varsayılana Döndür (%@)" = "Restore Default (%@)";
+"%@, %@ için kullanılıyor" = "%1$@ is already used for “%2$@”";
+"Bu kısayolu şu uygulama da kullanıyor: %@" = "%@ also uses this shortcut.";
+"macOS’un kendi ekran görüntüsü kısayolu da bu tuşları kullanıyor." = "macOS’s own screenshot shortcut also uses these keys.";
+"macOS bu kısayolu kaydetmedi; başka bir uygulama kullanıyor olabilir." = "macOS did not accept this shortcut; another app may be using it.";

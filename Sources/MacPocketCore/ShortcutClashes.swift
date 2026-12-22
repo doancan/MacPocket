@@ -18,6 +18,14 @@ public enum SystemShortcuts {
         65: KeyCombo(keyCode: 49, modifiers: [.command, .option]),
     ]) { current, _ in current }
 
+    /// System Settings › Keyboard › Keyboard Shortcuts, where macOS's own shortcuts are switched off or changed.
+    public static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!
+
+    /// The `AppleSymbolicHotKeys` dictionary as macOS stores it now; nil when it cannot be read.
+    public static func readStored() -> [String: Any]? {
+        UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
+    }
+
     /// The enabled shortcuts, sorted by id. An entry that is switched off, or that has no key, is left out; an id
     /// without an entry counts with its default keys.
     public static func enabled(in symbolicHotKeys: [String: Any]?) -> [Shortcut] {

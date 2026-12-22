@@ -48,11 +48,20 @@ public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     public var tidyAction = DesktopTidyAction.moveToFolder
     /// Folder path for `.moveToFolder`; nil is ~/Pictures/Screenshots.
     public var tidyFolder: String?
-    public var shortcuts: [ScreenshotMode: KeyCombo] = [
+    public var shortcuts = Self.defaultShortcuts
+
+    /// The shortcuts MacPocket ships with: macOS's own screenshot keys, which MacPocket takes over. The window mode
+    /// has none.
+    public static let defaultShortcuts: [ScreenshotMode: KeyCombo] = [
         .fullscreen: KeyCombo(keyCode: 20, modifiers: [.command, .shift]), // ⇧⌘3
         .area: KeyCombo(keyCode: 21, modifiers: [.command, .shift]), // ⇧⌘4
         .allInOne: KeyCombo(keyCode: 23, modifiers: [.command, .shift]), // ⇧⌘5
     ]
+
+    /// Whether `mode` still has the shortcut it ships with (for the window mode: none).
+    public func hasDefaultShortcut(_ mode: ScreenshotMode) -> Bool { shortcuts[mode] == Self.defaultShortcuts[mode] }
+
+    public mutating func resetShortcut(_ mode: ScreenshotMode) { shortcuts[mode] = Self.defaultShortcuts[mode] }
 
     public static let autoCloseChoices: [Int?] = [nil, 5, 10, 30]
     public static let storageKey = "MacPocket.screenshot.settings"
@@ -357,4 +366,29 @@ public enum ScreenshotShortcutConflicts {
         for id in bundleIDs { if let match = knownApps.first(where: { id.hasPrefix($0.key) }) { return match.value } }
         return nil
     }
+
+    /// Who else answers each mode's shortcut, for modes where someone does. A running screenshot app is named first:
+    /// it takes ⇧⌘3/4/5 over while it runs. Then macOS's own enabled screenshot shortcuts (`system`), then a
+    /// registration macOS refused (`refused`), whose holder is not known.
+    public static func holders(_ shortcuts: [ScreenshotMode: KeyCombo], system: Set<ScreenshotMode>, refused: Set<ScreenshotMode>,
+                               runningApp: String?) -> [ScreenshotMode: ScreenshotShortcutHolder] {
+        let appKeys = Set(systemShortcuts.values)
+        var result: [ScreenshotMode: ScreenshotShortcutHolder] = [:]
+        for (mode, combo) in shortcuts {
+            if let runningApp, appKeys.contains(combo) { result[mode] = .app(runningApp) }
+            else if system.contains(mode) { result[mode] = .macOS }
+            else if refused.contains(mode) { result[mode] = .unknown }
+        }
+        return result
+    }
+}
+
+/// Who else uses a screenshot shortcut.
+public enum ScreenshotShortcutHolder: Hashable, Sendable {
+    /// A running screenshot app, by name (CleanShot X).
+    case app(String)
+    /// One of macOS's own screenshot shortcuts, switched on.
+    case macOS
+    /// macOS refused the registration: another app holds the keys.
+    case unknown
 }
