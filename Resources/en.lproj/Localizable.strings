@@ -1704,7 +1704,11 @@
 "Bağlı olmayan mikrofon" = "Microphone not connected";
 "Sistem sesini kaydet" = "Record system audio";
 "İmleci göster" = "Show the pointer";
-"İmlecin bulunduğu ekranı sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
+"İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer, an area you choose or a single window with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
+"Ne kaydedilsin" = "What to record";
+"Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç." = "The selected area is too small to record; choose an area of at least 64 × 64 pixels.";
+"Seçilen pencere artık açık değil." = "The selected window is no longer open.";
+"Kaydedilen pencere kapandığı için kayıt durdu. O ana kadar kaydedilen kısım dosyada." = "The recording stopped because the recorded window closed. Everything recorded until then is in the file.";
 "Sıcaklık ve güç sensörleri" = "Temperature and power sensors";
 "Sıcaklıklar" = "Temperatures";
 "SMC: Mac’in toplam anlık güç tüketimi" = "SMC: the Mac’s total power draw right now";

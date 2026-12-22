@@ -41,6 +41,12 @@ struct FrozenWindow {
 /// window mode) or pick a mode from the bar. Esc cancels.
 @MainActor
 final class ScreenshotSelectionOverlay {
+    /// The overlay on screen. Screenshots and Screen Recording share it, so only one covers the screens at a time,
+    /// and holding it here keeps it alive until the person chooses.
+    private static var open: ScreenshotSelectionOverlay?
+    /// Check right before `begin`, with no suspension between them.
+    static var isOpen: Bool { open != nil }
+
     private var panels: [SelectionPanel] = []
     private var completion: ((ScreenshotSelection?) -> Void)?
     private var windowMode: Bool
@@ -63,6 +69,7 @@ final class ScreenshotSelectionOverlay {
 
     func begin(completion: @escaping (ScreenshotSelection?) -> Void) {
         self.completion = completion
+        Self.open = self
         NSApp.activateUnlessHidden()
         let pointer = NSEvent.mouseLocation
         for panel in panels {
@@ -98,6 +105,7 @@ final class ScreenshotSelectionOverlay {
     func finish(_ selection: ScreenshotSelection?) {
         guard let completion else { return }
         self.completion = nil
+        if Self.open === self { Self.open = nil }
         NSCursor.pop()
         panels.forEach { $0.orderOut(nil) }
         panels = []

@@ -52,6 +52,13 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(ScreenshotFiles.url(in: folder, at: date, prefix: "Screenshot", format: .heic) { _ in false }.pathExtension, "heic")
     }
 
+    func testASelectionOnAScreenLeftOfTheMainOneBecomesAGlobalRect() {
+        let screen = CGRect(x: -1920, y: 200, width: 1920, height: 1080)
+        XCTAssertEqual(ScreenshotGeometry.globalRect(CGRect(x: 100, y: 100, width: 400, height: 300), onScreenFrame: screen),
+                       CGRect(x: -1820, y: 880, width: 400, height: 300))
+        XCTAssertEqual(ScreenshotGeometry.globalRect(CGRect(x: 0, y: 0, width: 1920, height: 1080), onScreenFrame: screen), screen)
+    }
+
     func testSelectionGeometryNormalizesScalesAndClamps() throws {
         XCTAssertEqual(ScreenshotGeometry.rect(from: CGPoint(x: 50, y: 40), to: CGPoint(x: 10, y: 100)),
                        CGRect(x: 10, y: 40, width: 40, height: 60))

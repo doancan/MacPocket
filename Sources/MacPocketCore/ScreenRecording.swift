@@ -1,7 +1,10 @@
+import CoreGraphics
 import Foundation
 
 public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     public enum Codec: String, Codable, CaseIterable, Sendable { case hevc, h264 }
+    /// What a recording takes in: the display under the pointer, a dragged area or one window.
+    public enum Scope: String, Codable, CaseIterable, Sendable { case display, area, window }
 
     public var systemAudio = true
     public var microphone = false
@@ -13,6 +16,8 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     /// Folder path; nil uses ~/Movies.
     public var folder: String?
     public var shortcut: KeyCombo? = KeyCombo(keyCode: 15, modifiers: [.control, .option, .shift]) // ⌃⌥⇧R
+    /// The last chosen scope; the shortcut records with it too.
+    public var scope = Scope.display
 
     public static let frameRateChoices = [30, 60]
     public static let storageKey = "MacPocket.recording.settings"
@@ -28,6 +33,86 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
+    }
+}
+
+/// What the person picked to record.
+public enum RecordingTarget: Equatable, Sendable {
+    case display(CGDirectDisplayID)
+    /// A rectangle in points, origin top-left of that display, as the selection overlay reports it.
+    case area(display: CGDirectDisplayID, rect: CGRect)
+    case window(CGWindowID)
+}
+
+/// The part of a display a stream records and the size of the frames it writes.
+public struct RecordingStreamGeometry: Equatable, Sendable {
+    /// In points, origin top-left of the display (`SCStreamConfiguration.sourceRect`).
+    public let sourceRect: CGRect
+    /// Output pixels, always even: H.264 and HEVC encode in 2 × 2 blocks.
+    public let width: Int
+    public let height: Int
+
+    public init(sourceRect: CGRect, width: Int, height: Int) {
+        self.sourceRect = sourceRect
+        self.width = width
+        self.height = height
+    }
+
+    /// Smaller areas make a recording nobody can read; the picker refuses them.
+    public static let minimumSide = 64
+
+    /// An area on a display of `displaySize` points at `scale` pixels per point. The area is clipped to that
+    /// display: a drag that runs onto another display records only the part on the display where it started.
+    /// The rectangle is snapped to whole pixels and shrunk to even sizes, so the frames are the screen's pixels
+    /// one to one. Nil when less than `minimumSide` pixels remain on a side.
+    public static func area(_ rect: CGRect, displaySize: CGSize, scale: CGFloat) -> RecordingStreamGeometry? {
+        guard scale > 0, rect.width.isFinite, rect.height.isFinite else { return nil }
+        let displayPixels = CGRect(x: 0, y: 0, width: (displaySize.width * scale).rounded(), height: (displaySize.height * scale).rounded())
+        let pixels = CGRect(x: (rect.minX * scale).rounded(), y: (rect.minY * scale).rounded(),
+                            width: (rect.width * scale).rounded(), height: (rect.height * scale).rounded())
+            .intersection(displayPixels)
+        guard !pixels.isNull else { return nil }
+        let width = even(Int(pixels.width)), height = even(Int(pixels.height))
+        guard width >= minimumSide, height >= minimumSide else { return nil }
+        let source = CGRect(x: pixels.minX / scale, y: pixels.minY / scale, width: CGFloat(width) / scale, height: CGFloat(height) / scale)
+        return RecordingStreamGeometry(sourceRect: source, width: width, height: height)
+    }
+
+    /// Output pixels for a window of `size` points at `scale`, even and at least 2 × 2.
+    public static func windowPixels(size: CGSize, scale: CGFloat) -> (width: Int, height: Int) {
+        let pixels = { (points: CGFloat) in max(2, even(Int((points * max(scale, 1)).rounded()))) }
+        return (pixels(size.width), pixels(size.height))
+    }
+
+    private static func even(_ value: Int) -> Int { value - value % 2 }
+}
+
+/// How a recording is set up for a target, before any ScreenCaptureKit object exists.
+public enum RecordingCapturePlan: Equatable, Sendable {
+    /// The whole display, MacPocket's own windows left out.
+    case display(CGDirectDisplayID)
+    /// Part of a display, MacPocket's own windows left out.
+    case area(CGDirectDisplayID, RecordingStreamGeometry)
+    /// One window on its own; the stream follows it when it moves.
+    case window(CGWindowID)
+
+    public enum Failure: Error, Equatable { case noDisplay, areaTooSmall }
+
+    /// `displayMetrics` gives a display's size in points and its pixels per point, nil when it is gone.
+    public static func plan(for target: RecordingTarget,
+                            displayMetrics: (CGDirectDisplayID) -> (size: CGSize, scale: CGFloat)?) -> Result<Self, Failure> {
+        switch target {
+        case .display(let display):
+            return .success(.display(display))
+        case .area(let display, let rect):
+            guard let metrics = displayMetrics(display) else { return .failure(.noDisplay) }
+            guard let geometry = RecordingStreamGeometry.area(rect, displaySize: metrics.size, scale: metrics.scale) else {
+                return .failure(.areaTooSmall)
+            }
+            return .success(.area(display, geometry))
+        case .window(let window):
+            return .success(.window(window))
+        }
     }
 }
 

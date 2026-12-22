@@ -134,7 +134,7 @@ package final class ScreenshotService: ObservableObject {
     // MARK: Capturing
 
     package func capture(_ mode: ScreenshotMode) {
-        guard moduleRunning, !busy, overlay == nil else { return }
+        guard moduleRunning, !busy, overlay == nil, !ScreenshotSelectionOverlay.isOpen else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             message = String(localized: "Ekran görüntüsü almak için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
@@ -207,7 +207,7 @@ package final class ScreenshotService: ObservableObject {
             let rect = rect.intersection(CGRect(origin: .zero, size: screen.frame.size))
             guard rect.width * screen.scale >= 32, rect.height * screen.scale >= 64 else { throw ScrollScreenshotStitcher.Failure.invalidFrame }
             savePreviousArea(display: display, rect: rect)
-            let area = CGRect(x: screen.frame.minX + rect.minX, y: screen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+            let area = ScreenshotGeometry.globalRect(rect, onScreenFrame: screen.frame)
             let session = ScrollingScreenshotSession()
             scrollingSession = session
             defer { session.cancel() }
@@ -228,6 +228,8 @@ package final class ScreenshotService: ObservableObject {
 
     private func select(on screens: [FrozenScreen], mode: ScreenshotMode) async throws -> ScreenshotSelection? {
         try Task.checkCancellation()
+        // Screen Recording may have opened its picker while the screens froze.
+        guard !ScreenshotSelectionOverlay.isOpen else { return nil }
         let overlay = ScreenshotSelectionOverlay(screens: screens, windows: Self.windowsOnScreen(), startInWindowMode: mode == .window,
                                                  showsModeBar: mode == .allInOne, hasPreviousArea: loadPreviousArea() != nil)
         if mode == .scrolling { overlay.setScrollingMode(true) }
@@ -430,7 +432,7 @@ package final class ScreenshotService: ObservableObject {
     }
 
     /// Normal windows on screen, front to back, in AppKit global coordinates; MacPocket's chrome is left out.
-    private static func windowsOnScreen() -> [FrozenWindow] {
+    static func windowsOnScreen() -> [FrozenWindow] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let chrome = Set(NSApp.windows.filter { $0 is ScreenshotChrome }.map { CGWindowID($0.windowNumber) })
