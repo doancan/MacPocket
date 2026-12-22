@@ -38,6 +38,7 @@ final class WeatherService {
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var fetch: Task<Void, Never>?
+    @ObservationIgnored private var fetchKey: CacheKey?
     #if DEBUG
     @ObservationIgnored private let moduleProbe = ModuleServiceProbe("WeatherService")
     var moduleDiagnosticResources: [String: Int] {
@@ -96,9 +97,8 @@ final class WeatherService {
     }
     private func invalidate() {
         generation = UUID()
-        fetch?.cancel()
+        cancelFetch()
         refreshTimer?.cancel()
-        loading = false
         snapshot = nil
         error = nil
         nextRefreshAt = nil
@@ -109,8 +109,17 @@ final class WeatherService {
         self.enabled = enabled
         refreshTimer?.cancel()
         refreshTimer = nil
-        if !enabled { generation = UUID(); fetch?.cancel(); loading = false; return }
+        if !enabled { generation = UUID(); cancelFetch(); return }
         refresh()
+    }
+
+    /// Stops the fetch in flight. Its request is dropped, so it no longer counts against the rate limit: the same
+    /// source asked for again right away is fetched, not held back for a minute with nothing to show.
+    private func cancelFetch() {
+        fetch?.cancel()
+        if loading, let fetchKey { attempts[fetchKey] = nil }
+        fetchKey = nil
+        loading = false
     }
 
     /// With the weather module: no more fetching, and the forecasts kept in memory are let go. The place, the
@@ -170,6 +179,7 @@ final class WeatherService {
         loading = true
         error = nil
         attempts[key] = date
+        fetchKey = key
         nextRefreshAt = date.addingTimeInterval(Self.minimumAttemptSpacing)
         let client = client
         fetch = Task { [weak self] in
@@ -184,11 +194,13 @@ final class WeatherService {
                 self.failures[key] = nil
                 self.snapshot = result
                 self.loading = false
+                self.fetchKey = nil
                 self.nextRefreshAt = refreshAt
                 self.scheduleRefresh(at: refreshAt)
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 self.loading = false
+                self.fetchKey = nil
                 self.error = error.localizedDescription
                 let failureCount = (self.failures[key] ?? 0) + 1
                 self.failures[key] = failureCount

@@ -212,6 +212,45 @@ private actor WeatherFetchFixture {
         XCTAssertFalse(service.loading)
         service.setEnabled(false)
     }
+    func testReturningToASourceAbandonedMidFetchLoadsAtOnce() async throws {
+        let fetch = WeatherFetchFixture()
+        await fetch.setHolding(.visualCrossing)
+        let fixedNow = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { fixedNow })
+        service.select(location)
+        service.setEnabled(true)
+        let started = await wait { await fetch.count() == 1 }
+        XCTAssertTrue(started)
+        service.selectSource(.metNorway)
+        let other = await wait { service.snapshot?.source == .metNorway }
+        XCTAssertTrue(other)
+        try await fetch.release(location)
+        await fetch.setHolding(nil)
+        service.selectSource(.visualCrossing)
+        let returned = await wait { service.snapshot?.source == .visualCrossing }
+        XCTAssertTrue(returned)
+        XCTAssertNil(service.error)
+        let sources = await fetch.calledSources()
+        XCTAssertEqual(sources, [.visualCrossing, .metNorway, .visualCrossing])
+        service.setEnabled(false)
+    }
+    func testEnablingAgainAfterDisablingMidFetchFetchesAtOnce() async throws {
+        let fetch = WeatherFetchFixture()
+        await fetch.setHolding(.visualCrossing)
+        let fixedNow = Date(timeIntervalSince1970: 1_794_182_400)
+        let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { fixedNow })
+        service.select(location)
+        service.setEnabled(true)
+        let started = await wait { await fetch.count() == 1 }
+        XCTAssertTrue(started)
+        service.setEnabled(false)
+        try await fetch.release(location)
+        await fetch.setHolding(nil)
+        service.setEnabled(true)
+        let loaded = await wait { service.snapshot?.source == .visualCrossing }
+        XCTAssertTrue(loaded)
+        service.setEnabled(false)
+    }
     func testDisablingModuleRejectsLateResultAndDoesNotFetchNewSelection() async throws {
         let fetch = WeatherFetchFixture()
         await fetch.setHolding(.visualCrossing)
