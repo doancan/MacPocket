@@ -131,6 +131,57 @@ import MacPocketTestSupport
         #expect(await store.load().scans.isEmpty)
     }
 
+    /// The page, the automatic scan and Shortcuts each hold a store on the same file: one that read the file
+    /// earlier must not write back over what another wrote since.
+    @Test func aStoreKeepsWhatAnotherStoreWroteToTheSameFile() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)/history.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let page = SystemDataHistoryStore(url: url), automation = SystemDataHistoryStore(url: url)
+        _ = await page.load()
+        let alert = SystemDataGrowthAlert(group: .xcode, currentBytes: 16 * Self.gb, medianBytes: 10 * Self.gb)
+        let deletion = SystemDataDeletionRecord(date: start, itemID: "item-xcode", title: "Xcode", bytes: 3 * Self.gb, paths: ["/x"])
+        _ = try await automation.update {
+            $0.record(report(day: 0, groupGB: [.xcode: 16]))
+            $0.recordDeletion(deletion)
+            $0.markAlerted(alert)
+        }
+        _ = try await page.update { $0.record(report(day: 1, groupGB: [.xcode: 13])) }
+
+        let saved = await SystemDataHistoryStore(url: url).load()
+        #expect(saved.scans.map(\.date) == [start, start.addingTimeInterval(86_400)])
+        #expect(saved.deletions == [deletion])
+        #expect(saved.lastAlertBytes == ["xcode": 16 * Self.gb])
+    }
+
+    /// Switching "remember what changed" off on the page must not leave a copy in another store that comes back
+    /// with its next write.
+    @Test func erasedHistoryStaysErasedForEveryStoreOnTheFile() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)/history.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let page = SystemDataHistoryStore(url: url), automation = SystemDataHistoryStore(url: url)
+        _ = try await page.update { $0.record(report(day: 0, groupGB: [.xcode: 3])) }
+        _ = await automation.load()
+        try await page.erase()
+        _ = try await automation.update { $0.record(report(day: 1, groupGB: [.xcode: 4])) }
+
+        #expect(await SystemDataHistoryStore(url: url).load().scans.map(\.date) == [start.addingTimeInterval(86_400)])
+    }
+
+    @Test func concurrentWritesFromSeveralStoresAreAllKept() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)/history.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let stores = [SystemDataHistoryStore(url: url), SystemDataHistoryStore(url: url)]
+        let records = (0..<20).map { SystemDataDeletionRecord(date: start, itemID: "item-\($0)", title: "\($0)", bytes: 1, paths: []) }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (index, record) in records.enumerated() {
+                group.addTask { _ = try await stores[index % stores.count].update { $0.recordDeletion(record) } }
+            }
+            try await group.waitForAll()
+        }
+
+        #expect(Set(await SystemDataHistoryStore(url: url).load().deletions.map(\.itemID)) == Set(records.map(\.itemID)))
+    }
+
     @Test func theLastReportIsKeptBesideTheHistoryAndErasedWithIt() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -174,6 +225,22 @@ import MacPocketTestSupport
         let url = directory.appending(path: "history.json")
         try Data("{broken".utf8).write(to: url)
         #expect(await SystemDataHistoryStore(url: url).load().scans.isEmpty)
+    }
+
+    /// A history that cannot be read (damaged, or written by a newer version) is shown as empty but never
+    /// written over, or the records it holds would be lost.
+    @Test func aChangeNeverOverwritesAHistoryThatCannotBeRead() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "history.json")
+        let stored = Data("{broken".utf8)
+        try stored.write(to: url)
+        let store = SystemDataHistoryStore(url: url)
+        let scan = report(day: 0, groupGB: [.xcode: 3])
+
+        await #expect(throws: SystemDataHistoryError.self) { _ = try await store.update { $0.record(scan) } }
+        #expect(try Data(contentsOf: url) == stored)
     }
 }
 

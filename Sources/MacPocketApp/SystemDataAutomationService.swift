@@ -63,7 +63,11 @@ final class SystemDataAutomationService {
 
         let remember = defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true
         var history = await store.load()
-        if remember, let updated = try? await store.update({ $0.record(report) }) { history = updated }
+        if remember {
+            do { history = try await store.update { $0.record(report) } } catch {
+                Self.logger.error("Could not save the scan history: \(error.localizedDescription, privacy: .public)")
+            }
+        }
 
         var state = SystemDataAutomationState.load(from: defaults)
         let actions = SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report, history: history,
@@ -104,7 +108,11 @@ final class SystemDataAutomationService {
             await notify(id: "growth." + alert.group.rawValue, title: String(localized: "Sistem Verisi olağandışı büyüdü"),
                          body: String(localized: "“\(alert.group.localizedTitle)” olağan \(size(alert.medianBytes)) boyutundan \(size(alert.currentBytes)) boyutuna çıktı."),
                          tab: .history)
-            if remember { _ = try? await store.update { $0.markAlerted(alert) } }
+            if remember {
+                do { _ = try await store.update { $0.markAlerted(alert) } } catch {
+                    Self.logger.error("Could not save the growth alert: \(error.localizedDescription, privacy: .public)")
+                }
+            }
         case .weeklySummary(let change, let group):
             let detail = group.map { String(localized: "En çok büyüyen: \($0.localizedTitle).") } ?? ""
             await notify(id: "weekly", title: String(localized: "Haftalık Sistem Verisi özeti"),

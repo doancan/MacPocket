@@ -6774,6 +6774,7 @@
 "Bu arşivle ilgili bir işlem zaten sürüyor." = "Something is already being done with this archive.";
 "Arşivin kaydı yazılamadı (%@); klasör olduğu gibi duruyor ve arşiv silindi." = "The archive’s record couldn’t be saved (%@); the folder is untouched and the archive was deleted.";
 "Arşivin kaydı yazılamadı (%@); klasör olduğu gibi duruyor. Kaydı olmayan arşivi kendin silebilirsin: %@" = "The archive’s record couldn’t be saved (%1$@); the folder is untouched. You can delete the unrecorded archive yourself: %2$@";
+"Sistem Verisi geçmişi okunamadı (%@). İçindeki kayıtlar kaybolmasın diye yeni kayıt eklenmiyor; baştan başlamak için “Neyin değiştiğini hatırla” seçeneğini kapatıp açın: %@" = "The System Data history couldn’t be read (%1$@). So that the records in it aren’t lost, nothing new is added to it; to start over, turn “Remember what changed” off and on again: %2$@";
 "Arşiv listesi okunamadı (%@). İçindeki kayıtlar kaybolmasın diye arşivleme, geri yükleme ve silme yapılmıyor: %@" = "The list of archives couldn’t be read (%1$@). So that the records in it aren’t lost, nothing is archived, restored or deleted: %2$@";
 "Arşiv bulunamıyor; bulunduğu disk bağlı değil ya da dosya taşınmış veya silinmiş: %@" = "The archive can’t be found; its disk isn’t connected, or the file was moved or deleted: %@";
 "Arşiv bulunamıyor" = "Archive not found";
