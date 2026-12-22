@@ -21,6 +21,16 @@ final class ScreenshotStorageTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "second")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 2)
     }
+    func testSavedFileGetsTheModeOfAnOrdinaryNewFile() throws {
+        let dir = try directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // A file made the ordinary way (mode 0666 minus the umask) is the reference, so the test holds under any umask.
+        let reference = dir.appendingPathComponent("reference")
+        close(open(reference.path, O_WRONLY | O_CREAT | O_EXCL, 0o666))
+        let saved = try ScreenshotFileWriter.write(Data("png".utf8), folder: dir, date: Date(timeIntervalSince1970: 100), prefix: "Mode", format: .png)
+        func mode(_ url: URL) throws -> Int { try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int) }
+        XCTAssertEqual(try mode(saved), try mode(reference))
+    }
     func testConcurrentWritersNeverOverwriteEachOther() async throws {
         let dir = try directory()
         defer { try? FileManager.default.removeItem(at: dir) }
