@@ -18,10 +18,13 @@ final class WindowArrangementService: ObservableObject {
     @Published private(set) var lastResult: String?
 
     private let defaults: UserDefaults
+    private let system: WindowArrangementSystem
     private var automatic = false
     private var excluded: Set<String> = []
     private var snapshotTimer: Timer?
     private var settling: Task<Void, Never>?
+    /// The background work of the restore in progress; turning the module off stops it between windows.
+    private var restoring: Task<Int?, Never>?
     private var observers: [NSObjectProtocol] = []
     /// Bumped by every display change: a window read that started before it must not be saved under either setup.
     private var generation: UInt64 = 0
@@ -37,10 +40,11 @@ final class WindowArrangementService: ObservableObject {
     /// Time for apps to finish moving their windows before the next snapshot.
     private static let resumeDelay: Duration = .seconds(5)
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, system: WindowArrangementSystem = .live) {
         self.defaults = defaults
+        self.system = system
         store = WindowArrangementStore.load(from: defaults)
-        currentSetup = WindowArrangementSetup.key(Self.displays())
+        currentSetup = WindowArrangementSetup.key(system.displays())
     }
 
     var saved: WindowArrangement? { store.arrangement(for: currentSetup) }
@@ -48,6 +52,8 @@ final class WindowArrangementService: ObservableObject {
     /// Follows the module and the setting; with `automatic` off only Save and Restore work.
     func update(running: Bool, settings: WindowLayoutSettings) {
         excluded = Set(settings.arrangementExcludedBundleIDs)
+        // A restore pressed on the page runs with automatic restoring off too, so it is stopped here.
+        if !running { restoring?.cancel() }
         let wanted = running && settings.restoresArrangement
         guard wanted != automatic else { return }
         automatic = wanted
@@ -96,14 +102,14 @@ final class WindowArrangementService: ObservableObject {
 
     /// Save in Window Layout: works with automatic restoring off too.
     func saveNow() async {
-        guard AXIsProcessTrusted(), !busy else { return }
+        guard system.accessibilityTrusted(), !busy else { return }
         refreshSetup()
         let count = await snapshot(generation: generation) ?? 0
         lastResult = String(localized: "Kaydedildi: \(Self.windows(count)).")
     }
 
     private func snapshotIfSteady() {
-        guard automatic, settling == nil, !busy, AXIsProcessTrusted() else { return }
+        guard automatic, settling == nil, !busy, system.accessibilityTrusted() else { return }
         let started = generation
         Task { await snapshot(generation: started) }
     }
@@ -114,12 +120,13 @@ final class WindowArrangementService: ObservableObject {
         busy = true
         defer { busy = false }
         let setup = currentSetup
-        let apps = Self.applications()
+        let apps = system.applications()
         let excluded = excluded
-        let windows = await Task.detached(priority: .utility) { Self.readWindows(apps) }.value
+        let read = system.windows
+        let windows = await Task.detached(priority: .utility) { apps.flatMap { read($0).map(\.window) } }.value
             .filter { !excluded.contains($0.bundleID) }
         guard WindowArrangementTiming.keepsRead(startedIn: started, finishedIn: generation, setupAtStart: setup,
-                                                setupNow: WindowArrangementSetup.key(Self.displays()), windowCount: windows.count) else {
+                                                setupNow: WindowArrangementSetup.key(system.displays()), windowCount: windows.count) else {
             return started == generation ? 0 : nil
         }
         store.save(WindowArrangement(setup: setup, windows: windows, savedAt: Date()))
@@ -131,10 +138,9 @@ final class WindowArrangementService: ObservableObject {
 
     /// Restore in Window Layout.
     func restoreNow() async {
-        guard AXIsProcessTrusted(), !busy else { return }
+        guard system.accessibilityTrusted(), !busy else { return }
         refreshSetup()
-        guard let saved else { return }
-        let moved = await restore(saved)
+        guard let saved, let moved = await restore(saved) else { return }
         lastResult = String(localized: "Yerine kondu: \(Self.windows(moved)).")
     }
 
@@ -156,9 +162,8 @@ final class WindowArrangementService: ObservableObject {
                 guard !Task.isCancelled else { return }
                 decision = self.decisionAfterSettling(before: before)
             }
-            if decision == .restoreThenResume, let saved = self.saved, AXIsProcessTrusted() {
-                let moved = await self.restore(saved)
-                if moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
+            if decision == .restoreThenResume, let saved = self.saved, self.system.accessibilityTrusted() {
+                if let moved = await self.restore(saved), moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
                 try? await Task.sleep(for: Self.resumeDelay)
             }
             guard !Task.isCancelled else { return }
@@ -173,15 +178,22 @@ final class WindowArrangementService: ObservableObject {
                                               wokeFromSleep: wokeFromSleep, busy: busy)
     }
 
-    private func restore(_ arrangement: WindowArrangement) async -> Int {
+    /// The number of windows moved; nil when the restore was stopped before it finished.
+    private func restore(_ arrangement: WindowArrangement) async -> Int? {
         busy = true
         defer { busy = false }
-        let apps = Self.applications().filter { !excluded.contains($0.bundleID) }
-        let displays = Self.displayFramesInAccessibilityCoordinates()
+        let apps = system.applications().filter { !excluded.contains($0.bundleID) }
+        let displays = Self.accessibilityFrames(of: system.displays())
         let excluded = excluded
-        return await Task.detached(priority: .userInitiated) {
-            Self.apply(arrangement.windows, to: apps, displays: displays, excluded: excluded)
-        }.value
+        let read = system.windows
+        let work = Task.detached(priority: .userInitiated) {
+            Self.apply(arrangement.windows, to: apps, displays: displays, excluded: excluded, read: read)
+        }
+        restoring = work
+        // Waits for the work even when stopped, so `busy` stays set until no window can move anymore.
+        let moved = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        if restoring == work { restoring = nil }
+        return moved
     }
 
     /// "3 pencere" with the language's plural.
@@ -190,56 +202,76 @@ final class WindowArrangementService: ObservableObject {
     // MARK: Reading the system
 
     private func refreshSetup() {
-        currentSetup = WindowArrangementSetup.key(Self.displays())
+        currentSetup = WindowArrangementSetup.key(system.displays())
     }
 
-    private struct RunningApp: Sendable {
-        let processID: pid_t
-        let bundleID: String
-    }
-
-    /// Apps with a Dock icon and windows of their own; MacPocket itself is left out.
-    private static func applications() -> [RunningApp] {
-        NSWorkspace.shared.runningApplications.compactMap { app in
-            guard app.activationPolicy == .regular, app.processIdentifier != getpid(), let bundleID = app.bundleIdentifier else { return nil }
-            return RunningApp(processID: app.processIdentifier, bundleID: bundleID)
-        }
-    }
-
-    private nonisolated static func readWindows(_ apps: [RunningApp]) -> [ArrangedWindow] {
-        apps.flatMap { app in
-            FocusedWindow.windows(of: app.processID).compactMap { window in
-                window.frame.map { ArrangedWindow(bundleID: app.bundleID, title: window.title, frame: $0) }
-            }
-        }
-    }
-
-    private nonisolated static func apply(_ saved: [ArrangedWindow], to apps: [RunningApp], displays: [CGRect], excluded: Set<String>) -> Int {
-        var elements: [FocusedWindow] = []
-        var current: [ArrangedWindow] = []
+    /// Checks between apps and between windows whether the restore was stopped; nil when it was.
+    private nonisolated static func apply(_ saved: [ArrangedWindow], to apps: [WindowArrangementApp], displays: [CGRect], excluded: Set<String>,
+                                          read: (WindowArrangementApp) -> [ArrangementWindowHandle]) -> Int? {
+        var handles: [ArrangementWindowHandle] = []
         for app in apps {
-            for window in FocusedWindow.windows(of: app.processID) {
-                guard let frame = window.frame else { continue }
-                elements.append(window)
-                current.append(ArrangedWindow(bundleID: app.bundleID, title: window.title, frame: frame))
+            guard !Task.isCancelled else { return nil }
+            handles += read(app)
+        }
+        let moves = WindowArrangementPlan.moves(saved: saved, current: handles.map(\.window), displays: displays, excluded: excluded)
+        var moved = 0
+        for move in moves {
+            guard !Task.isCancelled else { return nil }
+            if handles[move.index].move(move.frame) { moved += 1 }
+        }
+        return Task.isCancelled ? nil : moved
+    }
+
+    /// The primary display comes first, as `NSScreen.screens` lists it.
+    private static func accessibilityFrames(of displays: [ArrangementDisplay]) -> [CGRect] {
+        guard let primaryHeight = displays.first?.frame.maxY else { return [] }
+        return displays.map { WindowLayoutGeometry.flip($0.frame, primaryHeight: primaryHeight) }
+    }
+}
+
+/// A running app whose windows are arranged.
+struct WindowArrangementApp: Sendable {
+    let processID: pid_t
+    let bundleID: String
+}
+
+/// A window where a read found it, and how to move it.
+struct ArrangementWindowHandle {
+    let window: ArrangedWindow
+    let move: (CGRect) -> Bool
+}
+
+/// What the arrangement reads and moves outside itself, so tests never read or move the person's windows.
+struct WindowArrangementSystem: Sendable {
+    var accessibilityTrusted: @MainActor @Sendable () -> Bool
+    /// Connected displays, the primary first, in AppKit coordinates.
+    var displays: @MainActor @Sendable () -> [ArrangementDisplay]
+    var applications: @MainActor @Sendable () -> [WindowArrangementApp]
+    /// One app's ordinary windows that have a frame, front to back. Called off the main actor.
+    var windows: @Sendable (WindowArrangementApp) -> [ArrangementWindowHandle]
+
+    static let live = Self(
+        accessibilityTrusted: { AXIsProcessTrusted() },
+        displays: {
+            NSScreen.screens.compactMap { screen in
+                guard let id = screen.displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
+                      let text = CFUUIDCreateString(nil, uuid) as String? else { return nil }
+                return ArrangementDisplay(id: text, frame: screen.frame)
             }
-        }
-        let moves = WindowArrangementPlan.moves(saved: saved, current: current, displays: displays, excluded: excluded)
-        return moves.filter { elements[$0.index].setFrame($0.frame) }.count
-    }
-
-    private static func displays() -> [ArrangementDisplay] {
-        NSScreen.screens.compactMap { screen in
-            guard let id = screen.displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
-                  let text = CFUUIDCreateString(nil, uuid) as String? else { return nil }
-            return ArrangementDisplay(id: text, frame: screen.frame)
-        }
-    }
-
-    private static func displayFramesInAccessibilityCoordinates() -> [CGRect] {
-        guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return [] }
-        return NSScreen.screens.map { WindowLayoutGeometry.flip($0.frame, primaryHeight: primaryHeight) }
-    }
+        },
+        // Apps with a Dock icon and windows of their own; MacPocket itself is left out.
+        applications: {
+            NSWorkspace.shared.runningApplications.compactMap { app in
+                guard app.activationPolicy == .regular, app.processIdentifier != getpid(), let bundleID = app.bundleIdentifier else { return nil }
+                return WindowArrangementApp(processID: app.processIdentifier, bundleID: bundleID)
+            }
+        },
+        windows: { app in
+            FocusedWindow.windows(of: app.processID).compactMap { window in
+                window.frame.map { ArrangementWindowHandle(window: ArrangedWindow(bundleID: app.bundleID, title: window.title, frame: $0),
+                                                           move: { window.setFrame($0) }) }
+            }
+        })
 }
 
 #if DEBUG
