@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.7<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.8<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-8">1.5.8</a></li>
           <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
           <li><a href="#v1-5-5">1.5.5</a></li>
@@ -157,8 +158,34 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-8">
+          <h2>1.5.8 <span class="badge-latest">Latest</span> <time datetime="2026-12-22">December 22, 2026</time></h2>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li>AI Usage keeps its accounts and settings when they include an account from a newer version of MacPocket, such as after a downgrade.</li>
+            <li>Bluetooth Batteries no longer runs overlapping reads when you turn the module off and on while a read is in progress.</li>
+            <li>Space Map’s duplicate search progress bar only moves forward.</li>
+            <li>Fans return to the system when the fan helper is stopped, even if a manual speed was being set at that moment.</li>
+            <li>System Data now shows the Homebrew cleanup size in the same units Homebrew prints, matching the Homebrew page.</li>
+            <li>System Data no longer counts Homebrew’s install logs twice in its totals and cleanup plan.</li>
+            <li>Network speed and totals no longer jump after a connection drops and comes back, and count very fast transfers in full.</li>
+            <li>Night mode no longer freezes MacPocket for a moment when it is turned off while an external display is slow to answer.</li>
+            <li>Clipboard History no longer crashes when its shortcut is used while no display is connected.</li>
+            <li>System Data no longer offers the Ollama, Rancher Desktop or Podman folders for deletion as unexplained folders, also from a saved report.</li>
+            <li>Power Center’s History keeps the next reading after a crash cuts the power log off mid-line, instead of losing it.</li>
+            <li>Power Center’s History stops reading the Mac’s power log at once when you reload or leave it just as the read starts.</li>
+            <li>Close Protection no longer cancels a new hold of ⌘W or ⌘Q when you switch from one shortcut to the other.</li>
+            <li>SSH no longer copies the same imported backup again at every launch when an earlier backup import was interrupted.</li>
+            <li>Turning off Window Layout now stops a window restore in progress, so no more windows are moved after the module is off.</li>
+            <li>Turning off Menu Bar Organizer now stops its scan of the running apps' menu bar icons.</li>
+            <li>System Data History keeps what the automatic scan and Shortcuts saved, and history erased by turning off Remember what changed stays erased.</li>
+            <li>CPU, network and disk readings no longer spike right after a wake or a manual refresh, nor average network and disk over sleep.</li>
+            <li>Window Switcher no longer freezes menus and other shortcuts while it takes Command-Tab over or gives it back, such as when an app in Exceptions comes forward.</li>
+            <li>Window Layout shortcuts no longer freeze MacPocket while the app in front is not responding; repeated presses still apply in order.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-7">
-          <h2>1.5.7 <span class="badge-latest">Latest</span> <time datetime="2026-12-19">December 19, 2026</time></h2>
+          <h2>1.5.7 <time datetime="2026-12-19">December 19, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li>Window Switcher switches to the first nine windows with the number keys 1–9, and each of those cards shows its number.</li>
@@ -1789,7 +1816,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.7<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.8<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
