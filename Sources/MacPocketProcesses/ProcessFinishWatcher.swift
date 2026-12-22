@@ -1,4 +1,3 @@
-import Dispatch
 import Foundation
 import MacPocketCore
 import UserNotifications
@@ -14,26 +13,25 @@ package final class ProcessFinishWatcher {
         case processGone
     }
 
-    private var sources: [ProcessIdentity: DispatchSourceProcess] = [:]
-    private let isRunning: (ProcessIdentity) -> Bool
+    private let observer: any ProcessExitObserving
     private let now: () -> Date
     private let allowed: () async -> Bool
     private let post: (_ title: String, _ body: String, _ identifier: String) -> Void
 
-    package init(isRunning: @escaping (ProcessIdentity) -> Bool = ProcessMonitor.isRunning,
+    package init(observer: any ProcessExitObserving = ProcessExitObserver(),
                  now: @escaping () -> Date = Date.init,
                  allowed: @escaping () async -> Bool,
                  post: @escaping (_ title: String, _ body: String, _ identifier: String) -> Void = ProcessFinishWatcher.postNotification) {
-        self.isRunning = isRunning
+        self.observer = observer
         self.now = now
         self.allowed = allowed
         self.post = post
     }
 
-    func isWatching(_ entry: ProcessEntry) -> Bool { sources[entry.identity] != nil }
+    func isWatching(_ entry: ProcessEntry) -> Bool { observer.isObserving(entry.identity) }
 
     func stopWatching(_ entry: ProcessEntry) {
-        sources.removeValue(forKey: entry.identity)?.cancel()
+        observer.cancel(entry.identity)
     }
 
     /// - Parameter name: what the notice calls the process; the automatic mode says "swift build", not "swift".
@@ -41,24 +39,12 @@ package final class ProcessFinishWatcher {
         guard await allowed() else { return .notificationsOff }
         let name = name ?? entry.name
         let identity = entry.identity
-        guard sources[identity] == nil else { return nil }
-        let source = DispatchSource.makeProcessSource(identifier: identity.pid, eventMask: .exit, queue: .main)
-        source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.finished(identity, name: name) }
-        }
-        sources[identity] = source
-        source.resume()
-        // Checked after arming, so an exit in between is not missed, and a PID that changed hands is not watched.
-        guard isRunning(identity) else {
-            sources.removeValue(forKey: identity)?.cancel()
-            return .processGone
-        }
-        return nil
+        guard !observer.isObserving(identity) else { return nil }
+        let armed = observer.observe(identity) { [weak self] in self?.finished(identity, name: name) }
+        return armed ? nil : .processGone
     }
 
     private func finished(_ identity: ProcessIdentity, name: String) {
-        guard let source = sources.removeValue(forKey: identity) else { return }
-        source.cancel()
         let started = Date(timeIntervalSince1970: Double(identity.startSeconds) + Double(identity.startMicroseconds) / 1_000_000)
         let notice = ProcessFinishNotice(name: name, runningFor: now().timeIntervalSince(started))
         post(notice.title, notice.body, "MacPocket.processFinished.\(identity.pid).\(identity.startSeconds)")

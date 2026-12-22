@@ -7985,3 +7985,8 @@
 "Tek bir dosya seç; aynı anda birden fazla dosya özetlenmez." = "Choose a single file; several files cannot be checked at once.";
 "Özetini hesaplamak istediğin dosyayı buraya bırak" = "Drop the file you want to check here";
 "Özetini hesaplamak istediğin dosyayı seç" = "Choose the file you want to check";
+"Bitene Kadar Uyanık Tut" = "Keep Awake Until It Ends";
+"Mac, %@ yerine %@ bitene kadar uyanık tutulacak." = "The Mac will stay awake until %2$@ ends, instead of %1$@.";
+"Mac, %@ bitene kadar uyanık tutulacak." = "The Mac will stay awake until %@ ends.";
+"Uyanık tutma başlatılamadı." = "Keep Awake could not be started.";
+"“%@” bitene kadar" = "Until “%@” ends";

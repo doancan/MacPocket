@@ -788,7 +788,14 @@ private struct KeepAwakeTile: View {
                     } else {
                         Text("Süresiz").font(TileValue.font)
                     }
-                    Text(session.keepDisplayAwake ? "Mac ve ekran uyanık" : "Mac uyanık tutuluyor").font(.subheadline).foregroundStyle(.secondary)
+                    Group {
+                        if let binding = model.awakeProcessBinding {
+                            Text("“\(binding.name)” bitene kadar").lineLimit(1).truncationMode(.middle)
+                        } else {
+                            Text(session.keepDisplayAwake ? "Mac ve ekran uyanık" : "Mac uyanık tutuluyor")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
             } else {
