@@ -91,6 +91,11 @@ public struct QuitGuardSettings: DefaultedSettings, Equatable, Sendable {
 
     public var isActive: Bool { quitMode != .off || closeMode != .off }
 
+    /// Adds apps in the order given, skipping ones already listed, also repeats inside `bundleIDs` itself.
+    public mutating func addApps(_ bundleIDs: [String]) {
+        for bundleID in bundleIDs where !apps.contains(bundleID) { apps.append(bundleID) }
+    }
+
     public func protects(_ bundleID: String?) -> Bool {
         guard let bundleID else { return scope == .allExcept }
         return scope == .allExcept ? !apps.contains(bundleID) : apps.contains(bundleID)

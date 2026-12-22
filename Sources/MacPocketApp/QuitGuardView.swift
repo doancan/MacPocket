@@ -129,8 +129,7 @@ struct QuitGuardView: View {
     }
 
     private func addApplications() {
-        let ids = Self.chooseApplications().compactMap(\.bundleIdentifier).filter { !service.settings.apps.contains($0) }
-        service.settings.apps.append(contentsOf: ids)
+        service.settings.addApps(Self.chooseApplications().compactMap(\.bundleIdentifier))
     }
 
     /// The apps the person picks in an open panel; empty when cancelled.
