@@ -73,4 +73,18 @@ final class LANHelperDiscoveryTests: XCTestCase {
         XCTAssertTrue(completion.results[1].devices.isEmpty)
         XCTAssertEqual(completion.error as? LANHelperError, .scanFailed)
     }
+
+    func testACancelledScanStopsWithoutAnError() async {
+        var routed = LANNetworkInfo(interface: "", address: "", subnet: LANSubnet.parse(cidr: "192.168.2.0/24")!, gateway: nil, isLocal: false)
+        routed.viaInterface = "en1"
+        let report = LANScanResult(network: routed, devices: [], date: .distantPast)
+        let task = Task { () -> LANHelperDiscovery.Completion in
+            while !Task.isCancelled { await Task.yield() }
+            return await LANHelperDiscovery.complete([report, report]) { _ in throw CancellationError() }
+        }
+        task.cancel()
+        let completion = await task.value
+        XCTAssertNil(completion.error)
+        XCTAssertEqual(completion.results.count, 2)
+    }
 }

@@ -58,13 +58,14 @@ public enum LANHelperDiscovery {
         var completed: [LANScanResult] = []
         var firstError: (any Error)?
         for result in results {
-            guard !result.network.isLocal else { completed.append(result); continue }
+            guard !result.network.isLocal, !Task.isCancelled else { completed.append(result); continue }
             do {
                 let addresses = try await discover(result.network)
                 let entries = addresses.map { ARPEntry(ip: $0.key, mac: $0.value, interface: result.network.viaInterface) }
                 completed.append(result.mergingARP(entries))
             } catch {
-                firstError = firstError ?? error
+                // A cancelled scan stops quietly; its ranges keep the ordinary results.
+                if !(error is CancellationError), !Task.isCancelled { firstError = firstError ?? error }
                 completed.append(result)
             }
         }
