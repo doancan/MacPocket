@@ -168,13 +168,18 @@ public actor ProcessMonitor {
     private let protectedPIDs: Set<Int32>
 
     private let maximumSampleGap: Double
+    /// Mach ticks, the unit of the task CPU counters; tests drive it.
+    private let clock: @Sendable () -> UInt64
 
     public init() { self.init(maximumSampleGap: Self.maximumSampleGapSeconds) }
 
     /// - Parameter maximumSampleGap: seconds after which a CPU baseline is discarded. A sampler with a longer
     ///   cadence than the process list (the forgotten-processes guard) needs a longer one; tests shorten it.
-    public init(maximumSampleGap: Double) {
+    public init(maximumSampleGap: Double) { self.init(maximumSampleGap: maximumSampleGap, clock: mach_absolute_time) }
+
+    init(maximumSampleGap: Double, clock: @escaping @Sendable () -> UInt64) {
         self.maximumSampleGap = maximumSampleGap
+        self.clock = clock
         var ancestors: Set<Int32> = [0, 1, getpid()]
         var next = getppid()
         while next > 1 && ancestors.insert(next).inserted {
@@ -203,7 +208,7 @@ public actor ProcessMonitor {
                 unreadablePIDs.append(pid)
                 continue
             }
-            let sampledAt = mach_absolute_time()
+            let sampledAt = clock()
             let path = Self.executablePath(pid: pid)
             let cached: CachedExecutable
             if let known = executables[pid], known.startSeconds == bsd.pbi_start_tvsec,
@@ -223,21 +228,31 @@ public actor ProcessMonitor {
             if hasTask {
                 let sum = task.ptinfo.pti_total_user.addingReportingOverflow(task.ptinfo.pti_total_system)
                 if !sum.overflow {
-                    if let previous = previousCPU[pid], previous.identity == identity,
-                       !Self.isStale(previousClock: previous.sampledAtTicks, currentClock: sampledAt,
-                                     maximumSeconds: maximumSampleGap, timebase: timebase),
-                       let measured = Self.cpuPercentage(
-                        previousCounter: previous.counterTicks,
-                        currentCounter: sum.partialValue,
-                        previousClock: previous.sampledAtTicks,
-                        currentClock: sampledAt
-                       ) {
-                        cpuPercent = measured
-                        cpuAvailable = true
+                    let previous = previousCPU[pid].flatMap { $0.identity == identity ? $0 : nil }
+                    if let previous, Self.isTooSoon(previousClock: previous.sampledAtTicks, currentClock: sampledAt,
+                                                    timebase: timebase) {
+                        // The baseline stays, so the next sample measures a whole interval from it.
+                        let last = observed[pid].flatMap { $0.identity == identity ? $0 : nil }
+                        cpuPercent = last?.cpuPercent ?? 0
+                        cpuAvailable = last?.cpuSampleAvailable ?? false
+                        freshCPU[pid] = previous
+                    } else {
+                        if let previous,
+                           !Self.isStale(previousClock: previous.sampledAtTicks, currentClock: sampledAt,
+                                         maximumSeconds: maximumSampleGap, timebase: timebase),
+                           let measured = Self.cpuPercentage(
+                            previousCounter: previous.counterTicks,
+                            currentCounter: sum.partialValue,
+                            previousClock: previous.sampledAtTicks,
+                            currentClock: sampledAt
+                           ) {
+                            cpuPercent = measured
+                            cpuAvailable = true
+                        }
+                        freshCPU[pid] = CPUObservation(
+                            identity: identity, counterTicks: sum.partialValue, sampledAtTicks: sampledAt
+                        )
                     }
-                    freshCPU[pid] = CPUObservation(
-                        identity: identity, counterTicks: sum.partialValue, sampledAtTicks: sampledAt
-                    )
                 }
             }
 
@@ -414,6 +429,15 @@ public actor ProcessMonitor {
         guard currentClock > previousClock, timebase.denom > 0 else { return false }
         let nanoseconds = Double(currentClock - previousClock) * Double(timebase.numer) / Double(timebase.denom)
         return nanoseconds > maximumSeconds * 1_000_000_000
+    }
+
+    /// True when `currentClock` is less than `SampleInterval.minimum` after `previousClock`: the counters of so short
+    /// a window give wild percentages, so the baseline is kept and the last percentage repeated, as the system
+    /// CPU sampler does. A clock that went back is not too soon; `cpuPercentage` rejects it and the baseline restarts.
+    static func isTooSoon(previousClock: UInt64, currentClock: UInt64, timebase: mach_timebase_info_data_t) -> Bool {
+        guard currentClock >= previousClock, timebase.denom > 0 else { return false }
+        let nanoseconds = Double(currentClock - previousClock) * Double(timebase.numer) / Double(timebase.denom)
+        return nanoseconds < SampleInterval.minimum * 1_000_000_000
     }
 
     // Task CPU counters and mach_absolute_time both use native Mach ticks.
