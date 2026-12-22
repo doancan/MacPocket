@@ -2,13 +2,15 @@ import AppKit
 import AVFoundation
 import Combine
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketUI
 import ScreenCaptureKit
 import SwiftUI
 import MacPocketShared
 
-/// Records the display under the pointer with ScreenCaptureKit including system audio and the
-/// microphone if wanted, which the system's ⇧⌘5 recorder can't capture. MacPocket's own windows are left out.
+/// Records the display under the pointer, a dragged area or one window with ScreenCaptureKit, including system
+/// audio and the microphone if wanted, which the system's ⇧⌘5 recorder can't capture. MacPocket's own windows are
+/// left out.
 @MainActor
 final class ScreenRecorderService: NSObject, ObservableObject {
     static let shared = ScreenRecorderService()
@@ -40,9 +42,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private var finishWait: Task<Void, Never>?
     /// Why macOS stopped the recording (Stop Sharing, a display unplugged, the screen locked); nil when the person did.
     private var systemStopReason: String?
+    /// The recorded window closed, so the recording ended early.
+    private var recordedWindowClosed = false
     private static let finishLimit: Duration = .seconds(10)
     private lazy var hotKey = PocketGlobalHotKey(owner: .recorder) { [weak self] in Task { await self?.toggle() } }
     private let hud = RecordingHUD()
+    private let areaFrame = RecordingAreaFrame()
+    private let windowWatch = RecordedWindowWatch()
     private let defaults: UserDefaults
     private var settingsObserver: AnyCancellable?
 
@@ -111,21 +117,21 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
         let microphone = RecordingMicrophone.resolve(chosen: settings.microphoneID, available: Self.microphones())
         do {
+            // Esc in the picker starts nothing and says nothing.
+            guard let target = try await chooseTarget(), moduleRunning else { return }
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            let pointer = NSEvent.mouseLocation
-            let screenID = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) }?
-                .deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-            guard let display = content.displays.first(where: { $0.displayID == screenID?.uint32Value }) ?? content.displays.first else {
+            let plan: RecordingCapturePlan
+            switch RecordingCapturePlan.plan(for: target, displayMetrics: Self.displayMetrics) {
+            case .success(let planned): plan = planned
+            case .failure(.noDisplay):
                 message = String(localized: "Kaydedilecek ekran bulunamadı.")
                 return
+            case .failure(.areaTooSmall):
+                message = String(localized: "Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç.")
+                return
             }
-            let ownApps = content.applications.filter { $0.processID == getpid() }
-            let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
             let configuration = SCStreamConfiguration()
-            let scale = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == display.displayID }?
-                .backingScaleFactor ?? 2
-            configuration.width = Int(Double(display.width) * scale)
-            configuration.height = Int(Double(display.height) * scale)
+            guard let filter = makeFilter(for: plan, content: content, configuration: configuration) else { return }
             configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(settings.framesPerSecond))
             configuration.showsCursor = settings.showCursor
             configuration.capturesAudio = settings.systemAudio
@@ -154,12 +160,98 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             message = settings.microphone && microphone == .missing
                 ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
             hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
+            showIndicator(for: plan)
+        } catch is CancellationError {
         } catch {
             self.stream = nil
             output = nil
             self.file = nil
             message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)")
         }
+    }
+
+    /// The display under the pointer, or what the person picks on the frozen screens for an area or a window.
+    private func chooseTarget() async throws -> RecordingTarget? {
+        switch settings.scope {
+        case .display:
+            let pointer = NSEvent.mouseLocation
+            let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
+            // An unknown display falls back to the first one when the filter is made.
+            return .display(screen?.displayID ?? kCGNullDirectDisplay)
+        case .area: return try await RecordingTargetPicker.pick(windowMode: false)
+        case .window: return try await RecordingTargetPicker.pick(windowMode: true)
+        }
+    }
+
+    /// Sets the frame size for the plan and returns its filter; nil with a message when its display or window is gone.
+    private func makeFilter(for plan: RecordingCapturePlan, content: SCShareableContent, configuration: SCStreamConfiguration) -> SCContentFilter? {
+        let ownApps = content.applications.filter { $0.processID == getpid() }
+        switch plan {
+        case .display(let id):
+            guard let display = content.displays.first(where: { $0.displayID == id }) ?? content.displays.first else {
+                message = String(localized: "Kaydedilecek ekran bulunamadı.")
+                return nil
+            }
+            let scale = Self.displayMetrics(display.displayID)?.scale ?? 2
+            configuration.width = Int(Double(display.width) * scale)
+            configuration.height = Int(Double(display.height) * scale)
+            return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+        case .area(let id, let geometry):
+            guard let display = content.displays.first(where: { $0.displayID == id }) else {
+                message = String(localized: "Kaydedilecek ekran bulunamadı.")
+                return nil
+            }
+            configuration.sourceRect = geometry.sourceRect
+            configuration.width = geometry.width
+            configuration.height = geometry.height
+            return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
+        case .window(let id):
+            guard let window = content.windows.first(where: { $0.windowID == id }) else {
+                message = String(localized: "Seçilen pencere artık açık değil.")
+                return nil
+            }
+            // The stream follows the window across the screen; a window that grows or shrinks is fitted into the
+            // frame size it had at the start, keeping its proportions.
+            let filter = SCContentFilter(desktopIndependentWindow: window)
+            let pixels = RecordingStreamGeometry.windowPixels(size: filter.contentRect.size, scale: CGFloat(filter.pointPixelScale))
+            configuration.width = pixels.width
+            configuration.height = pixels.height
+            configuration.scalesToFit = true
+            configuration.preservesAspectRatio = true
+            return filter
+        }
+    }
+
+    /// A display's size in points and pixels per point, from AppKit; nil when it is not connected.
+    private static func displayMetrics(_ id: CGDirectDisplayID) -> (size: CGSize, scale: CGFloat)? {
+        NSScreen.screens.first { $0.displayID == id }.map { ($0.frame.size, $0.backingScaleFactor) }
+    }
+
+    /// A frame around a recorded area; for a window, a watch that ends the recording when the window closes.
+    private func showIndicator(for plan: RecordingCapturePlan) {
+        switch plan {
+        case .display:
+            break
+        case .area(let id, let geometry):
+            guard let screen = NSScreen.screens.first(where: { $0.displayID == id }) else { return }
+            let rect = geometry.sourceRect
+            areaFrame.show(around: NSRect(x: screen.frame.minX + rect.minX, y: screen.frame.maxY - rect.maxY,
+                                          width: rect.width, height: rect.height))
+        case .window(let id):
+            windowWatch.start(id) { [weak self] in self?.recordedWindowDidClose() }
+        }
+    }
+
+    private func hideIndicator() {
+        areaFrame.hide()
+        windowWatch.stop()
+    }
+
+    /// The recorded window is gone: keep what was recorded and say why the recording ended.
+    private func recordedWindowDidClose() {
+        guard isRecording, !transitioning else { return }
+        recordedWindowClosed = true
+        Task { await stop() }
     }
 
     /// Asks for the microphone only when a recording with it starts, never when the page opens.
@@ -191,6 +283,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         transitioning = true
         isSaving = true
         hud.hide()
+        hideIndicator()
         do {
             try await stream.stopCapture()
             // The delegate may already have reported the file during stopCapture; then there is nothing to wait for.
@@ -201,6 +294,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         } catch {
             guard let finishing, output === finishing else { return }
             message = String(localized: "Kayıt tamamlanamadı: \(error.localizedDescription)")
+            recordedWindowClosed = false
             self.stream = nil
             output = nil
             file = nil
@@ -214,7 +308,9 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private func streamStopped(_ stopped: ObjectIdentifier, reason: String) {
         guard let stream, ObjectIdentifier(stream) == stopped, let output, !transitioning else { return }
         systemStopReason = reason
+        recordedWindowClosed = windowWatch.watchedWindowIsGone
         hud.hide()
+        hideIndicator()
         startedAt = nil
         transitioning = true
         isSaving = true
@@ -237,6 +333,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         finishWait = nil
         let stopReason = systemStopReason
         systemStopReason = nil
+        let windowClosed = recordedWindowClosed
+        recordedWindowClosed = false
         let activeStream = stream
         let finishedFile = file
         stream = nil
@@ -246,12 +344,15 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         transitioning = false
         isSaving = false
         hud.hide()
+        hideIndicator()
         let fileExists = finishedFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         switch RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason) {
         case .failed(let reason):
             message = String(localized: "Kayıt tamamlanamadı: \(reason)")
         case .saved(let stopReason):
-            message = stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
+            message = windowClosed
+                ? String(localized: "Kaydedilen pencere kapandığı için kayıt durdu. O ana kadar kaydedilen kısım dosyada.")
+                : stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
             lastFile = finishedFile
             if let finishedFile { PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle") }
         case .mayBeIncomplete:
@@ -342,6 +443,104 @@ final class RecordingHUD {
     }
 }
 
+/// A thin red line just outside a recorded area, so the person sees what is being recorded. Clicks pass through,
+/// and the recording leaves it out with the rest of MacPocket.
+@MainActor
+final class RecordingAreaFrame {
+    private static let lineWidth: CGFloat = 2
+    private var panel: NSPanel?
+
+    /// `area` is in AppKit global coordinates.
+    func show(around area: NSRect) {
+        hide()
+        let frame = area.insetBy(dx: -Self.lineWidth, dy: -Self.lineWidth)
+        let panel = OverlayPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.contentView = AreaFrameView(lineWidth: Self.lineWidth)
+        panel.setFrame(frame, display: true)
+        panel.orderFrontRegardless()
+        self.panel = panel
+    }
+
+    func hide() {
+        panel?.orderOut(nil)
+        panel = nil
+    }
+
+    private final class AreaFrameView: NSView {
+        private let lineWidth: CGFloat
+
+        init(lineWidth: CGFloat) {
+            self.lineWidth = lineWidth
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor.systemRed.setStroke()
+            let border = NSBezierPath(rect: bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2))
+            border.lineWidth = lineWidth
+            border.stroke()
+        }
+    }
+}
+
+/// Notices when the window being recorded closes. ScreenCaptureKit doesn't promise to stop a single-window stream
+/// then, so the window list is checked once a second.
+@MainActor
+final class RecordedWindowWatch {
+    private let exists: (CGWindowID) -> Bool
+    private let pause: @MainActor () async -> Void
+    private var window: CGWindowID?
+    private var task: Task<Void, Never>?
+
+    init(exists: @escaping (CGWindowID) -> Bool = RecordedWindowWatch.windowExists,
+         pause: @escaping @MainActor () async -> Void = { try? await Task.sleep(for: .seconds(1)) }) {
+        self.exists = exists
+        self.pause = pause
+    }
+
+    /// Calls `closed` once, after the window is gone; `stop()` ends the watch without calling it.
+    func start(_ window: CGWindowID, closed: @escaping @MainActor () -> Void) {
+        stop()
+        self.window = window
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.pause()
+                guard !Task.isCancelled else { return }
+                if !self.exists(window) {
+                    self.window = nil
+                    self.task = nil
+                    closed()
+                    return
+                }
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        window = nil
+    }
+
+    /// Whether a window was being watched and no longer exists.
+    var watchedWindowIsGone: Bool { window.map { !exists($0) } ?? false }
+
+    /// A minimized window or one on another Space still exists; only a closed one is gone.
+    nonisolated static func windowExists(_ window: CGWindowID) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], window) as? [[String: Any]] else { return false }
+        return !list.isEmpty
+    }
+}
+
 private struct RecordingHUDView: View {
     let startedAt: Date
     let stop: () -> Void
@@ -380,14 +579,26 @@ struct ScreenRecorderView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 PocketPageHeading(title: "Ekran Kaydı",
-                                  subtitle: "İmlecin bulunduğu ekranı sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır.",
+                                  subtitle: "İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır.",
                                   icon: "record.circle") {
-                    Button { Task { await service.toggle() } } label: {
-                        Label(service.isRecording ? "Durdur" : "Kaydı başlat", systemImage: service.isRecording ? "stop.fill" : "record.circle")
+                    HStack(spacing: PocketSpacing.m) {
+                        Picker("Ne kaydedilsin", selection: $service.settings.scope) {
+                            Text("Tam ekran").tag(ScreenRecordingSettings.Scope.display)
+                            Text("Alan").tag(ScreenRecordingSettings.Scope.area)
+                            Text("Pencere").tag(ScreenRecordingSettings.Scope.window)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                        .controlSize(.large)
+                        .disabled(service.isRecording || service.transitioning)
+                        Button { Task { await service.toggle() } } label: {
+                            Label(service.isRecording ? "Durdur" : "Kaydı başlat", systemImage: service.isRecording ? "stop.fill" : "record.circle")
+                        }
+                        .buttonStyle(.pocketPrimary)
+                        .controlSize(.large)
+                        .disabled(service.transitioning)
                     }
-                    .buttonStyle(.pocketPrimary)
-                    .controlSize(.large)
-                    .disabled(service.transitioning)
                 }
                 if !captureAllowed {
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {

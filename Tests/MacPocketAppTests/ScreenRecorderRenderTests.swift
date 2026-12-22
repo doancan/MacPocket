@@ -19,4 +19,18 @@ final class ScreenRecorderRenderTests: XCTestCase {
                                                     .init(name: "dark", width: 1_000, height: 900, dark: true)])
         }
     }
+
+    func testTheRecorderPageRendersEachScope() throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let service = ScreenRecorderService.shared
+        let previous = service.settings
+        addTeardownBlock { @MainActor in service.settings = previous }
+        for scope in ScreenRecordingSettings.Scope.allCases {
+            service.settings.scope = scope
+            try PageRenderHarness.render(ScreenRecorderView(), name: "recorder-scope-\(scope.rawValue)", into: directory,
+                                         variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
+                                                    .init(name: "dark", width: 1_000, height: 900, dark: true)])
+        }
+    }
 }
