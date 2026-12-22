@@ -226,6 +226,22 @@ import MacPocketTestSupport
         try Data("{broken".utf8).write(to: url)
         #expect(await SystemDataHistoryStore(url: url).load().scans.isEmpty)
     }
+
+    /// A history that cannot be read (damaged, or written by a newer version) is shown as empty but never
+    /// written over, or the records it holds would be lost.
+    @Test func aChangeNeverOverwritesAHistoryThatCannotBeRead() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "history.json")
+        let stored = Data("{broken".utf8)
+        try stored.write(to: url)
+        let store = SystemDataHistoryStore(url: url)
+        let scan = report(day: 0, groupGB: [.xcode: 3])
+
+        await #expect(throws: SystemDataHistoryError.self) { _ = try await store.update { $0.record(scan) } }
+        #expect(try Data(contentsOf: url) == stored)
+    }
 }
 
 @Suite struct SystemDataSummaryTests {

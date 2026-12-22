@@ -202,9 +202,23 @@ public struct SystemDataHistory: Codable, Sendable, Equatable {
     }
 }
 
+/// The history file exists but cannot be read (damaged, or written by a newer version). Nothing is written over
+/// it, or the records it holds would be lost.
+public enum SystemDataHistoryError: Error, LocalizedError, Equatable {
+    case unreadable(path: String, reason: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .unreadable(let path, let reason):
+            String(localized: "Sistem Verisi geçmişi okunamadı (\(reason)). İçindeki kayıtlar kaybolmasın diye yeni kayıt eklenmiyor; baştan başlamak için “Neyin değiştiğini hatırla” seçeneğini kapatıp açın: \(path)")
+        }
+    }
+}
+
 /// The history file, and next to it the last finished report so the page can show results without scanning
-/// again. Reading a missing or damaged file starts an empty history (or no report); the app must never fail
-/// to open because of it, and both hold only sizes and paths the window already showed.
+/// again. A missing or damaged file reads as an empty history (or no report); the app must never fail to open
+/// because of it, and both hold only sizes and paths the window already showed. A damaged history is never
+/// written over: a change to it throws ``SystemDataHistoryError/unreadable(path:reason:)`` instead.
 ///
 /// The page, the automatic scan and Shortcuts each hold their own store on the same file, so a store keeps no
 /// copy in memory: every read goes to the file, and every change reads, changes and writes it under one lock
@@ -226,12 +240,12 @@ public actor SystemDataHistoryStore {
     }
 
     public func load() -> SystemDataHistory {
-        Self.fileLock.withLock { readHistory() }
+        Self.fileLock.withLock { (try? readHistory()) ?? SystemDataHistory() }
     }
 
     public func update(_ change: @Sendable (inout SystemDataHistory) -> Void) throws -> SystemDataHistory {
         try Self.fileLock.withLock {
-            var current = readHistory()
+            var current = try readHistory()
             change(&current)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Self.encoder.encode(current).write(to: url, options: .atomic)
@@ -248,10 +262,17 @@ public actor SystemDataHistoryStore {
         }
     }
 
-    private func readHistory() -> SystemDataHistory {
-        guard let data = try? Data(contentsOf: url),
-              let decoded = try? Self.decoder.decode(SystemDataHistory.self, from: data) else { return SystemDataHistory() }
-        return decoded
+    /// Only a missing file is an empty history; any other failure stops a change before it writes.
+    private func readHistory() throws -> SystemDataHistory {
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return SystemDataHistory()
+        } catch {
+            throw SystemDataHistoryError.unreadable(path: url.path, reason: error.localizedDescription)
+        }
+        do { return try Self.decoder.decode(SystemDataHistory.self, from: data) } catch {
+            throw SystemDataHistoryError.unreadable(path: url.path, reason: error.localizedDescription)
+        }
     }
 
     /// The saved report with the catalog revision it was made with.
@@ -263,14 +284,20 @@ public actor SystemDataHistoryStore {
     /// Nil when there is none, or when another catalog (an older or newer MacPocket) wrote it: safety levels
     /// and owning apps change between versions, and a row must never be offered under old rules.
     public func loadLastReport() -> SystemDataReport? {
-        guard let data = try? Data(contentsOf: reportURL), let saved = try? Self.decoder.decode(SavedReport.self, from: data),
-              saved.catalogRevision == SystemDataCatalog.revision else { return nil }
-        return saved.report
+        Self.fileLock.withLock { readLastReport() }
     }
 
     public func saveLastReport(_ report: SystemDataReport) throws {
-        try FileManager.default.createDirectory(at: reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Self.encoder.encode(SavedReport(catalogRevision: SystemDataCatalog.revision, report: report)).write(to: reportURL, options: .atomic)
+        try Self.fileLock.withLock {
+            try FileManager.default.createDirectory(at: reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Self.encoder.encode(SavedReport(catalogRevision: SystemDataCatalog.revision, report: report)).write(to: reportURL, options: .atomic)
+        }
+    }
+
+    private func readLastReport() -> SystemDataReport? {
+        guard let data = try? Data(contentsOf: reportURL), let saved = try? Self.decoder.decode(SavedReport.self, from: data),
+              saved.catalogRevision == SystemDataCatalog.revision else { return nil }
+        return saved.report
     }
 
     private static let encoder: JSONEncoder = {
