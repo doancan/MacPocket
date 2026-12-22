@@ -9,6 +9,8 @@ import MacPocketTestSupport
     /// The fixture's private pasteboard, for tests that copy something.
     private var pasteboard: NSPasteboard?
 
+    private var defaults: UserDefaults?
+
     private func fixture(history: ClipboardHistory = ClipboardHistory(),
                          onWrite: (@Sendable (ClipboardHistory) throws -> Void)? = nil,
                          read: (@Sendable (ClipboardArchive) throws -> ClipboardHistory)? = nil) throws -> (ClipboardService, ClipboardArchive) {
@@ -17,6 +19,7 @@ import MacPocketTestSupport
         let archive = ClipboardArchive(directory: directory)
         try archive.save(history)
         let defaults = temporaryDefaults()
+        self.defaults = defaults
         var settings = ClipboardSettings()
         settings.enabled = true
         settings.save(to: defaults)
@@ -45,6 +48,60 @@ import MacPocketTestSupport
         ClipboardItem(content: content, copiedAt: Date(timeIntervalSince1970: 1_800_000_000), pinned: pinned)
     }
 
+    /// Writes the stored settings as Settings › Import does; the service follows them.
+    private func importSettings(saveToDisk: Bool, into service: ClipboardService) throws {
+        var imported = service.settings
+        imported.saveToDisk = saveToDisk
+        imported.save(to: try XCTUnwrap(defaults))
+        XCTAssertEqual(service.settings.saveToDisk, saveToDisk, "The service follows the import")
+    }
+
+    /// Only the person switching the toggle off erases the saved history; an import or reset that does it keeps the file.
+    func testImportingSettingsWithDiskStorageOffKeepsTheSavedHistory() throws {
+        let history = ClipboardHistory(items: [item(pinned: true)])
+        let (service, archive) = try fixture(history: history)
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        XCTAssertEqual(try archive.load(), history)
+        XCTAssertEqual(service.history, history, "What is shown stays")
+    }
+
+    func testSwitchingTheToggleOffErasesTheSavedHistory() throws {
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]))
+        service.loadStoredHistory()
+        service.setSaveToDisk(false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
+    }
+
+    /// With disk storage off nothing is written to the kept file, and turning it on again uses that file instead of
+    /// writing the history in memory over it.
+    func testTurningDiskStorageBackOnAfterAnImportUsesTheKeptFile() throws {
+        let saved = ClipboardHistory(items: [item(.text("saved"), pinned: true)])
+        let (service, archive) = try fixture(history: saved)
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        try copyText("copied while off", into: service)
+        service.flushSave()
+        XCTAssertEqual(try archive.load(), saved, "Nothing is written while disk storage is off")
+        try importSettings(saveToDisk: true, into: service)
+        XCTAssertEqual(try archive.load(), saved)
+        XCTAssertEqual(service.history, saved)
+    }
+
+    /// The same after a relaunch: the file is there from an earlier run and the memory holds only a stand-in.
+    func testAFileKeptFromAnEarlierRunIsNotOverwrittenWhenDiskStorageComesBackOn() throws {
+        let saved = ClipboardHistory(items: [item(.text("saved"))])
+        let (first, archive) = try fixture(history: saved)
+        first.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: first)
+        let relaunched = ClipboardService(host: .idle, defaults: try XCTUnwrap(defaults), archive: archive, pasteboard: try XCTUnwrap(pasteboard),
+                                          pasteAccess: { .allowed })
+        XCTAssertFalse(relaunched.settings.saveToDisk)
+        try importSettings(saveToDisk: true, into: relaunched)
+        XCTAssertEqual(try archive.load(), saved)
+        XCTAssertEqual(relaunched.history, saved)
+    }
+
     /// Stopping the module lets go of a history saved to disk; a later save must not write the emptied one over it.
     func testModuleStopKeepsTheSavedHistory() throws {
         let history = ClipboardHistory(items: [item()])
@@ -63,14 +120,14 @@ import MacPocketTestSupport
         let (service, _) = try fixture(history: history)
         service.loadStoredHistory()
         service.stopForModule()
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         XCTAssertEqual(service.history, history)
     }
 
     func testTurningDiskStorageOffBeforeTheHistoryWasReadKeepsIt() throws {
         let history = ClipboardHistory(items: [item()])
         let (service, archive) = try fixture(history: history)
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         XCTAssertEqual(service.history, history)
         service.settings.saveToDisk = true
         XCTAssertEqual(try archive.load(), history)
@@ -103,7 +160,7 @@ import MacPocketTestSupport
         let original = try Data(contentsOf: archive.historyFile)
         service.loadStoredHistory()
         try copyText("in memory", into: service)
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         service.settings.saveToDisk = true
         service.flushSave()
         XCTAssertTrue(probe.snapshots.isEmpty)
@@ -362,7 +419,7 @@ import MacPocketTestSupport
         let (service, archive) = try fixture(history: ClipboardHistory(items: [entry]))
         _ = try archive.storeImage(Data([1, 2, 3]), named: image.fileName)
         service.loadStoredHistory()
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         service.setPinned(true, entry)
         service.flushSave()
         XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
@@ -455,7 +512,7 @@ import MacPocketTestSupport
         service.saveInBackground()
         try await waitUntil { probe.snapshots.count == 1 }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) { probe.release() }
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         service.setPinned(false, entry)
         try await Task.sleep(for: .milliseconds(20))
         XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
@@ -486,7 +543,7 @@ import MacPocketTestSupport
         let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]))
         service.loadStoredHistory()
         service.settings.enabled = false
-        service.settings.saveToDisk = false
+        service.setSaveToDisk(false)
         XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
         service.settings.saveToDisk = true
         XCTAssertEqual(try archive.load(), service.history)

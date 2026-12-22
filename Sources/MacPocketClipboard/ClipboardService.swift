@@ -19,6 +19,12 @@ package final class ClipboardService: ObservableObject {
             apply(old: oldValue)
         }
     }
+    /// A saved history file is still on disk while "save to disk" is off: an import or reset switched it off, or the
+    /// file is left from an earlier run. Nothing writes to it then, and switching storage on reads it instead of
+    /// replacing it with the history in memory. Only the person turning the setting off, or clearing the history,
+    /// deletes it.
+    @Published package private(set) var savedHistoryKept = false
+    private var eraseSavedHistoryOnSwitchOff = false
     /// How `history` relates to the history saved on disk. Disk storage may only be erased, and written, once the
     /// saved history is in memory.
     private var storedHistory = StoredHistory.notRead
@@ -128,7 +134,9 @@ package final class ClipboardService: ObservableObject {
         self.archiveWriter = archiveWriter ?? ClipboardArchiveWriter(archive: self.archive)
         self.pasteboard = pasteboard
         readPasteAccess = pasteAccess ?? { ClipboardPasteAccess(systemBehavior: pasteboard.accessBehavior) }
-        settings = ClipboardSettings.load(from: defaults)
+        let stored = ClipboardSettings.load(from: defaults)
+        settings = stored
+        savedHistoryKept = !stored.saveToDisk && FileManager.default.fileExists(atPath: self.archive.historyFile.path)
         lastChangeCount = pasteboard.changeCount
         pasteStackPanel = ClipboardPasteStackPanel(service: self)
         // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
@@ -160,6 +168,14 @@ package final class ClipboardService: ObservableObject {
     }
 
     // MARK: Lifecycle
+
+    /// The "save to disk" toggle. Switching it off here is the person's request to remove the saved history; the same
+    /// change arriving from Settings › Import or Reset (through `settings`) keeps the file.
+    package func setSaveToDisk(_ on: Bool) {
+        eraseSavedHistoryOnSwitchOff = !on
+        defer { eraseSavedHistoryOnSwitchOff = false }
+        settings.saveToDisk = on
+    }
 
     private func apply(old: ClipboardSettings) {
         if settings.saveToDisk != old.saveToDisk { switchStorage() }
@@ -652,6 +668,7 @@ package final class ClipboardService: ObservableObject {
         captureGeneration &+= 1
         if storedHistory == .loading { clearAfterStoredHistoryRead = includingPinned || clearAfterStoredHistoryRead == true }
         deleteImages(history.clear(includingPinned: includingPinned))
+        if savedHistoryKept { eraseKeptHistory() }
         // An unread saved history still points to its images.
         if settings.saveToDisk, storedHistory == .read { archive.removeUnreferencedImages(keeping: history) }
         scheduleSave()
@@ -808,6 +825,10 @@ package final class ClipboardService: ObservableObject {
     private func switchStorage() {
         captureGeneration &+= 1
         invalidatePendingSave()
+        if settings.saveToDisk, savedHistoryKept {
+            useKeptHistory()
+            return
+        }
         if settings.saveToDisk {
             for (name, data) in memoryImages { _ = try? archive.storeImage(data, named: name) }
             memoryImages = [:]
@@ -826,8 +847,26 @@ package final class ClipboardService: ObservableObject {
                 if case let .image(reference) = item.content,
                    let data = try? Data(contentsOf: archive.imageURL(reference.fileName)) { memoryImages[reference.fileName] = data }
             }
-            do { try archiveWriter.eraseAllSynchronously() } catch { report(error.localizedDescription) }
+            if eraseSavedHistoryOnSwitchOff {
+                eraseKeptHistory()
+            } else {
+                savedHistoryKept = FileManager.default.fileExists(atPath: archive.historyFile.path)
+            }
         }
+    }
+
+    /// Storage is on again and a history was kept on disk: that file is the history, not the one in memory (which was
+    /// kept in memory only meanwhile).
+    private func useKeptHistory() {
+        savedHistoryKept = false
+        memoryImages = [:]
+        storedHistory = .notRead
+        loadStoredHistory()
+    }
+
+    private func eraseKeptHistory() {
+        savedHistoryKept = false
+        do { try archiveWriter.eraseAllSynchronously() } catch { report(error.localizedDescription) }
     }
 
     private func forgetImage(_ name: String, onDisk: Bool) {
@@ -918,6 +957,7 @@ package final class ClipboardService: ObservableObject {
         history = ClipboardHistory()
         // Nothing is kept anywhere now, so the empty history is the real one.
         storedHistory = .read
+        savedHistoryKept = false
         memoryImages = [:]
         imageCache.removeAllObjects()
         thumbnailCache.removeAllObjects()
