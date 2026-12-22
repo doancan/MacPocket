@@ -56,9 +56,12 @@ final class PocketShortcutRecording {
 
     /// Another MacPocket shortcut that works now comes first: that one the person can change in MacPocket.
     func clash(for combo: KeyCombo) -> KeyComboClash? {
-        if let owner = registry.owner(of: combo) { return .pocket(owner.title) }
+        if let title = toolUsing(combo) { return .pocket(title) }
         return systemShortcuts().contains { $0.combo == combo } ? .system : nil
     }
+
+    /// The MacPocket tool whose working shortcut is `combo`, without reading macOS's shortcuts.
+    func toolUsing(_ combo: KeyCombo) -> String? { registry.owner(of: combo)?.title }
 
     private func resume() {
         switcherSubject.send(false)

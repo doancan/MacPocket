@@ -322,7 +322,7 @@ struct ScreenshotShortcutEditor: View {
     /// Another tool may have taken the default keys since; they are not given to two tools at once.
     @ViewBuilder private func resetButton(to standard: KeyCombo) -> some View {
         let keys = KeyComboPresentation.displayName(standard)
-        let taker: String? = if case .pocket(let owner) = recordingSupport.clash(standard) { owner } else { nil }
+        let taker = recordingSupport.toolUsing(standard)
         Divider()
         Button("Varsayılana Döndür (\(keys))") { service.settings.resetShortcut(mode) }
             .disabled(taker != nil)

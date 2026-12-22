@@ -25,8 +25,9 @@ import MacPocketTestSupport
         service.settings.shortcuts[.fullscreen] = KeyCombo(keyCode: 18, modifiers: [.control, .option])
         let clipboardTitle = PocketShortcutOwner.clipboard.title
         // ⇧⌘3 is free; ⇧⌘4 went to the clipboard in the meantime.
-        let support = KeyComboRecordingSupport(clash: { $0 == ScreenshotSettings.defaultShortcuts[.area] ? .pocket(clipboardTitle) : nil },
-                                               began: { _ in }, ended: { _ in })
+        let takenDefault = ScreenshotSettings.defaultShortcuts[.area]
+        let support = KeyComboRecordingSupport(clash: { $0 == takenDefault ? .pocket(clipboardTitle) : nil },
+                                               toolUsing: { $0 == takenDefault ? clipboardTitle : nil }, began: { _ in }, ended: { _ in })
         let content = HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
                 ScreenshotShortcutEditor(mode: .area, service: service, recorderStatus: .init(isRecording: true, held: [.shift, .command]))

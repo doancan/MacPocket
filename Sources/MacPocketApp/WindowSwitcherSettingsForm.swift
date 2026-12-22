@@ -175,8 +175,11 @@ private struct ShortcutRow: View {
     let preview: () -> Void
     let recordingLocked: Bool
     let setRecording: (Bool) -> Bool
+    @Environment(\.keyComboRecording) private var recordingSupport
+    @State private var recordingID = UUID()
     @State private var recording = false
     @State private var monitor: Any?
+    @State private var notice: KeyComboRecording.Notice?
 
     var body: some View {
       VStack(alignment: .leading, spacing: PocketSpacing.s) {
@@ -201,6 +204,7 @@ private struct ShortcutRow: View {
                 .buttonStyle(.borderless).disabled(!canDelete || recordingLocked)
                 .help("Kısayolu sil").accessibilityLabel("Kısayolu sil")
         }
+        if let notice { KeyComboNoticeView(notice: notice, alignment: .leading) }
         Picker("Tuşlar bırakılınca", selection: binding(\.releaseBehavior)) {
             ForEach(SwitcherReleaseBehavior.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
         }
@@ -219,6 +223,7 @@ private struct ShortcutRow: View {
       }
         .onDisappear { stopRecording() }
         .onChange(of: recordingLocked) { _, locked in if !locked && recording { stopRecording() } }
+        .stopsRecording(recordingID, perform: stopRecording)
     }
 
     private var filterSummary: String {
@@ -237,23 +242,37 @@ private struct ShortcutRow: View {
         })
     }
 
+    /// Every MacPocket shortcut steps aside while this records, and a combination another tool uses is named and
+    /// not saved, as in every other shortcut recorder.
     private func startRecording() {
         guard setRecording(true) else { return }
+        recordingSupport.begin(recordingID)
         recording = true
+        notice = nil
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let keyCode = event.keyCode, flags = event.modifierFlags
-            let consumed = MainActor.assumeIsolated { () -> Bool in
-                if Int(keyCode) == kVK_Escape { stopRecording(); return true }
-                let modifiers: SwitcherModifiers = [flags.contains(.control) ? .control : [], flags.contains(.option) ? .option : [],
-                                                    flags.contains(.command) ? .command : []]
-                guard !modifiers.isEmpty, SwitcherKeys.isSupported(keyCode) else { NSSound.beep(); return true }
-                let copy = shortcut.replacingOpeningChord(keyCode: keyCode,modifiers: modifiers)
-                stopRecording()
-                update(copy)
-                return true
-            }
-            return consumed ? nil : event
+            MainActor.assumeIsolated { record(keyCode: keyCode, flags: flags) }
+            return nil
         }
+    }
+
+    /// ⇧ is left out: it reverses the switcher, so the opening chord is recorded without it.
+    private func record(keyCode: UInt16, flags: NSEvent.ModifierFlags) {
+        let modifiers: SwitcherModifiers = [flags.contains(.control) ? .control : [], flags.contains(.option) ? .option : [],
+                                            flags.contains(.command) ? .command : []]
+        let candidate = KeyCombo(keyCode: keyCode, modifiers: .init(rawValue: modifiers.rawValue))
+        let current = KeyCombo(keyCode: shortcut.keyCode, modifiers: .init(rawValue: shortcut.modifiers.rawValue))
+        let outcome = KeyComboRecording.outcome(keyCode: keyCode, modifiers: candidate.modifiers, allowsClearing: false, requiresModifier: true,
+                                                current: current, clash: recordingSupport.clash(candidate))
+        let next = KeyComboRecording.notice(after: outcome, requiresModifier: true)
+        switch outcome {
+        case .cancel, .clear: stopRecording()
+        case .reject, .taken: NSSound.beep()
+        case .accept, .acceptUsedBySystem:
+            stopRecording()
+            update(shortcut.replacingOpeningChord(keyCode: keyCode, modifiers: modifiers))
+        }
+        notice = next
     }
 
     private func stopRecording() {
@@ -261,6 +280,7 @@ private struct ShortcutRow: View {
         recording = false
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        recordingSupport.ended(recordingID)
         _ = setRecording(false)
     }
 }
@@ -414,6 +434,8 @@ private struct SwitcherActionRow: View {
     let recordingLocked: Bool
     let update: (SwitcherActionBinding) -> Void
     let setRecording: (Bool) -> Bool
+    @Environment(\.keyComboRecording) private var recordingSupport
+    @State private var recordingID = UUID()
     @State private var recording = false
     @State private var monitor: Any?
     @State private var problem: String?
@@ -446,10 +468,14 @@ private struct SwitcherActionRow: View {
         }
         .onDisappear { stopRecording() }
         .onChange(of: recordingLocked) { _, locked in if !locked && recording { stopRecording() } }
+        .stopsRecording(recordingID, perform: stopRecording)
     }
 
+    /// The keys act only inside the open switcher, so no clash with other tools is checked; MacPocket's global
+    /// shortcuts still step aside so the press reaches this recorder.
     private func startRecording() {
         guard setRecording(true) else { return }
+        recordingSupport.begin(recordingID)
         problem = nil
         recording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -475,6 +501,7 @@ private struct SwitcherActionRow: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         problem = nil
+        recordingSupport.ended(recordingID)
         _ = setRecording(false)
     }
 }

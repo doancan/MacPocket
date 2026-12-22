@@ -73,6 +73,30 @@ import MacPocketUI
         XCTAssertEqual(Set(registry.entries.keys), ["shelf"])
     }
 
+    func testAShortcutRegisteredDuringTheRecordingCanBeNamed() {
+        let registry = PocketShortcutRegistry()
+        registry.hold()
+        registry.record(.shelf, combo: clipboardKeys, registered: true)
+        XCTAssertEqual(registry.owner(of: clipboardKeys)?.id, "shelf")
+        XCTAssertNil(registry.entries["shelf"], "the published list still holds still")
+        registry.release()
+    }
+
+    func testStartingARecordingTellsTheAppBeforeTheOtherRecordersStop() {
+        @MainActor final class Calls { var list: [String] = [] }
+        let calls = Calls()
+        let support = KeyComboRecordingSupport(clash: { _ in nil }, toolUsing: { _ in nil }, began: { _ in calls.list.append("began") },
+                                               ended: { _ in calls.list.append("ended") })
+        let id = UUID()
+        let observer = NotificationCenter.default.addObserver(forName: KeyComboRecordingSupport.recordingBegan, object: nil, queue: nil) { notice in
+            let matches = notice.object as? UUID == id
+            MainActor.assumeIsolated { if matches { calls.list.append("notice") } }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        support.begin(id)
+        XCTAssertEqual(calls.list, ["began", "notice"])
+    }
+
     func testClashNamesAnotherToolBeforeMacOS() {
         let registry = PocketShortcutRegistry()
         let spotlight = KeyCombo(keyCode: 49, modifiers: .command)
@@ -131,6 +155,22 @@ import MacPocketUI
         PocketGlobalHotKey.suspendAll()
         XCTAssertTrue(hotKey.register(keys))
         XCTAssertTrue(held.isEmpty)
+        PocketGlobalHotKey.resumeAll()
+        XCTAssertEqual(Array(held.values), [keys])
+    }
+
+    func testRegisteringRefusedKeysWhileSuspendedReportsTheRefusal() {
+        let keys = KeyCombo(keyCode: 3, modifiers: [.command, .option])
+        let hotKey = PocketGlobalHotKey(owner: .menuBarOrganizer, registration: registration) {}
+        defer { hotKey.unregister() }
+        PocketGlobalHotKey.suspendAll()
+        refused = [keys]
+        XCTAssertFalse(hotKey.register(keys), "the owner shows its own warning at once")
+        XCTAssertTrue(held.isEmpty)
+        XCTAssertEqual(PocketShortcutRegistry.shared.entries["menu-bar-organizer"]?.registered, false)
+        refused = []
+        XCTAssertTrue(hotKey.register(keys))
+        XCTAssertTrue(held.isEmpty, "keys that macOS accepts are still taken only when the recording ends")
         PocketGlobalHotKey.resumeAll()
         XCTAssertEqual(Array(held.values), [keys])
     }

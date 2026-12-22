@@ -15,5 +15,6 @@ extension PocketShortcutRecording {
         return recording
     }()
 
-    static let support = KeyComboRecordingSupport(clash: { shared.clash(for: $0) }, began: { shared.began($0) }, ended: { shared.ended($0) })
+    static let support = KeyComboRecordingSupport(clash: { shared.clash(for: $0) }, toolUsing: { shared.toolUsing($0) },
+                                           began: { shared.began($0) }, ended: { shared.ended($0) })
 }

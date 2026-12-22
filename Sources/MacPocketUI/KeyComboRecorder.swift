@@ -108,26 +108,50 @@ package struct HeldModifiers: Equatable {
 
 /// How the app backs every recorder: who else uses a combination, and the start and end of each recording, so
 /// MacPocket's own global shortcuts step aside meanwhile (they would take the press before the recorder sees it).
-/// The app sets it once at each window's root.
+/// The app sets it once at each window's root. Recorders other than `KeyComboRecorder` (the Window Switcher's)
+/// use it through `begin`, `ended` and `stopsWhenAnotherRecordingBegins` too.
 package struct KeyComboRecordingSupport: Sendable {
+    /// Posted with the recording's id when one begins: every other recorder stops.
+    package static let recordingBegan = Notification.Name("MacPocket.keyComboRecordingBegan")
+
     package let clash: @MainActor @Sendable (KeyCombo) -> KeyComboClash?
+    /// The MacPocket tool whose working shortcut is `combo`, by what it does; macOS's shortcuts are not read.
+    package let toolUsing: @MainActor @Sendable (KeyCombo) -> String?
     package let began: @MainActor @Sendable (UUID) -> Void
     package let ended: @MainActor @Sendable (UUID) -> Void
 
-    package init(clash: @escaping @MainActor @Sendable (KeyCombo) -> KeyComboClash?, began: @escaping @MainActor @Sendable (UUID) -> Void,
-                 ended: @escaping @MainActor @Sendable (UUID) -> Void) {
+    package init(clash: @escaping @MainActor @Sendable (KeyCombo) -> KeyComboClash?, toolUsing: @escaping @MainActor @Sendable (KeyCombo) -> String?,
+                 began: @escaping @MainActor @Sendable (UUID) -> Void, ended: @escaping @MainActor @Sendable (UUID) -> Void) {
         self.clash = clash
+        self.toolUsing = toolUsing
         self.began = began
         self.ended = ended
     }
 
+    /// Starts recording `id`: the app hears of it before the other recorders stop, so global shortcuts stay
+    /// suspended between them.
+    @MainActor package func begin(_ id: UUID) {
+        began(id)
+        NotificationCenter.default.post(name: Self.recordingBegan, object: id)
+    }
+
     /// A recorder hosted without the app's support: another tool's shortcut would take the press and the recorder
     /// would seem dead, so the omission stops a debug build and is logged in a release one.
-    package static let missing = KeyComboRecordingSupport(clash: { _ in nil }, began: { _ in
+    package static let missing = KeyComboRecordingSupport(clash: { _ in nil }, toolUsing: { _ in nil }, began: { _ in
         Logger(subsystem: "com.doancan.MacPocket", category: "Shortcuts")
             .fault("keyComboRecording is not set in this view's environment; global shortcuts stay active while recording")
         assertionFailure("keyComboRecording is not set in this view's environment")
     }, ended: { _ in })
+}
+
+extension View {
+    /// Stops recording `id` when another recorder begins or MacPocket stops being the active app.
+    package func stopsRecording(_ id: UUID, perform stop: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: KeyComboRecordingSupport.recordingBegan)) { notification in
+            if notification.object as? UUID != id { stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in stop() }
+    }
 }
 
 extension EnvironmentValues {
@@ -151,7 +175,6 @@ package struct KeyComboRecorder: View {
         }
     }
 
-    private static let recordingBegan = Notification.Name("MacPocket.keyComboRecordingBegan")
     @Environment(\.keyComboRecording) private var support
     @State private var recordingID = UUID()
     @Binding var combo: KeyCombo?
@@ -206,10 +229,7 @@ package struct KeyComboRecorder: View {
             if let notice = status.notice { KeyComboNoticeView(notice: notice, alignment: noticeAlignment) }
         }
         .onDisappear(perform: stop)
-        .onReceive(NotificationCenter.default.publisher(for: Self.recordingBegan)) { notification in
-            if notification.object as? UUID != recordingID { stop() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in stop() }
+        .stopsRecording(recordingID, perform: stop)
     }
 
     /// What the button's text says, for when the title replaces it: recording, the shortcut, or none yet.
@@ -229,9 +249,7 @@ package struct KeyComboRecorder: View {
     }
 
     private func start() {
-        // The app hears of this recording before the others stop, so global shortcuts stay suspended between them.
-        support.began(recordingID)
-        NotificationCenter.default.post(name: Self.recordingBegan, object: recordingID)
+        support.begin(recordingID)
         status = Status(isRecording: true)
         heldModifiers = HeldModifiers()
         recording(true)
@@ -294,11 +312,16 @@ package struct KeyComboRecorder: View {
 }
 
 /// The line under a recorder: why a press was not saved, or that macOS also answers the saved keys.
-private struct KeyComboNoticeView: View {
+package struct KeyComboNoticeView: View {
     let notice: KeyComboRecording.Notice
     let alignment: HorizontalAlignment
 
-    var body: some View {
+    package init(notice: KeyComboRecording.Notice, alignment: HorizontalAlignment) {
+        self.notice = notice
+        self.alignment = alignment
+    }
+
+    package var body: some View {
         VStack(alignment: alignment, spacing: PocketSpacing.xs) {
             // The tone is in the symbol: orange caption text is too faint to read on a light surface.
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.xs) {
