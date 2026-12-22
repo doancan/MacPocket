@@ -3,8 +3,9 @@ import Darwin
 import IOKit
 import SystemConfiguration
 
-/// Network throughput computed from interface byte counters. No network calls are made:
-/// only local `getifaddrs` counters and the System Configuration primary-interface key are read.
+/// Network throughput computed from interface byte counters. No network calls are made: only local
+/// `getifaddrs` entries, the 64-bit interface statistics (`sysctl` `IFMIB_IFDATA`) and the System Configuration
+/// primary-interface key are read.
 public struct NetworkSnapshot: Codable, Sendable, Equatable {
     /// Download rate over the last sampling interval; nil until two samples exist.
     public let receivedBytesPerSecond: Double?
@@ -14,7 +15,7 @@ public struct NetworkSnapshot: Codable, Sendable, Equatable {
     public let primaryInterface: String?
     /// IPv4 address of the primary interface (local network address only).
     public let localIPv4: String?
-    /// Cumulative bytes since this monitor started (wrap- and reset-safe).
+    /// Cumulative bytes since this monitor started (reset-safe).
     public let totalReceivedBytes: UInt64
     public let totalSentBytes: UInt64
 
@@ -49,33 +50,28 @@ public struct InterfaceCounters: Equatable, Sendable {
 
 /// Pure delta arithmetic, kept separate from the system reads so it can be unit tested.
 public enum CounterDelta {
-    /// Bytes transferred between two readings of a cumulative counter that is `bitWidth` bits wide.
+    /// Bytes transferred between two readings of a 64-bit cumulative counter.
     ///
-    /// - A counter that decreased from near the top of its range to near the bottom is treated as one
-    ///   wrap-around (`if_data` byte counters are 32-bit and wrap after 4 GiB).
-    /// - Any other decrease means the interface was reset (detached, re-attached, driver reload):
-    ///   the interval contributes 0 rather than a bogus spike.
-    public static func bytes(previous: UInt64, current: UInt64, bitWidth: Int = 64) -> UInt64 {
-        if current >= previous { return current - previous }
-        guard bitWidth < 64 else { return 0 }
-        let range = UInt64(1) << UInt64(bitWidth)
-        let wrapped = (range - previous) + current
-        // A genuine wrap means the counter travelled less than half its range in one interval.
-        return wrapped < range / 2 ? wrapped : 0
+    /// A 64-bit byte counter does not wrap in practice, so a decrease means the counter restarted
+    /// (interface down/up, sleep, VPN reconnect, driver reload). That interval contributes 0: how much of
+    /// the new value was moved inside the interval is unknown, and dropping one interval is a far smaller
+    /// error than the spike that counting it could add to the running totals.
+    public static func bytes(previous: UInt64, current: UInt64) -> UInt64 {
+        current >= previous ? current - previous : 0
     }
 
     /// Received/sent byte rates between two counter sets. Interfaces that appear in only one set are
     /// ignored (newly attached or removed), so attaching an adapter never produces a spike.
-    public static func rates(previous: [InterfaceCounters], current: [InterfaceCounters], interval: TimeInterval,
-                             bitWidth: Int = 32) -> (received: Double, sent: Double, receivedBytes: UInt64, sentBytes: UInt64)? {
+    public static func rates(previous: [InterfaceCounters], current: [InterfaceCounters],
+                             interval: TimeInterval) -> (received: Double, sent: Double, receivedBytes: UInt64, sentBytes: UInt64)? {
         guard interval > 0 else { return nil }
         let old = Dictionary(previous.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         var received: UInt64 = 0
         var sent: UInt64 = 0
         for counters in current {
             guard let before = old[counters.name] else { continue }
-            received &+= bytes(previous: before.receivedBytes, current: counters.receivedBytes, bitWidth: bitWidth)
-            sent &+= bytes(previous: before.sentBytes, current: counters.sentBytes, bitWidth: bitWidth)
+            received &+= bytes(previous: before.receivedBytes, current: counters.receivedBytes)
+            sent &+= bytes(previous: before.sentBytes, current: counters.sentBytes)
         }
         return (Double(received) / interval, Double(sent) / interval, received, sent)
     }
@@ -90,7 +86,7 @@ public enum CounterDelta {
 public enum LocalNetwork {
     /// This Mac's IPv4 address on the default-route interface, the one other devices on the network reach it at.
     public static func ipv4Address() -> String? {
-        NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces().ipv4[$0] }
+        NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces(includingCounters: false).ipv4[$0] }
     }
 
     /// The resolvers macOS asks by default, from the local System Configuration store (no network I/O).
@@ -116,8 +112,8 @@ struct NetworkSampler {
     private static let primaryRefreshInterval: TimeInterval = 10
 
     mutating func sample(now: Date = Date()) -> NetworkSnapshot {
-        let reading = Self.readInterfaces()
-        let counters = reading.counters.filter { CounterDelta.countsTowardThroughput($0.name) }
+        let reading = Self.readInterfaces(includingCounters: true)
+        let counters = reading.counters
         var receivedRate: Double?
         var sentRate: Double?
         if let previous, let previousAt,
@@ -138,8 +134,9 @@ struct NetworkSampler {
                                totalReceivedBytes: totalReceived, totalSentBytes: totalSent)
     }
 
-    /// One `getifaddrs` pass: AF_LINK entries carry `if_data` counters, AF_INET entries the addresses.
-    static func readInterfaces() -> (counters: [InterfaceCounters], ipv4: [String: String]) {
+    /// One `getifaddrs` pass: AF_LINK entries name the interfaces whose 64-bit counters are read (only those that
+    /// count toward throughput, and only when `includingCounters`), AF_INET entries carry the addresses.
+    static func readInterfaces(includingCounters: Bool) -> (counters: [InterfaceCounters], ipv4: [String: String]) {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return ([], [:]) }
         defer { freeifaddrs(head) }
@@ -153,10 +150,13 @@ struct NetworkSampler {
                   let address = entry.pointee.ifa_addr else { continue }
             let name = String(cString: entry.pointee.ifa_name)
             switch Int32(address.pointee.sa_family) {
-            case AF_LINK:
-                guard let data = entry.pointee.ifa_data?.assumingMemoryBound(to: if_data.self) else { continue }
-                counters.append(InterfaceCounters(name: name, receivedBytes: UInt64(data.pointee.ifi_ibytes),
-                                                  sentBytes: UInt64(data.pointee.ifi_obytes)))
+            case AF_LINK where includingCounters && CounterDelta.countsTowardThroughput(name):
+                // An interface whose statistics cannot be read is left out, never filled in from the 32-bit
+                // `ifa_data` counters: mixing widths would look like a reset on the next sample.
+                let link = UnsafeRawBufferPointer(start: address, count: Int(address.pointee.sa_len))
+                guard let index = InterfaceStatistics.linkIndex(from: link),
+                      let interfaceCounters = InterfaceStatistics.read(name: name, index: index) else { continue }
+                counters.append(interfaceCounters)
             case AF_INET where ipv4[name] == nil:
                 var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                 if getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count),
@@ -197,7 +197,7 @@ struct DiskIOSampler {
         defer { previous = current; previousAt = now }
         guard let previous, let previousAt,
               let rates = CounterDelta.rates(previous: previous, current: current,
-                                             interval: now.timeIntervalSince(previousAt), bitWidth: 64) else {
+                                             interval: now.timeIntervalSince(previousAt)) else {
             return DiskIOSnapshot(readBytesPerSecond: nil, writeBytesPerSecond: nil)
         }
         return DiskIOSnapshot(readBytesPerSecond: rates.received, writeBytesPerSecond: rates.sent)
@@ -222,5 +222,34 @@ struct DiskIOSampler {
             result.append(InterfaceCounters(name: String(entryID), receivedBytes: read, sentBytes: written))
         }
         return result
+    }
+}
+
+/// Reads an interface's 64-bit byte counters from `net.link.generic.ifdata`.
+///
+/// `getifaddrs` and the `NET_RT_IFLIST2` routing dump only give apps the low 32 bits of each byte counter, so
+/// they wrap every 4 GiB; the interface MIB returns the full `if_data64` values.
+enum InterfaceStatistics {
+    /// The interface index stored in a link-layer `sockaddr_dl`, or nil when it is missing or truncated.
+    static func linkIndex(from bytes: UnsafeRawBufferPointer) -> UInt16? {
+        guard let offset = MemoryLayout<sockaddr_dl>.offset(of: \sockaddr_dl.sdl_index),
+              bytes.count >= offset + MemoryLayout<UInt16>.size else { return nil }
+        let index = bytes.loadUnaligned(fromByteOffset: offset, as: UInt16.self)
+        return index == 0 ? nil : index
+    }
+
+    static func read(name: String, index: UInt16) -> InterfaceCounters? {
+        var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(index), IFDATA_GENERAL]
+        var statistics = ifmibdata()
+        var size = MemoryLayout<ifmibdata>.size
+        guard sysctl(&mib, u_int(mib.count), &statistics, &size, nil, 0) == 0 else { return nil }
+        return withUnsafeBytes(of: statistics) { counters(name: name, from: UnsafeRawBufferPointer(rebasing: $0.prefix(size))) }
+    }
+
+    /// Counters from the bytes the kernel returned, or nil when it returned less than a whole `ifmibdata`.
+    static func counters(name: String, from bytes: UnsafeRawBufferPointer) -> InterfaceCounters? {
+        guard bytes.count >= MemoryLayout<ifmibdata>.size else { return nil }
+        let data = bytes.loadUnaligned(as: ifmibdata.self).ifmd_data
+        return InterfaceCounters(name: name, receivedBytes: data.ifi_ibytes, sentBytes: data.ifi_obytes)
     }
 }

@@ -4,19 +4,69 @@ import MacPocketTestSupport
 
 final class NetworkCounterTests: XCTestCase {
     func testPlainIncreaseIsDifference() {
-        XCTAssertEqual(CounterDelta.bytes(previous: 1_000, current: 4_500, bitWidth: 32), 3_500)
+        XCTAssertEqual(CounterDelta.bytes(previous: 1_000, current: 4_500), 3_500)
     }
 
-    func testThirtyTwoBitWrapIsCounted() {
-        let previous = UInt64(UInt32.max) - 99
-        XCTAssertEqual(CounterDelta.bytes(previous: previous, current: 100, bitWidth: 32), 200)
-    }
-
-    func testDecreaseThatIsNotAWrapIsTreatedAsResetAndContributesZero() {
+    func testAnyDecreaseIsTreatedAsResetAndContributesZero() {
         // An interface re-attached mid-range: counter dropped from 3 MB to 10 B.
-        XCTAssertEqual(CounterDelta.bytes(previous: 3_000_000, current: 10, bitWidth: 32), 0)
-        // 64-bit counters never wrap in practice, so any decrease is a reset.
-        XCTAssertEqual(CounterDelta.bytes(previous: 50, current: 10, bitWidth: 64), 0)
+        XCTAssertEqual(CounterDelta.bytes(previous: 3_000_000, current: 10), 0)
+        XCTAssertEqual(CounterDelta.bytes(previous: 50, current: 10), 0)
+    }
+
+    func testResetFromAboveTwoGiBAddsNoPhantomTraffic() throws {
+        // Interface down/up, sleep or a VPN reconnect restarts the counter; it is not a wrap.
+        let old = [InterfaceCounters(name: "en0", receivedBytes: 3_500_000_000, sentBytes: 3_000_000_000)]
+        let new = [InterfaceCounters(name: "en0", receivedBytes: 1_000, sentBytes: 500)]
+        let rates = try XCTUnwrap(CounterDelta.rates(previous: old, current: new, interval: 1))
+        XCTAssertEqual(rates.receivedBytes, 0)
+        XCTAssertEqual(rates.sentBytes, 0)
+    }
+
+    func testMoreThanFourGiBInOneIntervalIsCounted() throws {
+        let fiveGiB: UInt64 = 5 << 30
+        let old = [InterfaceCounters(name: "en0", receivedBytes: 1_000, sentBytes: 2_000)]
+        let new = [InterfaceCounters(name: "en0", receivedBytes: 1_000 + fiveGiB, sentBytes: 2_000 + fiveGiB)]
+        let rates = try XCTUnwrap(CounterDelta.rates(previous: old, current: new, interval: 2))
+        XCTAssertEqual(rates.receivedBytes, fiveGiB)
+        XCTAssertEqual(rates.received, Double(fiveGiB) / 2, accuracy: 0.001)
+        XCTAssertEqual(rates.sentBytes, fiveGiB)
+    }
+
+    func testNormalGrowthAboveThirtyTwoBitsIsTheDifference() throws {
+        let tenGiB: UInt64 = 10 << 30
+        let old = [InterfaceCounters(name: "en0", receivedBytes: tenGiB, sentBytes: tenGiB)]
+        let new = [InterfaceCounters(name: "en0", receivedBytes: tenGiB + 1_048_576, sentBytes: tenGiB + 4_096)]
+        let rates = try XCTUnwrap(CounterDelta.rates(previous: old, current: new, interval: 1))
+        XCTAssertEqual(rates.receivedBytes, 1_048_576)
+        XCTAssertEqual(rates.sentBytes, 4_096)
+    }
+
+    func testInterfaceStatisticsKeepSixtyFourBitCounters() {
+        let sixGiB: UInt64 = 6 << 30
+        var statistics = ifmibdata()
+        statistics.ifmd_data.ifi_ibytes = sixGiB
+        statistics.ifmd_data.ifi_obytes = sixGiB + 7
+        let counters = withUnsafeBytes(of: statistics) { InterfaceStatistics.counters(name: "en0", from: $0) }
+        XCTAssertEqual(counters, InterfaceCounters(name: "en0", receivedBytes: sixGiB, sentBytes: sixGiB + 7))
+    }
+
+    func testShortInterfaceStatisticsAreRejected() {
+        let statistics = ifmibdata()
+        let counters = withUnsafeBytes(of: statistics) {
+            InterfaceStatistics.counters(name: "en0", from: UnsafeRawBufferPointer(rebasing: $0.prefix(100)))
+        }
+        XCTAssertNil(counters)
+    }
+
+    func testLinkIndexComesFromTheLinkAddress() {
+        var link = sockaddr_dl()
+        link.sdl_len = UInt8(MemoryLayout<sockaddr_dl>.size)
+        link.sdl_family = UInt8(AF_LINK)
+        link.sdl_index = 17
+        XCTAssertEqual(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: $0) }, 17)
+        XCTAssertNil(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: UnsafeRawBufferPointer(rebasing: $0.prefix(3))) })
+        link.sdl_index = 0
+        XCTAssertNil(withUnsafeBytes(of: link) { InterfaceStatistics.linkIndex(from: $0) })
     }
 
     func testRatesSumMatchedInterfacesOverInterval() throws {
