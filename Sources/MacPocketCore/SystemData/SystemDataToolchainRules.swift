@@ -624,8 +624,13 @@ extension SystemDataToolchainRules {
     /// Hiding the old row keeps hiding the rows it became.
     /// Folders that rows made by these rules own (they left the fixed catalog), so the per-app cache and
     /// unexplained-folder rows still treat them as explained.
+    /// The Ollama rows remove models through `ollama rm`, so they name no folder; the rest of `.ollama` is
+    /// Ollama's key pair and history, never a folder to delete whole.
+    /// Rancher Desktop and Podman hold their machines' disks there; the Docker rows count what is inside while the
+    /// engine runs, and removing the folder would take every image, container and volume.
     static let dynamicRowLocations = SystemDataScanner.goCacheLocations + ["Library/Caches/Homebrew", "Library/Caches/Cypress", "Library/Caches/ms-playwright", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
         + ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
+        + [".ollama", "Library/Application Support/rancher-desktop", ".local/share/containers"]
 
     static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents", "pkg.browsers"]
 

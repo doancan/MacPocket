@@ -320,11 +320,15 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     /// A saved report as it can still be shown: rows the person hid or kept since (the same rule as a scan), and
     /// rows whose folders are gone, are dropped. Rows without folders (snapshots, simulators, Docker) stay: their
     /// command is shown before it runs and fails harmlessly when there is nothing left to remove. Rows the
-    /// Developer page removes are shown only, as a scan would show them now.
+    /// Developer page removes are shown only, as a scan would show them now. An unexplained folder a scan now
+    /// explains is dropped.
     public func restored(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String] = [],
-                         pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
+                         pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+                         explainedLocations: () -> [String] = SystemDataScanner.liveExplainedLocations) -> SystemDataReport {
+        let explained = items.contains(where: SystemDataScanner.offersUnexplainedFolder) ? Set(explainedLocations()) : []
         let kept = items.filter { item in
             !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
+                && !SystemDataScanner.offersExplainedFolder(item, explained: explained)
         }.map {
             SystemDataDeveloperManaged.shownOnly(SystemDataInstallRoots.shownOnly($0, kind: SystemDataInstallRoots.liveKind), keptOldCopies: keptOldCopies)
         }

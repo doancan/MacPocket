@@ -222,6 +222,7 @@ public actor SystemDataRemover {
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
     private let isInstallFolder: @Sendable (String) -> Bool
     private let keptOldCopies: @Sendable () -> [String]
+    private let explainedLocations: @Sendable () -> [String]
     private let now: @Sendable () -> Date
     private let gate: SystemDataRemovalGate
 
@@ -237,6 +238,8 @@ public actor SystemDataRemover {
     ///   - isInstallFolder: true for a folder software is installed in; a row reaching one is never removed, also
     ///     when it comes from a report saved before such folders were set apart.
     ///   - keptOldCopies: the old copies the Storage Location keeps right now; a row reaching one is left to it.
+    ///   - explainedLocations: the folders a scan now explains; an unexplained-folder row from an older report that
+    ///     reaches one is never removed.
     ///   - gate: the rows being removed right now; the app's removers share `.shared`, so no row is removed twice
     ///     at once.
     ///   - volumeID: the UUID of the drive a path is on now; a row whose folder moved to another drive is skipped.
@@ -250,6 +253,7 @@ public actor SystemDataRemover {
                 measurePaths: @escaping @Sendable ([String]) async -> Int64? = SystemDataRemover.liveMeasurePaths,
                 isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
                 keptOldCopies: @escaping @Sendable () -> [String] = DeveloperStorageRecordStore.liveKeptOldCopies,
+                explainedLocations: @escaping @Sendable () -> [String] = SystemDataScanner.liveExplainedLocations,
                 volumeID: @escaping SystemDataVolumeIdentity.Reader = SystemDataVolumeIdentity.live,
                 now: @escaping @Sendable () -> Date = { Date() },
                 gate: SystemDataRemovalGate = SystemDataRemovalGate()) {
@@ -263,6 +267,7 @@ public actor SystemDataRemover {
         self.reprove = reprove
         self.isInstallFolder = isInstallFolder
         self.keptOldCopies = keptOldCopies
+        self.explainedLocations = explainedLocations
         self.volumeID = volumeID
         self.now = now
         self.gate = gate
@@ -358,12 +363,14 @@ public actor SystemDataRemover {
         // Read now, not at the scan: a tool may have been moved since, and its old folder is then the Storage
         // Location's to remove.
         let oldCopies = items.contains(where: \.isRemovable) ? keptOldCopies() : []
+        let explained = items.contains(where: SystemDataScanner.offersUnexplainedFolder) ? Set(explainedLocations()) : []
         for item in items {
             if item.isRemovable, !SystemDataDeveloperManaged.shownOnly(item, keptOldCopies: oldCopies).isRemovable {
                 skip(item, SystemDataRemovalError.managedByDeveloper)
                 continue
             }
-            guard item.isRemovable, !item.paths.contains(where: isInstallFolder) else { skip(item, SystemDataRemovalError.notRemovable); continue }
+            guard item.isRemovable, !item.paths.contains(where: isInstallFolder),
+                  !SystemDataScanner.offersExplainedFolder(item, explained: explained) else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let refusal = SystemDataVolumeIdentity.refusal(for: item, volumeID: volumeID) {
                 skip(item, refusal)
                 continue

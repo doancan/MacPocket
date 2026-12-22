@@ -211,8 +211,11 @@ final class SystemDataViewModel {
         guard report == nil, !isScanning, items.isEmpty, rememberChanges else { return }
         history = await store.load()
         guard let saved = await store.loadLastReport(), report == nil, !isScanning else { return }
-        let oldCopies = await Task.detached(priority: .userInitiated) { [environment] in environment.keptOldCopies() }.value
-        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults), keptOldCopies: oldCopies)
+        let (oldCopies, explained) = await Task.detached(priority: .userInitiated) { [environment] in
+            (environment.keptOldCopies(), SystemDataScanner.explainedLocations(home: environment.home, systemRoot: environment.systemRoot))
+        }.value
+        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults), keptOldCopies: oldCopies,
+                                      explainedLocations: { explained })
         report = restored
         items = restored.items
         phase = .ready
