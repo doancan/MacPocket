@@ -256,7 +256,9 @@ final class PocketModel {
         do {
             let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot() }
             self.system = system
-            let holders = readSleepHolders()
+            // A synchronous round trip to powerd (busiest around sleep/wake): keep it off the main thread.
+            let read = readSleepHolders
+            let holders = await Task.detached { read() }.value
             if holders != sleepHolders { sleepHolders = holders }
             // Resolve automatic demand after the await: the window may have become hidden meanwhile.
             if includeProcesses ?? processSamplingWanted {
