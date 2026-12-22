@@ -59,7 +59,7 @@ final class PocketModuleRuntime: ObservableObject {
                 DisplaySettingsService.shared.start()
             }, stop: {
                 DisplaySettingsService.shared.stopForModule()
-                NightModeService.shared.stopForModule()
+                NightModeService.shared.stopForModule(quitting: PocketModuleRuntime.shared.shuttingDown)
                 DisplayBrightnessService.shared.stopForModule()
             }),
             .freezer: .init(start: { AppFreezerService.shared.start() }, stop: { AppFreezerService.shared.stopForModule() }),

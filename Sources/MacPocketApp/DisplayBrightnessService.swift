@@ -389,14 +389,17 @@ final class DisplayBrightnessService: ObservableObject {
         if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Settings.storageKey) }
     }
 
-    func restoreLevelNow(_ level: Double, for id: CGDirectDisplayID) {
+    /// The DDC write is queued without waiting, so turning the module off never stalls the main thread; when the
+    /// app is quitting (`waitForDisplay`) it waits up to a second, so the process doesn't exit before the restore lands.
+    func restoreLevelNow(_ level: Double, for id: CGDirectDisplayID, waitForDisplay: Bool = false) {
         pendingWrites[id]?.cancel()
         pendingWrites[id] = nil
         let key = displays.first { $0.id == id }?.key ?? "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))"
         settings.levels[key] = level
         if let index = displays.firstIndex(where: { $0.id == id }) { displays[index].level = level }
         if let channel = channels[id]?.channel, displays.first(where: { $0.id == id })?.active == .hardware {
-            channel.set(.brightness, value: UInt16((level * Double(maximums[id]?.brightness ?? 100)).rounded()))
+            channel.enqueueSet(.brightness, value: UInt16((level * Double(maximums[id]?.brightness ?? 100)).rounded()))
+            if waitForDisplay { channel.waitForQueuedWrites() }
         } else if originalGamma[id] != nil {
             applySoftware(id, level: level)
         }
