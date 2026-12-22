@@ -161,12 +161,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
                 ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
             hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
             showIndicator(for: plan)
-        } catch is CancellationError {
         } catch {
             self.stream = nil
             output = nil
             self.file = nil
-            message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)")
+            hideIndicator()
+            // A cancelled pick starts nothing and needs no message.
+            if !(error is CancellationError) { message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)") }
         }
     }
 
@@ -308,7 +309,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private func streamStopped(_ stopped: ObjectIdentifier, reason: String) {
         guard let stream, ObjectIdentifier(stream) == stopped, let output, !transitioning else { return }
         systemStopReason = reason
-        recordedWindowClosed = windowWatch.watchedWindowIsGone
+        // The watch may have noticed first; it no longer names the window then.
+        recordedWindowClosed = recordedWindowClosed || windowWatch.watchedWindowIsGone
         hud.hide()
         hideIndicator()
         startedAt = nil
