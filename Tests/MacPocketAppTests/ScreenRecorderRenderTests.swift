@@ -20,7 +20,7 @@ final class ScreenRecorderRenderTests: XCTestCase {
     }
 
     func testTheRecorderPageRendersEachScope() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = ScreenRecorderService(defaults: temporaryDefaults())
         for scope in ScreenRecordingSettings.Scope.allCases {
