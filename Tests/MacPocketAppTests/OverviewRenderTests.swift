@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class OverviewRenderTests: XCTestCase {
     func testOverviewRendersAtEveryWidth() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         // CPU, disk and network are rates: they need two samples, and the graphs a few more. The app's status item

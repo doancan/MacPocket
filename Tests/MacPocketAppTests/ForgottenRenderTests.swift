@@ -12,7 +12,7 @@ final class ForgottenRenderTests: XCTestCase {
     private func populatedService() async -> ForgottenGuardService {
         let world = ForgottenFakeWorld()
         let clock = ForgottenFakeClock()
-        clock.now = Date()
+        clock.now = Date(timeIntervalSince1970: 1_800_000_000)
         let started = UInt64(clock.now.timeIntervalSince1970) - 6 * 86_400 - 5 * 3_600
         world.add(1, parent: 0, path: "/sbin/launchd", uid: 0)
         world.add(700, parent: 1, path: "/x/RuntimeRoot/usr/libexec/playwright-runner", cpu: 0, start: started)
@@ -50,13 +50,14 @@ final class ForgottenRenderTests: XCTestCase {
     }
 
     func testSurfacesRender() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = await populatedService()
         XCTAssertEqual(service.findings.count, 3)
         let build = try XCTUnwrap(service.findings.first { $0.supervisor == "claude" })
         XCTAssertEqual(ForgottenText.displayTitle(build), "swift-frontend")
-        XCTAssertTrue(ForgottenText.stopExplanation(build).contains("9 süreç durur: swift-frontend ×8, swift-build."))
+        let explanation = ForgottenText.stopExplanation(build)
+        XCTAssertTrue(explanation.contains("9") && explanation.contains("swift-frontend ×8, swift-build."), explanation)
         let variants = [PageRenderHarness.Variant(name: "light", width: 900, height: 420, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 900, height: 420, dark: true)]
         try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -72,7 +73,7 @@ final class ForgottenRenderTests: XCTestCase {
     }
 
     func testPausedSectionRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = await populatedService()
         service.pause(.oneHour)

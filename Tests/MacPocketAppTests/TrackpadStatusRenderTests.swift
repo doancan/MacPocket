@@ -11,7 +11,7 @@ import MacPocketTestSupport
 @MainActor
 final class TrackpadStatusRenderTests: XCTestCase {
     func testAppListRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let defaults = temporaryDefaults()
         let service = TrackpadGestureService(defaults: defaults, usesHardware: false, systemPreferences: { [] })
@@ -39,7 +39,7 @@ final class TrackpadStatusRenderTests: XCTestCase {
     }
 
     func testStatusSurfacesRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let end = Date.now.addingTimeInterval(12 * 60)
         let states: [TrackpadGestureStatus] = [.active, .paused(end: end), .paused(end: nil), .waitingForAccessibility, .noTrackpad]

@@ -50,7 +50,7 @@ final class UpdateIndicatorRenderTests: XCTestCase {
     ]
 
     func testTheCueRendersInEveryPhase() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let sidebar = [200, 280].flatMap { width in
             [false, true].map { dark in

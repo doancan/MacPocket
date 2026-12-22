@@ -9,7 +9,7 @@ import MacPocketTestSupport
 @MainActor
 final class InputToolsRenderTests: XCTestCase {
     func testMouseTabsAndTrackpadPageRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let buttons = MouseButtonService.shared, scroll = MouseScrollService.shared
         let pointer = MousePointerService.shared, trackpad = TrackpadGestureService.shared
@@ -46,7 +46,7 @@ final class InputToolsRenderTests: XCTestCase {
     /// and with half taps, so every row, option and conflict note is seen. The service is not started and reads
     /// made-up system settings in which every conflicting gesture is on, and the Window Switcher on four fingers.
     func testTrackpadPageStatesRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let defaults = temporaryDefaults()
         defaults.set(4, forKey: SwitcherGestureOptions.fingersKey)

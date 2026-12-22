@@ -9,7 +9,7 @@ import MacPocketCore
 @MainActor
 final class SidebarFavoritesRenderTests: XCTestCase {
     func testSidebarWithFavoritesRendersInLightAndDark() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let key = HubTool.favoritesKey
         let saved = UserDefaults.standard.object(forKey: key)

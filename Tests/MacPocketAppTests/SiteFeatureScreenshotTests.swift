@@ -22,7 +22,7 @@ class SiteFeatureShotCase: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        directory = try PageRenderHarness.outputDirectory()
+        directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         language = ProcessInfo.processInfo.environment["MACPOCKET_SITE_LANGUAGE"] ?? "tr"
         try SiteLanguage.use(language, in: self)

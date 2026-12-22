@@ -18,7 +18,7 @@ final class BenchmarkRenderTests: XCTestCase {
     ]
 
     func testEverySectionRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let benchmark = try await Self.modelOverHistoryCopy()
         let model = PocketModel(startMonitoring: false)
@@ -61,7 +61,7 @@ final class BenchmarkRenderTests: XCTestCase {
     /// the popover's content is drawn on its own (a popover does not draw into an offscreen bitmap), and the cards
     /// on their own so the table isn't below the fold.
     func testExplanationAndDiskCards() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let benchmark = try await Self.modelOverHistoryCopy()
         let result = try XCTUnwrap(benchmark.displayedResult)
@@ -118,7 +118,7 @@ final class BenchmarkRenderTests: XCTestCase {
 
     /// Score bars on a Mac faster than twice the reference: the scale grows and the reference tick moves left.
     func testScoreBarsBeyondTwiceTheReference() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let scores = BenchmarkScores(groups: [.cpuSingle: 2_340, .cpuMulti: 1_000, .gpu: 3_100, .memory: 500], overall: nil)
         let scale = ScoreBar.scale(for: scores)
         XCTAssertEqual(scale, 3_500)
@@ -137,7 +137,7 @@ final class BenchmarkRenderTests: XCTestCase {
     /// over its real background (the card surface, or a badge's 12 % tint on it), rendered into an sRGB bitmap and
     /// read back. Resolved: the same colors from `Color.resolve(in:)`, composited by hand.
     func testTextContrast() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let panel = PocketTheme.panel
         let pairs: [(name: String, text: Color, fill: Color?, over: Color)] = [
             ("ChangeBadge success, plain tone", PocketTone.success.color, nil, panel),

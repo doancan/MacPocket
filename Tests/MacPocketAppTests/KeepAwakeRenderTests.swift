@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class KeepAwakeRenderTests: XCTestCase {
     func testKeepAwakeSurfacesRenderIdleAndRunning() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         for key in [PocketModel.awakeDisplayKey, PocketModel.awakeLastDurationKey] {
             let saved = UserDefaults.standard.object(forKey: key)
@@ -37,7 +37,7 @@ final class KeepAwakeRenderTests: XCTestCase {
 @MainActor
 final class IdleDisplayOffRenderTests: XCTestCase {
     func testDisplayChoiceRendersInLightAndDark() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         for key in [PocketModel.awakeDisplayKey, IdleDisplayOffSettings.key] {
             let saved = UserDefaults.standard.object(forKey: key)
@@ -65,7 +65,7 @@ final class IdleDisplayOffRenderTests: XCTestCase {
 @MainActor
 final class MenuBarPanelRenderTests: XCTestCase {
     func testPanelRendersEveryTabStyle() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let store = MenuBarSettingsStore.shared
         let saved = store.preferences

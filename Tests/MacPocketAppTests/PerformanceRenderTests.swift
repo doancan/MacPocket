@@ -10,7 +10,7 @@ import XCTest
 @MainActor
 final class PerformanceRenderTests: XCTestCase {
     func testEveryTabRendersAtEveryWidth() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         // Process CPU and per-core load are rates: they need two samples.
@@ -29,7 +29,7 @@ final class PerformanceRenderTests: XCTestCase {
 
     /// Task Manager's Sistem scope with this Mac's root and service-account processes.
     func testTaskManagerSystemScopeRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         await model.refresh(includeProcesses: true)
@@ -49,7 +49,7 @@ final class PerformanceRenderTests: XCTestCase {
 
     /// The GPU card with a made-up load, since an idle GPU draws empty rings.
     func testGPUCardRendersUnderLoad() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let gpu = GPUSnapshot(utilizationPercent: 64, rendererPercent: 52, tilerPercent: 23, memoryInUseBytes: 3_221_225_472,
                               model: "Apple M1 Max", coreCount: 24, allocatedMemoryBytes: 6_686_457_856, parameterBufferBytes: 187_039_744,
@@ -61,7 +61,7 @@ final class PerformanceRenderTests: XCTestCase {
 
     /// The whole İşlem Gücü tab, taller than the standard images (they cut the GPU row off) and at an ultrawide width.
     func testProcessorTabRendersWhole() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         for index in 0..<3 {
@@ -79,7 +79,7 @@ final class PerformanceRenderTests: XCTestCase {
 
     /// The core chart for chips this Mac is not: four cores to thirty-two, from a narrow window to an ultrawide display.
     func testCoreChartRendersForEveryChipSize() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let chips: [(efficiency: Int, performance: Int)] = [(4, 0), (4, 4), (2, 8), (4, 10), (8, 16), (8, 24)]
         let charts = VStack(spacing: PocketSpacing.l) {

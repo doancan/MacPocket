@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class MenuBarItemStylesRenderTests: XCTestCase {
     func testInspectorAndSymbolPickerRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let store = MenuBarSettingsStore.shared
         let saved = store.preferences

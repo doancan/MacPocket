@@ -13,7 +13,7 @@ final class SecurityCheckupRenderTests: XCTestCase {
                             PageRenderHarness.Variant(name: "narrow", width: 720, height: 1_600, dark: false)]
 
     func testSecurityCheckupStatesRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let now = Date()
         let typical = SecuritySnapshot(fileVault: .on, systemIntegrity: .enabled, gatekeeperEnabled: true,

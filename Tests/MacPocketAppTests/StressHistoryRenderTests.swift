@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class StressHistoryRenderTests: XCTestCase {
     func testEarlierRunsRender() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let folder = FileManager.default.temporaryDirectory.appending(path: "stress-render-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

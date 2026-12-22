@@ -25,40 +25,47 @@ enum PageRenderHarness {
         ]
     }
 
-    /// The directory the images go to, or a skip when the run did not ask for them.
-    static func outputDirectory() throws -> URL {
+    /// The directory the images go to, or a skip when the run did not ask for them. The app's text language is
+    /// installed for `test` only and put back when it ends.
+    static func outputDirectory(for test: XCTestCase) throws -> URL {
         guard let path = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"] else {
             throw XCTSkip("Set MACPOCKET_RENDER_DIR to write page images.")
         }
-        try matchLanguage()
+        try matchLanguage(for: test)
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
 
-    private static var language: String?
+    /// Language a dedicated image run asked for, installed for the rest of the process.
+    private static var requestedLanguage: String?
 
     /// The test runner carries no translations, so pages would show the Turkish source text with dates, lists and
     /// numbers in the Mac's language ("Son açılış Dec 15 at 13:23"). The app's table for the language
-    /// `pocketLocale` formats in is installed for the rest of the run, so text and formats agree.
-    /// `MACPOCKET_RENDER_LANGUAGE=tr|en` (or the site images' `MACPOCKET_SITE_LANGUAGE`) picks the language; it is
-    /// installed before `pocketLocale` is first read.
-    private static func matchLanguage() throws {
+    /// `pocketLocale` formats in is installed, so text and formats agree.
+    /// - A requested language (`MACPOCKET_RENDER_LANGUAGE=tr|en`, or the site images' `MACPOCKET_SITE_LANGUAGE`) is
+    ///   installed once for the whole process, before `pocketLocale` is first read, so the dates and numbers follow
+    ///   it too. Only a dedicated image run asks for one.
+    /// - Without one, the Mac's language table is installed for `test` only and removed when it ends, so no other
+    ///   test sees it; assertions on rendered text must not depend on the language.
+    private static func matchLanguage(for test: XCTestCase) throws {
         let environment = ProcessInfo.processInfo.environment
-        let requested = environment["MACPOCKET_RENDER_LANGUAGE"] ?? environment["MACPOCKET_SITE_LANGUAGE"]
-        if let language {
-            guard requested == nil || requested == language else {
-                throw XCTSkip("Page images are already drawn in \(language) in this run.")
+        guard let requested = environment["MACPOCKET_RENDER_LANGUAGE"] ?? environment["MACPOCKET_SITE_LANGUAGE"] else {
+            try SiteLanguage.use(pocketLocale.language.languageCode?.identifier == "tr" ? "tr" : "en", in: test)
+            return
+        }
+        if let requestedLanguage {
+            guard requestedLanguage == requested else {
+                throw XCTSkip("Page images are already drawn in \(requestedLanguage) in this run.")
             }
             return
         }
-        if let requested { _ = try SiteLanguage.install(requested) }
+        _ = try SiteLanguage.install(requested)
+        requestedLanguage = requested
         let formats = pocketLocale.language.languageCode?.identifier ?? "en"
-        guard requested == nil || requested == formats else {
-            throw XCTSkip("Dates and numbers already follow \(formats) in this run; draw \(requested ?? formats) images in a run of their own.")
+        guard formats == requested else {
+            throw XCTSkip("Dates and numbers already follow \(formats) in this run; draw \(requested) images in a run of their own.")
         }
-        if requested == nil { _ = try SiteLanguage.install(formats == "tr" ? "tr" : "en") }
-        language = formats
     }
 
     /// Liquid Glass does not draw into an offscreen bitmap (a blank band), so pages render in the plain style.

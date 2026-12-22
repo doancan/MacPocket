@@ -13,7 +13,7 @@ final class PracticalContrastTests: XCTestCase {
     }
 
     func testTheContrastToolRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         for (name, foreground, background) in [("pass", "#1D1D1F", "#FFFFFF"), ("mixed", "#777777", "#FFFFFF"), ("invalid", "#12", "#FFFFFF")] {
             let workspace = PracticalWorkspace(defaults: nil)

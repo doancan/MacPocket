@@ -20,7 +20,7 @@ final class OnboardingRenderTests: XCTestCase {
               combo: KeyCombo(keyCode: 123, modifiers: [.control, .option]), registered: true)]
 
     func testEveryStepRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let loginItem = LoginItemController()
         let sets = [("onboarding", Set(PocketModule.allCases)), ("onboarding-essentials", PocketModulePreset.essentials.modules)]

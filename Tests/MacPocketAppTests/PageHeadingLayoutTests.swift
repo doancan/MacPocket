@@ -31,7 +31,7 @@ final class PageHeadingLayoutTests: XCTestCase {
 
     /// Opt-in images (`MACPOCKET_RENDER_DIR`): a short and a long subtitle above tabs, in both appearances.
     func testHeadingsRenderInLightAndDark() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let variants = [PageRenderHarness.Variant(name: "light", width: 720, height: 200, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 720, height: 200, dark: true)]

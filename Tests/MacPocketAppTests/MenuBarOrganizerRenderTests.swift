@@ -65,21 +65,21 @@ import MacPocketTestSupport
     }
 
     func testItemsTab() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = await organizer()
         try PageRenderHarness.render(MenuBarOrganizerView(service: service), name: "organizer-items", into: directory)
     }
 
     func testSettingsTab() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = await organizer()
         try PageRenderHarness.render(MenuBarOrganizerView(service: service, section: .settings), name: "organizer-settings", into: directory)
     }
 
     func testUnansweredAppsNote() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let variants = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 700, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 1_000, height: 700, dark: true)]
@@ -88,7 +88,7 @@ import MacPocketTestSupport
     }
 
     func testPermissionAndEmptyStates() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let variants = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 700, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 1_000, height: 700, dark: true)]
@@ -98,7 +98,7 @@ import MacPocketTestSupport
     }
 
     func testCompactList() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = await organizer()
         let variants = [PageRenderHarness.Variant(name: "light", width: 340, height: 460, dark: false),

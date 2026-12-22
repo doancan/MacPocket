@@ -34,7 +34,7 @@ final class StatsBarDetailRenderTests: XCTestCase {
         try render(.network, height: 860, name: "stats-bar-network-default")
         store.settings(.network).wrappedValue.showPublicIP = true
         try render(.network, height: 860)
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
         let provider = MenuBarImageProvider(model: model, preferences: store.preferences, history: .shared, aiUsage: .shared)
         for dark in [false, true] {
@@ -69,7 +69,7 @@ final class StatsBarDetailRenderTests: XCTestCase {
 
     /// Settings › Monitoring, where the high temperature alert sits with the other alerts.
     func testMonitoringSettingsRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
         for dark in [false, true] {
             let variant = PageRenderHarness.Variant(name: dark ? "dark" : "light", width: 640, height: 1_250, dark: dark, scale: 1)
@@ -90,7 +90,7 @@ final class StatsBarDetailRenderTests: XCTestCase {
     /// bring this Mac's own readings into the image.
     private func render(_ module: MenuBarModule, height: CGFloat, processes: [ProcessEntry] = [], name: String? = nil,
                         paused: Bool = false, memoryPressureLevel: Int? = nil) throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         var reading = SiteScreenshotTests.snapshot(step: 3)
         if let memoryPressureLevel { reading.memoryPressureLevel = memoryPressureLevel }

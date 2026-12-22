@@ -177,7 +177,7 @@ final class WhatsNewLinkTests: XCTestCase {
 @MainActor
 final class WhatsNewRenderTests: XCTestCase {
     func testTheWindowAndTheCardRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let notes = try WhatsNewModelTests.fixtureNotes()
         let variants = [

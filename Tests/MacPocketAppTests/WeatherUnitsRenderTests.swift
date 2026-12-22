@@ -15,7 +15,7 @@ import XCTest
 @MainActor
 final class WeatherUnitsRenderTests: XCTestCase {
     func testThePanelShowsTheChosenUnitsAndTheChanceOfRain() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let location = WeatherLocation(name: "Austin, Texas", latitude: 30.27, longitude: -97.74, timeZone: "UTC")
         let start = Date(timeIntervalSince1970: 1_800_000_000 - 1_800_000_000.truncatingRemainder(dividingBy: 3_600))

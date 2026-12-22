@@ -9,7 +9,7 @@ import MacPocketTestSupport
 /// Images of the clipboard panel with history recording and paused, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ClipboardPauseRenderTests: XCTestCase {
     func testPanelPauseControlRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let suite = "MacPocket.ClipboardPauseRender." + UUID().uuidString
         let defaults = temporaryDefaults()

@@ -190,7 +190,7 @@ final class TrackpadPlaygroundTests: XCTestCase {
     /// The Trackpad page with the panel open on made-up fingers and a gesture, and the glyph sheet with every
     /// motion on and off. Opt-in (`MACPOCKET_RENDER_DIR`); nothing reads the trackpad.
     func testTrialPanelAndGlyphsRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: TrackpadPlaygroundView.expandedKey)

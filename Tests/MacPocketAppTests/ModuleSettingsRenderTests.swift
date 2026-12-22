@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class ModuleSettingsRenderTests: XCTestCase {
     func testModulesPageRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let variants = [
             PageRenderHarness.Variant(name: "light", width: 700, height: 2_600, dark: false, scale: 1),

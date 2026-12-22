@@ -17,7 +17,7 @@ final class InstallerNoticeTests: XCTestCase {
     }
 
     func testRenderInstallerNotice() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = ApplicationWorkspaceModel()
         model.installerState = .loaded
