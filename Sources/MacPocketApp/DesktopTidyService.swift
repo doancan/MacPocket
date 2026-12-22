@@ -38,8 +38,8 @@ final class DesktopTidyService: ObservableObject {
     private var timer: Timer?
     private var moduleRunning = false
     private var lastCheck = Date.distantPast
-    private static let lastRunKey = "MacPocket.screenshot.tidyLastRun"
-    private static let keptBackKey = "MacPocket.screenshot.tidyKeptBack"
+    static let lastRunKey = "MacPocket.screenshot.tidyLastRun"
+    static let keptBackKey = "MacPocket.screenshot.tidyKeptBack"
     /// Files Undo put back on the Desktop, oldest first; no later run moves them again.
     private var keptBack: [DesktopTidyFileKey]
 

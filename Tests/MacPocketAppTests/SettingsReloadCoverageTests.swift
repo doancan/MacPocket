@@ -26,6 +26,9 @@ final class SettingsReloadCoverageTests: XCTestCase {
         "SystemDataAutomationService.swift state": "the automation state is local state",
         "WhatsNewModel.swift card": "the What's New card is local state",
         "WindowArrangementService.swift store": "the saved window arrangements are local state",
+        "DesktopTidyService.swift keptBack": "the files Undo put back on this Mac's Desktop are local state",
+        "DesktopTidyService.swift run": "the last Desktop tidy on this Mac is local state",
+        "NightModeService.swift state": "the Night Shift snapshot that undoes a change after a crash is local state",
         // Read again from the preferences right before it is changed and saved.
         "MouseScrolling.swift settings": "MouseScrollSettings.load saves a value it has just read, in the new form",
         "RemovedFeatureRecovery.swift settings": "reads Close Protection's settings at launch, changes one value and saves it",
@@ -49,25 +52,6 @@ final class SettingsReloadCoverageTests: XCTestCase {
         "SwitcherTransferRuntimeAudit.swift bindings": "a debug check that writes its own fixtures",
         "SwitcherTransferRuntimeAudit.swift rules": "a debug check that writes its own fixtures",
         "SwitcherTransferRuntimeAudit.swift shortcuts": "a debug check that writes its own fixtures",
-    ]
-
-    /// Save sites with the same defect that this change does not fix yet: each keeps a copy loaded once and saves it
-    /// whole, or is a record of this Mac that should be local state. Listed so a new site still fails the test;
-    /// remove an entry when it is followed (or made local state).
-    private static let knownNotFollowed: [String: String] = [
-        "BluetoothBatteryService.swift settings": "loaded once, saved whole on each change",
-        "DisplayBrightnessService.swift settings": "loaded once, saved whole on each change",
-        "FanControlService.swift profile": "loaded once, saved whole on each change",
-        "InternetControlModel.swift policy": "loaded once, saved whole on each rule change",
-        "LANScannerView.swift custom": "loaded once, saved whole on each range change",
-        "MenuBarInsightViews.swift items": "launcher favorites loaded once, saved whole on each change",
-        "MonitorVolumeService.swift settings": "loaded once, saved whole on each change",
-        "ScreenGrabView.swift settings": "loaded once, saved whole on each change",
-        "SystemDataViewModel.swift state": "the page's tab, sort and open groups, loaded once and saved whole",
-        "WeatherService.swift basket": "the weather sources, loaded once and saved whole on each change",
-        "DesktopTidyService.swift keptBack": "files on this Mac's Desktop: should be local state",
-        "DesktopTidyService.swift run": "the last Desktop tidy on this Mac: should be local state",
-        "NightModeService.swift state": "the Night Shift snapshot that undoes a change after a crash: should be local state",
     ]
 
     private struct SaveSite: Hashable {
@@ -131,8 +115,7 @@ final class SettingsReloadCoverageTests: XCTestCase {
             }
         }
         XCTAssertTrue(all.contains("QuitGuardService.swift settings"), "the scan no longer finds a known save site")
-        let listed = Set(Self.notFollowed.keys).union(Self.knownNotFollowed.keys)
-        XCTAssertTrue(Set(Self.notFollowed.keys).isDisjoint(with: Self.knownNotFollowed.keys))
+        let listed = Set(Self.notFollowed.keys)
         let missing = unfollowed.subtracting(listed).sorted()
         XCTAssertEqual(missing, [], "follow these with DefaultsKeyObserver.follow, or list them in notFollowed with the reason")
         let stale = listed.subtracting(unfollowed).sorted()

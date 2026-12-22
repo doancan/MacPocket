@@ -73,6 +73,26 @@ private actor WeatherFetchFixture {
         XCTAssertEqual(restored.basket, service.basket)
         XCTAssertEqual(restored.activeSource, .gfs)
     }
+    func testImportedSourceIsFetchedAndKeptByTheNextChange() async throws {
+        let preferences = defaults(), keys = WeatherCredentialFixture(), fetch = WeatherFetchFixture()
+        let service = service(preferences, keys: keys, fetch: fetch)
+        service.select(location)
+        service.setEnabled(true)
+        let first = await wait { service.snapshot?.source == .visualCrossing }
+        XCTAssertTrue(first)
+
+        let imported = WeatherBasket(sources: [.metNorway, .gfs], active: .metNorway)
+        preferences.set(try JSONEncoder().encode(imported), forKey: "MacPocket.weather.sources")
+        XCTAssertEqual(service.basket, imported)
+        let second = await wait { service.snapshot?.source == .metNorway }
+        XCTAssertTrue(second, "the imported source is fetched like one chosen on the page")
+
+        service.include(.openMeteo, included: true)
+        let stored = WeatherBasket.restored(preferences.data(forKey: "MacPocket.weather.sources"))
+        XCTAssertEqual(stored.sources, [.metNorway, .gfs, .openMeteo], "the change must not save the older sources")
+        XCTAssertEqual(stored.active, .metNorway)
+        service.setEnabled(false)
+    }
     func testExistingLocationStartsWithDefaultSourceAndPersistsChoice() throws {
         let preferences = defaults(), keys = WeatherCredentialFixture(), fetch = WeatherFetchFixture()
         preferences.set(try JSONEncoder().encode(location), forKey: "MacPocket.weather.location")

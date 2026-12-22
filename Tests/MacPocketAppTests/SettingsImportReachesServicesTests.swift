@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketNetworkPolicy
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
@@ -353,6 +354,176 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         let stored = HomebrewAutoUpdateSettings.load(from: defaults)
         XCTAssertEqual(stored.packages, imported.packages, "the edit must not save the older copy")
         XCTAssertTrue(stored.notifies)
+    }
+
+    func testBluetoothBatteryKeepsImportedSettingsAfterTheNextEdit() {
+        let service = BluetoothBatteryService(defaults: defaults)
+        let keyboard = BluetoothDeviceReference(id: "aa-bb-cc", name: "Keyboard", kind: .keyboard)
+        let imported = BluetoothBatterySettings(lowBatteryAlerts: false, threshold: 30, hiddenDevices: [keyboard])
+        defaults.set(try? JSONEncoder().encode(imported), forKey: BluetoothBatterySettings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.threshold = 15
+        let stored = try? JSONDecoder().decode(BluetoothBatterySettings.self, from: defaults.data(forKey: BluetoothBatterySettings.storageKey) ?? Data())
+        XCTAssertEqual(stored?.hiddenDevices, [keyboard], "the edit must not save the older copy")
+        XCTAssertEqual(stored?.lowBatteryAlerts, false)
+        XCTAssertEqual(stored?.threshold, 15)
+    }
+
+    func testBrightnessKeepsImportedSettingsAfterTheNextEdit() {
+        let service = DisplayBrightnessService(defaults: defaults)
+        var imported = DisplayBrightnessService.Settings()
+        imported.target = .main
+        imported.levels = ["1-2-3": 0.4]
+        defaults.set(try? JSONEncoder().encode(imported), forKey: DisplayBrightnessService.Settings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.showIndicator = false
+        let stored = DisplayBrightnessService.Settings.stored(in: defaults, key: DisplayBrightnessService.Settings.storageKey)
+        XCTAssertEqual(stored.levels, ["1-2-3": 0.4], "the edit must not save the older copy")
+        XCTAssertEqual(stored.target, .main)
+        XCTAssertFalse(stored.showIndicator)
+    }
+
+    func testMonitorVolumeFollowsAnImportAndAReset() {
+        let store = temporaryDefaultsStore()
+        let service = MonitorVolumeService(defaults: store.defaults)
+        var imported = MonitorVolumeService.Settings()
+        imported.keysEnabled = true
+        store.defaults.set(try? JSONEncoder().encode(imported), forKey: MonitorVolumeService.Settings.storageKey)
+        XCTAssertTrue(service.settings.keysEnabled, "the page shows the imported setting")
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertFalse(service.settings.keysEnabled, "a reset turns the monitor volume keys off")
+    }
+
+    func testScreenGrabKeepsImportedShortcutsAfterTheNextEdit() {
+        let service = ScreenGrabService(defaults: defaults)
+        var imported = ScreenGrabService.Settings()
+        imported.shortcuts = [.ruler: KeyCombo(keyCode: 15, modifiers: [.control, .option])]
+        defaults.set(try? JSONEncoder().encode(imported), forKey: ScreenGrabService.Settings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.colorFormat = .rgb
+        let stored = ScreenGrabService.Settings.stored(in: defaults, key: ScreenGrabService.Settings.storageKey)
+        XCTAssertEqual(stored.shortcuts, imported.shortcuts, "the edit must not save the older copy")
+        XCTAssertEqual(stored.colorFormat, .rgb)
+    }
+
+    func testInternetControlKeepsImportedRulesAfterTheNextChange() throws {
+        let model = InternetControlModel(defaults: defaults)
+        let rule = AppNetworkRule(identity: AppNetworkIdentity(identifier: "com.example.updater", teamIdentifier: "TEAM123456"),
+                                  name: "Updater", action: .deny)
+        let imported = AppNetworkPolicy(rules: [rule])
+        defaults.set(try JSONEncoder().encode(imported), forKey: "MacPocket.internetControl.policy")
+        XCTAssertEqual(model.policy, imported)
+        XCTAssertFalse(model.policyApplied, "the imported rules still have to be applied to the filter")
+
+        model.setAction(.allow, for: rule.id)
+        let stored = try AppNetworkPolicy.decode(try XCTUnwrap(defaults.data(forKey: "MacPocket.internetControl.policy")))
+        XCTAssertEqual(stored.rules.map(\.identity), [rule.identity], "the change must not save the older rules")
+        XCTAssertEqual(stored.rules.map(\.action), [.allow])
+    }
+
+    func testInternetControlDoesNotOverwriteStoredRulesItCannotRead() throws {
+        let key = "MacPocket.internetControl.policy"
+        let rule = AppNetworkRule(identity: AppNetworkIdentity(identifier: "com.example.updater", teamIdentifier: "TEAM123456"), name: "Updater")
+        defaults.set(try JSONEncoder().encode(AppNetworkPolicy(rules: [rule])), forKey: key)
+        let model = InternetControlModel(defaults: defaults)
+        let unreadable = Data("not a policy".utf8)
+        defaults.set(unreadable, forKey: key)
+        XCTAssertEqual(model.policy.rules, [rule], "unreadable data does not empty the rules")
+
+        model.setAction(.allow, for: rule.id)
+        XCTAssertEqual(defaults.data(forKey: key), unreadable, "the stored data is kept until the person resets it")
+        XCTAssertFalse(model.policyReadable)
+
+        model.resetUnreadablePolicy()
+        XCTAssertEqual(try AppNetworkPolicy.decode(try XCTUnwrap(defaults.data(forKey: key))), AppNetworkPolicy())
+        XCTAssertTrue(model.policyReadable)
+    }
+
+    func testInternetControlReadsAgainWhenAnImportReplacesUnreadableRules() throws {
+        let key = "MacPocket.internetControl.policy"
+        defaults.set(Data("not a policy".utf8), forKey: key)
+        let model = InternetControlModel(defaults: defaults)
+        XCTAssertFalse(model.policyReadable)
+
+        let rule = AppNetworkRule(identity: AppNetworkIdentity(identifier: "com.example.updater", teamIdentifier: "TEAM123456"), name: "Updater")
+        defaults.set(try JSONEncoder().encode(AppNetworkPolicy(rules: [rule])), forKey: key)
+        XCTAssertTrue(model.policyReadable, "valid imported rules end the unreadable state")
+        XCTAssertNil(model.message)
+        XCTAssertEqual(model.policy.rules, [rule])
+
+        model.setAction(.allow, for: rule.id)
+        XCTAssertEqual(try AppNetworkPolicy.decode(try XCTUnwrap(defaults.data(forKey: key))).rules.map(\.action), [.allow])
+
+        defaults.set(Data("still not a policy".utf8), forKey: key)
+        XCTAssertFalse(model.policyReadable, "unreadable data blocks edits again")
+    }
+
+    func testLANScannerKeepsImportedRangesAfterTheNextChange() throws {
+        let model = LANScannerModel(defaults: defaults)
+        let kept = LANScannerModel.CustomRange(cidr: "10.0.30.0/24", name: "Lab")
+        let removed = LANScannerModel.CustomRange(cidr: "10.0.20.0/24", name: "Office")
+        defaults.set(try JSONEncoder().encode([removed, kept]), forKey: "MacPocket.lan.customRanges")
+        XCTAssertEqual(model.custom, [removed, kept])
+
+        let subnet = try XCTUnwrap(LANSubnet.parse(cidr: removed.cidr))
+        model.removeRange(LANNetworkInfo(interface: "", address: "10.0.0.2", subnet: subnet, gateway: nil, name: removed.name, kind: .custom, isLocal: false))
+        let stored = try JSONDecoder().decode([LANScannerModel.CustomRange].self, from: try XCTUnwrap(defaults.data(forKey: "MacPocket.lan.customRanges")))
+        XCTAssertEqual(stored, [kept], "removing one range keeps the imported ones")
+    }
+
+    func testLauncherKeepsImportedFavoritesAfterTheNextChange() throws {
+        let store = LauncherStore(defaults: defaults)
+        let imported = [LauncherItem(url: URL(fileURLWithPath: "/Applications/Safari.app"))]
+        defaults.set(try JSONEncoder().encode(imported), forKey: "MacPocket.menubar.launcher")
+        XCTAssertEqual(store.items, imported)
+
+        let added = URL(fileURLWithPath: "/Applications/Notes.app")
+        store.add([added])
+        let stored = try JSONDecoder().decode([LauncherItem].self, from: try XCTUnwrap(defaults.data(forKey: "MacPocket.menubar.launcher")))
+        XCTAssertEqual(stored.map(\.url), [imported[0].url, added], "the change must not save the older favorites")
+    }
+
+    func testLauncherKeepsUnreadableStoredFavoritesUntilTheNextChange() throws {
+        let store = LauncherStore(defaults: defaults)
+        let first = URL(fileURLWithPath: "/Applications/Safari.app")
+        store.add([first])
+        defaults.set(Data("not favorites".utf8), forKey: "MacPocket.menubar.launcher")
+        XCTAssertEqual(store.items.map(\.url), [first], "unreadable data does not empty the list")
+    }
+
+    func testSystemDataPageFollowsAnImportAndKeepsItAfterTheNextEdit() throws {
+        let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")),
+                                       summaryFile: nil)
+        let imported = #"{"tab":"history","sort":"name","expandedGroups":["logs"]}"#
+        defaults.set(Data(imported.utf8), forKey: SystemDataViewModel.uiStateKey)
+        XCTAssertEqual(page.tab, .history)
+        XCTAssertEqual(page.sort, .name)
+
+        page.tab = .projects
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(defaults.data(forKey: SystemDataViewModel.uiStateKey))) as? [String: Any])
+        XCTAssertEqual(object["tab"] as? String, "projects")
+        XCTAssertEqual(object["sort"] as? String, "name", "the edit must not save the older sort")
+    }
+
+    func testSystemDataPageReturnsToItsStartingStateAfterAReset() {
+        let store = temporaryDefaultsStore()
+        let page = SystemDataViewModel(defaults: store.defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
+        page.tab = .history
+        page.sort = .idle
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(page.tab, .items)
+        XCTAssertEqual(page.sort, .size)
+    }
+
+    private func temporaryFile(_ name: String) -> URL {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "settings-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        return directory.appending(path: name)
     }
 }
 

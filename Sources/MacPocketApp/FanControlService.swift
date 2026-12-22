@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import MacPocketCore
 import MacPocketUI
@@ -86,6 +87,7 @@ final class FanControlService: ObservableObject {
     private let requestTimeout: Duration
     private let tickInterval: Duration
     private let defaults: UserDefaults
+    private var profileObserver: AnyCancellable?
     private let temperatures: any FanTemperatureReading
     private let helperOverride: (any MacPocketHelperXPC)?
     private let connectorOverride: HelperConnector?
@@ -119,6 +121,10 @@ final class FanControlService: ObservableObject {
         helperOverride = helper
         connectorOverride = connector
         profile = Self.storedProfile(in: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older profile over them. A new
+        // profile applies (or releases the fans) like one picked on the card.
+        profileObserver = DefaultsKeyObserver.shared.follow([Self.profileKey], in: defaults, into: self, \.profile,
+                                                            load: Self.storedProfile(in:))
         refreshAvailability()
         updateActivity()
         if profile != .system { start() }

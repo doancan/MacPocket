@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import MacPocketUI
 import SwiftUI
@@ -498,15 +499,26 @@ final class LauncherStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let logger = Logger(subsystem: "com.doancan.MacPocket", category: "Launcher")
 
+    @ObservationIgnored private var itemsObserver: AnyCancellable?
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         items = []
-        guard let data = defaults.data(forKey: Self.key) else { return }
+        items = stored(in: defaults) ?? []
+        // Follows Settings › Import and Reset, so the next change does not save the older favorites over them.
+        itemsObserver = DefaultsKeyObserver.shared.follow([Self.key], in: defaults, into: self, \.items,
+                                                          load: { [weak self] in self?.stored(in: $0) ?? self?.items ?? [] })
+    }
+
+    /// The saved favorites; none saved is an empty list, saved but unreadable is nil.
+    private func stored(in defaults: UserDefaults) -> [LauncherItem]? {
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
         do {
-            items = try JSONDecoder().decode([LauncherItem].self, from: data)
+            return try JSONDecoder().decode([LauncherItem].self, from: data)
         } catch {
             // Keep the unreadable data in place (it is overwritten only by the next change), and say so.
             logger.error("Unreadable launcher favorites: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 

@@ -91,6 +91,24 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         XCTAssertTrue(stopped)
     }
 
+    func testImportedProfileIsAppliedAndAResetReleasesTheFans() async {
+        let store = temporaryDefaultsStore()
+        let helper = FanHelperFixture()
+        let service = FanControlService(defaults: store.defaults, temperatures: FanTemperatureFixture(), helper: helper)
+        XCTAssertEqual(service.profile, .system)
+
+        store.defaults.set(try? JSONEncoder().encode(FanProfile.fixed(percent: 50)), forKey: "MacPocket.fan.profile")
+        XCTAssertEqual(service.profile, .fixed(percent: 50), "the card shows the imported profile")
+        let applied = await wait { !helper.snapshot.targets.isEmpty }
+        XCTAssertTrue(applied, "the imported profile is sent to the fans like one chosen on the card")
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(service.profile, .system)
+        let released = await wait { helper.snapshot.releases > 0 }
+        XCTAssertTrue(released, "a reset hands the fans back to macOS")
+        await stop(service, helper: helper)
+    }
+
     func testLaunchResumesASavedManualProfileWithoutOpeningGucMerkezi() async {
         // After a quit or restart the helper has handed the fans back to macOS; launch applies the choice again.
         let defaults = temporaryDefaults()

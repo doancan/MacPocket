@@ -1,5 +1,6 @@
 import AppKit
 import Charts
+import Combine
 import MacPocketCore
 import MacPocketUI
 import SwiftUI
@@ -34,7 +35,11 @@ final class LANScannerModel {
     private(set) var results: [LANScanResult] = []
     /// Attached networks found on this Mac, plus the ranges the user added.
     private(set) var networks: [LANNetworkInfo] = []
-    private(set) var custom: [CustomRange] = []
+    /// The ranges the person added. A change from Settings › Import or Reset refreshes the network list; the ones made
+    /// here (`addRange`, `removeRange`) handle the list themselves.
+    private(set) var custom: [CustomRange] = [] {
+        didSet { if !editingRanges, custom != oldValue, !networks.isEmpty { Task { await refreshNetworks() } } }
+    }
     /// Network ids chosen for scanning; empty means "the primary network".
     private(set) var selected: Set<String> = []
     private(set) var scanning = false
@@ -46,27 +51,38 @@ final class LANScannerModel {
     private(set) var oui: OUIDatabase?
     var watch: Bool {
         didSet {
-            UserDefaults.standard.set(watch, forKey: Self.watchKey)
+            defaults.set(watch, forKey: Self.watchKey)
             scheduleWatch()
             if watch { Task { _ = await PocketAlertNotifier.requestAuthorization() } }
         }
     }
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var retried = false
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var editingRanges = false
+    @ObservationIgnored private var customObserver: AnyCancellable?
 
-    private init() {
-        if let data = UserDefaults.standard.data(forKey: Self.knownKey),
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.knownKey),
            let stored = try? JSONDecoder().decode(LANKnownDevices.self, from: data) {
             known = stored
         } else {
             known = LANKnownDevices()
         }
-        watch = UserDefaults.standard.bool(forKey: Self.watchKey)
-        selected = Set(UserDefaults.standard.stringArray(forKey: Self.selectedKey) ?? [])
-        if let data = UserDefaults.standard.data(forKey: Self.customKey),
-           let stored = try? JSONDecoder().decode([CustomRange].self, from: data) { custom = stored }
+        watch = defaults.bool(forKey: Self.watchKey)
+        selected = Set(defaults.stringArray(forKey: Self.selectedKey) ?? [])
+        custom = Self.storedCustom(in: defaults)
         scheduleWatch()
         loadVendors()
+        // Follows Settings › Import and Reset, so the next range change does not save the older list over them.
+        customObserver = DefaultsKeyObserver.shared.follow([Self.customKey], in: defaults, into: self, \.custom,
+                                                           load: Self.storedCustom(in:))
+    }
+
+    private static func storedCustom(in defaults: UserDefaults) -> [CustomRange] {
+        defaults.data(forKey: customKey).flatMap { try? JSONDecoder().decode([CustomRange].self, from: $0) } ?? []
     }
 
     private func loadVendors() {
@@ -111,7 +127,7 @@ final class LANScannerModel {
         if set.contains(network.id) { set.remove(network.id) } else { set.insert(network.id) }
         if set.isEmpty { return }  // Always scan at least one network.
         selected = set
-        UserDefaults.standard.set(Array(set), forKey: Self.selectedKey)
+        defaults.set(Array(set), forKey: Self.selectedKey)
     }
 
     func addRange(_ cidr: String, name: String) -> String? {
@@ -120,8 +136,7 @@ final class LANScannerModel {
         }
         let range = CustomRange(cidr: subnet.description, name: name.trimmingCharacters(in: .whitespaces))
         guard !custom.contains(where: { $0.cidr == range.cidr }) else { return String(localized: "Bu aralık zaten listede.") }
-        custom.append(range)
-        saveCustom()
+        editRanges { $0.append(range) }
         Task {
             await refreshNetworks()
             if let added = networks.first(where: { $0.subnet.description == range.cidr }), !isSelected(added) { toggle(added) }
@@ -130,10 +145,9 @@ final class LANScannerModel {
     }
 
     func removeRange(_ network: LANNetworkInfo) {
-        custom.removeAll { $0.cidr == network.subnet.description }
-        saveCustom()
+        editRanges { $0.removeAll { $0.cidr == network.subnet.description } }
         selected.remove(network.id)
-        UserDefaults.standard.set(Array(selected), forKey: Self.selectedKey)
+        defaults.set(Array(selected), forKey: Self.selectedKey)
         networks.removeAll { $0.id == network.id }
         results.removeAll { $0.network.id == network.id }
     }
@@ -148,8 +162,15 @@ final class LANScannerModel {
         networks = attached + routed
     }
 
+    private func editRanges(_ change: (inout [CustomRange]) -> Void) {
+        editingRanges = true
+        change(&custom)
+        editingRanges = false
+        saveCustom()
+    }
+
     private func saveCustom() {
-        if let data = try? JSONEncoder().encode(custom) { UserDefaults.standard.set(data, forKey: Self.customKey) }
+        if let data = try? JSONEncoder().encode(custom) { defaults.set(data, forKey: Self.customKey) }
     }
 
     func scan(notify: Bool = false) async {
@@ -226,7 +247,7 @@ final class LANScannerModel {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(known) { UserDefaults.standard.set(data, forKey: Self.knownKey) }
+        if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Self.knownKey) }
     }
 
     private func scheduleWatch() {

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import MacPocketCore
 import MapKit
@@ -17,7 +18,11 @@ final class WeatherService {
     private(set) var snapshot: WeatherSnapshot?
     private(set) var loading = false
     private(set) var error: String?
-    private(set) var basket: WeatherBasket
+    /// The sources shown and the active one. A different active source, chosen here or by Settings › Import or Reset,
+    /// drops the forecast and fetches the new source's.
+    private(set) var basket: WeatherBasket {
+        didSet { if basket.active != oldValue.active { invalidate(); refresh() } }
+    }
     private(set) var configuredKeys: Set<WeatherSource>
     private(set) var credentialError: String?
     private(set) var nextRefreshAt: Date?
@@ -49,6 +54,7 @@ final class WeatherService {
     }
     #endif
     @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var basketObserver: AnyCancellable?
     init(defaults: UserDefaults = .standard, credentials: any WeatherCredentialStoring = WeatherKeychainStore(),
          now: @escaping () -> Date = Date.init,
          client: @escaping @Sendable (WeatherSource, WeatherLocation, String, String?) async throws -> WeatherSnapshot = {
@@ -64,21 +70,20 @@ final class WeatherService {
         configuredKeys = Set(WeatherSource.catalog.filter { $0.requiresAPIKey && credentials.contains($0) })
         location = restoredLocation
         unitChoice = WeatherUnitChoice(stored: defaults.string(forKey: WeatherUnitChoice.defaultsKey))
+        // Follows Settings › Import and Reset, so the next change does not save the older sources over them.
+        basketObserver = DefaultsKeyObserver.shared.follow([Self.basketKey], in: defaults, into: self, \.basket,
+                                                           load: { .restored($0.data(forKey: WeatherService.basketKey)) })
     }
 
     var activeSource: WeatherSource { basket.active }
     func include(_ source: WeatherSource, included: Bool) {
-        let previous = activeSource
         basket.include(source, included: included)
         persistBasket()
-        if previous != activeSource { invalidate(); refresh() }
     }
     func selectSource(_ source: WeatherSource) {
         guard activeSource != source else { return }
         basket.select(source)
         persistBasket()
-        invalidate()
-        refresh()
     }
     private func persistBasket() {
         if let data = try? JSONEncoder().encode(basket) { defaults.set(data, forKey: Self.basketKey) }
