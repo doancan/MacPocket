@@ -228,7 +228,7 @@ final class MenuBarPreferencesTests: XCTestCase {
         let preferences = MenuBarPreferences.load(from: defaults)
         XCTAssertEqual(preferences.layout, .separate)
         XCTAssertEqual(preferences.order, [.overview, .power, .disk, .cpu, .memory, .gpu, .network, .weather, .aiUsage, .awake, .bluetooth, .display, .clock, .clipboard, .health, .timeline, .launcher, .sound])
-        XCTAssertEqual(preferences.enabledModules, [.overview, .power, .memory, .clipboard])
+        XCTAssertEqual(preferences.enabledModules, [.overview, .power, .memory, .weather, .clipboard])
 
         let memory = preferences.settings(for: .memory)
         XCTAssertEqual(memory.style, .gauge)
@@ -249,7 +249,7 @@ final class MenuBarPreferencesTests: XCTestCase {
         defaults.set("combined", forKey: "MacPocket.bar.layout")
         let preferences = MenuBarPreferences.load(from: defaults)
         XCTAssertEqual(preferences.layout, .grouped)
-        XCTAssertEqual(preferences.enabledModules, [.overview, .cpu, .clipboard])
+        XCTAssertEqual(preferences.enabledModules, [.overview, .cpu, .weather, .clipboard])
         XCTAssertEqual(preferences.settings(for: .memory).value, .memoryUsedBytes)
         XCTAssertEqual(preferences.settings(for: .disk).value, .diskFreeBytes)
     }
