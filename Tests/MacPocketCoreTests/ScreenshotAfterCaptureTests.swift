@@ -56,6 +56,19 @@ final class ScreenshotAfterCaptureTests: XCTestCase {
         XCTAssertEqual(ScreenshotSettings.load(from: try store.reopen()).saveDestination, .none)
     }
 
+    func testADestinationFromANewerVersionFallsBackToTheFolder() throws {
+        var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(ScreenshotSettings())) as? [String: Any])
+        stored["saveDestination"] = "cloud"
+        stored["saveToFolder"] = false
+        stored["format"] = "heic"
+        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: ScreenshotSettings.storageKey)
+
+        let settings = ScreenshotSettings.load(from: defaults)
+
+        XCTAssertEqual(settings.saveDestination, .folder)
+        XCTAssertEqual(settings.format, .heic, "the other stored values are kept")
+    }
+
     func testEachDestinationSurvivesSavingAndLoading() {
         for destination in ScreenshotSaveDestination.allCases {
             var settings = ScreenshotSettings()
