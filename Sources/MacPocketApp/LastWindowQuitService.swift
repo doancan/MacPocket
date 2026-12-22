@@ -18,7 +18,7 @@ final class LastWindowQuitService: ObservableObject {
     @Published var settings: LastWindowQuitSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             configure()
         }
     }
@@ -40,9 +40,20 @@ final class LastWindowQuitService: ObservableObject {
     private var watches: [Int32: Watch] = [:]
     private var workspaceObservers: [NSObjectProtocol] = []
     private var permissionWatch: AnyCancellable?
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
 
-    private init() {
-        settings = LastWindowQuitSettings.load(from: .standard)
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = LastWindowQuitSettings.load(from: defaults)
+        // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
+        // save the older copy over them. The service's own save reads back equal and changes nothing.
+        settingsObserver = DefaultsKeyObserver.shared.observe([LastWindowQuitSettings.storageKey], in: defaults) { [weak self] in
+            guard let self else { return }
+            let stored = LastWindowQuitSettings.load(from: self.defaults)
+            if self.settings != stored { self.settings = stored }
+        }
     }
 
     func start() {

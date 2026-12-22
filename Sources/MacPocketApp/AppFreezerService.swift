@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Darwin
 import MacPocketCore
 import SwiftUI
@@ -16,7 +17,7 @@ final class AppFreezerService: ObservableObject {
     @Published var settings: AppFreezerSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             controller.apply(settings, now: Date())
             evaluate()
         }
@@ -46,13 +47,24 @@ final class AppFreezerService: ObservableObject {
     /// loginwindow's quit request. macOS says nothing when the person cancels, hence a time limit.
     private var sessionEndingUntil: Date?
     private static let sessionEndGrace: TimeInterval = 10 * 60
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
 
-    private init() {
-        let settings = AppFreezerSettings.load(from: .standard)
+    /// `shared` in the app; tests pass their own preferences, which also hold the freeze record.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let settings = AppFreezerSettings.load(from: defaults)
         self.settings = settings
         controller = AppFreezerController(settings: settings, apps: WorkspaceRunningApps(), signals: DarwinProcessSignaler(),
-                                          store: .standard)
+                                          store: defaults)
         controller.recordChanged = { [guardian] stamps in guardian.update(stamps) }
+        // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
+        // save the older copy over them. The service's own save reads back equal and changes nothing.
+        settingsObserver = DefaultsKeyObserver.shared.observe([AppFreezerSettings.storageKey], in: defaults) { [weak self] in
+            guard let self else { return }
+            let stored = AppFreezerSettings.load(from: self.defaults)
+            if self.settings != stored { self.settings = stored }
+        }
     }
 
     func stopForModule() {

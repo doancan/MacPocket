@@ -137,7 +137,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
     public var enabledKey: String { self == .cpu ? "MacPocket.menuBarCPU" : "MacPocket.bar.\(rawValue)" }
 
     /// Enabled state when the user never chose one.
-    public var enabledByDefault: Bool { [.overview, .cpu, .memory, .network, .clipboard].contains(self) }
+    public var enabledByDefault: Bool { [.overview, .cpu, .memory, .network, .clipboard, .weather].contains(self) }
 
     /// Whether the module keeps a status item of its own beside the grouped one. Status modules (weather,
     /// clock, timers) do; system metrics and the clipboard history live in the grouped popover's tabs

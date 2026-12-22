@@ -21,7 +21,7 @@ final class QuitGuardService: ObservableObject {
     @Published var settings: QuitGuardSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             publishSnapshot()
             configure()
         }
@@ -47,14 +47,25 @@ final class QuitGuardService: ObservableObject {
     private var creationFailed = false
     private var ticker: Timer?
     private let hud = QuitGuardHUD()
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     /// Marks the shortcut MacPocket sends after the guard is satisfied, so the tap lets it pass.
     nonisolated private static let marker: Int64 = 0x4D50_5147
 
-    private init() {
-        settings = QuitGuardSettings.load(from: .standard)
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = QuitGuardSettings.load(from: defaults)
         handler = QuitGuardTapHandler { [weak self] effects in
             // The event's fate is decided on the tap thread; what the person sees follows on the main actor.
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.apply(effects) } }
+        }
+        // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
+        // save the older copy over them. The service's own save reads back equal and changes nothing.
+        settingsObserver = DefaultsKeyObserver.shared.observe([QuitGuardSettings.storageKey], in: defaults) { [weak self] in
+            guard let self else { return }
+            let stored = QuitGuardSettings.load(from: self.defaults)
+            if self.settings != stored { self.settings = stored }
         }
     }
 

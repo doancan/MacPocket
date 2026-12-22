@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Combine
 import MacPocketCore
 import MacPocketUI
 import ScreenCaptureKit
@@ -16,10 +17,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     #endif
     private(set) var moduleRunning = false
 
-    @Published var settings = ScreenRecordingSettings.load(from: .standard) {
+    @Published var settings: ScreenRecordingSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             registerShortcut()
         }
     }
@@ -42,6 +43,22 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private static let finishLimit: Duration = .seconds(10)
     private lazy var hotKey = PocketGlobalHotKey(owner: .recorder) { [weak self] in Task { await self?.toggle() } }
     private let hud = RecordingHUD()
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
+
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = ScreenRecordingSettings.load(from: defaults)
+        super.init()
+        // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
+        // save the older copy over them. The service's own save reads back equal and changes nothing.
+        settingsObserver = DefaultsKeyObserver.shared.observe([ScreenRecordingSettings.storageKey], in: defaults) { [weak self] in
+            guard let self else { return }
+            let stored = ScreenRecordingSettings.load(from: self.defaults)
+            if self.settings != stored { self.settings = stored }
+        }
+    }
 
     var isRecording: Bool { startedAt != nil }
 
