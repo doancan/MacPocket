@@ -37,6 +37,9 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     /// Read as a session opens: appearance, navigation, cursor, live thumbnails and hover selection.
     let sessionSettings: UserDefaults
     @Published package private(set) var recordingShortcut = false
+    /// Another MacPocket recorder is listening: the keys are given back as for the switcher's own recorder, without
+    /// locking the switcher's settings.
+    private(set) var suspendedForShortcutRecording = false
     var subscriptions = Set<AnyCancellable>()
     var monitor: Any?
 
@@ -173,6 +176,10 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
         installCarbonHandler()
         installLocalMonitor()
+        // Sends the current value at once, so a module started during a recording starts with its keys given back.
+        host.shortcutRecording
+            .sink { [weak self] recording in MainActor.assumeIsolated { self?.setSuspendedForShortcutRecording(recording) } }
+            .store(in: &subscriptions)
         configure()
         schedulePrewarm()
     }
@@ -276,6 +283,7 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         suspendedForApplication = nil
         catalogWarmer.stop()
         recordingShortcut = false
+        suspendedForShortcutRecording = false
         dismiss(animated: false)
 #if DEBUG
         syntheticAuditInput = false
@@ -336,6 +344,13 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         return true
     }
 
+    /// Gives the keys back while a recorder elsewhere in MacPocket listens, and takes them again when it ends.
+    func setSuspendedForShortcutRecording(_ suspended: Bool) {
+        guard suspendedForShortcutRecording != suspended else { return }
+        suspendedForShortcutRecording = suspended
+        configure()
+    }
+
     package var sessionHint: String {
         let choose: String
         if gestureOwner != nil { choose = String(localized: "Parmakları kaldır: seç") }
@@ -389,14 +404,15 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         let stored = SwitcherShortcutStore.load(defaults)
         if stored != shortcuts { shortcuts = stored }
         let enabled = defaults.bool(forKey: Self.globalEnabledKey)
-        let active = enabled && !recordingShortcut && suspendedForApplication == nil
+        let recording = recordingShortcut || suspendedForShortcutRecording
+        let active = enabled && !recording && suspendedForApplication == nil
         let gestures = SwitcherGestureOptions.load(gestureSettings)
         configureGestureInput(active ? gestures : .init())
         let wantsNativeKeys = active && shortcuts.contains(where: Self.usesNativeCommandTab)
         registrar.watchNativeKeys(enabled: wantsNativeKeys) { [weak self] in self?.checkNativeKeys() }
         let signature = active ? shortcuts.map { "\($0.id):\($0.keyCode):\($0.modifiers.rawValue)" }.joined(separator: ",") : "off"
         if !enabled { registrationMessage = String(localized: "Global kısayol kapalı.") }
-        else if recordingShortcut { registrationMessage = String(localized: "Kısayol kaydediliyor…") }
+        else if recording { registrationMessage = String(localized: "Kısayol kaydediliyor…") }
         else if let app = suspendedForApplication { registrationMessage = String(localized: "\(app) öndeyken kısayollar devre dışı.") }
         guard registrar.beginUpdate(signature: signature) else { return }
         var attempted = false
@@ -404,7 +420,7 @@ package final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         if !active,activeShortcut.map(Self.usesNativeCommandTab) == true { dismiss(animated: false) }
         registrar.unregisterAll()
         guard enabled else { registrationMessage = String(localized: "Global kısayol kapalı."); return }
-        if recordingShortcut { registrationMessage = String(localized: "Kısayol kaydediliyor…"); return }
+        if recording { registrationMessage = String(localized: "Kısayol kaydediliyor…"); return }
         if let app = suspendedForApplication { registrationMessage = String(localized: "\(app) öndeyken kısayollar devre dışı."); return }
         guard registrar.hasHandler else { registrationMessage = String(localized: "macOS kısayol dinleyicisini başlatamadı."); return }
         let problems = SwitcherShortcutValidation.problems(shortcuts)

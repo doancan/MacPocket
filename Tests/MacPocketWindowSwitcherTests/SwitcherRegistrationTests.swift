@@ -154,6 +154,25 @@ import MacPocketTestSupport
         XCTAssertTrue(h.controller.moduleDiagnosticResources.values.allSatisfy { $0 == 0 })
     }
 
+    func testAnotherRecorderTakesTheKeysAwayWithoutLockingTheSettings() async {
+        let h = RegistrationHarness(defaults: temporaryDefaults())
+        defer { h.close() }
+        h.start()
+        await h.settle()
+        XCTAssertEqual(h.ids,[1,2,3,4])
+        let reportsBefore = h.appHost.shortcutReports.count
+        h.controller.setSuspendedForShortcutRecording(true)
+        XCTAssertTrue(h.ids.isEmpty, "the recorder elsewhere sees ⌘Tab and ⌥Tab")
+        XCTAssertFalse(h.controller.recordingShortcut, "the switcher's own settings stay usable")
+        XCTAssertFalse(h.controller.ownsNativeKeys(for: RegistrationHarness.commandTab))
+        await h.settle()
+        h.controller.setSuspendedForShortcutRecording(false)
+        await h.settle()
+        XCTAssertEqual(h.ids,[1,2,3,4])
+        XCTAssertGreaterThan(h.appHost.shortcutReports.count, reportsBefore)
+        XCTAssertEqual(h.appHost.shortcutReports.last?.map(\.registered), [true, true])
+    }
+
     func testQuitStopsTheGuardianBeforeReturning() async {
         let h = RegistrationHarness(defaults: temporaryDefaults())
         h.start()

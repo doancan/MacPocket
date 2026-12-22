@@ -152,6 +152,30 @@ final class ScreenshotTests: XCTestCase {
 }
 
 final class ScreenshotShortcutConflictTests: XCTestCase {
+    func testResetBringsBackTheShippedShortcut() {
+        var settings = ScreenshotSettings()
+        XCTAssertTrue(settings.hasDefaultShortcut(.area))
+        settings.shortcuts[.area] = KeyCombo(keyCode: 0, modifiers: [.control, .option])
+        XCTAssertFalse(settings.hasDefaultShortcut(.area))
+        settings.resetShortcut(.area)
+        XCTAssertEqual(settings.shortcuts[.area], KeyCombo(keyCode: 21, modifiers: [.command, .shift]))
+        XCTAssertTrue(settings.hasDefaultShortcut(.area))
+        settings.shortcuts[.window] = KeyCombo(keyCode: 13, modifiers: [.control, .option])
+        settings.resetShortcut(.window)
+        XCTAssertNil(settings.shortcuts[.window], "the window mode ships without a shortcut")
+    }
+
+    func testHoldersNameTheRunningAppThenMacOSThenARefusal() {
+        let shortcuts: [ScreenshotMode: KeyCombo] = [.fullscreen: KeyCombo(keyCode: 20, modifiers: [.command, .shift]),
+                                                     .area: KeyCombo(keyCode: 21, modifiers: [.command, .shift]),
+                                                     .window: KeyCombo(keyCode: 13, modifiers: [.control, .option]),
+                                                     .allInOne: KeyCombo(keyCode: 14, modifiers: [.control, .option])]
+        XCTAssertEqual(ScreenshotShortcutConflicts.holders(shortcuts, system: [.fullscreen, .area], refused: [.window], runningApp: nil),
+                       [.fullscreen: .macOS, .area: .macOS, .window: .unknown])
+        XCTAssertEqual(ScreenshotShortcutConflicts.holders(shortcuts, system: [.area], refused: [], runningApp: "CleanShot X"),
+                       [.fullscreen: .app("CleanShot X"), .area: .app("CleanShot X")])
+    }
+
     func testEnabledMacOSShortcutsConflictAndDisabledOnesDoNot() {
         let shortcuts = ScreenshotSettings().shortcuts
         XCTAssertEqual(ScreenshotShortcutConflicts.system(shortcuts, symbolicHotKeys: nil), [.fullscreen, .area, .allInOne],

@@ -24,6 +24,8 @@ package final class ScreenshotService: ObservableObject {
     @Published package private(set) var failedShortcuts: Set<ScreenshotMode> = []
     /// A screenshot app that takes over ⇧⌘3/4/5 while running (e.g. CleanShot X).
     @Published package private(set) var conflictingApp: String?
+    /// Who else answers each mode's shortcut, for the warning next to it.
+    @Published package private(set) var shortcutHolders: [ScreenshotMode: ScreenshotShortcutHolder] = [:]
     @Published package private(set) var message: String?
     @Published package private(set) var busy = false
     /// The last capture while it exists only in memory (saving to a folder is off).
@@ -73,6 +75,7 @@ package final class ScreenshotService: ObservableObject {
         observers = []
         failedShortcuts = []
         failedRegistrations = []
+        shortcutHolders = [:]
     }
 
     package func start() {
@@ -100,10 +103,10 @@ package final class ScreenshotService: ObservableObject {
     /// macOS's own screenshot shortcuts and screenshot apps aren't refused by `RegisterEventHotKey`; look
     /// them up.
     func checkConflicts() {
-        let symbolic = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
-        let system = ScreenshotShortcutConflicts.system(settings.shortcuts, symbolicHotKeys: symbolic)
+        let system = ScreenshotShortcutConflicts.system(settings.shortcuts, symbolicHotKeys: SystemShortcuts.readStored())
         failedShortcuts = failedRegistrations.union(system)
         conflictingApp = ScreenshotShortcutConflicts.runningApp(bundleIDs: NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        shortcutHolders = ScreenshotShortcutConflicts.holders(settings.shortcuts, system: system, refused: failedRegistrations, runningApp: conflictingApp)
     }
 
     private var failedRegistrations: Set<ScreenshotMode> = []

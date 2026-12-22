@@ -29,24 +29,57 @@ final class PocketShortcutRegistry {
     }
 
     private(set) var entries: [String: Entry] = [:]
+    /// The changes made while held, published together when the hold ends.
+    @ObservationIgnored private var pending: [String: Entry]?
 
     func record(_ owner: PocketShortcutOwner, combo: KeyCombo, registered: Bool) {
         let entry = Entry(owner: owner, combo: combo, registered: registered)
-        guard entries[owner.id] != entry else { return }
-        entries[owner.id] = entry
+        update { $0[owner.id] = entry }
     }
 
     func remove(_ ownerID: String) {
-        guard entries[ownerID] != nil else { return }
-        entries[ownerID] = nil
+        update { $0[ownerID] = nil }
     }
 
     /// Replaces every entry whose id starts with `prefix` (a tool that registers its shortcuts as one set).
     func replace(prefix: String, with new: [Entry]) {
-        var next = entries.filter { !$0.key.hasPrefix(prefix) }
-        for entry in new { next[entry.id] = entry }
-        guard next != entries else { return }
-        entries = next
+        update { entries in
+            entries = entries.filter { !$0.key.hasPrefix(prefix) }
+            for entry in new { entries[entry.id] = entry }
+        }
+    }
+
+    /// While a shortcut is recorded every global shortcut gives its keys back and some unregister: the list keeps
+    /// showing what was there (no flicker in Settings, and the recorder can still name who uses a combination) and
+    /// takes the changes made meanwhile when `release` ends the hold.
+    func hold() {
+        guard pending == nil else { return }
+        pending = entries
+    }
+
+    func release() {
+        guard let held = pending else { return }
+        pending = nil
+        if held != entries { entries = held }
+    }
+
+    /// The working shortcut that uses `combo`, if any; the first by id when several share it. While held, a
+    /// shortcut registered since is found too, and so is one that stepped aside for the recording (the Window
+    /// Switcher clears its entries while its keys are given back).
+    func owner(of combo: KeyCombo) -> PocketShortcutOwner? {
+        let held = pending.flatMap { Self.owner(of: combo, in: $0) }
+        return held ?? Self.owner(of: combo, in: entries)
+    }
+
+    private static func owner(of combo: KeyCombo, in entries: [String: Entry]) -> PocketShortcutOwner? {
+        entries.values.filter { $0.registered && $0.combo == combo }.min { $0.id < $1.id }?.owner
+    }
+
+    private func update(_ change: (inout [String: Entry]) -> Void) {
+        var next = pending ?? entries
+        change(&next)
+        if pending != nil { pending = next }
+        else if next != entries { entries = next }
     }
 }
 
