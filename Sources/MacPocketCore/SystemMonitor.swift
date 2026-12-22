@@ -173,7 +173,9 @@ public actor SystemMonitor {
 
     public func setPingEnabled(_ enabled: Bool) { pingEnabled = enabled }
 
-    public func snapshot() throws -> SystemSnapshot {
+    /// - Parameter readingWiFiSignal: read the Wi-Fi signal (an airportd round trip); a caller that shows none
+    ///   passes false and gets `connectivity.wifiRSSI` nil.
+    public func snapshot(readingWiFiSignal: Bool = true) throws -> SystemSnapshot {
         let host = mach_host_self()
         defer { mach_port_deallocate(mach_task_self_, host) }
         // One time for every rate in this snapshot, so they all measure the same interval.
@@ -207,7 +209,7 @@ public actor SystemMonitor {
         snapshot.temperatures = temperatureThrottle.value(now: snapshot.capturedAt) { temperatureSensor.sample() }
         (snapshot.systemPowerWatts, snapshot.powerInputWatts) = fanSensor.power()
         snapshot.gpu = gpuSampler.sample()
-        snapshot.connectivity = connectivityMonitor.sample(pingEnabled: pingEnabled)
+        snapshot.connectivity = connectivityMonitor.sample(pingEnabled: pingEnabled, readingWiFiSignal: readingWiFiSignal, now: now)
         return snapshot
     }
 

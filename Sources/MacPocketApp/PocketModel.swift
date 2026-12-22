@@ -58,6 +58,16 @@ final class PocketModel {
     @ObservationIgnored var menuBarProcessesWanted = false {
         didSet { if oldValue != menuBarProcessesWanted { forgetProcessesIfUnwanted() } }
     }
+    /// Set by the menu bar from its preferences: the network item's value is the Wi-Fi signal, and that item is in
+    /// the menu bar.
+    @ObservationIgnored var menuBarWiFiSignalSelected = false {
+        didSet { refreshIfSignalNewlyWanted(was: wifiSignalWanted(selected: oldValue)) }
+    }
+    @ObservationIgnored var menuBarNetworkItemShown = false {
+        didSet { refreshIfSignalNewlyWanted(was: wifiSignalWanted(shown: oldValue)) }
+    }
+    /// The read started because the signal became wanted; tests wait on it.
+    @ObservationIgnored private(set) var signalRefresh: Task<Void, Never>?
     /// Set while MacPocket itself loads the Mac (benchmarks, stress test): that load must not raise the
     /// CPU, memory or temperature alerts meant for unexpected load.
     @ObservationIgnored var suppressResourceAlerts = false
@@ -120,6 +130,13 @@ final class PocketModel {
         self.readSleepHolders = readSleepHolders
         if let historyStore { self.historyStore = historyStore }
         refreshSeconds = RefreshInterval.seconds(from: .standard)
+        // `@Published` reports the page before it is stored, so the new page is passed in.
+        navigation.$page.removeDuplicates().sink { [weak self] page in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshIfSignalNewlyWanted(was: self.wifiSignalWanted, isWanted: self.wifiSignalWanted(page: page))
+            }
+        }.store(in: &subscriptions)
         guard startMonitoring else { return }
         for (notification, event) in [(NSWorkspace.willSleepNotification, "Uyku"), (NSWorkspace.didWakeNotification, "Uyanma")] {
             NSWorkspace.shared.notificationCenter.publisher(for: notification).sink { [weak self] _ in
@@ -162,6 +179,27 @@ final class PocketModel {
 
     var processSamplingWanted: Bool { taskManagerVisible || menuBarProcessesWanted }
 
+    /// Reading the Wi-Fi signal is a round trip to airportd on every refresh, so it is read only while something
+    /// shows it: the Overview, or the network item in the menu bar or in the previews of the İstatistik Çubuğu page.
+    /// The menu bar popover and the network pages read their own.
+    var wifiSignalWanted: Bool { wifiSignalWanted() }
+
+    private func wifiSignalWanted(selected: Bool? = nil, shown: Bool? = nil, page: PocketPage? = nil) -> Bool {
+        let visiblePage = mainWindowVisible ? (page ?? navigation.page) : nil
+        return visiblePage == .overview
+            || ((selected ?? menuBarWiFiSignalSelected) && ((shown ?? menuBarNetworkItemShown) || visiblePage == .menuBar))
+    }
+
+    /// A surface that starts showing the signal would otherwise show the last sample, taken without it, until the
+    /// next tick: read it now.
+    private func refreshIfSignalNewlyWanted(was: Bool, isWanted: Bool? = nil) {
+        guard !was, isWanted ?? wifiSignalWanted, !paused, !refreshing else { return }
+        signalRefresh = Task { [weak self] in
+            guard let self, self.wifiSignalWanted, !self.paused else { return }
+            await self.refresh()
+        }
+    }
+
     private var taskManagerVisible: Bool {
         mainWindowVisible && navigation.page == .performance && navigation.performanceTab == .processes
     }
@@ -177,6 +215,7 @@ final class PocketModel {
     func setMainWindowVisible(_ visible: Bool) {
         guard mainWindowVisible != visible else { return }
         let wasWanted = processSamplingWanted
+        let signalWasWanted = wifiSignalWanted
         mainWindowVisible = visible
         forgetProcessesIfUnwanted()
         if visible && !wasWanted && processSamplingWanted && !paused {
@@ -187,6 +226,8 @@ final class PocketModel {
                     await self.refresh()
                 }
             }
+        } else if visible {
+            refreshIfSignalNewlyWanted(was: signalWasWanted)
         }
     }
 
@@ -263,7 +304,7 @@ final class PocketModel {
             }
         }
         do {
-            let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot() }
+            let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot(readingWiFiSignal: wifiSignalWanted) }
             self.system = system
             // A synchronous round trip to powerd (busiest around sleep/wake): keep it off the main thread.
             let read = readSleepHolders
@@ -313,7 +354,7 @@ final class PocketModel {
     /// `event` is stored as-is ("Uyku"/"Uyanma" are persisted identifiers, localized when shown).
     private func recordPowerEvent(_ event: String) async {
         do {
-            let snapshot = try await systemMonitor.snapshot()
+            let snapshot = try await systemMonitor.snapshot(readingWiFiSignal: false)
             if let entry = try await historyStore.record(snapshot, event: event) { appendPowerHistory(entry) }
         } catch { powerHistoryError = error.localizedDescription }
     }

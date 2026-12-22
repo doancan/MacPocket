@@ -75,11 +75,13 @@ final class PocketStatusItemController: NSObject {
             MainActor.assumeIsolated {
                 self?.refresh()
                 self?.updatePing()
+                self?.updateWiFiSignal()
                 self?.updateWeather()
                 self?.configureAIUsage()
             }
         }.store(in: &subscriptions)
         updatePing()
+        updateWiFiSignal()
         // Items and tabs of a module that is switched off disappear; switched on, they come back.
         PocketModuleRuntime.shared.$available.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -200,6 +202,13 @@ final class PocketStatusItemController: NSObject {
             && preferences.settings(for: .network).value == .networkPing
         let monitor = model.systemMonitor
         Task { await monitor.setPingEnabled(wanted) }
+    }
+
+    /// The signal is an airportd round trip per refresh, so the model reads it only while something shows it.
+    private func updateWiFiSignal() {
+        let preferences = store.preferences
+        model.menuBarWiFiSignalSelected = preferences.settings(for: .network).value == .networkWifiSignal
+        model.menuBarNetworkItemShown = preferences.visible && preferences.enabled.contains(.network)
     }
 
     private var weatherFollowed = false

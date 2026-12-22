@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import XCTest
 @testable import MacPocketCore
 
@@ -184,26 +185,71 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(ProcessMonitor.isStale(previousClock: 100, currentClock: 50, maximumSeconds: 30, timebase: identity))
     }
 
+    /// The monitor's Mach clock, moved by the test instead of by waiting.
+    private final class TickClock: Sendable {
+        private let ticks = OSAllocatedUnfairLock(initialState: mach_absolute_time())
+        private let ticksPerSecond: Double = {
+            var timebase = mach_timebase_info_data_t()
+            mach_timebase_info(&timebase)
+            return 1_000_000_000 * Double(timebase.denom) / Double(timebase.numer)
+        }()
+
+        var read: @Sendable () -> UInt64 { { [ticks] in ticks.withLock { $0 } } }
+        func advance(seconds: Double) { ticks.withLock { $0 += UInt64(seconds * ticksPerSecond) } }
+    }
+
     func testAnOldBaselineIsNotUsedByTheMonitor() async throws {
-        let monitor = ProcessMonitor(maximumSampleGap: 0.05)
+        let clock = TickClock()
+        let monitor = ProcessMonitor(maximumSampleGap: 30, clock: clock.read)
         _ = try await monitor.snapshot()
-        try await Task.sleep(for: .milliseconds(300))
+        clock.advance(seconds: 31)
         let late = try await monitor.snapshot()
         let own = try XCTUnwrap(late.processes.first { $0.pid == getpid() })
         XCTAssertFalse(own.cpuSampleAvailable, "the gap was longer than the limit, so there is no usable baseline")
     }
 
     func testAFreshBaselineStillMeasures() async throws {
-        let monitor = ProcessMonitor(maximumSampleGap: 30)
+        let clock = TickClock()
+        let monitor = ProcessMonitor(maximumSampleGap: 30, clock: clock.read)
         _ = try await monitor.snapshot()
-        try await Task.sleep(for: .milliseconds(100))
+        clock.advance(seconds: SampleInterval.minimum)
         let second = try await monitor.snapshot()
         let own = try XCTUnwrap(second.processes.first { $0.pid == getpid() })
-        XCTAssertTrue(own.cpuSampleAvailable)
+        XCTAssertTrue(own.cpuSampleAvailable, "exactly the minimum interval is long enough to measure")
+    }
+
+    // A refresh right after a tick (the pending retry, Refresh Now) divided a few milliseconds of CPU time by a
+    // few milliseconds of clock, so busy processes jumped to absurd percentages.
+    func testASampleSoonerThanTheMinimumIntervalRepeatsTheLastPercentage() async throws {
+        let clock = TickClock()
+        let monitor = ProcessMonitor(maximumSampleGap: 30, clock: clock.read)
+        _ = try await monitor.snapshot()
+        clock.advance(seconds: 1)
+        let measuredSnapshot = try await monitor.snapshot()
+        let measured = try XCTUnwrap(measuredSnapshot.processes.first { $0.pid == getpid() })
+        XCTAssertTrue(measured.cpuSampleAvailable)
+        clock.advance(seconds: 0.01)
+        let soonSnapshot = try await monitor.snapshot()
+        let soon = try XCTUnwrap(soonSnapshot.processes.first { $0.pid == getpid() })
+        XCTAssertTrue(soon.cpuSampleAvailable)
+        XCTAssertEqual(soon.cpuPercent, measured.cpuPercent, "a read inside the minimum interval repeats the last rate")
+        XCTAssertTrue(soon.memorySampleAvailable, "the rest of the row is read fresh")
+    }
+
+    func testTheBaselineKeptThroughAnEarlyReadMeasuresTheNextFullInterval() {
+        let identity = mach_timebase_info_data_t(numer: 1, denom: 1)
+        let second: UInt64 = 1_000_000_000
+        XCTAssertTrue(ProcessMonitor.isTooSoon(previousClock: 0, currentClock: second / 100, timebase: identity))
+        XCTAssertFalse(ProcessMonitor.isTooSoon(previousClock: 0, currentClock: second / 2, timebase: identity),
+                       "exactly the minimum interval is measured")
+        XCTAssertFalse(ProcessMonitor.isTooSoon(previousClock: 0, currentClock: 2 * second, timebase: identity))
+        XCTAssertFalse(ProcessMonitor.isTooSoon(previousClock: 100, currentClock: 50, timebase: identity),
+                       "a clock that went back starts over rather than waiting")
     }
 
     func testFirstSnapshotMarksCPUUnavailableAndSecondMeasures() async throws {
-        let monitor = ProcessMonitor()
+        let clock = TickClock()
+        let monitor = ProcessMonitor(maximumSampleGap: 30, clock: clock.read)
         let first = try await monitor.snapshot()
         let own = try XCTUnwrap(first.processes.first { $0.pid == getpid() })
         XCTAssertFalse(own.cpuSampleAvailable)
@@ -212,7 +258,7 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(own.canTerminate)
         XCTAssertEqual(own.identity.effectiveUserID, getuid())
         XCTAssertFalse(own.command.isEmpty)
-        try await Task.sleep(for: .milliseconds(30))
+        clock.advance(seconds: 1)
         let second = try await monitor.snapshot()
         let measured = try XCTUnwrap(second.processes.first { $0.pid == getpid() })
         XCTAssertTrue(measured.cpuSampleAvailable)
