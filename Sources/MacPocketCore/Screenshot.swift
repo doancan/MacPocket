@@ -95,6 +95,12 @@ public enum ScreenshotGeometry {
         CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
     }
 
+    /// A selection in points with its origin top-left of a screen, in AppKit global coordinates (origin
+    /// bottom-left of the main screen), given that screen's AppKit frame.
+    public static func globalRect(_ selection: CGRect, onScreenFrame screen: CGRect) -> CGRect {
+        CGRect(x: screen.minX + selection.minX, y: screen.maxY - selection.maxY, width: selection.width, height: selection.height)
+    }
+
     /// A selection in screen points (origin top-left of the screen) as whole pixels of that screen's image,
     /// clamped to the image. Nil when nothing of at least one pixel remains.
     public static func pixelRect(_ selection: CGRect, scale: CGFloat, imageSize: CGSize) -> CGRect? {
