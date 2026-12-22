@@ -32,4 +32,17 @@ package protocol ProcessListSource: AnyObject {
     var terminatingPID: Int32? { get }
     func refresh(includeProcesses: Bool?) async
     func terminate(_ entry: ProcessEntry, force: Bool) async -> String?
+    /// Whether the Keep Awake session now running is tied to this process's life.
+    func isKeepingAwake(until identity: ProcessIdentity) -> Bool
+    /// Keeps the Mac awake until `entry` exits; it replaces any session running.
+    func keepAwakeUntilExit(of entry: ProcessEntry) async -> KeepAwakeUntilExitOutcome
+    /// Ends the Keep Awake session tied to a process.
+    func stopKeepAwake() async
+}
+
+package enum KeepAwakeUntilExitOutcome: Equatable {
+    /// `replacedName` is the process the earlier binding followed, when there was one.
+    case started(replacedName: String?)
+    case processGone
+    case failed
 }

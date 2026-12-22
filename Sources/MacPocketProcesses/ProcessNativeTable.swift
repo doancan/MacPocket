@@ -28,6 +28,9 @@ struct ProcessNativeTable: NSViewRepresentable {
     /// Whether "Notify When Finished" is on for a row, and turning it on or off.
     var isWatchedForFinish: (ProcessEntry) -> Bool = { _ in false }
     var toggleFinishWatch: (ProcessEntry) -> Void = { _ in }
+    /// Whether the Keep Awake session follows a row's process, and starting or ending that.
+    var isKeepingAwakeUntilExit: (ProcessEntry) -> Bool = { _ in false }
+    var toggleKeepAwakeUntilExit: (ProcessEntry) -> Void = { _ in }
     /// Shows a sentence under the table when a menu action could not be done.
     /// Shows a menu action's failure under the table; nil clears it once a later action works.
     var report: (String?) -> Void = { _ in }
@@ -214,6 +217,11 @@ struct ProcessNativeTable: NSViewRepresentable {
                              enabled: parent.kind(entry) != .system)
             watch.state = parent.isWatchedForFinish(entry) ? .on : .off
             menu.addItem(watch)
+            // Same exit watch, so the same limit for another account's processes.
+            let awake = item(String(localized: "Bitene Kadar Uyanık Tut"), #selector(toggleKeepAwakeUntilExit(_:)), entry,
+                             enabled: parent.kind(entry) != .system)
+            awake.state = parent.isKeepingAwakeUntilExit(entry) ? .on : .off
+            menu.addItem(awake)
             menu.addItem(.separator())
             if !entry.command.isEmpty {
                 menu.addItem(item(String(localized: "Finder’da Göster"), #selector(reveal(_:)), entry, enabled: true))
@@ -259,6 +267,7 @@ struct ProcessNativeTable: NSViewRepresentable {
         @objc private func terminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, false) } }
         @objc private func forceTerminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, true) } }
         @objc private func toggleFinishWatch(_ item: NSMenuItem) { entry(of: item).map { parent.toggleFinishWatch($0) } }
+        @objc private func toggleKeepAwakeUntilExit(_ item: NSMenuItem) { entry(of: item).map { parent.toggleKeepAwakeUntilExit($0) } }
 
         @objc private func revealFolder(_ item: NSMenuItem) {
             guard let entry = entry(of: item), let folder = ProcessFolder.workingDirectory(of: entry) else { return }

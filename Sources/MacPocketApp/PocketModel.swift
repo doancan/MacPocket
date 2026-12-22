@@ -5,6 +5,7 @@ import MacPocketWindowSwitcher
 import SwiftUI
 import MacPocketAIUsage
 import MacPocketCore
+import MacPocketProcesses
 
 @MainActor
 @Observable
@@ -40,7 +41,12 @@ final class PocketModel {
     var unreadableCount = 0
     private(set) var samples: [PocketSample] = []
     var terminatingPID: Int32?
-    var awakeSession: AwakeSession?
+    var awakeSession: AwakeSession? {
+        // Any other session (stopped, replaced, extended into a new one) ends the tie to the process.
+        didSet { if let binding = awakeProcessBinding, awakeSession?.id != binding.sessionID { releaseAwakeProcessBinding() } }
+    }
+    /// The Keep Awake session that lasts until a process exits, and the process it follows.
+    private(set) var awakeProcessBinding: AwakeProcessBinding?
     /// Other apps and tools keeping the Mac awake (Apple's own services left out); read on every refresh.
     private(set) var sleepHolders: [SleepHolder] = []
     var awakeError: String?
@@ -64,6 +70,7 @@ final class PocketModel {
     /// test processes don't overwrite each other's values in the shared one.
     let awakePreferences: UserDefaults
     @ObservationIgnored private var awakeOperationGeneration = 0
+    @ObservationIgnored private let exitObserver: any ProcessExitObserving
     @ObservationIgnored private var idleDisplayPolicy = IdleDisplayOffPolicy()
     @ObservationIgnored private var awakeAutomationInstance: AwakeAutomationService?
     var awakeAutomation: AwakeAutomationService {
@@ -101,7 +108,9 @@ final class PocketModel {
          readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
          historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard,
          readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() },
-         processIsRunning: @escaping @Sendable (ProcessIdentity) -> Bool = { ProcessMonitor.isRunning($0) }) {
+         processIsRunning: @escaping @Sendable (ProcessIdentity) -> Bool = { ProcessMonitor.isRunning($0) },
+         exitObserver: any ProcessExitObserving = ProcessExitObserver()) {
+        self.exitObserver = exitObserver
         self.readPower = readPower
         self.processIsRunning = processIsRunning
         self.sleepController = sleepController
@@ -400,13 +409,16 @@ final class PocketModel {
     }
 
     /// `duration` nil keeps the Mac awake until stopped; `display` nil follows the saved preference.
-    @discardableResult func startAwake(duration: Double? = 1800, display: Bool? = nil) async -> AwakeSession? {
+    /// A session that is not `resumable` is not remembered for a relaunch and does not change the quick duration.
+    @discardableResult func startAwake(duration: Double? = 1800, display: Bool? = nil, resumable: Bool = true) async -> AwakeSession? {
         if let duration, (!duration.isFinite || duration <= 0 || duration > SleepController.maximumDurationSeconds) {
             awakeError = SleepControllerError.invalidDuration.localizedDescription
             return nil
         }
-        lastAwakeDuration = duration ?? 0
-        awakePreferences.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
+        if resumable {
+            lastAwakeDuration = duration ?? 0
+            awakePreferences.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
+        }
         awakeOperationGeneration += 1
         let generation = awakeOperationGeneration
         awakeAutomation.pauseForManualControl()
@@ -416,7 +428,8 @@ final class PocketModel {
             let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
             if generation == awakeOperationGeneration {
                 awakeSession = created; awakeError = nil
-                AwakeResume.store(created, in: awakePreferences)
+                // After a relaunch a stored process-bound session would follow a PID that means nothing.
+                AwakeResume.store(resumable ? created : nil, in: awakePreferences)
             }
             return created
         } catch {
@@ -424,6 +437,42 @@ final class PocketModel {
             if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
             return nil
         }
+    }
+
+    func isKeepingAwake(until identity: ProcessIdentity) -> Bool { awakeProcessBinding?.identity == identity }
+
+    /// Keeps the Mac awake until `entry` exits, then stops that session only. One process at a time: the last one
+    /// chosen takes over from the earlier.
+    func keepAwakeUntilExit(of entry: ProcessEntry) async -> KeepAwakeUntilExitOutcome {
+        let identity = entry.identity
+        guard exitObserver.isRunning(identity) else { return .processGone }
+        let replacedName = awakeProcessBinding?.name
+        guard let created = await startAwake(duration: nil, resumable: false), awakeSession?.id == created.id else { return .failed }
+        awakeProcessBinding = AwakeProcessBinding(sessionID: created.id, identity: identity, name: entry.name)
+        let armed = exitObserver.observe(identity) { [weak self] in
+            guard let self else { return }
+            Task { await self.awakeProcessExited(identity) }
+        }
+        // It ended between the check and arming: nothing to wait for, so the session started for it must not stay.
+        guard armed else {
+            await stopAwake(sessionID: created.id)
+            return .processGone
+        }
+        return .started(replacedName: replacedName)
+    }
+
+    func stopKeepAwake() async { await stopAwake() }
+
+    private func awakeProcessExited(_ identity: ProcessIdentity) async {
+        guard let binding = awakeProcessBinding, binding.identity == identity else { return }
+        awakeProcessBinding = nil
+        await stopAwake(sessionID: binding.sessionID)
+    }
+
+    private func releaseAwakeProcessBinding() {
+        guard let binding = awakeProcessBinding else { return }
+        awakeProcessBinding = nil
+        exitObserver.cancel(binding.identity)
     }
 
     func stopAwake() async {
@@ -499,4 +548,11 @@ struct PocketSample: Identifiable, Sendable {
     var gpuSplitScenes: UInt64? = nil
     var id: Date { date }
     var cpuTotal: Double { min(100, cpuUser + cpuSystem) }
+}
+
+/// A Keep Awake session that lasts until one process exits.
+struct AwakeProcessBinding: Equatable {
+    let sessionID: UUID
+    let identity: ProcessIdentity
+    let name: String
 }

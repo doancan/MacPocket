@@ -100,7 +100,7 @@ package struct ProcessesView: View {
     @State private var confirmTermination = false
     /// The last termination's outcome; this page's own, so another tool's stop never shows here.
     @State private var terminationStatus: String?
-    /// Why "Notify When Finished" could not start, or that it did.
+    /// Why "Notify When Finished" or "Keep Awake Until It Ends" could not start, or that it did.
     @State private var finishWatchMessage: String?
     /// Why a right-click action (open the folder, copy the command line) could not be done.
     @State private var menuActionMessage: String?
@@ -359,6 +359,8 @@ package struct ProcessesView: View {
                            requestTermination: requestTermination,
                            isWatchedForFinish: { finishWatcher.isWatching($0) },
                            toggleFinishWatch: toggleFinishWatch,
+                           isKeepingAwakeUntilExit: { model.isKeepingAwake(until: $0.identity) },
+                           toggleKeepAwakeUntilExit: toggleKeepAwakeUntilExit,
                            report: { menuActionMessage = $0 },
                            sort: { key, ascending in
                                state.sortKey = key
@@ -598,6 +600,23 @@ package struct ProcessesView: View {
             case nil: String(localized: "\(entry.name) bitince bildirim gönderilecek.")
             case .notificationsOff: String(localized: "Bildirimler kapalı; bildirimi görmek için Sistem Ayarları’nda MacPocket’a izin ver.")
             case .processGone: String(localized: "Süreç artık çalışmıyor.")
+            }
+        }
+    }
+
+    private func toggleKeepAwakeUntilExit(_ entry: ProcessEntry) {
+        Task {
+            if model.isKeepingAwake(until: entry.identity) {
+                await model.stopKeepAwake()
+                finishWatchMessage = nil
+                return
+            }
+            finishWatchMessage = switch await model.keepAwakeUntilExit(of: entry) {
+            case .started(let replacedName?):
+                String(localized: "Mac, \(replacedName) yerine \(entry.name) bitene kadar uyanık tutulacak.")
+            case .started(nil): String(localized: "Mac, \(entry.name) bitene kadar uyanık tutulacak.")
+            case .processGone: String(localized: "Süreç artık çalışmıyor.")
+            case .failed: String(localized: "Uyanık tutma başlatılamadı.")
             }
         }
     }

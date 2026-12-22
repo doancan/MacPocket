@@ -307,6 +307,9 @@ struct PowerKeepAwakeCard: View {
                                     .monospacedDigit()
                             }
                             .font(.callout).foregroundStyle(.secondary)
+                        } else if let binding = model.awakeProcessBinding {
+                            Text("“\(binding.name)” bitene kadar").font(.callout).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle)
                         } else {
                             Text("Sen durdurana kadar").font(.callout).foregroundStyle(.secondary)
                         }

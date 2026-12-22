@@ -1041,7 +1041,12 @@ private struct AwakeMenuDetail: View {
                     Text("Bitiş \(pocketClockTime(end))").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Süresiz").font(.title)
-                    Text("Durdurana kadar").font(.caption).foregroundStyle(.secondary)
+                    if let binding = model.awakeProcessBinding {
+                        Text("“\(binding.name)” bitene kadar").font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    } else {
+                        Text("Durdurana kadar").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Text(session.keepDisplayAwake ? "Ekran da açık" : "Yalnız sistem").font(.caption2).foregroundStyle(.tertiary)
             }
