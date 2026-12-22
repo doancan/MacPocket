@@ -22,6 +22,9 @@ final class MenuBarInsights {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private let directory: URL
     @ObservationIgnored private let logger = Logger(subsystem: "com.doancan.MacPocket", category: "MenuBarInsights")
+    /// Every write goes through this queue in order, so an earlier background save can never land after a later
+    /// one (such as the save at quit) and put an older history back on disk.
+    @ObservationIgnored private let writes = DispatchQueue(label: "com.doancan.MacPocket.menuBarInsights.writes", qos: .utility)
 
     /// Writes are batched: the history changes every second, and a lost few minutes after a crash is
     /// acceptable.
@@ -64,12 +67,14 @@ final class MenuBarInsights {
     func save(now: Date = Date()) {
         lastSave = now
         let history = history, events = events, directory = directory, logger = logger
-        Task.detached(priority: .utility) { Self.write(history: history, events: events, to: directory, logger: logger) }
+        writes.async { Self.write(history: history, events: events, to: directory, logger: logger) }
     }
 
-    /// At quit the write cannot wait for a background task, which the exiting process would cut short.
+    /// At quit the write cannot wait for a background task, which the exiting process would cut short. It still
+    /// queues behind any save in flight, so the newest history is the one left on disk.
     func saveBeforeQuitting() {
-        Self.write(history: history, events: events, to: directory, logger: logger)
+        let history = history, events = events, directory = directory, logger = logger
+        writes.sync { Self.write(history: history, events: events, to: directory, logger: logger) }
     }
 
     private nonisolated static func write(history: MetricHistory, events: SystemEventLog, to directory: URL, logger: Logger) {
