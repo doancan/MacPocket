@@ -2010,6 +2010,12 @@
 "Çekimden sonra" = "After capture";
 "Panoya kopyala" = "Copy to clipboard";
 "Klasöre kaydet" = "Save to folder";
+"Hızlı kopyala" = "Quick copy";
+"Hızlı kopyalamada hep açık" = "Always on with quick copy";
+"Hızlı kopyalamada her çekim panoya kopyalanır, köşede kısa bir süre görünür ve kendiliğinden kapanır; önizleme kartı açılmaz." = "With quick copy, each capture is copied to the clipboard, shown briefly in the corner and closed by itself; the preview card does not open.";
+"Kaydetme yeri" = "Save to";
+"Her seferinde sor" = "Ask each time";
+"Hiç kaydetme" = "Don’t save";
 "Köşede önizleme göster" = "Show preview in the corner";
 "Sürükleyince önizlemeyi kapat" = "Close preview after dragging";
 "Önizleme kendiliğinden kapansın" = "Close preview automatically";

@@ -122,32 +122,48 @@ struct ScreenshotView: View {
 
     private var afterCaptureGroup: some View {
         SettingsGroup(title: "Çekimden sonra") {
-            SettingsRow(symbol: "doc.on.doc.fill", color: .blue, title: "Panoya kopyala") {
-                Toggle("Panoya kopyala", isOn: $service.settings.copyToClipboard).labelsHidden()
+            SettingsRow(symbol: "bolt.fill", color: .pink, title: "Hızlı kopyala") {
+                Toggle("Hızlı kopyala", isOn: $service.settings.quickCopy).labelsHidden()
             }
-            SettingsRow(symbol: "square.and.arrow.down.fill", color: .green, title: "Klasöre kaydet") {
-                Toggle("Klasöre kaydet", isOn: $service.settings.saveToFolder).labelsHidden()
+            SettingsRow(symbol: "doc.on.doc.fill", color: .blue, title: "Panoya kopyala",
+                        detail: service.settings.quickCopy ? String(localized: "Hızlı kopyalamada hep açık") : nil) {
+                Toggle("Panoya kopyala", isOn: copyBinding).labelsHidden()
             }
-            SettingsRow(symbol: "rectangle.inset.bottomleft.filled", color: .purple, title: "Köşede önizleme göster") {
-                Toggle("Köşede önizleme göster", isOn: $service.settings.showOverlay).labelsHidden()
-            }
-            SettingsRow(symbol: "hand.draw.fill", color: .orange, title: "Sürükleyince önizlemeyi kapat") {
-                Toggle("Sürükleyince önizlemeyi kapat", isOn: $service.settings.closeOverlayAfterDrag).labelsHidden()
-            }
-            .disabled(!service.settings.showOverlay)
-            SettingsRow(symbol: "timer", color: .gray, title: "Önizleme kendiliğinden kapansın") {
-                Picker("Önizleme kendiliğinden kapansın", selection: $service.settings.overlayAutoClose) {
-                    Text("Hayır").tag(Int?.none)
-                    ForEach([5, 10, 30], id: \.self) { seconds in Text("\(seconds) sn sonra").tag(Int?.some(seconds)) }
+            .disabled(service.settings.quickCopy)
+            Group {
+                SettingsRow(symbol: "rectangle.inset.bottomleft.filled", color: .purple, title: "Köşede önizleme göster") {
+                    Toggle("Köşede önizleme göster", isOn: $service.settings.showOverlay).labelsHidden()
                 }
-                .labelsHidden().fixedSize()
-                    .pocketMenuPicker()
+                Group {
+                    SettingsRow(symbol: "hand.draw.fill", color: .orange, title: "Sürükleyince önizlemeyi kapat") {
+                        Toggle("Sürükleyince önizlemeyi kapat", isOn: $service.settings.closeOverlayAfterDrag).labelsHidden()
+                    }
+                    SettingsRow(symbol: "timer", color: .gray, title: "Önizleme kendiliğinden kapansın") {
+                        Picker("Önizleme kendiliğinden kapansın", selection: $service.settings.overlayAutoClose) {
+                            Text("Hayır").tag(Int?.none)
+                            ForEach([5, 10, 30], id: \.self) { seconds in Text("\(seconds) sn sonra").tag(Int?.some(seconds)) }
+                        }
+                        .labelsHidden().fixedSize()
+                            .pocketMenuPicker()
+                    }
+                }
+                .disabled(!service.settings.showOverlay)
             }
-            .disabled(!service.settings.showOverlay)
+            // Quick copy shows its own brief picture instead of the card.
+            .disabled(service.settings.quickCopy)
             SettingsRow(symbol: "speaker.wave.2.fill", color: .red, title: "Deklanşör sesi") {
                 Toggle("Deklanşör sesi", isOn: $service.settings.playSound).labelsHidden()
             }
+            Text("Hızlı kopyalamada her çekim panoya kopyalanır, köşede kısa bir süre görünür ve kendiliğinden kapanır; önizleme kartı açılmaz.")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
         }
+    }
+
+    /// Quick copy always copies: the switch shows on while it is, without changing the stored choice.
+    private var copyBinding: Binding<Bool> {
+        Binding(get: { ScreenshotAfterCapture(service.settings).copiesToClipboard },
+                set: { service.settings.copyToClipboard = $0 })
     }
 
     private var savingGroup: some View {
@@ -169,13 +185,24 @@ struct ScreenshotView: View {
                     }
                 }
             }
-            SettingsRow(symbol: "folder.fill", color: .blue, title: "Klasör",
-                        detail: service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
-                HStack(spacing: PocketSpacing.xs) {
-                    Button("Değiştir…") { chooseFolder() }
-                    Button { NSWorkspace.shared.open(service.folder) } label: { Image(systemName: "arrow.up.forward.app") }
-                        .help("Klasörü aç")
-                        .accessibilityLabel("Klasörü aç")
+            SettingsRow(symbol: "square.and.arrow.down.fill", color: .green, title: "Kaydetme yeri") {
+                Picker("Kaydetme yeri", selection: $service.settings.saveDestination) {
+                    Text("Klasöre kaydet").tag(ScreenshotSaveDestination.folder)
+                    Text("Her seferinde sor").tag(ScreenshotSaveDestination.ask)
+                    Text("Hiç kaydetme").tag(ScreenshotSaveDestination.none)
+                }
+                .labelsHidden().fixedSize()
+                .pocketMenuPicker()
+            }
+            if service.settings.saveDestination == .folder {
+                SettingsRow(symbol: "folder.fill", color: .blue, title: "Klasör",
+                            detail: service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
+                    HStack(spacing: PocketSpacing.xs) {
+                        Button("Değiştir…") { chooseFolder() }
+                        Button { NSWorkspace.shared.open(service.folder) } label: { Image(systemName: "arrow.up.forward.app") }
+                            .help("Klasörü aç")
+                            .accessibilityLabel("Klasörü aç")
+                    }
                 }
             }
             Text("Saydam pencere gölgeleri PNG ve HEIC’te korunur; JPG’de beyaz zemine basılır.")

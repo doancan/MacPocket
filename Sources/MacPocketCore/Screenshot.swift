@@ -28,14 +28,26 @@ public enum ScreenshotFormat: String, Codable, CaseIterable, Sendable {
     public var supportsTransparency: Bool { self != .jpg }
 }
 
+/// Where a capture is saved.
+public enum ScreenshotSaveDestination: String, Codable, CaseIterable, Sendable {
+    /// The chosen folder (the Desktop until one is chosen).
+    case folder
+    /// A save panel after each capture; cancelling it saves nothing.
+    case ask
+    /// Not saved: the clipboard and the preview card only.
+    case none
+}
+
 public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     public var format = ScreenshotFormat.png
     /// 0…1, used for JPEG and HEIC.
     public var quality = 0.9
     /// Folder path; nil saves to the Desktop.
     public var folder: String?
-    public var saveToFolder = true
+    public var saveDestination = ScreenshotSaveDestination.folder
     public var copyToClipboard = true
+    /// After a capture: copy it and show it briefly instead of the preview card, which closes by itself.
+    public var quickCopy = false
     public var showOverlay = true
     /// The preview card closes once dragged into another app.
     public var closeOverlayAfterDrag = true
@@ -74,6 +86,95 @@ public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
+    }
+}
+
+extension ScreenshotSettings {
+    /// `saveToFolder` is the switch `saveDestination` replaced: read only when the destination is missing (settings
+    /// or a backup from 1.5.9 and earlier), never written.
+    private enum CodingKeys: String, CodingKey {
+        case format, quality, folder, saveDestination, saveToFolder, copyToClipboard, quickCopy, showOverlay, closeOverlayAfterDrag
+        case overlayAutoClose, playSound, tidyDesktop, tidyAgeDays, tidyAction, tidyFolder, shortcuts
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        format = try values.decode(ScreenshotFormat.self, forKey: .format)
+        quality = try values.decode(Double.self, forKey: .quality)
+        folder = try values.decodeIfPresent(String.self, forKey: .folder)
+        if let destination = try values.decodeIfPresent(ScreenshotSaveDestination.self, forKey: .saveDestination) {
+            saveDestination = destination
+        } else {
+            saveDestination = try values.decodeIfPresent(Bool.self, forKey: .saveToFolder) == false ? .none : .folder
+        }
+        copyToClipboard = try values.decode(Bool.self, forKey: .copyToClipboard)
+        quickCopy = try values.decode(Bool.self, forKey: .quickCopy)
+        showOverlay = try values.decode(Bool.self, forKey: .showOverlay)
+        closeOverlayAfterDrag = try values.decode(Bool.self, forKey: .closeOverlayAfterDrag)
+        overlayAutoClose = try values.decodeIfPresent(Int.self, forKey: .overlayAutoClose)
+        playSound = try values.decode(Bool.self, forKey: .playSound)
+        tidyDesktop = try values.decode(Bool.self, forKey: .tidyDesktop)
+        tidyAgeDays = try values.decode(Int.self, forKey: .tidyAgeDays)
+        tidyAction = try values.decode(DesktopTidyAction.self, forKey: .tidyAction)
+        tidyFolder = try values.decodeIfPresent(String.self, forKey: .tidyFolder)
+        shortcuts = try values.decode([ScreenshotMode: KeyCombo].self, forKey: .shortcuts)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(format, forKey: .format)
+        try values.encode(quality, forKey: .quality)
+        try values.encodeIfPresent(folder, forKey: .folder)
+        try values.encode(saveDestination, forKey: .saveDestination)
+        try values.encode(copyToClipboard, forKey: .copyToClipboard)
+        try values.encode(quickCopy, forKey: .quickCopy)
+        try values.encode(showOverlay, forKey: .showOverlay)
+        try values.encode(closeOverlayAfterDrag, forKey: .closeOverlayAfterDrag)
+        try values.encodeIfPresent(overlayAutoClose, forKey: .overlayAutoClose)
+        try values.encode(playSound, forKey: .playSound)
+        try values.encode(tidyDesktop, forKey: .tidyDesktop)
+        try values.encode(tidyAgeDays, forKey: .tidyAgeDays)
+        try values.encode(tidyAction, forKey: .tidyAction)
+        try values.encodeIfPresent(tidyFolder, forKey: .tidyFolder)
+        try values.encode(shortcuts, forKey: .shortcuts)
+    }
+}
+
+// MARK: - After capture
+
+/// What happens to a capture once it is taken, decided from the settings at that moment.
+public struct ScreenshotAfterCapture: Equatable, Sendable {
+    public enum Preview: Equatable, Sendable {
+        /// The preview card with its actions.
+        case card
+        /// A brief picture without actions that closes by itself.
+        case thumbnail
+        case none
+    }
+
+    /// What a capture is left as once the save step ran.
+    public struct Outcome: Equatable, Sendable {
+        public let copied: Bool
+        /// Nil when nothing was saved: no destination, the save panel was cancelled or the write failed.
+        public let savedFile: URL?
+        /// With no file the capture stays in memory, so "Pin last capture" still has it.
+        public var keptInMemory: Bool { savedFile == nil }
+    }
+
+    /// Quick copy always copies, whatever the copy setting says: copying is what it is for.
+    public let copiesToClipboard: Bool
+    public let destination: ScreenshotSaveDestination
+    public let preview: Preview
+
+    public init(_ settings: ScreenshotSettings) {
+        copiesToClipboard = settings.quickCopy || settings.copyToClipboard
+        destination = settings.saveDestination
+        preview = settings.quickCopy ? .thumbnail : settings.showOverlay ? .card : .none
+    }
+
+    /// The copy does not depend on saving: it is made before the save step, so a cancelled save panel keeps it.
+    public func outcome(savedFile: URL?) -> Outcome {
+        Outcome(copied: copiesToClipboard, savedFile: destination == .none ? nil : savedFile)
     }
 }
 

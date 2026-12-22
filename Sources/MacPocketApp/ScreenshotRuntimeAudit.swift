@@ -16,7 +16,8 @@ import SwiftUI
         var settings = original
         settings.shortcuts = [:]
         settings.copyToClipboard = false
-        settings.saveToFolder = false
+        settings.saveDestination = .none
+        settings.quickCopy = false
         settings.showOverlay = false
         settings.playSound = false
         service.settings = settings
