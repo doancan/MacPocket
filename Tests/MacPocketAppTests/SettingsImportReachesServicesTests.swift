@@ -80,8 +80,10 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         var imported = ScreenRecordingSettings()
         imported.framesPerSecond = 30
         imported.codec = .h264
+        imported.scope = .window
         imported.save(to: defaults)
         XCTAssertEqual(service.settings, imported)
+        XCTAssertEqual(service.settings.scope, .window, "an imported recording mode reaches the shortcut")
 
         service.settings.showCursor = false
         let stored = ScreenRecordingSettings.load(from: defaults)

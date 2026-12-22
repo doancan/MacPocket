@@ -579,11 +579,16 @@ private struct RecordingHUDSurface: ViewModifier {
 
 /// Tools → Ekran Kaydı.
 struct ScreenRecorderView: View {
-    @ObservedObject private var service = ScreenRecorderService.shared
+    @ObservedObject private var service: ScreenRecorderService
     // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
     @State private var captureAllowed = CGPreflightScreenCaptureAccess()
     @State private var microphones: [RecordingMicrophone] = []
     @State private var microphoneAccess = RecordingMicrophoneAccess.granted
+
+    /// `shared` in the app; tests render the page with a service on their own preferences.
+    init(service: ScreenRecorderService = .shared) {
+        self.service = service
+    }
 
     var body: some View {
         ScrollView {
