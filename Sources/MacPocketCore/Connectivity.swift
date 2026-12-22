@@ -13,7 +13,8 @@ public struct ConnectivitySnapshot: Codable, Sendable, Equatable {
     public var link: Link
     /// A VPN or tunnel interface carries traffic (Tailscale, WireGuard, IPsec, corporate VPNs).
     public var vpnActive: Bool
-    /// Signal of the connected Wi-Fi network in dBm; nil when not on Wi-Fi.
+    /// Signal of the connected Wi-Fi network in dBm; nil when not on Wi-Fi, and when the sample was taken without it
+    /// because nothing showed it.
     public var wifiRSSI: Int?
     /// Round trip of the last ping, nil when it hasn't run or failed.
     public var pingMilliseconds: Double?
@@ -60,40 +61,82 @@ public enum VPNDetector {
 /// Keeps the latest connectivity state. Path changes arrive from `NWPathMonitor`; the ping runs in the
 /// background at most every `pingInterval` and only while enabled, so `sample` never blocks.
 final class ConnectivityMonitor: @unchecked Sendable {
+    /// The system reads behind a sample: each one is a round trip to another process.
+    struct Readers: Sendable {
+        /// Interfaces that carry a network service, from configd.
+        var scopedInterfaces: @Sendable () -> [String]
+        /// The Wi-Fi signal in dBm, from airportd; nil without a Wi-Fi interface.
+        var wifiRSSI: @Sendable () -> Int?
+
+        static let live = Readers(scopedInterfaces: VPNDetector.scopedInterfaces,
+                                  wifiRSSI: { CWWiFiClient.shared().interface()?.rssiValue() })
+    }
+
     static let pingHost = "1.1.1.1"
+    /// A VPN can publish the network service that marks it a moment after the path change that announced it, so
+    /// the VPN state is also read again after this long without one.
+    static let vpnRecheckInterval: TimeInterval = 30
     private let pingInterval: TimeInterval = 10
+    private let readers: Readers
     private let lock = NSLock()
     private let pathMonitor = NWPathMonitor()
-    private var path: (online: Bool, link: ConnectivitySnapshot.Link)?
-    private var ping: (milliseconds: Double?, failed: Bool, at: Date)?
+    private typealias Path = (online: Bool, link: ConnectivitySnapshot.Link)
+    private typealias Ping = (milliseconds: Double?, failed: Bool, at: Date)
+    private typealias VPNReading = (active: Bool, readAt: Date)
+    private var path: Path?
+    private var ping: Ping?
     private var pinging = false
+    /// The last VPN reading; dropped on every path change, the moment a tunnel can come or go.
+    private var vpn: VPNReading?
+    /// Counts path changes, so a VPN reading that a path change overtook is not kept.
+    private var pathChanges = 0
 
-    init() {
+    /// - Parameter observesPath: false leaves path changes to `pathChanged`, for tests.
+    init(readers: Readers = .live, observesPath: Bool = true) {
+        self.readers = readers
+        guard observesPath else { return }
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let link: ConnectivitySnapshot.Link = path.status != .satisfied ? .none
                 : path.usesInterfaceType(.wifi) ? .wifi : path.usesInterfaceType(.wiredEthernet) ? .ethernet : .other
-            self?.lock.withLock { self?.path = (path.status == .satisfied, link) }
+            self?.pathChanged(online: path.status == .satisfied, link: link)
         }
         pathMonitor.start(queue: DispatchQueue(label: "MacPocket.connectivity", qos: .utility))
     }
 
     deinit { pathMonitor.cancel() }
 
-    func sample(pingEnabled: Bool) -> ConnectivitySnapshot {
-        let (path, ping, startPing) = lock.withLock { () -> ((online: Bool, link: ConnectivitySnapshot.Link)?, (milliseconds: Double?, failed: Bool, at: Date)?, Bool) in
-            let due = pingEnabled && !pinging && (self.ping.map { Date().timeIntervalSince($0.at) >= pingInterval } ?? true)
+    func pathChanged(online: Bool, link: ConnectivitySnapshot.Link) {
+        lock.withLock {
+            path = (online, link)
+            vpn = nil
+            pathChanges += 1
+        }
+    }
+
+    /// - Parameter readingWiFiSignal: whether anything shown needs `wifiRSSI`; the signal is not read otherwise.
+    func sample(pingEnabled: Bool, readingWiFiSignal: Bool, now: Date = Date()) -> ConnectivitySnapshot {
+        let state = lock.withLock { () -> (path: Path?, ping: Ping?, startPing: Bool, vpn: VPNReading?, pathChanges: Int) in
+            let due = pingEnabled && !pinging && (self.ping.map { now.timeIntervalSince($0.at) >= pingInterval } ?? true)
             if due { pinging = true }
             if !pingEnabled { self.ping = nil }
-            return (self.path, self.ping, due)
+            return (self.path, self.ping, due, self.vpn, self.pathChanges)
         }
-        if startPing { runPing() }
-        let link = path?.link ?? .none
+        if state.startPing { runPing() }
+        let link = state.path?.link ?? .none
         var rssi: Int?
         // A placeholder sample (0 or −128 dBm) is no reading; the menu bar shows unknown rather than a dead signal.
-        if link == .wifi, let value = CWWiFiClient.shared().interface()?.rssiValue(), WiFiSignal.isPlausible(value) { rssi = value }
-        return ConnectivitySnapshot(online: path?.online, link: link,
-                                    vpnActive: VPNDetector.isActive(scopedInterfaces: VPNDetector.scopedInterfaces()),
-                                    wifiRSSI: rssi, pingMilliseconds: ping?.milliseconds, pingFailed: ping?.failed ?? false)
+        if readingWiFiSignal, link == .wifi, let value = readers.wifiRSSI(), WiFiSignal.isPlausible(value) { rssi = value }
+        return ConnectivitySnapshot(online: state.path?.online, link: link,
+                                    vpnActive: vpnActive(cached: state.vpn, pathChanges: state.pathChanges, now: now),
+                                    wifiRSSI: rssi, pingMilliseconds: state.ping?.milliseconds, pingFailed: state.ping?.failed ?? false)
+    }
+
+    private func vpnActive(cached: VPNReading?, pathChanges: Int, now: Date) -> Bool {
+        // A clock set back makes the reading's age negative: read again rather than trust it.
+        if let cached, now >= cached.readAt, now.timeIntervalSince(cached.readAt) < Self.vpnRecheckInterval { return cached.active }
+        let active = VPNDetector.isActive(scopedInterfaces: readers.scopedInterfaces())
+        lock.withLock { if self.pathChanges == pathChanges { vpn = (active, now) } }
+        return active
     }
 
     private func runPing() {
