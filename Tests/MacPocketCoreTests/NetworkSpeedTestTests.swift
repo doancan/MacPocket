@@ -124,3 +124,32 @@ final class SpeedTestHistoryTests: TurkishFormattingTestCase {
         XCTAssertEqual(SpeedFormatter.bitRate(nil), "—")
     }
 }
+
+final class SpeedTestRunnerCancellationTests: XCTestCase {
+    /// A tool that leaves a marker only if it is allowed to finish its three seconds.
+    private func makeSlowTool(in directory: URL) throws -> (tool: String, marker: URL) {
+        let marker = directory.appendingPathComponent("finished")
+        let tool = directory.appendingPathComponent("slow-tool.sh")
+        try "#!/bin/sh\nsleep 3\ntouch '\(marker.path)'\n".write(to: tool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        return (tool.path, marker)
+    }
+
+    func testRunCancelledBeforeTheToolStartsStopsIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("speed-test-cancel-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (tool, marker) = try makeSlowTool(in: directory)
+
+        let task = Task {
+            // Returns as soon as the task is cancelled, so the run below always starts already cancelled.
+            try? await Task.sleep(for: .seconds(60))
+            return try await SpeedTestRunner.run(SpeedTestOptions(), executable: tool)
+        }
+        task.cancel()
+        let outcome = await task.result
+
+        if case .success = outcome { XCTFail("a cancelled run must not return a result") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), "the tool ran to the end after cancellation")
+    }
+}

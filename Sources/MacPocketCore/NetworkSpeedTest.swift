@@ -190,21 +190,21 @@ public enum SpeedTestRunError: Error, LocalizedError, Equatable {
 }
 
 /// Runs `/usr/bin/networkQuality` with argument-array options (no shell). Cancelling the task stops the tool;
-/// a run longer than its limit plus 30 s is stopped and reported as timed out.
+/// a run longer than its limit plus 15 s is stopped and reported as timed out.
 public enum SpeedTestRunner {
-    public static func run(_ options: SpeedTestOptions) async throws -> SpeedTestResult {
+    public static func run(_ options: SpeedTestOptions, executable: String = SpeedTestOptions.executable) async throws -> SpeedTestResult {
         // networkQuality waits forever on an interface that doesn't exist, even with -M: refuse it up front.
         if let interface = options.interface, if_nametoindex(interface) == 0 {
             throw SpeedTestRunError.interfaceUnavailable(interface)
         }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: SpeedTestOptions.executable)
+        process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = options.arguments
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
         let limit = options.maximumSeconds.map { Double($0) + 15 } ?? 90
-        let timedOut = OneWayFlag()
+        let timedOut = OneWayFlag(), cancelled = OneWayFlag()
         let watchdog = Task {
             try await Task.sleep(for: .seconds(limit))
             timedOut.set()
@@ -226,6 +226,8 @@ public enum SpeedTestRunner {
                     try? errors.fileHandleForWriting.close()
                     continuation.resume(throwing: error)
                 }
+                // Cancelled before the process existed: the handler below ran too early to stop it.
+                if cancelled.isSet { Task.detached { BoundedProcess.stop(process) } }
             }
             let stdout = await stdoutReader.collect(limit: BoundedProcess.drainGrace)
             let stderr = await stderrReader.collect(limit: BoundedProcess.drainGrace)
@@ -237,7 +239,8 @@ public enum SpeedTestRunner {
             }
             return try SpeedTestParser.parse(stdout, mode: options.mode)
         } onCancel: {
-            if process.isRunning { process.terminate() }
+            cancelled.set()
+            Task.detached { BoundedProcess.stop(process) }
         }
     }
 }
