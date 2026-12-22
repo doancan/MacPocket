@@ -10,6 +10,18 @@ import UserNotifications
 @MainActor
 final class BluetoothBatteryService: NSObject, ObservableObject {
     static let shared = BluetoothBatteryService()
+
+    /// Where a read gets its numbers. Tests pass readers they can hold back to order overlapping reads.
+    struct Sources {
+        var registry: @MainActor () async -> [String: RegistryBattery]
+        var profiler: @MainActor () async -> Data?
+        var logitech: @MainActor () async -> LogitechBatteryReader.Outcome
+
+        static let live = Sources(
+            registry: { await Task.detached { BluetoothBatteryService.registryLevels() }.value },
+            profiler: { await BluetoothBatteryService.systemProfiler() },
+            logitech: { await LogitechBatteryReader.read() })
+    }
     #if DEBUG
     private let moduleProbe = ModuleServiceProbe("BluetoothBatteryService")
     #endif
@@ -34,7 +46,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     @Published var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
-            if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Settings.storageKey) }
+            if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: Settings.storageKey) }
             // Turning the alert on starts afresh: a device reported earlier may have been charged while it was off.
             // Other changes (threshold, hiding) keep what was already reported.
             if settings.lowBatteryAlerts && !oldValue.lowBatteryAlerts {
@@ -58,9 +70,16 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     private var unmatchedLogitechNames: Set<String> = []
     private var refreshGeneration = UUID()
     private var timer: Timer?
+    /// Test hook: called whenever a `refresh` call ends, on every path (skipped, queued, stale or finished), so a test
+    /// can wait for the end of a read and whatever it chains next instead of guessing at scheduling.
+    var onRefreshFinished: (@MainActor () -> Void)?
+    private let defaults: UserDefaults
+    private let sources: Sources
 
-    private override init() {
-        let loaded = UserDefaults.standard.data(forKey: Settings.storageKey).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+    init(defaults: UserDefaults = .standard, sources: Sources = .live) {
+        self.defaults = defaults
+        self.sources = sources
+        let loaded = defaults.data(forKey: Settings.storageKey).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
         settings = loaded
         super.init()
     }
@@ -87,7 +106,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     }
 
     func start() {
-        guard !moduleRunning, PocketModule.bluetoothBattery.isAvailable() else { return }
+        guard !moduleRunning, PocketModule.bluetoothBattery.isAvailable(in: defaults) else { return }
         moduleRunning = true
         guard timer == nil else { return }
         Task { await refresh() }
@@ -100,13 +119,16 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     /// `onDemand`: someone opened the list, so the profiler's accessories (AirPods, Logitech) are re-read when
     /// older than a minute.
     func refresh(forceProfile: Bool = false, onDemand: Bool = false) async {
+        defer { onRefreshFinished?() }
         guard moduleRunning else { return }
         guard !loading else {
             pendingRefresh.add(forceProfile: forceProfile, onDemand: onDemand)
             return
         }
+        let generation = refreshGeneration
         await read(forceProfile: forceProfile, onDemand: onDemand)
-        if let next = pendingRefresh.take() {
+        // The queue now belongs to the read that replaced this one, if the module was restarted meanwhile.
+        if generation == refreshGeneration, let next = pendingRefresh.take() {
             await read(forceProfile: next.forceProfile, onDemand: next.onDemand)
         }
     }
@@ -115,8 +137,9 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         guard moduleRunning else { return }
         let generation = refreshGeneration
         loading = true
-        defer { loading = false }
-        let registry = await Task.detached { Self.registryLevels() }.value
+        // A read cut off by a restart must not clear the flag of the one that replaced it.
+        defer { if generation == refreshGeneration { loading = false } }
+        let registry = await sources.registry()
         guard moduleRunning, generation == refreshGeneration else { return }
         let addresses = Set(registry.keys)
         // Re-read the (slow) profiler when the set of accessories changes, not every minute a cabled one is
@@ -129,7 +152,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
             profiledNow = true
         }
         if BluetoothRefreshSchedule.logitechDue(lastRead: logitechAt, needsPermission: logitechNeedsPermission, forced: forceProfile, now: Date()) {
-            let result = await LogitechBatteryReader.read()
+            let result = await sources.logitech()
             guard moduleRunning, generation == refreshGeneration else { return }
             switch result {
             case .readings(let probes):
@@ -166,7 +189,7 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
 
     /// Reads `system_profiler`; false when the module stopped or a newer refresh began meanwhile.
     private func readProfiler(addresses: Set<String>, generation: UUID) async -> Bool {
-        guard let data = await Self.systemProfiler() else {
+        guard let data = await sources.profiler() else {
             guard moduleRunning, generation == refreshGeneration else { return false }
             // Count a failed run as an attempt, so a profiler that keeps failing is retried on the normal schedule
             // instead of on every one-minute refresh; the last good reading stays.
