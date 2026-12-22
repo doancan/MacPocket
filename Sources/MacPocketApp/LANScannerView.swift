@@ -35,9 +35,10 @@ final class LANScannerModel {
     private(set) var results: [LANScanResult] = []
     /// Attached networks found on this Mac, plus the ranges the user added.
     private(set) var networks: [LANNetworkInfo] = []
-    /// The ranges the person added. A change, from here or from Settings › Import or Reset, refreshes the network list.
+    /// The ranges the person added. A change from Settings › Import or Reset refreshes the network list; the ones made
+    /// here (`addRange`, `removeRange`) handle the list themselves.
     private(set) var custom: [CustomRange] = [] {
-        didSet { if custom != oldValue, !networks.isEmpty { Task { await refreshNetworks() } } }
+        didSet { if !editingRanges, custom != oldValue, !networks.isEmpty { Task { await refreshNetworks() } } }
     }
     /// Network ids chosen for scanning; empty means "the primary network".
     private(set) var selected: Set<String> = []
@@ -58,6 +59,7 @@ final class LANScannerModel {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var retried = false
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var editingRanges = false
     @ObservationIgnored private var customObserver: AnyCancellable?
 
     /// `shared` in the app; tests pass their own preferences.
@@ -134,8 +136,7 @@ final class LANScannerModel {
         }
         let range = CustomRange(cidr: subnet.description, name: name.trimmingCharacters(in: .whitespaces))
         guard !custom.contains(where: { $0.cidr == range.cidr }) else { return String(localized: "Bu aralık zaten listede.") }
-        custom.append(range)
-        saveCustom()
+        editRanges { $0.append(range) }
         Task {
             await refreshNetworks()
             if let added = networks.first(where: { $0.subnet.description == range.cidr }), !isSelected(added) { toggle(added) }
@@ -144,8 +145,7 @@ final class LANScannerModel {
     }
 
     func removeRange(_ network: LANNetworkInfo) {
-        custom.removeAll { $0.cidr == network.subnet.description }
-        saveCustom()
+        editRanges { $0.removeAll { $0.cidr == network.subnet.description } }
         selected.remove(network.id)
         defaults.set(Array(selected), forKey: Self.selectedKey)
         networks.removeAll { $0.id == network.id }
@@ -160,6 +160,13 @@ final class LANScannerModel {
             return network.isLocal ? nil : network
         }
         networks = attached + routed
+    }
+
+    private func editRanges(_ change: (inout [CustomRange]) -> Void) {
+        editingRanges = true
+        change(&custom)
+        editingRanges = false
+        saveCustom()
     }
 
     private func saveCustom() {
