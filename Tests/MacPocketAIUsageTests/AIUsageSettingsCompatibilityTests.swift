@@ -102,6 +102,45 @@ final class AIUsageSettingsCompatibilityTests: XCTestCase {
         XCTAssertEqual(AIUsageSettings.load(from: defaults).accounts, [known])
         XCTAssertEqual(defaults.data(forKey: "MacPocket.aiUsage.settings.v1.unreadable"), unreadable)
     }
+
+    func testAccountsThatAreNotAListMakeTheStoredSettingsUnreadable() throws {
+        let defaults = temporaryDefaults()
+        let damaged = try JSONSerialization.data(withJSONObject: ["accounts": ["Work": "codex"], "warning": 50.0])
+        defaults.set(damaged, forKey: AIUsageSettings.key)
+        var settings = AIUsageSettings.load(from: defaults)
+        XCTAssertEqual(settings.warning, 65, "Damaged settings are not read in part")
+        settings.accounts = [known]
+        settings.save(to: defaults)
+        XCTAssertEqual(defaults.data(forKey: "MacPocket.aiUsage.settings.v1.unreadable"), damaged)
+    }
+
+    func testALaterUnreadableValueDoesNotReplaceTheFirstBackup() {
+        let defaults = temporaryDefaults()
+        let first = Data("first".utf8)
+        defaults.set(first, forKey: AIUsageSettings.key)
+        var settings = AIUsageSettings()
+        settings.accounts = [known]
+        settings.save(to: defaults)
+        defaults.set(Data("second".utf8), forKey: AIUsageSettings.key)
+        settings.warning = 50
+        settings.save(to: defaults)
+        XCTAssertEqual(AIUsageSettings.load(from: defaults).warning, 50)
+        XCTAssertEqual(defaults.data(forKey: "MacPocket.aiUsage.settings.v1.unreadable"), first)
+    }
+
+    /// Earlier builds read the accounts as one strict list, so readable accounts must still be written that way.
+    func testReadableAccountsAreWrittenAsEarlierBuildsReadThem() throws {
+        let defaults = temporaryDefaults()
+        var settings = AIUsageSettings()
+        settings.accounts = [
+            known, AIUsageAccount(name: "Claude", source: .claudeProfile(directory: "/tmp/claude", service: nil)),
+            AIUsageAccount(name: "GLM", source: .zaiKey(reference: UUID(), region: .global), menuBarLimitID: "monthly")
+        ]
+        settings.save(to: defaults)
+        let accounts = try XCTUnwrap(storedObject(defaults)["accounts"])
+        let strict = try JSONDecoder().decode([AIUsageAccount].self, from: JSONSerialization.data(withJSONObject: accounts))
+        XCTAssertEqual(strict, settings.accounts)
+    }
 }
 
 private struct EmptyProvider: UsageProvider {

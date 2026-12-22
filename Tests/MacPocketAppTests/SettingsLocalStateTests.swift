@@ -20,7 +20,7 @@ final class SettingsLocalStateTests: XCTestCase {
         "MacPocket.maintenance.lastRun",
         "MacPocket.power.awakeResumeRecord", "MacPocket.network.outageLog", "MacPocket.lan.known",
         "MacPocket.microphone.pendingRestore", "MacPocket.mousePointer.pendingRestore", "MacPocket.focus.pending",
-        "MacPocket.windowLayout.arrangements",
+        "MacPocket.windowLayout.arrangements", "MacPocket.aiUsage.settings.v1.unreadable",
     ]
     private static let frozenValidatedKeys: Set<String> = ["switcher.shortcuts.v2", "switcher.actions.v1", "switcher.exceptions.v1"]
 

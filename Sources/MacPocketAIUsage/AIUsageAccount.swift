@@ -173,8 +173,8 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     var unreadAccounts: [AIUsageUnreadAccount] = []
     static let dismissedLimit = 128
     static let storedLimit = 256 * 1024
-    /// Stored settings that could not be read at all, kept here before new settings replace them.
-    static let unreadableKey = key + ".unreadable"
+    /// Stored settings that could not be read at all, kept here before new settings first replace them.
+    package static let unreadableKey = key + ".unreadable"
     public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
@@ -185,7 +185,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     /// instead of losing every other setting with it.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        (accounts, unreadAccounts) = Self.decodeAccounts(c)
+        (accounts, unreadAccounts) = try Self.decodeAccounts(c)
         mode = (try? c.decodeIfPresent(AIUsageDisplayMode.self, forKey: .mode)) ?? .remaining
         refreshMinutes = (try? c.decodeIfPresent(Int.self, forKey: .refreshMinutes)) ?? 5
         warning = (try? c.decodeIfPresent(Double.self, forKey: .warning)) ?? 65
@@ -201,8 +201,10 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     }
 
     /// Reads the accounts one by one; one this build cannot read is kept as stored rather than failing the others.
-    private static func decodeAccounts(_ c: KeyedDecodingContainer<CodingKeys>) -> ([AIUsageAccount], [AIUsageUnreadAccount]) {
-        guard var list = try? c.nestedUnkeyedContainer(forKey: .accounts) else { return ([], []) }
+    /// Accounts that are not a list fail the whole value, so it is kept as unreadable instead of saved without them.
+    private static func decodeAccounts(_ c: KeyedDecodingContainer<CodingKeys>) throws -> ([AIUsageAccount], [AIUsageUnreadAccount]) {
+        guard c.contains(.accounts), try !c.decodeNil(forKey: .accounts) else { return ([], []) }
+        var list = try c.nestedUnkeyedContainer(forKey: .accounts)
         var accounts: [AIUsageAccount] = [], unread: [AIUsageUnreadAccount] = []
         while !list.isAtEnd {
             // A failed decode does not move past the element, so the same element is then kept as stored.
@@ -290,13 +292,21 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         guard let data = try? JSONEncoder().encode(normalized) else { return }
         let stored = defaults.data(forKey: Self.key)
         guard data != stored else { return }
-        if let stored, Self.decoded(stored) == nil { defaults.set(stored, forKey: Self.unreadableKey) }
+        // Only the first unreadable value is kept; a later one must not replace it.
+        if let stored, Self.decoded(stored) == nil, defaults.object(forKey: Self.unreadableKey) == nil {
+            defaults.set(stored, forKey: Self.unreadableKey)
+        }
         defaults.set(data, forKey: Self.key)
     }
     private static func decoded(_ data: Data?) -> Self? {
         guard let data, data.count <= storedLimit else { return nil }
         return try? JSONDecoder().decode(Self.self, from: data)
     }
+}
+
+/// The copy of unreadable settings belongs to this Mac, so settings export leaves it out and Reset and import keep it.
+package enum AIUsageSettingsTransfer {
+    package static let localStateKeys: Set<String> = [AIUsageSettings.unreadableKey]
 }
 
 public enum AIUsageText {

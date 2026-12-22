@@ -1,3 +1,4 @@
+import MacPocketAIUsage
 import MacPocketCore
 import MacPocketHomebrew
 import MacPocketProcesses
@@ -17,6 +18,7 @@ extension SettingsTransferPolicy {
             AwakeResume.recordKey, ConnectionWatchService.logKey, LANScannerModel.knownKey,
             MicrophoneMuteService.restoreMarkerKey, MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
             WindowArrangementStore.storageKey,
-        ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys),
+        ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys)
+            .union(AIUsageSettingsTransfer.localStateKeys),
         validators: WindowSwitcherSettingsTransfer.validators)
 }
