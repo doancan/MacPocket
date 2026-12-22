@@ -127,7 +127,7 @@ import SystemExtensions
         readingConnections = true
         defer { readingConnections = false; connectionsLoaded = true }
         do {
-            let result = try await BoundedProcess.run("/usr/sbin/lsof", ["-n", "-P", "-iTCP", "-iUDP", "-Fpcn"], timeout: 8)
+            let result = try await BoundedProcess.run("/usr/sbin/lsof", ["-n", "-P", "-iTCP", "-iUDP", "-FpcnT"], timeout: 8)
             guard !Task.isCancelled else { return }
             connections = OpenConnection.grouped(OpenConnection.parseLsof(result.output))
             if result.status != 0 && result.status != 1 { message = String(localized: "Bağlantı listesi okunamadı.") }

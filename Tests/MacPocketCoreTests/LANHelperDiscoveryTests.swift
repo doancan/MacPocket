@@ -34,26 +34,57 @@ final class LANHelperDiscoveryTests: XCTestCase {
         let reports = [LANScanResult(network: local, devices: [], date: .distantPast),
                        LANScanResult(network: routed, devices: [], date: .distantPast),
                        LANScanResult(network: second, devices: [], date: .distantPast)]
-        let completed = try await LANHelperDiscovery.complete(reports) { network in
+        let completed = await LANHelperDiscovery.complete(reports) { network in
             XCTAssertFalse(network.isLocal, "Attached networks already have normal ARP discovery")
             if network.subnet.description == "192.168.2.0/24" {
                 return ["192.168.2.12": "3C:52:A1:3E:DA:A8", "192.168.4.1": "00:1B:21:00:00:01"]
             }
             return ["192.168.3.9": "18:A6:F7:DF:8F:5C"]
         }
-        XCTAssertTrue(completed[0].devices.isEmpty)
-        XCTAssertEqual(completed[1].devices.map(\.ip), ["192.168.2.12"], "Discover hosts absent from the ordinary ICMP scan")
-        XCTAssertEqual(completed[1].devices.first?.macSource, .arp)
-        XCTAssertEqual(completed[2].devices.first?.ip, "192.168.3.9")
+        XCTAssertNil(completed.error)
+        XCTAssertTrue(completed.results[0].devices.isEmpty)
+        XCTAssertEqual(completed.results[1].devices.map(\.ip), ["192.168.2.12"], "Discover hosts absent from the ordinary ICMP scan")
+        XCTAssertEqual(completed.results[1].devices.first?.macSource, .arp)
+        XCTAssertEqual(completed.results[2].devices.first?.ip, "192.168.3.9")
     }
 
     func testHelperErrorIsNotReportedAsAnEmptySuccessfulScan() async {
         let network = LANNetworkInfo(interface: "", address: "", subnet: LANSubnet.parse(cidr: "192.168.2.0/24")!, gateway: nil, isLocal: false)
-        do {
-            _ = try await LANHelperDiscovery.complete([LANScanResult(network: network, devices: [], date: .distantPast)]) { _ in
-                throw LANHelperError.scanFailed
-            }
-            XCTFail("The application must display the helper error and keep the ordinary scan results")
-        } catch { XCTAssertEqual(error as? LANHelperError, .scanFailed) }
+        let completion = await LANHelperDiscovery.complete([LANScanResult(network: network, devices: [], date: .distantPast)]) { _ in
+            throw LANHelperError.scanFailed
+        }
+        XCTAssertEqual(completion.error as? LANHelperError, .scanFailed)
+        XCTAssertEqual(completion.results.count, 1, "The ordinary scan results stay")
+    }
+
+    func testOneFailedRangeKeepsTheAddressesTheOtherRangesFound() async {
+        var good = LANNetworkInfo(interface: "", address: "", subnet: LANSubnet.parse(cidr: "192.168.2.0/24")!, gateway: nil, isLocal: false)
+        good.viaInterface = "en1"
+        var bad = LANNetworkInfo(interface: "", address: "", subnet: LANSubnet.parse(cidr: "192.168.3.0/24")!, gateway: nil, isLocal: false)
+        bad.viaInterface = "en1"
+        let completion = await LANHelperDiscovery.complete([LANScanResult(network: good, devices: [], date: .distantPast),
+                                                            LANScanResult(network: bad, devices: [], date: .distantPast)]) { network in
+            if network.subnet.description == "192.168.3.0/24" { throw LANHelperError.scanFailed }
+            return ["192.168.2.12": "3C:52:A1:3E:DA:A8"]
+        }
+        XCTAssertEqual(completion.results.count, 2)
+        XCTAssertEqual(completion.results[0].devices.map(\.ip), ["192.168.2.12"])
+        XCTAssertEqual(completion.results[0].devices.first?.macSource, .arp)
+        XCTAssertTrue(completion.results[1].devices.isEmpty)
+        XCTAssertEqual(completion.error as? LANHelperError, .scanFailed)
+    }
+
+    func testACancelledScanStopsWithoutAnError() async {
+        var routed = LANNetworkInfo(interface: "", address: "", subnet: LANSubnet.parse(cidr: "192.168.2.0/24")!, gateway: nil, isLocal: false)
+        routed.viaInterface = "en1"
+        let report = LANScanResult(network: routed, devices: [], date: .distantPast)
+        let task = Task { () -> LANHelperDiscovery.Completion in
+            while !Task.isCancelled { await Task.yield() }
+            return await LANHelperDiscovery.complete([report, report]) { _ in throw CancellationError() }
+        }
+        task.cancel()
+        let completion = await task.value
+        XCTAssertNil(completion.error)
+        XCTAssertEqual(completion.results.count, 2)
     }
 }

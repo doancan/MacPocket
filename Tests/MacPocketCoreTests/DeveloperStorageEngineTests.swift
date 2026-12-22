@@ -705,6 +705,16 @@ import Testing
         #expect(try fixture.store.load()?.entry(for: .goBuildCache) != nil, "the old value is kept for a later undo")
     }
 
+    @Test func theGoPathSavedInGosFileIsReadThroughTheEngine() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        #expect(await fixture.engine.goEnvironmentPath() == nil)
+        try await fixture.settings.goEnvironment.write("GOPATH", value: "/Volumes/Work Drive/go")
+        #expect(await fixture.engine.goEnvironmentPath() == "/Volumes/Work Drive/go")
+        fixture.go.failing = true
+        #expect(await fixture.engine.goEnvironmentPath() == nil, "a Go install that cannot answer leaves the default in place")
+    }
+
     @Test func aCopyThatFailsMidwayChangesNoSettingAndIsReported() async throws {
         let fixture = try fixture(ditto: { _, arguments in
             try? FileManager.default.createDirectory(atPath: arguments[arguments.count - 1] + "/half", withIntermediateDirectories: true)

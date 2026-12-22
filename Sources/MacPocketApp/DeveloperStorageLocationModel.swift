@@ -143,8 +143,10 @@ final class DeveloperStorageLocationModel {
         let running = await service.engine.running()
         let home = NSHomeDirectory()
         let shell = await Task.detached(priority: .userInitiated) { DeveloperShellFiles.scan(home: home) }.value
+        let goEnvironmentPath = await service.engine.goEnvironmentPath()
         let context = DeveloperStorageContext(home: home, environment: ProcessInfo.processInfo.environment, currentValues: values,
-                                              shellVariables: shell.files, shellValues: shell.values, unreadableShellFiles: shell.unreadable)
+                                              shellVariables: shell.files, shellValues: shell.values, unreadableShellFiles: shell.unreadable,
+                                              goEnvironmentPath: goEnvironmentPath)
         let record = record
         let candidates = DeveloperStorageTool.allCases.map { tool in
             // The location itself counts too: a shell file may point the tool away from where detection looks.

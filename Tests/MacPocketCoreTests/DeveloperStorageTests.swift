@@ -69,6 +69,25 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(DeveloperStorageTool.torchHome.defaultLocation(custom) == "/c/torch")
     }
 
+    @Test func moduleCacheFollowsAGoPathSavedWithGoEnvWrite() {
+        let saved = DeveloperStorageContext(home: home, goEnvironmentPath: "/Volumes/Work/go:/other")
+        #expect(DeveloperStorageTool.goModuleCache.defaultLocation(saved) == "/Volumes/Work/go/pkg/mod")
+        #expect(saved.currentLocation(of: .goModuleCache) == "/Volumes/Work/go/pkg/mod")
+
+        let exported = DeveloperStorageContext(home: home, environment: ["GOPATH": "/src/go"], goEnvironmentPath: "/Volumes/Work/go")
+        #expect(DeveloperStorageTool.goModuleCache.defaultLocation(exported) == "/src/go/pkg/mod", "the environment wins over Go's file, as in Go")
+
+        for relative in ["~/go", "rel/go"] {
+            let context = DeveloperStorageContext(home: home, goEnvironmentPath: relative)
+            #expect(DeveloperStorageTool.goModuleCache.defaultLocation(context) == "/Users/person/go/pkg/mod", "\(relative) is not a GOPATH Go accepts")
+        }
+        let relativeEnvironment = DeveloperStorageContext(home: home, environment: ["GOPATH": "rel/go"], goEnvironmentPath: "/Volumes/Work/go")
+        #expect(DeveloperStorageTool.goModuleCache.defaultLocation(relativeEnvironment) == "/Volumes/Work/go/pkg/mod")
+
+        let empty = DeveloperStorageContext(home: home, goEnvironmentPath: "")
+        #expect(DeveloperStorageTool.goModuleCache.defaultLocation(empty) == "/Users/person/go/pkg/mod")
+    }
+
     @Test func compilationCacheDefaultsToInsideDerivedData() {
         let moved = DeveloperStorageContext(home: home, currentValues: [.xcodeDerivedData: "/Volumes/Work/DD"])
         #expect(DeveloperStorageTool.xcodeCompilationCache.defaultLocation(moved) == "/Volumes/Work/DD/CompilationCache.noindex")
