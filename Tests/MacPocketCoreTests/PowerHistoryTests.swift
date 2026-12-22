@@ -25,6 +25,35 @@ final class PowerHistoryTests: XCTestCase {
         XCTAssertEqual(records.last?.event, "Uyku")
         XCTAssertNil(records.first?.chargePercent)
     }
+    func testRecordAfterATornLastLineIsNotLost() async throws {
+        let url = url()
+        _ = try await PowerHistoryStore(url: url).record(snapshot(100))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"id\":".utf8))
+        try handle.close()
+        _ = try await PowerHistoryStore(url: url).record(snapshot(200))
+        let reloaded = try await PowerHistoryStore(url: url).entries()
+        XCTAssertEqual(reloaded.map { $0.date.timeIntervalSince1970 }, [100, 200])
+    }
+    func testRecordIntoAnEmptyFileAddsNoBlankLine() async throws {
+        let url = url()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: url)
+        _ = try await PowerHistoryStore(url: url).record(snapshot(100))
+        let data = try Data(contentsOf: url)
+        XCTAssertNotEqual(data.first, UInt8(ascii: "\n"))
+        let reloaded = try await PowerHistoryStore(url: url).entries()
+        XCTAssertEqual(reloaded.count, 1)
+    }
+    func testRecordAfterACompleteLastLineAddsNoBlankLine() async throws {
+        let url = url()
+        _ = try await PowerHistoryStore(url: url).record(snapshot(100))
+        _ = try await PowerHistoryStore(url: url).record(snapshot(200))
+        let data = try Data(contentsOf: url)
+        XCTAssertEqual(data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).count, 3)
+        XCTAssertEqual(data.last, UInt8(ascii: "\n"))
+    }
     func testBoundedHistoryReloadsAcrossInstances() async throws {
         let url = url()
         let store = PowerHistoryStore(url: url, maximumEntries: 2)

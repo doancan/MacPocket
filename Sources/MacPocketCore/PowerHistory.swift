@@ -103,12 +103,24 @@ public actor PowerHistoryStore {
         if !FileManager.default.fileExists(atPath: url.path) {
             try line.write(to: url, options: .atomic)
         } else {
+            // A crash can leave a half-written last line; end it so this record starts on its own line.
+            if try !endsWithNewline() { line.insert(UInt8(ascii: "\n"), at: line.startIndex) }
             let handle = try FileHandle(forWritingTo: url)
             defer { try? handle.close() }
             try handle.seekToEnd()
             try handle.write(contentsOf: line)
         }
         linesOnDisk += 1
+    }
+
+    /// True for an empty file or one whose last byte is a newline.
+    private func endsWithNewline() throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let end = try handle.seekToEnd()
+        guard end > 0 else { return true }
+        try handle.seek(toOffset: end - 1)
+        return try handle.read(upToCount: 1)?.first == UInt8(ascii: "\n")
     }
 
     private func rewrite(_ values: [PowerHistoryEntry]) throws {
