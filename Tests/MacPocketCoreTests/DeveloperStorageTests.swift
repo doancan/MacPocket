@@ -77,6 +77,13 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         let exported = DeveloperStorageContext(home: home, environment: ["GOPATH": "/src/go"], goEnvironmentPath: "/Volumes/Work/go")
         #expect(DeveloperStorageTool.goModuleCache.defaultLocation(exported) == "/src/go/pkg/mod", "the environment wins over Go's file, as in Go")
 
+        for relative in ["~/go", "rel/go"] {
+            let context = DeveloperStorageContext(home: home, goEnvironmentPath: relative)
+            #expect(DeveloperStorageTool.goModuleCache.defaultLocation(context) == "/Users/person/go/pkg/mod", "\(relative) is not a GOPATH Go accepts")
+        }
+        let relativeEnvironment = DeveloperStorageContext(home: home, environment: ["GOPATH": "rel/go"], goEnvironmentPath: "/Volumes/Work/go")
+        #expect(DeveloperStorageTool.goModuleCache.defaultLocation(relativeEnvironment) == "/Volumes/Work/go/pkg/mod")
+
         let empty = DeveloperStorageContext(home: home, goEnvironmentPath: "")
         #expect(DeveloperStorageTool.goModuleCache.defaultLocation(empty) == "/Users/person/go/pkg/mod")
     }

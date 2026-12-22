@@ -191,7 +191,8 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
             return derivedData + "/CompilationCache.noindex"
         case .goBuildCache: return home + "/Library/Caches/go-build"
         case .goModuleCache:
-            let gopath = context.variable("GOPATH") ?? context.goEnvironmentPath.flatMap { $0.isEmpty ? nil : $0 }
+            // Go refuses a relative GOPATH entry, so only an absolute one decides the location.
+            let gopath = [context.variable("GOPATH"), context.goEnvironmentPath].lazy.compactMap { $0 }.first { $0.hasPrefix("/") }
             let firstPath = gopath?.split(separator: ":").first.map(String.init)
             return (firstPath ?? home + "/go") + "/pkg/mod"
         case .npmCache: return home + "/.npm"
