@@ -2,10 +2,10 @@
 
 ### Fixed
 
-- System Data no longer offers the Ollama folder for deletion as an unexplained folder or counts its models a second time.
+- System Data no longer offers the Ollama, Rancher Desktop or Podman folders for deletion as unexplained folders, also from a saved report.
 
 ## tr
 
 ### Fixed
 
-- Sistem Verisi, Ollama klasörünü artık açıklanamayan bir klasör olarak silmeye sunmuyor ve modellerini ikinci kez saymıyor.
+- Sistem Verisi, Ollama, Rancher Desktop ve Podman klasörlerini artık kaydedilmiş bir raporda da açıklanamayan klasör olarak silmeye sunmuyor.

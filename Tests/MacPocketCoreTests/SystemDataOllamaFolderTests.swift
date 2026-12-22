@@ -73,3 +73,28 @@ import Testing
         #expect(rowsReaching(fixture.ollamaFolder, in: items).isEmpty)
     }
 }
+
+/// Rancher Desktop and Podman keep their machines' disks (every image, container and volume) in these folders; the
+/// Docker rows explain what is inside them, and the folders are never offered whole as unexplained ones.
+@Suite struct SystemDataContainerMachineFolderTests {
+    @Test(arguments: ["Library/Application Support/rancher-desktop/lima/0", ".local/share/containers/podman/machine"])
+    func aMachineFolderIsNotOfferedAsAnUnexplainedFolder(_ disk: String) async throws {
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-machines-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appending(path: "home", directoryHint: .isDirectory)
+        let folder = home.appending(path: disk, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
+        // Real bytes over the home threshold, which is above the Application Support one.
+        try Data(count: Int(SystemDataScanner.homeFolderThreshold) + 1_000_000).write(to: folder.appending(path: "diffdisk"))
+        let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system", directoryHint: .isDirectory),
+                                                temporaryDirectory: home.appending(path: "tmp"), toolSearchPaths: [],
+                                                externalVolumes: { [] }, run: { _, _ in nil }, capacity: { nil })
+        var items: [SystemDataItem] = []
+        for await event in SystemDataScanner(environment: environment).scan() { if case .finished(let report) = event { items = report.items } }
+
+        let offered = items.filter { $0.isRemovable && SystemDataScanner.touches($0, [folder.path]) }
+        #expect(offered.isEmpty, "no row offers the machine's disk for removal: \(offered.map(\.id))")
+    }
+}
