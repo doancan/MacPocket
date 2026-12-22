@@ -189,8 +189,11 @@ enum SystemDataCatalog {
 
     // MARK: Logs
 
+    /// The row of `~/Library/Logs`; the scanner adds it once the Homebrew row is known, which may count part of it.
+    static let userLogsID = "log.user"
+
     private static let logs: [SystemDataProbe] = [
-        .init(id: "log.user", group: .logs, title: String(localized: "Kullanıcı günlükleri"),
+        .init(id: userLogsID, group: .logs, title: String(localized: "Kullanıcı günlükleri"),
               detail: String(localized: "~/Library/Logs altındaki uygulama günlükleri ve çökme raporları."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Logs"], action: .removeContents),
         .init(id: "log.diagnosticsSystem", group: .logs, title: String(localized: "Sistem tanılama raporları"),

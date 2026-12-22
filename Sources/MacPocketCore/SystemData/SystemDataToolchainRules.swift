@@ -419,6 +419,16 @@ extension SystemDataToolchainRules {
     }
 
     /// The absolute path in `Would remove: /path (12KB)` or `Would remove (broken link): /path`, standardized.
+    /// True when a dry run lists something inside `logsFolder` (`~/Library/Logs/Homebrew`): its size then holds
+    /// the install logs. Logs that `HOMEBREW_LOGS` keeps elsewhere are not in that folder.
+    static func homebrewDryRunListsLogs(dryRunOutput: String, logsFolder: String) -> Bool {
+        let prefix = URL(fileURLWithPath: logsFolder).standardized.path + "/"
+        return dryRunOutput.split(whereSeparator: \.isNewline).contains { line in
+            let text = line.trimmingCharacters(in: .whitespaces)
+            return text.hasPrefix("Would ") && homebrewRemovedPath(text)?.hasPrefix(prefix) == true
+        }
+    }
+
     static func homebrewRemovedPath(_ line: String) -> String? {
         guard let colon = line.range(of: ": ") else { return nil }
         var path = String(line[colon.upperBound...])

@@ -20,14 +20,14 @@ import MacPocketTestSupport
         }
     }
 
-    private func scan(home: URL, run: @escaping SystemDataEnvironment.CommandRunner = { _, _ in nil },
+    private func scan(home: URL, hidden: Set<String> = [], toolSearchPaths: [String]? = nil, run: @escaping SystemDataEnvironment.CommandRunner = { _, _ in nil },
                       appName: @escaping @Sendable (String) -> String? = { _ in nil }) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp, run: run,
-                                                installedAppName: appName, capacity: { nil })
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp,
+                                                toolSearchPaths: toolSearchPaths, run: run, installedAppName: appName, capacity: { nil })
         var report: SystemDataReport?
-        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan(hidden: hidden) {
             if case .finished(let finished) = event { report = finished }
         }
         return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
@@ -59,6 +59,123 @@ import MacPocketTestSupport
             if case .finished(let report) = event { ids = report.items.map(\.id) }
         }
         #expect(!ids.contains("pkg.homebrew"))
+    }
+
+    // MARK: Homebrew install logs
+
+    /// A home with an app's log and a Homebrew install log under `Library/Logs`, and a fake `brew` whose dry
+    /// run lists the install log next to a download.
+    private func homeWithHomebrewLogs() throws -> (home: URL, tools: String, dryRun: String) {
+        let home = try makeHome()
+        try write("Library/Logs/App/app.log", in: home, megabytes: 1)
+        try write("Library/Logs/Homebrew/node/01.make.log", in: home, megabytes: 2)
+        try write("Library/Caches/Homebrew/downloads/pkg.tar", in: home, megabytes: 1)
+        try write("tools/brew", in: home, bytes: 10)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.appending(path: "tools/brew").path)
+        let dryRun = """
+            Would remove: \(home.path)/Library/Caches/Homebrew/downloads/pkg.tar (1MB)
+            Would remove: \(home.path)/Library/Logs/Homebrew/node (2MB)
+            ==> This operation would free approximately 3MB of disk space.
+
+            """
+        return (home, home.appending(path: "tools").path, dryRun)
+    }
+
+    /// Answers only brew's cleanup dry run, so no other tool the scan asks reads brew's output.
+    private func brewDryRun(_ output: String?) -> SystemDataEnvironment.CommandRunner {
+        { _, arguments in arguments.contains("cleanup") && arguments.contains("--dry-run") ? output : nil }
+    }
+
+    private func removedPaths(_ item: SystemDataItem) -> [String] {
+        SystemDataRemover.requests(for: item, now: Date()).map(\.url.path)
+    }
+
+    @Test func homebrewInstallLogsAreCountedAndRemovedOnlyByTheHomebrewRow() async throws {
+        let (home, tools, dryRun) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let homebrewLogs = home.appending(path: "Library/Logs/Homebrew").path
+        let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(dryRun))
+        let homebrew = try #require(report.items.first { $0.id == "pkg.homebrew" })
+        #expect(homebrew.safety == .safe && homebrew.sizeKnown && homebrew.sizeBytes == 3_000_000, "brew's own size holds the install logs; brew prints 1000-based units")
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.safety == .safe)
+        #expect(logs.sizeBytes >= 1_000_000 && logs.sizeBytes < 2_000_000, "the user logs row leaves out what brew's cleanup counts")
+        #expect(!logs.paths.contains { $0 == homebrewLogs || $0.hasPrefix(homebrewLogs + "/") })
+        let removed = removedPaths(logs)
+        #expect(removed.contains(home.appending(path: "Library/Logs/App").path))
+        #expect(!removed.contains { $0 == homebrewLogs || $0.hasPrefix(homebrewLogs + "/") }, "removing the row leaves brew's logs to brew")
+        let plan = SystemDataRemovalPlanner.preview(items: [logs], mode: .deletePermanently, home: home, temporaryDirectory: home.appending(path: "tmp"))
+        #expect(!plan.lines.flatMap(\.operations).contains { $0.contains(homebrewLogs) })
+        #expect(SystemDataAutoClean.eligible(report.items, home: home, temporaryDirectory: home.appending(path: "tmp")).contains { $0.id == "log.user" })
+        // The 2 MB of install logs are in the totals once: brew's 3 MB plus the app's 1 MB log.
+        #expect(report.systemDataBytes < homebrew.sizeBytes + 2_000_000)
+        #expect(report.safeBytes < homebrew.sizeBytes + 2_000_000)
+    }
+
+    @Test func withoutAHomebrewLogsFolderTheUserLogsRowStaysWhole() async throws {
+        let (home, tools, _) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.removeItem(at: home.appending(path: "Library/Logs/Homebrew"))
+        let dryRun = "Would remove: \(home.path)/Library/Caches/Homebrew/downloads/pkg.tar (1MB)\n==> This operation would free approximately 1MB of disk space.\n"
+        let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(dryRun))
+        #expect(report.items.contains { $0.id == "pkg.homebrew" && $0.sizeKnown })
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.action == .removeContents && logs.paths == [home.appending(path: "Library/Logs").path])
+    }
+
+    @Test func aReviewHomebrewRowCountsTheInstallLogsOnceAndOutsideTheSafeAmount() async throws {
+        let (home, tools, regenerable) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let dryRun = "Would remove: /opt/homebrew/Cellar/node/22.1.0 (80MB)\n" + regenerable
+        let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(dryRun))
+        let homebrew = try #require(report.items.first { $0.id == "pkg.homebrew" })
+        #expect(homebrew.safety == .review && homebrew.sizeKnown)
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.sizeBytes >= 1_000_000 && logs.sizeBytes < 2_000_000)
+        #expect(report.safeBytes < 2_000_000, "only the app's log is Safe; the install logs wait with the Homebrew row")
+        #expect(report.systemDataBytes < homebrew.sizeBytes + 2_000_000)
+    }
+
+    @Test func aDryRunThatDoesNotListTheInstallLogsLeavesThemToTheUserLogsRow() async throws {
+        let (home, tools, _) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let dryRun = "Would remove: \(home.path)/Library/Caches/Homebrew/downloads/pkg.tar (1MB)\n==> This operation would free approximately 1MB of disk space.\n"
+        let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(dryRun))
+        #expect(report.items.contains { $0.id == "pkg.homebrew" && $0.sizeKnown })
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.sizeBytes >= 3_000_000)
+        #expect(logs.action == .removeContents && logs.paths == [home.appending(path: "Library/Logs").path])
+    }
+
+    @Test func aHiddenHomebrewRowLeavesTheInstallLogsToTheUserLogsRow() async throws {
+        let (home, tools, dryRun) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = await scan(home: home, hidden: ["pkg.homebrew"], toolSearchPaths: [tools], run: brewDryRun(dryRun))
+        #expect(!report.items.contains { $0.id == "pkg.homebrew" })
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.sizeBytes >= 3_000_000)
+        #expect(removedPaths(logs).contains(home.appending(path: "Library/Logs/Homebrew").path))
+    }
+
+    @Test func withoutBrewTheUserLogsRowKeepsTheHomebrewInstallLogs() async throws {
+        let (home, _, _) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = await scan(home: home, toolSearchPaths: [])
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.sizeBytes >= 3_000_000)
+        #expect(logs.action == .removeContents && logs.paths == [home.appending(path: "Library/Logs").path])
+        #expect(removedPaths(logs).contains(home.appending(path: "Library/Logs/Homebrew").path))
+    }
+
+    @Test func anUnverifiedHomebrewRowLeavesTheInstallLogsToTheUserLogsRow() async throws {
+        let (home, tools, _) = try homeWithHomebrewLogs()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(nil))
+        let homebrew = try #require(report.items.first { $0.id == "pkg.homebrew" })
+        #expect(!homebrew.sizeKnown, "a dry run that cannot be read sizes nothing")
+        let logs = try #require(report.items.first { $0.id == "log.user" })
+        #expect(logs.sizeBytes >= 3_000_000)
+        #expect(removedPaths(logs).contains(home.appending(path: "Library/Logs/Homebrew").path))
     }
 
     @Test func temporaryFilesCountOnlyWhatIsOlderThanThreeDays() async throws {
