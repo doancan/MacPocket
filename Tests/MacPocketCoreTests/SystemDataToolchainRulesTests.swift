@@ -538,10 +538,13 @@ import Testing
 
     @Test func theDryRunSizeIsReadInBytes() {
         func parse(_ text: String) -> Int64? { Rules.homebrewFreedBytes(dryRunOutput: text) }
-        #expect(parse("==> This operation would free approximately 1.7GB of disk space.\n") == Int64(1.7 * 1_073_741_824))
-        #expect(parse("Would remove: /x (3B)\n==> This operation would free approximately 381.8MB of disk space.") == Int64(381.8 * 1_048_576))
-        #expect(parse("==> This operation would free approximately 12KB of disk space.") == 12_288)
+        #expect(parse("==> This operation would free approximately 1.7GB of disk space.\n") == 1_700_000_000)
+        #expect(parse("Would remove: /x (3B)\n==> This operation would free approximately 381.8MB of disk space.") == 381_800_000)
+        #expect(parse("==> This operation would free approximately 12KB of disk space.") == 12_000)
         #expect(parse("==> This operation would free approximately 0B of disk space.") == 0)
+        #expect(parse("==> This operation would free approximately 64B of disk space.") == 64)
+        #expect(parse("==> This operation would free approximately 1.2.3GB of disk space.") == nil)
+        #expect(parse("==> This operation would free approximately GB of disk space.") == nil)
         #expect(parse("Nothing to clean up") == nil)
         #expect(parse("") == nil)
     }
@@ -574,7 +577,7 @@ import Testing
         let items = await scan(env)
         let row = try #require(items.first { $0.id == "pkg.homebrew" })
         #expect(items.filter { $0.id == "pkg.homebrew" }.count == 1)
-        #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes == Int64(2.5 * 1_048_576))
+        #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes == 2_500_000)
         #expect(row.action == .run(SystemDataCommand("/usr/bin/env", ["HOMEBREW_NO_AUTOREMOVE=1", tools + "/brew", "cleanup", "--prune=all"])))
         #expect(log.all == ["/usr/bin/env HOMEBREW_NO_AUTOREMOVE=1 \(tools)/brew cleanup --prune=all --dry-run"])
         #expect(row.paths == [home.path + "/Library/Caches/Homebrew"])
