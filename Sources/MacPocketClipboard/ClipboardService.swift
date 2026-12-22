@@ -25,6 +25,9 @@ package final class ClipboardService: ObservableObject {
     /// Identifies the latest read of the saved history; a background read that finishes after a newer one, or after
     /// it was called off, is dropped.
     private var storedHistoryRead: UInt64 = 0
+    /// "Clear" was chosen while the saved history was being read; it applies once the history is in. True when pinned
+    /// items go too.
+    private var clearAfterStoredHistoryRead: Bool?
     @Published package private(set) var history = ClipboardHistory() {
         didSet {
             if history != oldValue {
@@ -643,6 +646,7 @@ package final class ClipboardService: ObservableObject {
 
     package func clearHistory(includingPinned: Bool) {
         captureGeneration &+= 1
+        if storedHistory == .loading { clearAfterStoredHistoryRead = includingPinned || clearAfterStoredHistoryRead == true }
         deleteImages(history.clear(includingPinned: includingPinned))
         // An unread saved history still points to its images.
         if settings.saveToDisk, storedHistory == .read { archive.removeUnreferencedImages(keeping: history) }
@@ -772,6 +776,7 @@ package final class ClipboardService: ObservableObject {
             history = saved
             storedHistory = .read
             historyNeedsSave = false
+            if let includingPinned = clearAfterStoredHistoryRead { deleteImages(history.clear(includingPinned: includingPinned)) }
             if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
         case let .failure(error):
             // A file that no longer decodes was moved aside, so nothing is left to protect. One that could not be
@@ -779,6 +784,7 @@ package final class ClipboardService: ObservableObject {
             storedHistory = FileManager.default.fileExists(atPath: archive.historyFile.path) ? .unreadable : .read
             report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)"))
         }
+        clearAfterStoredHistoryRead = nil
     }
 
     /// Drops a background read still running: its history must not arrive after the module stopped or was erased.
@@ -786,6 +792,7 @@ package final class ClipboardService: ObservableObject {
         guard storedHistory == .loading else { return }
         storedHistoryRead &+= 1
         storedHistory = .notRead
+        clearAfterStoredHistoryRead = nil
     }
 
     private func enforceLimits() {
@@ -821,7 +828,7 @@ package final class ClipboardService: ObservableObject {
 
     private func forgetImage(_ name: String, onDisk: Bool) {
         memoryImages[name] = nil
-        if onDisk { archive.deleteImages([name]) }
+        if onDisk, storedHistory == .read { archive.deleteImages([name]) }
     }
 
     private func deleteImages(_ names: [String]) {
@@ -831,7 +838,9 @@ package final class ClipboardService: ObservableObject {
             imageCache.removeObject(forKey: name as NSString)
             thumbnailCache.removeObject(forKey: name as NSString)
         }
-        if settings.saveToDisk { archive.deleteImages(names) }
+        // Files are named by content, so a saved history not read yet may point to the same file. The next read
+        // removes the ones it does not use.
+        if settings.saveToDisk, storedHistory == .read { archive.deleteImages(names) }
     }
 
     /// Unsaved changes that may go to disk: only over the saved history once it was read.

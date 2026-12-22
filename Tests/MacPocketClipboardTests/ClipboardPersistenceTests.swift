@@ -219,6 +219,66 @@ import MacPocketTestSupport
         XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
     }
 
+    /// "Clear" pressed while the saved history is still being read applies to it once it is in, rather than being
+    /// undone when it arrives.
+    func testClearingWhileTheSavedHistoryIsReadClearsItWhenItArrives() async throws {
+        for includingPinned in [false, true] {
+            let gate = BlockingGate()
+            let stored = ClipboardHistory(items: [item(.text("unpinned")), item(.text("pinned"), pinned: true)])
+            let (service, archive) = try fixture(history: stored, read: { archive in
+                gate.pass()
+                return try archive.load()
+            })
+            service.runWithoutSystemHooksForTesting()
+            service.loadStoredHistoryInBackground()
+            await gate.reached()
+            service.clearHistory(includingPinned: includingPinned)
+            gate.open()
+            await service.waitForPendingCaptures()
+
+            let kept: [ClipboardContent] = includingPinned ? [] : [.text("pinned")]
+            XCTAssertEqual(service.history.items.map(\.content), kept, "including pinned: \(includingPinned)")
+            service.flushSave()
+            XCTAssertEqual(try archive.load().items.map(\.content), kept, "including pinned: \(includingPinned)")
+        }
+    }
+
+    private func pngImage() throws -> (png: Data, reference: ClipboardImageReference) {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 3, bitsPerSample: 8,
+                                                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                                 bytesPerRow: 0, bitsPerPixel: 0))
+        rep.setColor(.systemTeal, atX: 1, y: 1)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        return (png, try XCTUnwrap(ClipboardImageEncoder.encode(png)).reference)
+    }
+
+    /// While the saved history is unread, an image file it may point to stays, even when the same image is copied
+    /// and then dropped or removed from the history shown.
+    func testImagesTheUnreadHistoryMayUseAreKept() async throws {
+        let image = try pngImage()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.image(image.reference))]),
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        _ = try archive.storeImage(image.png, named: image.reference.fileName)
+        let file = archive.imageURL(image.reference.fileName)
+        service.loadStoredHistory()
+        let board = try XCTUnwrap(pasteboard)
+
+        board.clearContents()
+        board.setData(image.png, forType: .png)
+        service.poll()
+        service.clearHistory(includingPinned: true) // Drops the copy still being prepared.
+        await service.waitForPendingCaptures()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "A dropped copy leaves the file alone")
+
+        board.clearContents()
+        board.setData(image.png, forType: .png)
+        service.poll()
+        await service.waitForPendingCaptures()
+        let copied = try XCTUnwrap(service.history.items.first)
+        service.remove(copied)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "Removing the copy leaves the file alone")
+    }
+
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {
         let history = ClipboardHistory(items: [item()])
         let (service, archive) = try fixture(history: history)
