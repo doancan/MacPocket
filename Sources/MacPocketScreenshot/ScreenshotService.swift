@@ -44,6 +44,8 @@ package final class ScreenshotService: ObservableObject {
     private var overlay: ScreenshotSelectionOverlay?
     private var captureTask: Task<Void, Never>?
     private var captureID: UUID?
+    /// The app in front when the capture started, for giving the focus back after a save panel.
+    private var appBeforeCapture: pid_t?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
     /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
@@ -156,9 +158,15 @@ package final class ScreenshotService: ObservableObject {
         busy = true
         let id = UUID()
         captureID = id
+        // Read before the selection overlay activates MacPocket.
+        appBeforeCapture = NSWorkspace.shared.frontmostApplication?.processIdentifier
         captureTask = Task { [weak self] in
             guard let self else { return }
-            defer { if self.captureID == id { self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil } }
+            defer {
+                if self.captureID == id {
+                    self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil; self.appBeforeCapture = nil
+                }
+            }
             await operation()
         }
         return true
@@ -329,9 +337,11 @@ package final class ScreenshotService: ObservableObject {
             FileManager.default.fileExists(atPath: $0.path)
         }.lastPathComponent
         let panel = Self.makeSavePanel(directory: directory, name: name, format: format)
-        // A menu bar app is not active after a shortcut: bring it forward (unhiding it) so the panel shows and
-        // takes the keyboard.
+        // A menu bar app is not active after a shortcut: bring it forward so the panel shows and takes the
+        // keyboard. That unhides a hidden MacPocket, so it is hidden again once the panel closes, whichever way.
+        let focus = ScreenshotFocusReturn(previousApp: appBeforeCapture, wasHidden: NSApp.isHidden, ownApp: getpid())
         NSApp.activate(ignoringOtherApps: true)
+        defer { Self.giveFocusBack(focus) }
         let response = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 panel.begin { continuation.resume(returning: $0) }
@@ -344,6 +354,11 @@ package final class ScreenshotService: ObservableObject {
         guard response == .OK, let url = panel.url else { return nil }
         defaults.set(url.deletingLastPathComponent().path, forKey: Self.askFolderKey)
         return url
+    }
+
+    private static func giveFocusBack(_ focus: ScreenshotFocusReturn) {
+        if let app = focus.appToActivate { NSRunningApplication(processIdentifier: app)?.activate() }
+        if focus.hidesAgain { NSApp.hide(nil) }
     }
 
     static func makeSavePanel(directory: URL, name: String, format: ScreenshotFormat) -> NSSavePanel {
