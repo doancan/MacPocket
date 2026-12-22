@@ -1,12 +1,17 @@
 import AppKit
+import os
 import XCTest
 import MacPocketCore
 @testable import MacPocketClipboard
 import MacPocketTestSupport
 
 @MainActor final class ClipboardPersistenceTests: XCTestCase {
+    /// The fixture's private pasteboard, for tests that copy something.
+    private var pasteboard: NSPasteboard?
+
     private func fixture(history: ClipboardHistory = ClipboardHistory(),
-                         onWrite: (@Sendable (ClipboardHistory) throws -> Void)? = nil) throws -> (ClipboardService, ClipboardArchive) {
+                         onWrite: (@Sendable (ClipboardHistory) throws -> Void)? = nil,
+                         read: (@Sendable (ClipboardArchive) throws -> ClipboardHistory)? = nil) throws -> (ClipboardService, ClipboardArchive) {
         let suite = "MacPocket.ClipboardPersistence." + UUID().uuidString
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let archive = ClipboardArchive(directory: directory)
@@ -20,10 +25,20 @@ import MacPocketTestSupport
             await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() }
             try? FileManager.default.removeItem(at: directory)
         }
-        let writer = onWrite.map { hook in
-            ClipboardArchiveWriter(archive: archive, write: { history in try hook(history); try archive.save(history) })
-        }
-        return (ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer), archive)
+        self.pasteboard = pasteboard
+        let writer = (onWrite == nil && read == nil) ? nil : ClipboardArchiveWriter(
+            archive: archive,
+            read: { try read?(archive) ?? archive.load() },
+            write: { history in try onWrite?(history); try archive.save(history) })
+        return (ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer,
+                                 pasteAccess: { .allowed }), archive)
+    }
+
+    private func copyText(_ text: String, into service: ClipboardService) throws {
+        let board = try XCTUnwrap(pasteboard)
+        board.clearContents()
+        board.setString(text, forType: .string)
+        service.poll()
     }
 
     private func item(_ content: ClipboardContent = .text("fixture"), pinned: Bool = false) -> ClipboardItem {
@@ -59,6 +74,209 @@ import MacPocketTestSupport
         XCTAssertEqual(service.history, history)
         service.settings.saveToDisk = true
         XCTAssertEqual(try archive.load(), history)
+    }
+
+    /// A history file that could not be read (here: no permission) stays on disk as it was: the copies made after
+    /// the failed read are kept in memory only, so they cannot replace the saved history and its pinned items.
+    func testHistoryThatCouldNotBeReadIsNeverOverwritten() async throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(pinned: true)]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadNoPermission) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.loadStoredHistory()
+        XCTAssertNotNil(service.lastError, "The failed read is reported")
+
+        try copyText("after the failed read", into: service)
+        XCTAssertEqual(service.history.items.map(\.content), [.text("after the failed read")], "The copy is still kept in memory")
+        service.saveInBackground()
+        service.flushSave()
+
+        XCTAssertTrue(probe.snapshots.isEmpty, "Nothing was written over the unread history")
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Turning disk storage off and on again after a failed read must not write the in-memory history over it either.
+    func testStorageSwitchAfterAFailedReadKeepsTheUnreadHistory() throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.loadStoredHistory()
+        try copyText("in memory", into: service)
+        service.settings.saveToDisk = false
+        service.settings.saveToDisk = true
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Clearing the shown history after a failed read must not delete the images the unread history points to.
+    func testClearingAfterAFailedReadKeepsTheUnreadHistorysImages() throws {
+        let image = ClipboardImageReference(fileName: "0123456789abcdef.png", pixelWidth: 1, pixelHeight: 1, byteCount: 3)
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.image(image))]),
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        _ = try archive.storeImage(Data([1, 2, 3]), named: image.fileName)
+        service.loadStoredHistory()
+        service.clearHistory(includingPinned: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.imageURL(image.fileName).path))
+    }
+
+    /// A file that no longer decodes is moved aside, so the history is saved again from then on.
+    func testHistoryThatNoLongerDecodesIsSetAsideAndNewCopiesAreSaved() throws {
+        let (service, archive) = try fixture()
+        let damaged = Data("not a history".utf8)
+        try damaged.write(to: archive.historyFile)
+        service.loadStoredHistory()
+        XCTAssertNotNil(service.lastError)
+        XCTAssertEqual(try Data(contentsOf: archive.unreadableHistoryFile), damaged)
+
+        try copyText("after the damaged file", into: service)
+        service.flushSave()
+
+        XCTAssertEqual(try archive.load().items.map(\.content), [.text("after the damaged file")])
+    }
+
+    /// Starting reads the saved history (up to 64 MB of text) on the storage queue, not on the main thread.
+    func testStartingReadsTheSavedHistoryOffTheMainThread() async throws {
+        let readOnMain = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        let stored = ClipboardHistory(items: [item()])
+        let (service, _) = try fixture(history: stored, read: { archive in
+            readOnMain.withLock { $0 = Thread.isMainThread }
+            return try archive.load()
+        })
+        service.start()
+        await service.waitForPendingCaptures()
+        service.stopForModule()
+
+        XCTAssertEqual(readOnMain.withLock { $0 }, false)
+    }
+
+    /// Copies made while the saved history is read wait for it, then join it in the order they were made; a copy
+    /// equal to a saved item refreshes that item. Nothing is written before the saved history is in.
+    func testCopiesMadeWhileTheSavedHistoryIsReadAreAddedToIt() async throws {
+        let gate = BlockingGate(), probe = ClipboardWriteProbe()
+        let stored = ClipboardHistory(items: [item(.text("saved twice")), item(.text("pinned"), pinned: true)])
+        let (service, archive) = try fixture(history: stored, onWrite: probe.write, read: { archive in
+            gate.pass()
+            return try archive.load()
+        })
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        await gate.reached()
+
+        try copyText("new", into: service)
+        try copyText("saved twice", into: service)
+        XCTAssertTrue(service.history.items.isEmpty, "Copies wait for the saved history")
+        service.saveInBackground()
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty, "Nothing is written before the saved history is in")
+
+        gate.open()
+        await service.waitForPendingCaptures()
+
+        XCTAssertEqual(service.history.items.map(\.content), [.text("saved twice"), .text("new"), .text("pinned")])
+        XCTAssertEqual(service.history.items.filter(\.pinned).map(\.content), [.text("pinned")])
+        service.flushSave()
+        // The file keeps dates to the second, so the new copies' times are compared by content and order only.
+        XCTAssertEqual(try archive.load().items.map(\.content), service.history.items.map(\.content))
+    }
+
+    /// A background read that fails leaves the unread file protected, as a failed read on the main thread does.
+    func testABackgroundReadThatFailsKeepsTheUnreadHistory() async throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadNoPermission) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        try copyText("while reading", into: service)
+        await service.waitForPendingCaptures()
+
+        XCTAssertNotNil(service.lastError)
+        XCTAssertEqual(service.history.items.map(\.content), [.text("while reading")])
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Turning clipboard history off while the saved history is read drops the read; nothing is written.
+    func testTurningHistoryOffWhileReadingDropsTheRead() async throws {
+        let gate = BlockingGate(), probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write, read: { archive in
+            gate.pass()
+            return try archive.load()
+        })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistoryInBackground()
+        await gate.reached()
+        service.settings.enabled = false
+        gate.open()
+        await service.waitForPendingCaptures()
+
+        XCTAssertTrue(service.history.items.isEmpty)
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// "Clear" pressed while the saved history is still being read applies to it once it is in, rather than being
+    /// undone when it arrives.
+    func testClearingWhileTheSavedHistoryIsReadClearsItWhenItArrives() async throws {
+        for includingPinned in [false, true] {
+            let gate = BlockingGate()
+            let stored = ClipboardHistory(items: [item(.text("unpinned")), item(.text("pinned"), pinned: true)])
+            let (service, archive) = try fixture(history: stored, read: { archive in
+                gate.pass()
+                return try archive.load()
+            })
+            service.runWithoutSystemHooksForTesting()
+            service.loadStoredHistoryInBackground()
+            await gate.reached()
+            service.clearHistory(includingPinned: includingPinned)
+            gate.open()
+            await service.waitForPendingCaptures()
+
+            let kept: [ClipboardContent] = includingPinned ? [] : [.text("pinned")]
+            XCTAssertEqual(service.history.items.map(\.content), kept, "including pinned: \(includingPinned)")
+            service.flushSave()
+            XCTAssertEqual(try archive.load().items.map(\.content), kept, "including pinned: \(includingPinned)")
+        }
+    }
+
+    private func pngImage() throws -> (png: Data, reference: ClipboardImageReference) {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 3, bitsPerSample: 8,
+                                                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                                 bytesPerRow: 0, bitsPerPixel: 0))
+        rep.setColor(.systemTeal, atX: 1, y: 1)
+        let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+        return (png, try XCTUnwrap(ClipboardImageEncoder.encode(png)).reference)
+    }
+
+    /// While the saved history is unread, an image file it may point to stays, even when the same image is copied
+    /// and then dropped or removed from the history shown.
+    func testImagesTheUnreadHistoryMayUseAreKept() async throws {
+        let image = try pngImage()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.image(image.reference))]),
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        _ = try archive.storeImage(image.png, named: image.reference.fileName)
+        let file = archive.imageURL(image.reference.fileName)
+        service.loadStoredHistory()
+        let board = try XCTUnwrap(pasteboard)
+
+        board.clearContents()
+        board.setData(image.png, forType: .png)
+        service.poll()
+        service.clearHistory(includingPinned: true) // Drops the copy still being prepared.
+        await service.waitForPendingCaptures()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "A dropped copy leaves the file alone")
+
+        board.clearContents()
+        board.setData(image.png, forType: .png)
+        service.poll()
+        await service.waitForPendingCaptures()
+        let copied = try XCTUnwrap(service.history.items.first)
+        service.remove(copied)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "Removing the copy leaves the file alone")
     }
 
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {
