@@ -20,25 +20,37 @@ public struct OpenConnection: Equatable, Hashable, Sendable {
         return Int(remote[remote.index(after: colon)...])
     }
 
-    /// Parses `lsof -n -P -iTCP -iUDP -Fpcn`: "p<pid>", "c<command>" and "n<local>-><remote>" lines.
-    /// Listening sockets (no "->") are skipped; only connections with a peer are interesting here.
+    /// Parses `lsof -n -P -iTCP -iUDP -FpcnT`: "p<pid>", "c<command>", "n<local>-><remote>" and "TST=<state>" lines.
+    /// Listening sockets (no "->") are skipped; only connections with a peer are interesting here. A socket held on
+    /// several descriptors is one connection, and a TCP socket in the CLOSED state is no longer one.
     public static func parseLsof(_ output: String, limit: Int = 500) -> [OpenConnection] {
-        var pid: Int32 = 0, name = "", rows: [OpenConnection] = []
+        var pid: Int32 = 0, name = "", rows: [OpenConnection] = [], seen = Set<OpenConnection>()
+        var pending: OpenConnection?
+        // A descriptor's state line follows its name line, so a row is final once the next descriptor begins.
+        func commitPending() {
+            guard let row = pending else { return }
+            pending = nil
+            if seen.insert(row).inserted { rows.append(row) }
+        }
         for line in output.split(separator: "\n") {
             guard let tag = line.first else { continue }
             let value = line.dropFirst()
             switch tag {
-            case "p": pid = Int32(value) ?? 0
+            case "p": commitPending(); pid = Int32(value) ?? 0
             case "c": name = String(value)
+            case "f": commitPending()
             case "n":
-                guard let arrow = value.range(of: "->") else { continue }
-                rows.append(OpenConnection(process: name, pid: pid, local: String(value[..<arrow.lowerBound]),
-                                           remote: String(value[arrow.upperBound...])))
+                commitPending()
                 if rows.count >= limit { return rows }
+                guard let arrow = value.range(of: "->") else { continue }
+                pending = OpenConnection(process: name, pid: pid, local: String(value[..<arrow.lowerBound]),
+                                         remote: String(value[arrow.upperBound...]))
+            case "T" where value == "ST=CLOSED": pending = nil
             default: continue
             }
         }
-        return rows
+        commitPending()
+        return Array(rows.prefix(limit))
     }
 
     public struct Group: Identifiable, Sendable, Equatable {
