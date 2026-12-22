@@ -3,12 +3,24 @@ import Foundation
 extension SystemDataScanner {
     static let androidStudioBundleID = "com.google.android.studio"
 
-    /// Rows for the toolchain leftovers that depend on what the projects reference. The project walk runs once,
-    /// and only when one of the tools it serves is installed.
+    /// The toolchain rows, and whether the Homebrew row's dry run counts the install logs in `~/Library/Logs`.
+    struct ToolchainScan {
+        let items: [SystemDataItem]
+        let homebrewCountsLogs: Bool
+    }
+
     static func toolchainItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                completeness: ScanCompleteness,
                                processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> [SystemDataItem] {
-        async let homebrew = homebrewItems(env: env, control: control, links: links, completeness: completeness)
+        await toolchainScan(env: env, control: control, links: links, completeness: completeness, processEnvironment: processEnvironment).items
+    }
+
+    /// Rows for the toolchain leftovers that depend on what the projects reference. The project walk runs once,
+    /// and only when one of the tools it serves is installed.
+    static func toolchainScan(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                              completeness: ScanCompleteness,
+                              processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> ToolchainScan {
+        async let homebrew = homebrewScan(env: env, control: control, links: links, completeness: completeness)
         async let uv = uvItems(env: env, control: control, links: links, completeness: completeness)
         async let metro = metroItems(env: env, control: control, links: links, completeness: completeness)
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
@@ -17,7 +29,10 @@ extension SystemDataScanner {
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
         let browserRoots = SystemDataCatalog.resolve(browserCacheLocations, home: env.home)
         let playwrightCache = browserRoots.first { $0.hasSuffix("/ms-playwright") }
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv.map(Self.warnedIfReview) + metro }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else {
+            let brew = await homebrew
+            return ToolchainScan(items: brew.items + (await uv).map(Self.warnedIfReview) + (await metro), homebrewCountsLogs: brew.countsLogs)
+        }
         let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || playwrightCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
@@ -29,7 +44,9 @@ extension SystemDataScanner {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
         items += await playwrightItems(roots: browserRoots, references: references, env: env, control: control, links: links, completeness: completeness)
-        return await homebrew + uv.map(Self.warnedIfReview) + metro + items.map(Self.warnedIfReview)
+        let brew = await homebrew
+        return ToolchainScan(items: brew.items + (await uv).map(Self.warnedIfReview) + (await metro) + items.map(Self.warnedIfReview),
+                             homebrewCountsLogs: brew.countsLogs)
     }
 
     // MARK: Gradle
@@ -205,15 +222,15 @@ extension SystemDataScanner {
     /// inside the download cache; old versions of installed packages, logs or anything else make it wait for
     /// confirmation, and a dry run that fails or cannot be read leaves it unverified. Without brew the
     /// download folder is offered instead.
-    static func homebrewItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
-                              completeness: ScanCompleteness) async -> [SystemDataItem] {
+    static func homebrewScan(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                             completeness: ScanCompleteness) async -> (items: [SystemDataItem], countsLogs: Bool) {
         let folders = SystemDataCatalog.resolve([homebrewCacheLocation], home: env.home)
         let title = String(localized: "Homebrew indirmeleri")
         guard let brew = SystemDataCatalog.executable(named: "brew", in: env.toolSearchPaths) else {
             let probe = SystemDataProbe(
                 id: "pkg.homebrew", group: .packages, title: title, detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
                 safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
-            return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+            return (await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? [], false)
         }
         let arguments = ["HOMEBREW_NO_AUTOREMOVE=1", brew, "cleanup", "--prune=all"]
         let cleanup = SystemDataAction.run(SystemDataCommand("/usr/bin/env", arguments))
@@ -221,17 +238,17 @@ extension SystemDataScanner {
         let output = await env.run("/usr/bin/env", arguments + ["--dry-run"])
         // A successful dry run with nothing to say, or one that frees nothing, has nothing to clean.
         if let output, output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) == 0 { return [] }
+            || SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) == 0 { return ([], false) }
+        let logsFolder = env.home.appending(path: homebrewLogsLocation).path
         guard let output, let bytes = SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output),
-              let scope = SystemDataToolchainRules.homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder,
-                                                                       logsFolder: env.home.appending(path: homebrewLogsLocation).path) else {
-            guard !folders.isEmpty else { return [] }
-            return [SystemDataItem(
+              let scope = SystemDataToolchainRules.homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder, logsFolder: logsFolder) else {
+            guard !folders.isEmpty else { return ([], false) }
+            return ([SystemDataItem(
                 id: "pkg.homebrew", group: .packages, title: title,
                 detail: String(localized: "Doğrulanamadı: “brew cleanup --dry-run” çalışmadı ya da çıktısı okunamadı; neyi sileceği ve ne kadar yer açacağı bilinmiyor."),
                 safety: .review, regeneration: .doesNotReturn, paths: folders, sizeBytes: 0, action: cleanup,
                 warning: String(localized: "Önbelleğin yanında yüklü paketlerin eski sürümleri de silinebilir; bunlar sonradan yeniden kurulamayabilir."),
-                sizeKnown: false)]
+                sizeKnown: false)], false)
         }
         let (detail, warning): (String, String?) = switch scope {
         case .regenerableOnly:
@@ -243,10 +260,56 @@ extension SystemDataScanner {
             (String(localized: "“brew cleanup” indirme önbelleğinin yanında yüklü paketlerin eski sürümlerini de siler."),
              String(localized: "Yüklü paketlerin eski sürümleri silinir; bunlar sonradan yeniden kurulamayabilir."))
         }
-        return [SystemDataItem(
+        return ([SystemDataItem(
             id: "pkg.homebrew", group: .packages, title: title, detail: detail,
             safety: warning == nil ? .safe : .review, regeneration: warning == nil ? .downloadsAgain : .doesNotReturn,
-            paths: folders, sizeBytes: bytes, action: cleanup, warning: warning)]
+            paths: folders, sizeBytes: bytes, action: cleanup, warning: warning)],
+                SystemDataToolchainRules.homebrewDryRunListsLogs(dryRunOutput: output, logsFolder: logsFolder))
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: User logs
+
+    /// `~/Library/Logs`, measured early with the scan's other fixed places, in two forms: the whole folder, and
+    /// the folder less Homebrew's install logs. Which one is the row is decided once the Homebrew row is known.
+    struct UserLogsMeasurement: Sendable {
+        /// The whole folder, as the catalog describes it.
+        let whole: SystemDataItem?
+        /// Whether `~/Library/Logs/Homebrew` is there to leave out.
+        let hasHomebrewLogs: Bool
+        /// The folder's other entries listed one by one; nil when there are none to remove.
+        let withoutHomebrewLogs: SystemDataItem?
+
+        /// A Homebrew row whose dry run lists the install logs counts and removes them, so the row leaves them out;
+        /// otherwise (no brew, a hidden row, a dry run that could not be read or that lists no logs) it keeps them.
+        func item(homebrewCountsLogs: Bool) -> SystemDataItem? {
+            homebrewCountsLogs && hasHomebrewLogs ? withoutHomebrewLogs : whole
+        }
+    }
+
+    static func measureUserLogs(_ probe: SystemDataProbe, env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                                completeness: ScanCompleteness) async -> UserLogsMeasurement {
+        let homebrewLogs = SystemDataCatalog.resolve([homebrewLogsLocation], home: env.home)
+        guard !homebrewLogs.isEmpty else {
+            return UserLogsMeasurement(whole: await measure(probe, env: env, control: control, links: links, completeness: completeness),
+                                       hasHomebrewLogs: false, withoutHomebrewLogs: nil)
+        }
+        let roots = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
+        let rest = SystemDataToolchainRules.remainder(of: roots, excluding: Set(homebrewLogs), flags: env.fileFlags)
+        let listed = SystemDataProbe(id: probe.id, group: probe.group, title: probe.title, detail: probe.detail, safety: probe.safety,
+                                     regeneration: probe.regeneration, locations: [], action: .removeFolder, warning: probe.warning,
+                                     busyBundleIDs: probe.busyBundleIDs)
+        let others = await measure(listed, paths: rest, control: control, links: links, completeness: completeness, flags: env.fileFlags, now: env.now())
+        let installLogs = await measure(listed, paths: homebrewLogs, control: control, links: links, completeness: completeness,
+                                        flags: env.fileFlags, now: env.now())
+        let parts = [others, installLogs].compactMap { $0 }
+        let size = parts.reduce(0) { $0 + $1.sizeBytes }
+        let whole = size > 0 ? SystemDataItem(
+            id: probe.id, group: probe.group, title: probe.title, detail: probe.detail, safety: probe.safety, regeneration: probe.regeneration,
+            paths: roots, sizeBytes: size, lastActivity: parts.compactMap(\.lastActivity).max(), action: probe.action, warning: probe.warning,
+            busyBundleIDs: probe.busyBundleIDs) : nil
+        return UserLogsMeasurement(whole: whole, hasHomebrewLogs: true, withoutHomebrewLogs: others)
     }
 }
 

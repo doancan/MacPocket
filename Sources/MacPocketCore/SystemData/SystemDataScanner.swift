@@ -165,17 +165,26 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Bilinen konumlar ölçülüyor…"))
         let catalog = SystemDataCatalog.probes()
-        await withTaskGroup(of: Void.self) { group in
+        // The user logs row is added once the Homebrew row is known, which may count part of it.
+        var userLogs: UserLogsMeasurement?
+        await withTaskGroup(of: UserLogsMeasurement?.self) { group in
             var iterator = catalog.makeIterator()
             var running = 0
             func addNext() {
                 guard let probe = iterator.next() else { return }
                 running += 1
-                group.addTask { await collector.add(await Self.measure(probe, env: env, control: control, links: links, completeness: completeness)) }
+                group.addTask {
+                    if probe.id == SystemDataCatalog.userLogsID {
+                        return await Self.measureUserLogs(probe, env: env, control: control, links: links, completeness: completeness)
+                    }
+                    await collector.add(await Self.measure(probe, env: env, control: control, links: links, completeness: completeness))
+                    return nil
+                }
             }
             for _ in 0..<4 { addNext() }
-            while await group.next() != nil {
+            while let measured = await group.next() {
                 running -= 1
+                if let measured { userLogs = measured }
                 if !Task.isCancelled { addNext() }
             }
         }
@@ -208,7 +217,10 @@ public actor SystemDataScanner {
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness, searchBudget: env.projectSearchBudget) { await collector.add(item) }
         for item in await Self.externalVolumeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-        for item in await Self.toolchainItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        let toolchain = await Self.toolchainScan(env: env, control: control, links: links, completeness: completeness)
+        for item in toolchain.items { await collector.add(item) }
+        let homebrewShown = await collector.items.contains { $0.id == "pkg.homebrew" }
+        await collector.add(userLogs?.item(homebrewCountsLogs: toolchain.homebrewCountsLogs && homebrewShown))
         for item in await Self.goItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))

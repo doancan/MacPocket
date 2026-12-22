@@ -613,6 +613,16 @@ import Testing
         #expect(scope([]) == nil, "nothing listed proves nothing")
     }
 
+    @Test func aDryRunListsTheLogsOnlyWhenALinePointsInsideTheLogsFolder() {
+        let logs = "/Users/me/Library/Logs/Homebrew"
+        func lists(_ lines: [String]) -> Bool { Rules.homebrewDryRunListsLogs(dryRunOutput: lines.joined(separator: "\n"), logsFolder: logs) }
+        #expect(lists(["Would remove: /Users/me/Library/Caches/Homebrew/a (1MB)", "Would remove: \(logs)/node (64B)"]))
+        #expect(!lists(["Would remove: /Users/me/Library/Caches/Homebrew/a (1MB)"]))
+        #expect(!lists(["Would remove: /var/log/homebrew/node (64B)"]), "logs kept elsewhere (HOMEBREW_LOGS) are not this folder")
+        #expect(!lists(["Would remove: \(logs)/../Other/file (1MB)"]), "a path that only looks like it is in the logs")
+        #expect(!lists(["\(logs)/node"]), "only the lines that say what would go count")
+    }
+
     @Test func oldVersionsOfInstalledPackagesMakeTheHomebrewRowWaitForConfirmation() async throws {
         let (home, tools) = try brewHome()
         defer { try? FileManager.default.removeItem(at: home) }
