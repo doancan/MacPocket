@@ -235,9 +235,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             break
         case .area(let id, let geometry):
             guard let screen = NSScreen.screens.first(where: { $0.displayID == id }) else { return }
-            let rect = geometry.sourceRect
-            areaFrame.show(around: NSRect(x: screen.frame.minX + rect.minX, y: screen.frame.maxY - rect.maxY,
-                                          width: rect.width, height: rect.height))
+            areaFrame.show(around: ScreenshotGeometry.globalRect(geometry.sourceRect, onScreenFrame: screen.frame))
         case .window(let id):
             windowWatch.start(id) { [weak self] in self?.recordedWindowDidClose() }
         }
@@ -294,6 +292,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             waitForFile(finishing)
         } catch {
             guard let finishing, output === finishing else { return }
+            if recordedWindowClosed {
+                // ScreenCaptureKit may have ended the stream with the window, so stopping it fails; the recording
+                // output still closes the file, and the window-closed message goes with it.
+                startedAt = nil
+                waitForFile(finishing)
+                return
+            }
             message = String(localized: "Kayıt tamamlanamadı: \(error.localizedDescription)")
             recordedWindowClosed = false
             self.stream = nil
@@ -456,7 +461,7 @@ final class RecordingAreaFrame {
     func show(around area: NSRect) {
         hide()
         let frame = area.insetBy(dx: -Self.lineWidth, dy: -Self.lineWidth)
-        let panel = OverlayPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = FramePanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -473,6 +478,9 @@ final class RecordingAreaFrame {
         panel?.orderOut(nil)
         panel = nil
     }
+
+    /// Screenshot chrome, so a screenshot taken during the recording leaves the frame out.
+    private final class FramePanel: OverlayPanel, ScreenshotChrome {}
 
     private final class AreaFrameView: NSView {
         private let lineWidth: CGFloat
