@@ -104,34 +104,35 @@ public enum LocalNetwork {
 
 /// Samples interface counters on each call. Not thread-safe by itself; owned by `SystemMonitor`.
 struct NetworkSampler {
-    private var previous: [InterfaceCounters]?
-    private var previousAt: Date?
-    private var totalReceived: UInt64 = 0
-    private var totalSent: UInt64 = 0
+    private var baseline = SampleBaseline<[InterfaceCounters]>()
+    private var lastRates: (received: Double, sent: Double)?
+    private(set) var totalReceived: UInt64 = 0
+    private(set) var totalSent: UInt64 = 0
     private var primaryCache: (name: String?, measuredAt: Date)?
     private static let primaryRefreshInterval: TimeInterval = 10
 
     mutating func sample(now: Date = Date()) -> NetworkSnapshot {
         let reading = Self.readInterfaces(includingCounters: true)
         let counters = reading.counters
-        var receivedRate: Double?
-        var sentRate: Double?
-        if let previous, let previousAt,
-           let rates = CounterDelta.rates(previous: previous, current: counters, interval: now.timeIntervalSince(previousAt)) {
-            receivedRate = rates.received
-            sentRate = rates.sent
-            totalReceived &+= rates.receivedBytes
-            totalSent &+= rates.sentBytes
-        }
-        previous = counters
-        previousAt = now
+        let rates = throughput(counters, at: now)
         if primaryCache == nil || now.timeIntervalSince(primaryCache!.measuredAt) >= Self.primaryRefreshInterval {
             primaryCache = (Self.primaryInterfaceName(), now)
         }
         let primary = primaryCache?.name ?? counters.max(by: { $0.receivedBytes < $1.receivedBytes })?.name
-        return NetworkSnapshot(receivedBytesPerSecond: receivedRate, sentBytesPerSecond: sentRate,
+        return NetworkSnapshot(receivedBytesPerSecond: rates?.received, sentBytesPerSecond: rates?.sent,
                                primaryInterface: primary, localIPv4: primary.flatMap { reading.ipv4[$0] },
                                totalReceivedBytes: totalReceived, totalSentBytes: totalSent)
+    }
+
+    /// Received/sent rates of `counters` against the baseline, adding the transferred bytes to the totals.
+    /// A read right after the last one repeats its rates; one after a long gap counts the bytes but gives no rate.
+    mutating func throughput(_ counters: [InterfaceCounters], at now: Date) -> (received: Double, sent: Double)? {
+        guard case let .measured(previous, interval) = baseline.advance(to: counters, at: now) else { return lastRates }
+        let rates = CounterDelta.rates(previous: previous, current: counters, interval: interval)
+        totalReceived &+= rates?.receivedBytes ?? 0
+        totalSent &+= rates?.sentBytes ?? 0
+        lastRates = rates.flatMap { interval <= SampleInterval.maximumForRate ? ($0.received, $0.sent) : nil }
+        return lastRates
     }
 
     /// One `getifaddrs` pass: AF_LINK entries name the interfaces whose 64-bit counters are read (only those that
@@ -189,18 +190,21 @@ public struct DiskIOSnapshot: Codable, Sendable, Equatable {
 }
 
 struct DiskIOSampler {
-    private var previous: [InterfaceCounters]?
-    private var previousAt: Date?
+    private var baseline = SampleBaseline<[InterfaceCounters]>()
+    private var last = DiskIOSnapshot(readBytesPerSecond: nil, writeBytesPerSecond: nil)
 
     mutating func sample(now: Date = Date()) -> DiskIOSnapshot {
-        let current = Self.readDrivers()
-        defer { previous = current; previousAt = now }
-        guard let previous, let previousAt,
-              let rates = CounterDelta.rates(previous: previous, current: current,
-                                             interval: now.timeIntervalSince(previousAt)) else {
-            return DiskIOSnapshot(readBytesPerSecond: nil, writeBytesPerSecond: nil)
-        }
-        return DiskIOSnapshot(readBytesPerSecond: rates.received, writeBytesPerSecond: rates.sent)
+        throughput(Self.readDrivers(), at: now)
+    }
+
+    /// Read/write rates of the driver counters against the baseline. A read right after the last one repeats
+    /// its rates; one after a long gap gives none.
+    mutating func throughput(_ current: [InterfaceCounters], at now: Date) -> DiskIOSnapshot {
+        guard case let .measured(previous, interval) = baseline.advance(to: current, at: now) else { return last }
+        let rates = interval <= SampleInterval.maximumForRate
+            ? CounterDelta.rates(previous: previous, current: current, interval: interval) : nil
+        last = DiskIOSnapshot(readBytesPerSecond: rates?.received, writeBytesPerSecond: rates?.sent)
+        return last
     }
 
     /// Each IOBlockStorageDriver publishes cumulative "Bytes (Read)" / "Bytes (Write)" counters.
