@@ -17,7 +17,7 @@ extension SettingsTransferPolicy {
             SystemDataAutomationState.key, SystemDataSummary.key, AreaMapModel.lastSizesKey, MaintenanceModel.lastRunKey,
             AwakeResume.recordKey, ConnectionWatchService.logKey, LANScannerModel.knownKey,
             MicrophoneMuteService.restoreMarkerKey, MousePointerService.restoreMarkerKey, RemovedFeatureRecovery.focusPendingKey,
-            WindowArrangementStore.storageKey,
+            WindowArrangementStore.storageKey, AppFreezerController.recordKey, AppFreezerController.legacyRecordKey,
         ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys)
             .union(AIUsageSettingsTransfer.localStateKeys),
         validators: WindowSwitcherSettingsTransfer.validators)
