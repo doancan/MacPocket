@@ -60,8 +60,14 @@ final class PocketModel {
     }
     /// Set by the menu bar from its preferences: the network item's value is the Wi-Fi signal, and that item is in
     /// the menu bar.
-    @ObservationIgnored var menuBarWiFiSignalSelected = false
-    @ObservationIgnored var menuBarNetworkItemShown = false
+    @ObservationIgnored var menuBarWiFiSignalSelected = false {
+        didSet { refreshIfSignalNewlyWanted(was: wifiSignalWanted(selected: oldValue)) }
+    }
+    @ObservationIgnored var menuBarNetworkItemShown = false {
+        didSet { refreshIfSignalNewlyWanted(was: wifiSignalWanted(shown: oldValue)) }
+    }
+    /// The read started because the signal became wanted; tests wait on it.
+    @ObservationIgnored private(set) var signalRefresh: Task<Void, Never>?
     /// Set while MacPocket itself loads the Mac (benchmarks, stress test): that load must not raise the
     /// CPU, memory or temperature alerts meant for unexpected load.
     @ObservationIgnored var suppressResourceAlerts = false
@@ -124,6 +130,13 @@ final class PocketModel {
         self.readSleepHolders = readSleepHolders
         if let historyStore { self.historyStore = historyStore }
         refreshSeconds = RefreshInterval.seconds(from: .standard)
+        // `@Published` reports the page before it is stored, so the new page is passed in.
+        navigation.$page.removeDuplicates().sink { [weak self] page in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshIfSignalNewlyWanted(was: self.wifiSignalWanted, isWanted: self.wifiSignalWanted(page: page))
+            }
+        }.store(in: &subscriptions)
         guard startMonitoring else { return }
         for (notification, event) in [(NSWorkspace.willSleepNotification, "Uyku"), (NSWorkspace.didWakeNotification, "Uyanma")] {
             NSWorkspace.shared.notificationCenter.publisher(for: notification).sink { [weak self] _ in
@@ -169,9 +182,22 @@ final class PocketModel {
     /// Reading the Wi-Fi signal is a round trip to airportd on every refresh, so it is read only while something
     /// shows it: the Overview, or the network item in the menu bar or in the previews of the İstatistik Çubuğu page.
     /// The menu bar popover and the network pages read their own.
-    var wifiSignalWanted: Bool {
-        let page = mainWindowVisible ? navigation.page : nil
-        return page == .overview || (menuBarWiFiSignalSelected && (menuBarNetworkItemShown || page == .menuBar))
+    var wifiSignalWanted: Bool { wifiSignalWanted() }
+
+    private func wifiSignalWanted(selected: Bool? = nil, shown: Bool? = nil, page: PocketPage? = nil) -> Bool {
+        let visiblePage = mainWindowVisible ? (page ?? navigation.page) : nil
+        return visiblePage == .overview
+            || ((selected ?? menuBarWiFiSignalSelected) && ((shown ?? menuBarNetworkItemShown) || visiblePage == .menuBar))
+    }
+
+    /// A surface that starts showing the signal would otherwise show the last sample, taken without it, until the
+    /// next tick: read it now.
+    private func refreshIfSignalNewlyWanted(was: Bool, isWanted: Bool? = nil) {
+        guard !was, isWanted ?? wifiSignalWanted, !paused, !refreshing else { return }
+        signalRefresh = Task { [weak self] in
+            guard let self, self.wifiSignalWanted, !self.paused else { return }
+            await self.refresh()
+        }
     }
 
     private var taskManagerVisible: Bool {
@@ -200,12 +226,8 @@ final class PocketModel {
                     await self.refresh()
                 }
             }
-        } else if visible && !signalWasWanted && wifiSignalWanted && !paused && !refreshing {
-            // The Overview opens on a sample taken without the signal; read it now rather than on the next tick.
-            Task { [weak self] in
-                guard let self, self.wifiSignalWanted, !self.paused else { return }
-                await self.refresh()
-            }
+        } else if visible {
+            refreshIfSignalNewlyWanted(was: signalWasWanted)
         }
     }
 
