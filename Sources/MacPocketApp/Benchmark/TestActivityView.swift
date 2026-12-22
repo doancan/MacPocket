@@ -2,6 +2,30 @@ import MacPocketBenchmark
 import MacPocketUI
 import SwiftUI
 
+/// Square cells for `count` cores, centred in a canvas. There is no layout for a canvas too small to hold the
+/// cells (zero or negative size while the view is being laid out), so nothing is drawn then.
+struct CoreGridLayout: Equatable {
+    let columns: Int
+    let rows: Int
+    let cell: CGFloat
+    let gap: CGFloat
+    let origin: CGPoint
+
+    init?(count: Int, size: CGSize, gap: CGFloat) {
+        guard count > 0, size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return nil }
+        let columns = max(1, Int(ceil(sqrt(Double(count) * size.width / size.height))))
+        let rows = Int(ceil(Double(count) / Double(columns)))
+        let cell = min((size.width - gap * CGFloat(columns - 1)) / CGFloat(columns), (size.height - gap * CGFloat(rows - 1)) / CGFloat(rows))
+        guard cell > 0 else { return nil }
+        self.columns = columns
+        self.rows = rows
+        self.cell = cell
+        self.gap = gap
+        origin = CGPoint(x: (size.width - (cell * CGFloat(columns) + gap * CGFloat(columns - 1))) / 2,
+                         y: (size.height - (cell * CGFloat(rows) + gap * CGFloat(rows - 1))) / 2)
+    }
+}
+
 /// What a running test looks like. Each kind has its own animation; a batch run cross-fades between them as
 /// it moves from test to test.
 enum TestActivityKind: Hashable {
@@ -96,12 +120,9 @@ struct TestActivityView: View {
     /// A grid with one cell per core. All of them flicker under multi-core load; only one beats for a single core.
     private func drawCores(in canvas: inout GraphicsContext, size: CGSize, time: Double, single: Bool) {
         let count = max(1, cores)
-        let columns = Int(ceil(sqrt(Double(count) * size.width / max(1, size.height))))
-        let rows = Int(ceil(Double(count) / Double(columns)))
-        let gap: CGFloat = 6
-        let cell = min((size.width - gap * CGFloat(columns - 1)) / CGFloat(columns), (size.height - gap * CGFloat(rows - 1)) / CGFloat(rows))
-        let originX = (size.width - (cell * CGFloat(columns) + gap * CGFloat(columns - 1))) / 2
-        let originY = (size.height - (cell * CGFloat(rows) + gap * CGFloat(rows - 1))) / 2
+        guard let grid = CoreGridLayout(count: count, size: size, gap: 6) else { return }
+        let (columns, cell, gap) = (grid.columns, grid.cell, grid.gap)
+        let (originX, originY) = (grid.origin.x, grid.origin.y)
         for index in 0..<count {
             let rect = CGRect(x: originX + CGFloat(index % columns) * (cell + gap), y: originY + CGFloat(index / columns) * (cell + gap),
                               width: cell, height: cell)
