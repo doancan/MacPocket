@@ -51,7 +51,7 @@ final class SiteScreenshotTests: XCTestCase {
     /// Turkish one. Numbers follow the process locale, so run it once per language with matching arguments
     /// (`-AppleLanguages "(en)" -AppleLocale en_US`), as `scripts/site/render-images.sh` does.
     func testWindowForTheSite() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let store = PowerHistoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("site-shots-\(UUID().uuidString).json"))
         let counter = StepCounter()

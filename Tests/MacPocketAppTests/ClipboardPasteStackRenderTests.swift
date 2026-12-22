@@ -9,7 +9,7 @@ import MacPocketTestSupport
 /// Images of the paste stack counter and its settings, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ClipboardPasteStackRenderTests: XCTestCase {
     func testCounterAndSettingsRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let variants = [PageRenderHarness.Variant(name: "light", width: 340, height: 64, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 340, height: 64, dark: true)]

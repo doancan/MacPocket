@@ -68,7 +68,7 @@ final class ShortcutOverviewTests: XCTestCase {
 @MainActor
 final class ShortcutSettingsRenderTests: XCTestCase {
     func testShortcutSettingsRenderInLightAndDark() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let registry = PocketShortcutRegistry.shared
         let saved = registry.entries

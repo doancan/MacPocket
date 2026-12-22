@@ -9,7 +9,7 @@ import MacPocketUI
 @MainActor
 final class FanControlRenderTests: XCTestCase {
     func testFanCardShowsTheSpeedsInLightAndDark() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let fans = [FanSnapshot(rpm: 2_310, minimumRPM: 1_200, maximumRPM: 5_800),
                     FanSnapshot(rpm: 2_405, minimumRPM: 1_200, maximumRPM: 5_800)]
@@ -21,7 +21,7 @@ final class FanControlRenderTests: XCTestCase {
 
     /// The manual controls: a fixed share with the speed it sets per fan, and a temperature preset.
     func testManualControlsShowTheTargetAndThePresetInLightAndDark() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let fans = [FanControlService.Fan(id: 0, rpm: 2_310, range: 1_200...5_800), FanControlService.Fan(id: 1, rpm: 2_405, range: 1_200...6_100)]
         let sensors = [FanSnapshot(rpm: 2_310, minimumRPM: 1_200, maximumRPM: 5_800), FanSnapshot(rpm: 2_405, minimumRPM: 1_200, maximumRPM: 6_100)]

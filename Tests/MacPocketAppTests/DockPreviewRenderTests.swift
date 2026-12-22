@@ -80,7 +80,7 @@ final class DockPreviewRenderTests: XCTestCase {
     }
 
     func testPanelRendersEverySizeAndState() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = DockPreviewService.shared
         let saved = service.settings
@@ -111,7 +111,7 @@ final class DockPreviewRenderTests: XCTestCase {
     }
 
     func testSettingsPageRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = DockPreviewService.shared
         let saved = service.settings

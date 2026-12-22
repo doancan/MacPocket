@@ -23,7 +23,7 @@ import MacPocketTestSupport
 @MainActor
 final class TrackpadManagementRenderTests: XCTestCase {
     func testManagementStatesRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let defaults = temporaryDefaults()
         let spacesSwipe: [[String: Any]] = [[TrackpadSystemGestures.fourFingerHorizontalSwipeKey: 2], [:]]

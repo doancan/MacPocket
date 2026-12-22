@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class FanManualNoticeRenderTests: XCTestCase {
     func testManualNoticeRendersInLightAndDark() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = FanControlService.shared
         let saved = UserDefaults.standard.object(forKey: "MacPocket.fan.profile")

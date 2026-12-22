@@ -76,7 +76,7 @@ final class PortManagerContainerTests: XCTestCase {
 @MainActor
 final class PortManagerContainerRenderTests: XCTestCase {
     func testContainerRowsRender() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let docker = ScriptedDocker()
         docker.reply("ps", output: ScriptedDocker.list.replacingOccurrences(of: #""State":"exited""#, with: #""State":"running""#)

@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class BluetoothRenderTests: XCTestCase {
     func testBluetoothInspectorAndPanelRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = BluetoothBatteryService.shared
         let store = MenuBarSettingsStore.shared

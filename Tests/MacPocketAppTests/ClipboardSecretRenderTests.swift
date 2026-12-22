@@ -9,7 +9,7 @@ import MacPocketTestSupport
 /// Images of a history with a copied credential (rows and settings), light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ClipboardSecretRenderTests: XCTestCase {
     func testCredentialRowsAndSettingRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let suite = "MacPocket.ClipboardSecretRender." + UUID().uuidString
         let defaults = temporaryDefaults()

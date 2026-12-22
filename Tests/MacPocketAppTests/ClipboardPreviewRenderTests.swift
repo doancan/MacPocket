@@ -9,7 +9,7 @@ import MacPocketTestSupport
 /// Images of the clipboard panel's full preview (⌘Y) for a long text, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ClipboardPreviewRenderTests: XCTestCase {
     func testPanelPreviewRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let suite = "MacPocket.ClipboardPreviewRender." + UUID().uuidString
         let defaults = temporaryDefaults()

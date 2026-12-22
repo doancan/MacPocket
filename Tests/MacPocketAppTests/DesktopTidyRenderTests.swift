@@ -9,7 +9,7 @@ import MacPocketScreenshot
 @MainActor
 final class DesktopTidyRenderTests: XCTestCase {
     func testDesktopTidyGroupRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = ScreenshotService.shared
         let saved = service.settings

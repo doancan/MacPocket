@@ -13,7 +13,7 @@ final class StartupItemsRenderTests: XCTestCase {
                             PageRenderHarness.Variant(name: "narrow", width: 720, height: 1_300, dark: false)]
 
     func testStartupItemsStatesRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocket-startup-render-" + UUID().uuidString)
         let agents = home.appendingPathComponent("Library/LaunchAgents")

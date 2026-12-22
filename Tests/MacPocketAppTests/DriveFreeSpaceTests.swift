@@ -23,7 +23,7 @@ final class DriveFreeSpaceTests: XCTestCase {
 @MainActor
 final class DriveFreeSpaceRenderTests: XCTestCase {
     func testCapacityRowRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let roomy = VolumeCapacity(name: "Macintosh HD", totalBytes: 494_000_000_000, availableBytes: 41_800_000_000,
                                    importantAvailableBytes: 54_700_000_000)

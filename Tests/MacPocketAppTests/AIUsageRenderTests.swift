@@ -12,7 +12,7 @@ import XCTest
 @MainActor
 final class AIUsageRenderTests: XCTestCase {
     func testRenderSurfaces() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let now = Date()
         func limit(_ id: String, _ used: Double, resetsIn: TimeInterval?) -> UsageLimit {
@@ -65,7 +65,7 @@ extension AIUsageRenderTests {
     /// The menu bar item on the Stats Bar preview's light and dark bar: discovered profiles, a warning, a stale
     /// reading and more accounts than fit.
     func testRenderMenuBarItem() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let now = Date()
         func claude(_ name: String) -> AIUsageAccount { AIUsageAccount(name: name, source: .claudeProfile(directory: "/tmp/m/" + name, service: nil)) }
         let accounts = [claude("Claude"), claude("Claude (t)"), claude("Claude (t1)"), claude("Claude (t2)")]
@@ -130,7 +130,7 @@ extension AIUsageRenderTests {
     /// The limit placement surfaces: the popover's customize mode, the popover and the overview with limits taken
     /// off, the page's Hidden Limits and the floating panel, with an Antigravity account's model groups.
     func testRenderLimitCustomization() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let now = Date()
         func limit(_ id: String, _ used: Double, label: String = "", resetsIn: TimeInterval = 3 * 3_600) -> UsageLimit {

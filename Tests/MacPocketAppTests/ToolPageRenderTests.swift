@@ -12,7 +12,7 @@ final class ToolPageRenderTests: XCTestCase {
                             PageRenderHarness.Variant(name: "dark", width: 1_000, height: 1_100, dark: true)]
 
     func testHubAndEveryToolPageRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         try PageRenderHarness.render(ToolsHubView(model: model), name: "tools-hub", into: directory, variants: variants)
@@ -26,7 +26,7 @@ final class ToolPageRenderTests: XCTestCase {
     /// USB ve Thunderbolt with fixture hardware: nothing selected, then the Thunderbolt SSD selected with open
     /// files, at the side-by-side and the stacked width.
     func testUSBAndThunderboltInspectorRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let fixture = PeripheralsRenderFixture()
         let model = fixture.model(defaults: temporaryDefaults())

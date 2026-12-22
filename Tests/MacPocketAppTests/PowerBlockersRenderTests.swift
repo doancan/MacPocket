@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class PowerBlockersRenderTests: XCTestCase {
     func testBlockersRenderWithTheStopButton() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let own = getpid()
         let text = """

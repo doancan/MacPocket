@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class AudioAndCloseBehaviorRenderTests: XCTestCase {
     func testAudioOutputAndCloseBehaviorRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let lastWindow = LastWindowQuitService.shared
         let microphone = MicrophoneMuteService.shared

@@ -7,7 +7,7 @@ import MacPocketTestSupport
 /// The Window Layout card for windows per display setup, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class WindowArrangementRenderTests: XCTestCase {
     func testTheArrangementCardRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let defaults = temporaryDefaults()
         let empty = WindowArrangementService(defaults: defaults)

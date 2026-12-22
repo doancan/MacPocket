@@ -9,7 +9,7 @@ import MacPocketScreenshot
 /// dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ScreenRulerRenderTests: XCTestCase {
     func testTheRulerMeasuresTheCardUnderThePointer() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         let size = NSSize(width: 480, height: 300), scale: CGFloat = 2
         let image = try XCTUnwrap(Self.screen(size: size, scale: scale))
         let view = RulerView(screen: FrozenScreen(display: 1, frame: NSRect(origin: .zero, size: size), scale: scale, image: image))
@@ -24,7 +24,7 @@ import MacPocketScreenshot
     }
 
     func testTheGrabPageShowsTheRuler() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         try PageRenderHarness.render(ScreenGrabView(), name: "screen-grab-ruler", into: directory,
                                      variants: [.init(name: "light", width: 1_000, height: 600, dark: false),

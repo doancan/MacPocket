@@ -148,7 +148,7 @@ final class TextSnippetServiceTests: XCTestCase {
 
     /// Opt-in images of the page with a filled library, light and dark (`MACPOCKET_RENDER_DIR`).
     func testPageRendersWithSnippets() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let selected = TextSnippet(trigger: ";imza", expansion: "Saygılarımla,\n{cursor}\nAyşe Yılmaz · {date}", title: "E-posta imzası",

@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class ConnectionDiagnosisRenderTests: XCTestCase {
     func testDiagnosisCardsRender() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         func probe(_ ms: Double?) -> ConnectionProbe { ConnectionProbe(milliseconds: ms, loss: ms == nil ? 1 : 0) }
         var portal = ConnectionMeasurement(hasLink: true, gateway: "10.0.0.1", router: probe(4), internet: probe(18), dns: probe(31), wifiRSSI: -58)

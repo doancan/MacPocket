@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class PowerOverviewRenderTests: XCTestCase {
     func testScheduleCardRendersInLightAndDark() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let now = Date()
         let schedule = PowerScheduleSnapshot(

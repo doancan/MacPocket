@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class ScreenRecorderRenderTests: XCTestCase {
     func testTheRecorderPageRendersWithTheMicrophoneChoice() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let service = ScreenRecorderService.shared
         let previous = service.settings

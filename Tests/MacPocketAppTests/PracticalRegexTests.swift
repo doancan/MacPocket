@@ -32,7 +32,7 @@ final class PracticalRegexTests: XCTestCase {
     }
 
     func testTheRegexToolRenders() throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let workspace = PracticalWorkspace(defaults: nil)
         workspace.selected = .regex

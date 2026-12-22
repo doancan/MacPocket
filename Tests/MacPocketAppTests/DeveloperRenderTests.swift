@@ -69,7 +69,7 @@ private struct FixtureGit: GitRunning {
 @MainActor
 final class DeveloperRenderTests: XCTestCase {
     func testSimulatorsTabRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let model = SimulatorPanelModel(controller: SimulatorController(runner: FixtureSimctl(), lastUsedFallback: { _ in nil }),
                                         defaults: temporaryDefaults())
@@ -90,7 +90,7 @@ final class DeveloperRenderTests: XCTestCase {
     }
 
     func testProjectsTabRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let home = NSHomeDirectory()
         let paths = ["Storefront", "MacApp", "api-server", "legacy-tool"].map { home + "/Projects/" + $0 }
@@ -119,7 +119,7 @@ final class DeveloperRenderTests: XCTestCase {
     }
 
     func testToolchainTabRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let home = "/Users/me"
         let texts = ["/etc/paths": "/usr/local/bin\n/usr/bin\n/bin\n/usr/sbin\n/sbin\n",
@@ -159,7 +159,7 @@ final class DeveloperRenderTests: XCTestCase {
     /// Geliştirici › Konteynerler with two compose projects and a standalone container, then the engine-stopped and
     /// no-docker states.
     func testContainersTabRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let docker = ScriptedDocker()
         docker.reply("ps", output: """
@@ -225,7 +225,7 @@ final class DeveloperRenderTests: XCTestCase {
 
     /// Every Homebrew section from scripted brew output, with a finished change on top of the overview.
     func testHomebrewTabRenders() async throws {
-        let directory = try PageRenderHarness.outputDirectory()
+        let directory = try PageRenderHarness.outputDirectory(for: self)
         PageRenderHarness.withPlainChrome(self)
         let brew = ScriptedBrew()
         let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in
