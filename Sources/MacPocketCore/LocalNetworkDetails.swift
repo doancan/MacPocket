@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Network
+import Synchronization
 
 // MARK: - Manufacturer
 
@@ -259,12 +260,16 @@ public enum LANPortScanner {
 /// host and only a few times.
 private final class TrustingDelegate: NSObject, URLSessionTaskDelegate {
     static let redirectLimit = 3
-    private var redirects = 0
+    /// Sendable through the delegate protocol and mutated from an async callback, so the count is locked.
+    private let redirects = Mutex(0)
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? {
-        redirects += 1
-        guard redirects <= Self.redirectLimit, request.url?.host == task.originalRequest?.url?.host else { return nil }
+        let count = redirects.withLock { count in
+            count += 1
+            return count
+        }
+        guard count <= Self.redirectLimit, request.url?.host == task.originalRequest?.url?.host else { return nil }
         return request
     }
 
