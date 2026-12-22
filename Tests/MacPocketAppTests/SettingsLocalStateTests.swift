@@ -162,4 +162,18 @@ final class SettingsLocalStateTests: XCTestCase {
         try data.write(to: url)
         return url
     }
+
+    /// Settings › Reset removes every stored choice; the items shown afterwards are the ones a fresh install shows.
+    func testResetShowsTheItemsOfAFreshInstall() {
+        let store = temporaryDefaultsStore()
+        var chosen = MenuBarPreferences()
+        chosen.enabled = [.cpu]
+        chosen.save(to: store.defaults)
+        XCTAssertFalse(MenuBarPreferences.load(from: store.defaults).enabled.contains(.weather))
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        let afterReset = MenuBarPreferences.load(from: store.defaults).enabled
+        XCTAssertEqual(afterReset, MenuBarPreferences().enabled, "the declared defaults")
+        XCTAssertTrue(afterReset.contains(.weather), "a fresh install shows the weather item")
+    }
 }

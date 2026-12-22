@@ -87,13 +87,8 @@ final class MenuBarSettingsStore: ObservableObject {
     private var subscription: AnyCancellable?
 
     private init() {
-        let needsWeather = UserDefaults.standard.object(forKey: MenuBarModule.weather.enabledKey) == nil
         let needsBluetooth = UserDefaults.standard.object(forKey: MenuBarModule.bluetooth.enabledKey) == nil
         preferences = MenuBarPreferences.load()
-        if needsWeather {
-            preferences.enabled.insert(.weather)
-            preferences.save()
-        }
         // The Bluetooth page used to own a separate status item; carry its "show in menu bar" choice over
         // once.
         if needsBluetooth, BluetoothBatteryService.legacyMenuBarItemRequested() {

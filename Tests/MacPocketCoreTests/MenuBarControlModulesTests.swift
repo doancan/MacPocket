@@ -18,7 +18,7 @@ final class MenuBarControlModulesTests: XCTestCase {
 
     func testDefaultTabsAreTheEverydayOnes() {
         let enabled = MenuBarModule.allCases.filter(\.enabledByDefault)
-        XCTAssertEqual(Set(enabled), [.overview, .cpu, .memory, .network, .clipboard])
+        XCTAssertEqual(Set(enabled), [.overview, .cpu, .memory, .network, .clipboard, .weather])
     }
 
     /// The Sound tab is a page of the grouped popover, off until the person adds it, and saved orders keep theirs.
@@ -39,10 +39,10 @@ final class MenuBarControlModulesTests: XCTestCase {
 
     private let now = Date(timeIntervalSinceReferenceDate: 10_000)
 
-    func testNewModulesAreNotSystemMetricsAndStartDisabled() {
+    func testNewModulesAreNotSystemMetricsAndOnlyWeatherStartsOn() {
         for module in [MenuBarModule.awake, .bluetooth, .display, .weather, .aiUsage] {
             XCTAssertFalse(module.isSystemMetric, "\(module)")
-            XCTAssertFalse(module.enabledByDefault, "\(module)")
+            XCTAssertEqual(module.enabledByDefault, module == .weather, "\(module)")
         }
         for module in [MenuBarModule.awake, .bluetooth, .display] { XCTAssertEqual(module.valueOptions.count, 1, "\(module)") }
         XCTAssertTrue([MenuBarModule.cpu, .gpu, .memory, .disk, .network, .power].allSatisfy(\.isSystemMetric))

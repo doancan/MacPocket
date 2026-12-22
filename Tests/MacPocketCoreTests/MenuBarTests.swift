@@ -168,8 +168,8 @@ final class MenuBarPreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.groupedMetric, .cpu)
         XCTAssertTrue(preferences.groupedBadge)
         XCTAssertEqual(preferences.order, MenuBarModule.allCases)
-        // The everyday tabs; the clipboard tab still appears only while clipboard history is on.
-        XCTAssertEqual(preferences.enabledModules, [.overview, .cpu, .memory, .network, .clipboard])
+        // The everyday tabs and the weather item; the clipboard tab still appears only while clipboard history is on.
+        XCTAssertEqual(preferences.enabledModules, [.overview, .cpu, .memory, .network, .weather, .clipboard])
         XCTAssertEqual(preferences.settings(for: .network).value, .networkUpDown)
         XCTAssertTrue(preferences.visible)
     }
