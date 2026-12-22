@@ -1,11 +1,10 @@
 import AppKit
-import ApplicationServices
 import MacPocketCore
 
 /// Global shortcuts that move and resize the focused window.
 @MainActor
 final class WindowLayoutService: ObservableObject {
-    static let shared = WindowLayoutService()
+    static let shared = WindowLayoutService(defaults: .standard, system: .live, arrangements: .shared)
     #if DEBUG
     private let moduleProbe = ModuleServiceProbe("WindowLayoutService")
     #endif
@@ -14,9 +13,9 @@ final class WindowLayoutService: ObservableObject {
     @Published var settings: WindowLayoutSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             registerShortcuts()
-            WindowArrangementService.shared.update(running: moduleRunning, settings: settings)
+            arrangements.update(running: moduleRunning, settings: settings)
         }
     }
     /// Shortcuts macOS refused (usually taken by another app).
@@ -29,13 +28,23 @@ final class WindowLayoutService: ObservableObject {
 
     private var hotKeys: [WindowLayoutAction: PocketGlobalHotKey] = [:]
     private var presetHotKeys: [WindowSizePreset.ID: PocketGlobalHotKey] = [:]
-    private var lastPress: (action: WindowLayoutAction, step: Int, at: Date, window: FocusedWindow)?
-    /// Frames before each change, newest last, so Restore can step back. Bounded.
-    private var undo: [(window: FocusedWindow, frame: CGRect)] = []
-    private static let undoLimit = 50
+    private let defaults: UserDefaults
+    private let system: WindowLayoutSystem
+    private let arrangements: WindowArrangementService
+    private let mover: WindowLayoutMover
+    /// The newest press still being carried out. Each press waits for the one before it, so repeated presses
+    /// apply in order and a cycle steps on from the frame the previous press left.
+    private var pending: Task<Void, Never>?
+    /// Every press not finished yet, so turning the module off stops each one, including the one in progress.
+    private var unfinished: [UInt64: Task<Void, Never>] = [:]
+    private var nextPress: UInt64 = 0
 
-    private init() {
-        settings = WindowLayoutSettings.load(from: .standard)
+    init(defaults: UserDefaults, system: WindowLayoutSystem, arrangements: WindowArrangementService) {
+        self.defaults = defaults
+        self.system = system
+        self.arrangements = arrangements
+        mover = WindowLayoutMover(focusedWindow: system.focusedWindow)
+        settings = WindowLayoutSettings.load(from: defaults)
     }
 
     func stopForModule() {
@@ -46,15 +55,18 @@ final class WindowLayoutService: ObservableObject {
         presetHotKeys = [:]
         refused = []
         refusedPresets = []
-        lastPress = nil
-        WindowArrangementService.shared.update(running: false, settings: settings)
+        // A cancelled press stops before it moves the window.
+        unfinished.values.forEach { $0.cancel() }
+        let mover = mover
+        enqueue({ await mover.forgetLastPress(); return .stopped }, preset: nil)
+        arrangements.update(running: false, settings: settings)
     }
 
     func start() {
-        guard !moduleRunning, PocketModule.windowLayout.isAvailable() else { return }
+        guard !moduleRunning, PocketModule.windowLayout.isAvailable(in: defaults) else { return }
         moduleRunning = true
         registerShortcuts()
-        WindowArrangementService.shared.update(running: true, settings: settings)
+        arrangements.update(running: true, settings: settings)
     }
 
     private func registerShortcuts() {
@@ -99,118 +111,71 @@ final class WindowLayoutService: ObservableObject {
 
     // MARK: Performing
 
-    func perform(_ action: WindowLayoutAction) {
-        guard moduleRunning else { return }
-        guard AXIsProcessTrusted() else {
+    @discardableResult
+    func perform(_ action: WindowLayoutAction) -> Task<Void, Never>? {
+        guard moduleRunning else { return nil }
+        guard system.accessibilityTrusted() else {
             message = String(localized: "Pencereleri taşımak için MacPocket’e Erişilebilirlik izni ver.")
-            return
+            return nil
         }
-        guard let window = FocusedWindow.current(), let axFrame = window.frame,
-              let primaryHeight = NSScreen.screens.first?.frame.maxY else {
-            NSSound.beep()
-            return
-        }
-        let frame = WindowLayoutGeometry.flip(axFrame, primaryHeight: primaryHeight)
-        guard let screen = Self.screen(for: frame) else { return }
-
-        if action == .restore {
-            guard let index = undo.lastIndex(where: { $0.window.isSame(as: window) }) else { NSSound.beep(); return }
-            let previous = undo.remove(at: index).frame
-            window.setFrame(WindowLayoutGeometry.flip(previous, primaryHeight: primaryHeight))
-            lastPress = nil
-            return
-        }
-
-        let target: CGRect?
-        switch action {
-        case .nextDisplay, .previousDisplay:
-            lastPress = nil
-            target = Self.neighbour(of: screen, forward: action == .nextDisplay)
-                .map { WindowLayoutGeometry.move(frame, from: screen.visibleFrame, to: $0.visibleFrame) }
-        default:
-            let previous = lastPress.flatMap { $0.window.isSame(as: window) ? ($0.action, $0.step, $0.at) : nil }
-            let step = WindowLayoutGeometry.nextStep(previous: previous, action: action, now: Date(), cycling: settings.cycleOnRepeat)
-            target = WindowLayoutGeometry.frame(for: action, in: screen.visibleFrame, gap: settings.gap, step: step, current: frame)
-            lastPress = (action, step, Date(), window)
-        }
-        guard let target else { NSSound.beep(); return }
-        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else {
-            message = String(localized: "Bu pencere taşınmaya veya yeniden boyutlandırılmaya izin vermiyor.")
-            return
-        }
-        remember(window, frame)
-        keepOnScreen(window, target: target, area: screen.visibleFrame, primaryHeight: primaryHeight)
+        let mover = mover, pressedAt = Date(), settings = settings, screens = system.screens()
+        return enqueue({ await mover.place(action, pressedAt: pressedAt, settings: settings, screens: screens) }, preset: nil)
     }
 
     /// Gives the focused window the preset's exact size (in points), keeping its top-left corner or centring it.
-    func resize(to presetID: WindowSizePreset.ID) {
-        guard moduleRunning, let preset = settings.sizePresets.first(where: { $0.id == presetID }) else { return }
-        guard AXIsProcessTrusted() else {
+    @discardableResult
+    func resize(to presetID: WindowSizePreset.ID) -> Task<Void, Never>? {
+        guard moduleRunning, let preset = settings.sizePresets.first(where: { $0.id == presetID }) else { return nil }
+        guard system.accessibilityTrusted() else {
             message = String(localized: "Pencereleri taşımak için MacPocket’e Erişilebilirlik izni ver.")
-            return
+            return nil
         }
-        guard let window = FocusedWindow.current(), let axFrame = window.frame,
-              let primaryHeight = NSScreen.screens.first?.frame.maxY else {
-            NSSound.beep()
-            return
+        let mover = mover, size = CGSize(width: preset.width, height: preset.height)
+        let centered = settings.centersSizedWindows, screens = system.screens()
+        return enqueue({ await mover.resize(to: size, centered: centered, screens: screens) }, preset: preset)
+    }
+
+    /// Runs `move` after every earlier press has finished, then reports its outcome here on the main actor.
+    @discardableResult
+    private func enqueue(_ move: @escaping @Sendable () async -> WindowLayoutOutcome, preset: WindowSizePreset?) -> Task<Void, Never> {
+        let previous = pending, id = nextPress
+        nextPress &+= 1
+        let press = Task { [weak self] in
+            defer { self?.unfinished[id] = nil }
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            let outcome = await move()
+            guard !Task.isCancelled else { return }
+            self?.show(outcome, preset: preset)
         }
-        let frame = WindowLayoutGeometry.flip(axFrame, primaryHeight: primaryHeight)
-        guard let screen = Self.screen(for: frame) else { return }
-        let area = screen.visibleFrame
-        let target = WindowLayoutGeometry.sized(CGSize(width: preset.width, height: preset.height), from: frame, in: area,
-                                                centered: settings.centersSizedWindows)
-        lastPress = nil
-        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else {
+        // Added before the press can run: it starts on the main actor only after this method returns.
+        unfinished[id] = press
+        pending = press
+        return press
+    }
+
+    private func show(_ outcome: WindowLayoutOutcome, preset: WindowSizePreset?) {
+        switch outcome {
+        case .placed, .stopped:
+            break
+        case .failed:
+            system.beep()
+        case .refused:
             message = String(localized: "Bu pencere taşınmaya veya yeniden boyutlandırılmaya izin vermiyor.")
-            return
-        }
-        remember(window, frame)
-        keepOnScreen(window, target: target, area: area, primaryHeight: primaryHeight)
-        let placed = window.frame.map { WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight).size }
-        if let placed, abs(placed.width - CGFloat(preset.width)) > 1 || abs(placed.height - CGFloat(preset.height)) > 1 {
+        case let .placedAtOtherSize(placed):
             // The screen is smaller than the preset, or the app has its own minimum or maximum size.
+            guard let preset else { return }
             message = String(localized: "Pencere \(preset.title) olamadı; \(Int(placed.width.rounded())) × \(Int(placed.height.rounded())) oldu.")
         }
-    }
-
-    /// An app with a minimum size keeps a larger window than the target; it is moved against the edge the target
-    /// hugs, so no part of it ends up off the screen.
-    private func keepOnScreen(_ window: FocusedWindow, target: CGRect, area: CGRect, primaryHeight: CGFloat) {
-        guard let placed = window.frame.map({ WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight) }),
-              placed.width > target.width + 1 || placed.height > target.height + 1 else { return }
-        window.setFrame(WindowLayoutGeometry.flip(WindowLayoutGeometry.fit(placed.size, toward: target, in: area), primaryHeight: primaryHeight))
-    }
-
-    private func remember(_ window: FocusedWindow, _ frame: CGRect) {
-        // A cycle of repeated presses counts as one change: keep only the frame before the first press.
-        if let last = undo.last, last.window.isSame(as: window), lastPress.map({ $0.step > 0 }) == true { return }
-        undo.append((window, frame))
-        if undo.count > Self.undoLimit { undo.removeFirst(undo.count - Self.undoLimit) }
-    }
-
-    /// The screen holding most of the window.
-    private static func screen(for frame: CGRect) -> NSScreen? {
-        NSScreen.screens.max { $0.frame.intersection(frame).area < $1.frame.intersection(frame).area } ?? NSScreen.main
-    }
-
-    /// Screens ordered left to right (then top to bottom), wrapping around.
-    private static func neighbour(of screen: NSScreen, forward: Bool) -> NSScreen? {
-        let ordered = NSScreen.screens.sorted { ($0.frame.minX, -$0.frame.maxY) < ($1.frame.minX, -$1.frame.maxY) }
-        guard ordered.count > 1, let index = ordered.firstIndex(of: screen) else { return nil }
-        return ordered[(index + (forward ? 1 : ordered.count - 1)) % ordered.count]
     }
 
     func dismissMessage() { message = nil }
 }
 
-private extension CGRect {
-    var area: CGFloat { isNull ? 0 : width * height }
-}
-
 #if DEBUG
 extension WindowLayoutService {
     var moduleDiagnosticResources: [String: Int] {
-        ["hotKeys": hotKeys.count + presetHotKeys.count].merging(WindowArrangementService.shared.moduleDiagnosticResources) { $1 }
+        ["hotKeys": hotKeys.count + presetHotKeys.count].merging(arrangements.moduleDiagnosticResources) { $1 }
     }
 }
 #endif
