@@ -96,7 +96,7 @@ import MacPocketTestSupport
         let homebrewLogs = home.appending(path: "Library/Logs/Homebrew").path
         let report = await scan(home: home, toolSearchPaths: [tools], run: brewDryRun(dryRun))
         let homebrew = try #require(report.items.first { $0.id == "pkg.homebrew" })
-        #expect(homebrew.safety == .safe && homebrew.sizeKnown && homebrew.sizeBytes == 3 * 1_048_576, "brew's own size holds the install logs")
+        #expect(homebrew.safety == .safe && homebrew.sizeKnown && homebrew.sizeBytes == 3_000_000, "brew's own size holds the install logs; brew prints 1000-based units")
         let logs = try #require(report.items.first { $0.id == "log.user" })
         #expect(logs.safety == .safe)
         #expect(logs.sizeBytes >= 1_000_000 && logs.sizeBytes < 2_000_000, "the user logs row leaves out what brew's cleanup counts")
