@@ -11,10 +11,10 @@ final class CommandCalculatorTests: XCTestCase {
 
     func testPrecedenceAssociativityAndUnaryMinus() {
         let cases: [(String, String)] = [
-            ("1+2*3", "7"), ("(1+2)*3", "9"), ("10-4-3", "3"), ("100/10/5", "2"), ("2*3^2", "18"),
+            ("1+2*3", "7"), ("(1+2)*3", "9"), ("10 - 4 - 3", "3"), ("100 / 10 / 5", "2"), ("2*3^2", "18"),
             ("2^3^2", "512"), ("(2^3)^2", "64"), ("-2^2", "-4"), ("(-2)^2", "4"), ("2^-1", "0.5"), ("2*-3", "-6"),
             ("--3+1", "4"), ("+3*2", "6"), ("1920*1080", "2073600"), ("7 × 6", "42"), ("9 ÷ 4", "2.25"), ("10 − 4", "6"),
-            ("0.1+0.2", "0.3"), ("1/3", "0.333333333333333"), ("4^0.5", "2"), ("2^100", "1.26765060022823E30"),
+            ("0.1+0.2", "0.3"), ("1 / 3", "0.333333333333333"), ("4^0.5", "2"), ("2^100", "1.26765060022823E30"),
             ("0xff+1", "256"), ("0xFF", "255"), ("0b1010", "10"), ("0b1010*0x10", "160")
         ]
         for (input, expected) in cases { XCTAssertEqual(copied(input, english), expected, input) }
@@ -26,6 +26,19 @@ final class CommandCalculatorTests: XCTestCase {
             ("%17 of 2450", "416.5"), ("200 + %10", "220"), ("50% * 50%", "0.25"), ("(100 + 50)%*2", "3")
         ]
         for (input, expected) in cases { XCTAssertEqual(copied(input, english), expected, input) }
+    }
+
+    func testSpacedOrCombinedDigitsStillCalculate() {
+        let cases: [(String, String)] = [("12 - 5", "7"), ("10 / 4", "2.5"), ("(12-5)", "7"), ("12-5*2", "2"), ("-12-5", "-17"),
+                                         ("0x10-1", "15")]
+        for (input, expected) in cases { XCTAssertEqual(copied(input, english), expected, input) }
+    }
+
+    func testPercentsAddAsPercents() {
+        XCTAssertEqual(CommandCalculator.evaluate("10% + 5%", locale: english)?.display, "10% + 5% = 15%")
+        XCTAssertEqual(CommandCalculator.evaluate("10% - 5%", locale: turkish)?.result, "%5")
+        XCTAssertEqual(CommandCalculator.evaluate("10% + 5%", locale: turkish)?.copyValue, "%15")
+        XCTAssertEqual(copied("(10% + 5%) of 200", english), "30")
     }
 
     func testTheRowEchoesTheInputAsReadInTheLocale() {
@@ -43,17 +56,19 @@ final class CommandCalculatorTests: XCTestCase {
             ("12,5*2", turkish, "25"), ("12.5*2", turkish, "25"), ("1.234*2", turkish, "2468"), ("1.234*2", english, "2.468"),
             ("1,234*2", english, "2468"), ("1,234*2", turkish, "2,468"), ("1.250,5*2", turkish, "2501"),
             ("1,250.5*2", english, "2501"), ("1.250,5*2", english, "2501"), ("1.234.567+1", turkish, "1234568"),
-            ("1234.567*1", turkish, "1234,567"), ("0.125*8", turkish, "1"), ("0,125*8", english, "1"), ("0.500+1", turkish, "1,5"), ("12,5*2", english, "25"), (",5+1", turkish, "1,5"), ("1/4", turkish, "0,25")
+            ("1234.567*1", turkish, "1234,567"), ("0.125*8", turkish, "1"), ("0,125*8", english, "1"), ("0.500+1", turkish, "1,5"), ("12,5*2", english, "25"), (",5+1", turkish, "1,5"), ("1 / 4", turkish, "0,25")
         ]
         for (input, locale, expected) in cases { XCTAssertEqual(copied(input, locale), expected, "\(input) \(locale.identifier)") }
-        XCTAssertEqual(CommandCalculator.evaluate("1000000/3", locale: turkish)?.result, "333.333,333333333")
+        XCTAssertEqual(CommandCalculator.evaluate("1000000 / 3", locale: turkish)?.result, "333.333,333333333")
     }
 
     func testPlainNumbersWordsAndInvalidInputShowNoRow() {
         let inputs = ["", "   ", "42", "-5", "(42)", "50%", "12,5", "ssh 2", "2024", "brightness 50", "ssh", "1+", "*2", "(1+2",
                       "1+2)", "1,2,3+1", "1..2+1", "5.+1", "2 3", "1 + a", "1++", "%%5+1", "0x", "0b2+1", "1e5+1",
                       "2 ** 3", "rm -rf /", "1+2; ls", "5 km", "5 km in kg", "5 kg to c", "5 km in hex", "5 parsec in m",
-                      "km in mi", "5 km kaç", "5 km of mi", "5 km mi m", String(repeating: "1+", count: 513) + "1"]
+                      "km in mi", "5 km kaç", "5 km in", "5 m in", "5 ft in", "5 mi in", "5 km to",
+                      "2024-12-22", "555-1234", "1-800-555-1234", "22/12/2024", "24/7", "9/11", "12-5", "1.5-2", "3 of 5", "50 of 200",
+                      "10% + 5", "10% - 5", "50% km in m", "5 km of mi", "5 km mi m", String(repeating: "1+", count: 513) + "1"]
         for input in inputs {
             XCTAssertNil(CommandCalculator.evaluate(input, locale: english), input)
             XCTAssertNil(CommandCalculator.evaluate(input, locale: turkish), input)
@@ -84,7 +99,7 @@ final class CommandCalculatorTests: XCTestCase {
 
     func testConversionsInEveryFamily() {
         let cases: [(String, String)] = [
-            ("12.5 km in mi", "7.76713990297 mi"), ("5 km in", "196,850.393701 in"), ("12,5 km mi", "7.76713990297 mi"), ("1 mi to km", "1.609344 km"),
+            ("12.5 km in mi", "7.76713990297 mi"), ("5 cm to in", "1.96850393701 in"), ("12,5 km mi", "7.76713990297 mi"), ("1 mi to km", "1.609344 km"),
             ("5 in to cm", "12.7 cm"), ("254 cm in in", "100 in"), ("3 ft → m", "0.9144 m"), ("1 nmi -> m", "1,852 m"),
             ("1 yd in mm", "914.4 mm"), ("1 kg in lb", "2.20462262185 lb"), ("16 oz to g", "453.59237 g"),
             ("2 t in kg", "2,000 kg"), ("1 st to kg", "6.35029318 kg"), ("500 mg in g", "0.5 g"),

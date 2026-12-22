@@ -6,7 +6,8 @@ public struct CalculatorAnswer: Equatable, Sendable {
     public let expression: String
     /// The result in the locale's format; a conversion carries the target unit's symbol.
     public let result: String
-    /// The bare number for the pasteboard: no grouping separators and no unit.
+    /// The bare number for the pasteboard, with the locale's decimal separator: no grouping separators and no unit. A
+    /// percent keeps its sign (`%15`), since the bare 15 would read as a different value.
     public let copyValue: String
 
     public var display: String { expression + " = " + result }
@@ -18,8 +19,9 @@ public struct CalculatorAnswer: Equatable, Sendable {
 /// Grammar:
 /// - Arithmetic: `+ - − * × / ÷ ^ ( )`, unary minus and plus, `^` binds tighter than unary minus and is
 ///   right-associative (`-2^2` is −4, `2^3^2` is 512). `%` is a percent, before or after its number (`%17`,
-///   `17%`): `y + x%` and `y - x%` add or take that share of `y`, `x% of y` and `y * x%` take it. Integer literals
-///   `0x…` and `0b…` are read as hexadecimal and binary.
+///   `17%`): `y + x%` and `y - x%` add or take that share of `y`, `x% of y` and `y * x%` take it, and `x% ± z%`
+///   stays a percent. `of` follows a percent only, and a percent on the left of `±` needs a percent on the right.
+///   Integer literals `0x…` and `0b…` are read as hexadecimal and binary.
 /// - Conversion: `<arithmetic> <unit> [in | to | kaç | → | ->] <unit>`, such as `12,5 km in mi` or `12,5 km mi`.
 ///   The units are a fixed alias table (`CalculatorUnit`), never guessed; both must be of one family.
 /// - Numbers: the locale's decimal separator, and the dot as well. With both separators present the last one is
@@ -27,7 +29,9 @@ public struct CalculatorAnswer: Equatable, Sendable {
 ///   (`1.234` is 1234 in Turkish, 1.234 in English); any other lone separator is the decimal one.
 ///
 /// Nil means "not a calculation", and no row is shown: a plain number (`42`, `-5`, `(42)`, `50%`) or words
-/// (`ssh 2`), anything that does not parse, and division by zero, overflow and over-large exponents.
+/// (`ssh 2`); a date, phone number or fraction written as unspaced numbers joined by `-` or `/` (`2024-12-22`,
+/// `555-1234`, `24/7`), while `12 - 5` and `(12-5)` calculate; a conversion without its target unit (`5 km in`);
+/// anything that does not parse; and division by zero, overflow and over-large exponents.
 public enum CommandCalculator {
     /// The same input bound as `ParameterCommand.parse`.
     public static let maximumInputBytes = 1024
@@ -45,21 +49,35 @@ public enum CommandCalculator {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let tokens = Tokenizer.tokens(text, locale: locale) else { return nil }
         let wordCount = tokens.reversed().prefix { $0.isWordLike }.count
-        guard wordCount > 0 else { return arithmetic(tokens, locale: locale) }
+        guard wordCount > 0 else { return isDateOrNumberShape(text) ? nil : arithmetic(tokens, locale: locale) }
         return conversion(quantity: Array(tokens.dropLast(wordCount)), words: Array(tokens.suffix(wordCount)), locale: locale)
+    }
+
+    /// Numbers joined by `-` or `/` with no spaces: how dates, phone numbers and fractions are written, not sums.
+    private static func isDateOrNumberShape(_ text: String) -> Bool {
+        let parts = text.split(omittingEmptySubsequences: false) { $0 == "-" || $0 == "/" }
+        return parts.count > 1 && parts.allSatisfy { part in
+            part.first.map { $0.isASCII && $0.isNumber } == true
+                && part.allSatisfy { ($0.isASCII && $0.isNumber) || $0 == "." || $0 == "," }
+        }
     }
 
     private static func arithmetic(_ tokens: [Token], locale: Locale) -> CalculatorAnswer? {
         var parser = Parser(tokens: tokens, locale: locale)
-        guard let value = parser.parse(), parser.isCalculation else { return nil }
-        return CalculatorAnswer(expression: parser.echo, result: NumberDisplay.decimal(value, locale: locale, grouping: true),
-                                copyValue: NumberDisplay.decimal(value, locale: locale, grouping: false))
+        guard let operand = parser.parse(), parser.isCalculation else { return nil }
+        guard operand.isPercent else {
+            return CalculatorAnswer(expression: parser.echo, result: NumberDisplay.decimal(operand.value, locale: locale, grouping: true),
+                                    copyValue: NumberDisplay.decimal(operand.value, locale: locale, grouping: false))
+        }
+        guard let percent = Arithmetic.multiply(operand.value, 100) else { return nil }
+        return CalculatorAnswer(expression: parser.echo, result: NumberDisplay.percent(percent, locale: locale, grouping: true),
+                                copyValue: NumberDisplay.percent(percent, locale: locale, grouping: false))
     }
 
     private static func conversion(quantity: [Token], words: [Token], locale: Locale) -> CalculatorAnswer? {
         let units: (source: Token, target: Token)
         switch words.count {
-        case 2: units = (words[0], words[1])
+        case 2 where !words[1].isConnector: units = (words[0], words[1])
         case 3 where words[1].isConnector: units = (words[0], words[2])
         default: return nil
         }
@@ -67,8 +85,8 @@ public enum CommandCalculator {
               let source = CalculatorUnit(alias: sourceWord), let target = CalculatorUnit(alias: targetWord),
               source.family == target.family, !quantity.isEmpty else { return nil }
         var parser = Parser(tokens: quantity, locale: locale)
-        guard let amount = parser.parse() else { return nil }
-        var value = Measurement(value: NSDecimalNumber(decimal: amount).doubleValue, unit: source.dimension)
+        guard let amount = parser.parse(), !amount.isPercent else { return nil }
+        var value = Measurement(value: NSDecimalNumber(decimal: amount.value).doubleValue, unit: source.dimension)
             .converted(to: target.dimension).value
         // The offset of a temperature scale leaves noise in absolute terms (32 °F is 2e-12 °C), not relative ones.
         if source.family == .temperature { value = (value * temperatureScale).rounded() / temperatureScale }
@@ -242,9 +260,9 @@ private struct Parser {
         self.locale = locale
     }
 
-    mutating func parse() -> Decimal? {
+    mutating func parse() -> Operand? {
         guard let operand = expression(), index == tokens.count else { return nil }
-        return operand.value
+        return operand
     }
 
     private var current: Token? { index < tokens.count ? tokens[index] : nil }
@@ -259,11 +277,13 @@ private struct Parser {
             index += 1
             isCalculation = true
             echo += symbol == "+" ? " + " : " − "
-            guard let right = term() else { return nil }
-            let change: Decimal? = right.isPercent ? Arithmetic.multiply(left.value, right.value) : right.value
+            // `10% + 5` has no meaning: a percent is added to a percent or taken as a share of a number.
+            guard let right = term(), !left.isPercent || right.isPercent else { return nil }
+            let sharesOfLeft = right.isPercent && !left.isPercent
+            let change: Decimal? = sharesOfLeft ? Arithmetic.multiply(left.value, right.value) : right.value
             guard let change, let value = symbol == "+" ? Arithmetic.add(left.value, change) : Arithmetic.subtract(left.value, change)
             else { return nil }
-            left = Operand(value: value)
+            left = Operand(value: value, isPercent: left.isPercent)
         }
         return left
     }
@@ -273,6 +293,8 @@ private struct Parser {
         while true {
             let isOf = if case .word(let word) = current { word.lowercased() == "of" } else { false }
             guard let symbol = isOf ? "*" : peekSymbol(), symbol == "*" || symbol == "/" else { return left }
+            // `3 of 5` is not `3 × 5`: only a percent is taken "of" something.
+            guard !isOf || left.isPercent else { return nil }
             index += 1
             isCalculation = true
             echo += isOf ? " of " : symbol == "*" ? " × " : " ÷ "
@@ -329,7 +351,7 @@ private struct Parser {
             guard let inner = expression(), peekSymbol() == ")" else { return nil }
             index += 1
             echo += ")"
-            return Operand(value: inner.value)
+            return inner
         default:
             return nil
         }
@@ -402,6 +424,13 @@ enum NumberDisplay {
         let significant = style.precision(.significantDigits(1...decimalDigits))
         if value.isZero || (magnitude >= tenToThe(smallExponent) && magnitude < tenToThe(largeExponent)) { return value.formatted(significant) }
         return value.formatted(significant.notation(.scientific))
+    }
+
+    /// A percent in the locale's pattern: `15%` in English, `%15` in Turkish.
+    static func percent(_ percent: Decimal, locale: Locale, grouping: Bool) -> String {
+        let number = decimal(percent, locale: locale, grouping: grouping)
+        let signFirst = Decimal(1).formatted(.percent.locale(locale)).hasPrefix("%")
+        return signFirst ? "%" + number : number + "%"
     }
 
     private static func tenToThe(_ exponent: Int) -> Decimal { Decimal(sign: .plus, exponent: exponent, significand: 1) }
