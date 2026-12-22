@@ -325,13 +325,10 @@ package final class ScreenshotService: ObservableObject {
     private func askSaveLocation(for capture: ScreenshotCapture, format: ScreenshotFormat) async throws -> URL? {
         try Task.checkCancellation()
         let directory = defaults.string(forKey: Self.askFolderKey).map { URL(fileURLWithPath: $0, isDirectory: true) } ?? folder
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
-        panel.canCreateDirectories = true
-        panel.directoryURL = directory
-        panel.nameFieldStringValue = ScreenshotFiles.url(in: directory, at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) {
+        let name = ScreenshotFiles.url(in: directory, at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) {
             FileManager.default.fileExists(atPath: $0.path)
         }.lastPathComponent
+        let panel = Self.makeSavePanel(directory: directory, name: name, format: format)
         // A menu bar app is not active after a shortcut: bring it forward (unhiding it) so the panel shows and
         // takes the keyboard.
         NSApp.activate(ignoringOtherApps: true)
@@ -347,6 +344,18 @@ package final class ScreenshotService: ObservableObject {
         guard response == .OK, let url = panel.url else { return nil }
         defaults.set(url.deletingLastPathComponent().path, forKey: Self.askFolderKey)
         return url
+    }
+
+    static func makeSavePanel(directory: URL, name: String, format: ScreenshotFormat) -> NSSavePanel {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
+        panel.canCreateDirectories = true
+        panel.directoryURL = directory
+        panel.nameFieldStringValue = name
+        // Opens on the Space the person is on, full-screen ones included, instead of switching to the Space of
+        // MacPocket's last window: the capture was taken there.
+        panel.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
+        return panel
     }
 
     func saveAsync(_ capture: ScreenshotCapture, encodedData: Data? = nil) async throws -> URL {
