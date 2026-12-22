@@ -8,7 +8,7 @@ extension WindowSwitcherHotkeyController {
     /// The middle button; other extra buttons keep their own meaning.
     static let middleMouseButton = 2
     /// The coordinate space the cards report their frames in: the panel's content, top-left origin.
-    static let panelCoordinateSpace = "switcher.panel"
+    nonisolated static let panelCoordinateSpace = "switcher.panel"
 
     /// Returns whether the event was used. Events outside an open session's panel pass through untouched.
     func handlePointer(_ event: NSEvent) -> Bool {
