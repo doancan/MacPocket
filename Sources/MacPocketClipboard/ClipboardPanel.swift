@@ -31,6 +31,8 @@ package final class ClipboardPanelController {
     package func toggle() { isVisible ? close() : show() }
 
     func show() {
+        // No screen (display reconfiguration, lid closed without a display): there is nowhere to place the panel.
+        guard let screen = screenUnderPointer() else { return }
         let window = self.window ?? makeWindow()
         self.window = window
         let state = ClipboardSearchModel(service: service)
@@ -38,7 +40,7 @@ package final class ClipboardPanelController {
         window.contentView = NSHostingView(rootView: ClipboardPanelView(state: state, choose: { [weak self] item, plain in
             self?.choose(item, plain: plain)
         }))
-        window.setFrame(frame(on: screenUnderPointer()), display: true)
+        window.setFrame(frame(on: screen), display: true)
         window.makeKeyAndOrderFront(nil)
         installKeyMonitor()
     }
@@ -78,9 +80,9 @@ package final class ClipboardPanelController {
         return window
     }
 
-    private func screenUnderPointer() -> NSScreen {
+    private func screenUnderPointer() -> NSScreen? {
         let pointer = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        return NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens.first
     }
 
     /// Horizontally centered, in the upper part of the screen, like Spotlight.
