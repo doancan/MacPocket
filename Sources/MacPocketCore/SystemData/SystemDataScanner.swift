@@ -179,8 +179,7 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
-        let catalogPaths = (catalog.flatMap(\.locations) + SystemDataToolchainRules.dynamicRowLocations)
-            .flatMap { SystemDataCatalog.resolve([$0], home: env.home, systemRoot: env.systemRoot) }
+        let catalogPaths = Self.explainedLocations(home: env.home, systemRoot: env.systemRoot)
         for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
             await collector.add(item)
         }
@@ -255,6 +254,24 @@ public actor SystemDataScanner {
             items.append(tied)
             emit(.item(tied))
         }
+    }
+
+    /// `explainedLocations` on this Mac.
+    public static let liveExplainedLocations: @Sendable () -> [String] = {
+        explainedLocations(home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"))
+    }
+
+    /// The folders the catalog and the rules that name no folder of their own explain, as they exist now: the
+    /// unexplained-folder scan skips them, and a saved row offering one whole is no longer offered.
+    static func explainedLocations(home: URL, systemRoot: URL) -> [String] {
+        (SystemDataCatalog.probes().flatMap(\.locations) + SystemDataToolchainRules.dynamicRowLocations)
+            .flatMap { SystemDataCatalog.resolve([$0], home: home, systemRoot: systemRoot) }
+    }
+
+    /// An unexplained-folder row, from a report saved by an older version, offering whole a folder a scan now
+    /// explains (or one inside or around it): a scan no longer offers it, so neither may the saved row.
+    static func offersExplainedFolder(_ item: SystemDataItem, explained: () -> [String]) -> Bool {
+        item.isRemovable && item.id.hasPrefix("other.") && touches(item, Set(explained()))
     }
 
     /// A folder hidden while it was an `other.<path>` row stays hidden after a newer version lists it as its
