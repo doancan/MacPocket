@@ -205,10 +205,14 @@ public struct SystemDataHistory: Codable, Sendable, Equatable {
 /// The history file, and next to it the last finished report so the page can show results without scanning
 /// again. Reading a missing or damaged file starts an empty history (or no report); the app must never fail
 /// to open because of it, and both hold only sizes and paths the window already showed.
+///
+/// The page, the automatic scan and Shortcuts each hold their own store on the same file, so a store keeps no
+/// copy in memory: every read goes to the file, and every change reads, changes and writes it under one lock
+/// shared by all stores, so no store writes back an older history over what another one wrote or erased.
 public actor SystemDataHistoryStore {
     private let url: URL
     private let reportURL: URL
-    private var history: SystemDataHistory?
+    private static let fileLock = NSLock()
 
     /// - Parameter url: the history file; the last report is kept beside it, named after it.
     public init(url: URL = SystemDataHistoryStore.defaultURL) {
@@ -222,32 +226,32 @@ public actor SystemDataHistoryStore {
     }
 
     public func load() -> SystemDataHistory {
-        if let history { return history }
-        let loaded: SystemDataHistory
-        if let data = try? Data(contentsOf: url), let decoded = try? Self.decoder.decode(SystemDataHistory.self, from: data) {
-            loaded = decoded
-        } else {
-            loaded = SystemDataHistory()
-        }
-        history = loaded
-        return loaded
+        Self.fileLock.withLock { readHistory() }
     }
 
     public func update(_ change: @Sendable (inout SystemDataHistory) -> Void) throws -> SystemDataHistory {
-        var current = load()
-        change(&current)
-        history = current
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Self.encoder.encode(current).write(to: url, options: .atomic)
-        return current
+        try Self.fileLock.withLock {
+            var current = readHistory()
+            change(&current)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Self.encoder.encode(current).write(to: url, options: .atomic)
+            return current
+        }
     }
 
-    /// Switching "remember what changed" off removes both files along with everything in memory.
+    /// Switching "remember what changed" off removes both files.
     public func erase() throws {
-        history = SystemDataHistory()
-        for file in [url, reportURL] where FileManager.default.fileExists(atPath: file.path) {
-            try FileManager.default.removeItem(at: file)
+        try Self.fileLock.withLock {
+            for file in [url, reportURL] where FileManager.default.fileExists(atPath: file.path) {
+                try FileManager.default.removeItem(at: file)
+            }
         }
+    }
+
+    private func readHistory() -> SystemDataHistory {
+        guard let data = try? Data(contentsOf: url),
+              let decoded = try? Self.decoder.decode(SystemDataHistory.self, from: data) else { return SystemDataHistory() }
+        return decoded
     }
 
     /// The saved report with the catalog revision it was made with.
