@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.8<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.9<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-9">1.5.9</a></li>
           <li><a href="#v1-5-8">1.5.8</a></li>
           <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
@@ -158,8 +159,41 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-9">
+          <h2>1.5.9 <span class="badge-latest">En yeni</span> <time datetime="2026-12-22">22 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Komut Çubuğu hesapları, yüzdeleri ve uzunluk, ağırlık, sıcaklık, veri boyutu ve süre dönüşümlerini ilk satırda yanıtlar; Return sonucu kopyalar.</li>
+            <li>Hash aracı dosyayı doğrular: dosyayı bırak veya seç, MD5, SHA-1, SHA-256, SHA-512 özetlerini gör, sayfada yayımlanan değerle karşılaştır.</li>
+            <li>Görev Yöneticisi, sağ tık menüsünden seçilen süreç bitene kadar Mac’i uyanık tutar; Uyanık Tut hangi süreci beklediğini gösterir.</li>
+            <li>Ekran Kaydı tam ekranı, sürükleyerek seçtiğin bir alanı ya da tek bir pencereyi kaydeder; seçim ekran görüntüsündeki gibi yapılır, kısayol son seçimi kullanır.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Pano Geçmişi, okuyamadığı kayıtlı geçmişin üzerine artık yeni kopyaları yazmaz; sabitlenen öğeler okunabilene kadar korunur.</li>
+            <li>Pano Geçmişi, büyük bir kayıtlı geçmişi okurken MacPocket'in açılışını artık bekletmez.</li>
+            <li>Depolama Konumu, GOPATH go env -w ile kaydedildiğinde Go modül önbelleğini bulur; varsayılan klasörü göstermez ve taşımaz.</li>
+            <li>Ağ taraması, bir aralık yardımcıda başarısız olunca diğer aralıklarda bulunan MAC adreslerini korur ve hatayı yine gösterir.</li>
+            <li>İnternet Kontrolü, iki tanıtıcıda açık bir bağlantıyı bir kez listeler ve kapanmış soketleri artık göstermez.</li>
+            <li>Projeler, başka bir çalışma ağacında yapılan ve adında eğik çizgi bulunan dal üzerindeki commit'i 30 saniye beklemeden hemen fark eder.</li>
+            <li>Bağlı bir ağ paylaşımı yanıt vermediğinde menü çubuğu değerleri ve kaynak uyarıları artık donmaz.</li>
+            <li>Süreç listesindeki CPU yüzdeleri hızlı bir yenilemeden sonra artık sıçramıyor.</li>
+            <li>Kapatma Koruması, Uygulama Dondurucu, Ekran Kaydı ve Uyanık Tut kuralları içe aktarılan ya da sıfırlanan ayarları hemen uygular.</li>
+            <li>Tüm Ayarları Sıfırla, Hava Durumu menü çubuğu öğesini ilk kurulumdaki gibi açık bırakır.</li>
+            <li>Unutulan Süreçler, Pano Geçmişi, Ekran Görüntüsü, fare ile izleme dörtgeni araçları ve diğerleri, içe aktarılan veya sıfırlanan ayarları artık korur.</li>
+            <li>Uygulama Dondurucu, dondurulan uygulamaların kaydını bu Mac’te tutar: Sıfırla uygulamalar donukken onu silmez, dışa ve içe aktarma onu taşımaz.</li>
+            <li>İngilizcede tek adetlik sayılar doğru yazılıyor (1 görev seçili, 1 açık dosya, 1 öğe kaldırıldı).</li>
+            <li>Kısayol kaydedici, kısayol kaydedilince veya kayıt iptal edilince değiştirici tuş uyarısını artık göstermeye devam etmiyor.</li>
+            <li>Dolu rafa görsel yapıştırınca artık rafın dolu olduğu söyleniyor.</li>
+            <li>Uyanık Tut otomasyonundaki uygulama uyarısı, sonraki başarılı seçimle kayboluyor.</li>
+            <li>Aynı uygulamayı Kapatma Koruması veya Uygulama Dondurucu'da iki kez seçmek tek satır ekliyor; kaldırırken ikinci satır da gitmiyor.</li>
+            <li>Yüklenirken ayrıldığın hava durumu kaynağına dönünce boş panel ve kapalı Yenile düğmesi görünmez; kaynak hemen yüklenir.</li>
+            <li>Otomatik Sistem Verisi işi sürerken geçmişi hatırlamayı kapatmak silinen geçmişi geri getirmez; geçmiş silinemezse bu artık bildirilir.</li>
+            <li>Yanıt vermeyen bir uygulamada basılan pencere kısayolları sonradan her konumu tek tek oynatmaz; pencere son basışın yerinde kalır.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-8">
-          <h2>1.5.8 <span class="badge-latest">En yeni</span> <time datetime="2026-12-22">22 Aralık 2026</time></h2>
+          <h2>1.5.8 <time datetime="2026-12-22">22 Aralık 2026</time></h2>
           <h3 class="kind-fixed">Düzeltmeler</h3>
           <ul>
             <li>AI Kullanımı, MacPocket’in daha yeni bir sürümünden gelen bir hesap içerdiğinde (örneğin sürüm düşürüldükten sonra) hesaplarını ve ayarlarını korur.</li>
@@ -1816,7 +1850,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.8<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.9<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

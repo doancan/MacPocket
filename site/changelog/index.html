@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.8<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.9<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-9">1.5.9</a></li>
           <li><a href="#v1-5-8">1.5.8</a></li>
           <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
@@ -158,8 +159,41 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-9">
+          <h2>1.5.9 <span class="badge-latest">Latest</span> <time datetime="2026-12-22">December 22, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li>The Command Bar answers sums, percentages and length, weight, temperature, data size and time conversions in its first row; Return copies the result.</li>
+            <li>The Hash tool checks a file: drop it or choose it, see its MD5, SHA-1, SHA-256 and SHA-512, and compare with the checksum a download page publishes.</li>
+            <li>Task Manager can keep the Mac awake until a chosen process ends, from its right-click menu; Keep Awake shows which process it waits for.</li>
+            <li>Screen Recording records the full screen, an area you drag or a single window, picked the same way as a screenshot; the shortcut uses the last choice.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li>Clipboard history no longer replaces a saved history it could not read with new copies, so pinned items are kept until it can be read.</li>
+            <li>Clipboard history no longer holds up MacPocket at launch while it reads a large saved history.</li>
+            <li>Storage Location now finds the Go module cache when GOPATH was saved with go env -w, instead of showing and moving the default folder.</li>
+            <li>The network scan keeps the MAC addresses found in the other ranges when one range fails in the helper, and still shows the error.</li>
+            <li>Internet Control lists a connection once even when it is open on two descriptors, and no longer lists closed sockets.</li>
+            <li>Projects notice a commit on a branch with a slash in its name, made in another worktree, right away instead of after up to 30 seconds.</li>
+            <li>Menu bar readings and resource alerts no longer freeze when a mounted network share stops answering.</li>
+            <li>CPU percentages in the process list no longer spike after a quick refresh.</li>
+            <li>Close Protection, App Freezer, Screen Recording and Keep Awake rules apply imported or reset settings at once.</li>
+            <li>Reset All Settings keeps the Weather menu bar item on, as on a fresh install.</li>
+            <li>Forgotten Processes, Clipboard History, Screenshot, the mouse and trackpad tools and others keep imported or reset settings after the next change.</li>
+            <li>App Freezer keeps its record of frozen apps on this Mac: Reset no longer clears it while apps are frozen, and export and import leave it out.</li>
+            <li>English counts of one now read correctly (1 task selected, 1 open file, 1 item removed).</li>
+            <li>The shortcut recorder no longer keeps its modifier warning after a shortcut is saved or recording is cancelled.</li>
+            <li>Pasting an image onto a full shelf now says the shelf is full.</li>
+            <li>The Keep Awake automation app warning clears once a later pick succeeds.</li>
+            <li>Picking the same app twice in Close Protection or App Freezer adds it once, so removing it no longer takes a second row along.</li>
+            <li>Returning to a weather source you left mid-load no longer shows an empty panel with Refresh disabled; it loads right away.</li>
+            <li>Switching off remembering changes during an automatic System Data scan or clean no longer brings the erased history back; a failed erase is now reported.</li>
+            <li>Window shortcuts pressed while an app is not responding no longer replay every position afterwards; the window ends where the last press put it.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-8">
-          <h2>1.5.8 <span class="badge-latest">Latest</span> <time datetime="2026-12-22">December 22, 2026</time></h2>
+          <h2>1.5.8 <time datetime="2026-12-22">December 22, 2026</time></h2>
           <h3 class="kind-fixed">Fixed</h3>
           <ul>
             <li>AI Usage keeps its accounts and settings when they include an account from a newer version of MacPocket, such as after a downgrade.</li>
@@ -1816,7 +1850,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.8<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.9<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">

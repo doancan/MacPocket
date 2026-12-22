@@ -7,6 +7,36 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.9 — December 22, 2026
+
+### Features
+- Komut Çubuğu hesapları, yüzdeleri ve uzunluk, ağırlık, sıcaklık, veri boyutu ve süre dönüşümlerini ilk satırda yanıtlar; Return sonucu kopyalar.
+- Hash aracı dosyayı doğrular: dosyayı bırak veya seç, MD5, SHA-1, SHA-256, SHA-512 özetlerini gör, sayfada yayımlanan değerle karşılaştır.
+- Görev Yöneticisi, sağ tık menüsünden seçilen süreç bitene kadar Mac’i uyanık tutar; Uyanık Tut hangi süreci beklediğini gösterir.
+- Ekran Kaydı tam ekranı, sürükleyerek seçtiğin bir alanı ya da tek bir pencereyi kaydeder; seçim ekran görüntüsündeki gibi yapılır, kısayol son seçimi kullanır.
+
+### Fixed
+- Pano Geçmişi, okuyamadığı kayıtlı geçmişin üzerine artık yeni kopyaları yazmaz; sabitlenen öğeler okunabilene kadar korunur.
+- Pano Geçmişi, büyük bir kayıtlı geçmişi okurken MacPocket'in açılışını artık bekletmez.
+- Depolama Konumu, GOPATH go env -w ile kaydedildiğinde Go modül önbelleğini bulur; varsayılan klasörü göstermez ve taşımaz.
+- Ağ taraması, bir aralık yardımcıda başarısız olunca diğer aralıklarda bulunan MAC adreslerini korur ve hatayı yine gösterir.
+- İnternet Kontrolü, iki tanıtıcıda açık bir bağlantıyı bir kez listeler ve kapanmış soketleri artık göstermez.
+- Projeler, başka bir çalışma ağacında yapılan ve adında eğik çizgi bulunan dal üzerindeki commit'i 30 saniye beklemeden hemen fark eder.
+- Bağlı bir ağ paylaşımı yanıt vermediğinde menü çubuğu değerleri ve kaynak uyarıları artık donmaz.
+- Süreç listesindeki CPU yüzdeleri hızlı bir yenilemeden sonra artık sıçramıyor.
+- Kapatma Koruması, Uygulama Dondurucu, Ekran Kaydı ve Uyanık Tut kuralları içe aktarılan ya da sıfırlanan ayarları hemen uygular.
+- Tüm Ayarları Sıfırla, Hava Durumu menü çubuğu öğesini ilk kurulumdaki gibi açık bırakır.
+- Unutulan Süreçler, Pano Geçmişi, Ekran Görüntüsü, fare ile izleme dörtgeni araçları ve diğerleri, içe aktarılan veya sıfırlanan ayarları artık korur.
+- Uygulama Dondurucu, dondurulan uygulamaların kaydını bu Mac’te tutar: Sıfırla uygulamalar donukken onu silmez, dışa ve içe aktarma onu taşımaz.
+- İngilizcede tek adetlik sayılar doğru yazılıyor (1 görev seçili, 1 açık dosya, 1 öğe kaldırıldı).
+- Kısayol kaydedici, kısayol kaydedilince veya kayıt iptal edilince değiştirici tuş uyarısını artık göstermeye devam etmiyor.
+- Dolu rafa görsel yapıştırınca artık rafın dolu olduğu söyleniyor.
+- Uyanık Tut otomasyonundaki uygulama uyarısı, sonraki başarılı seçimle kayboluyor.
+- Aynı uygulamayı Kapatma Koruması veya Uygulama Dondurucu'da iki kez seçmek tek satır ekliyor; kaldırırken ikinci satır da gitmiyor.
+- Yüklenirken ayrıldığın hava durumu kaynağına dönünce boş panel ve kapalı Yenile düğmesi görünmez; kaynak hemen yüklenir.
+- Otomatik Sistem Verisi işi sürerken geçmişi hatırlamayı kapatmak silinen geçmişi geri getirmez; geçmiş silinemezse bu artık bildirilir.
+- Yanıt vermeyen bir uygulamada basılan pencere kısayolları sonradan her konumu tek tek oynatmaz; pencere son basışın yerinde kalır.
+
 ## 1.5.8 — December 22, 2026
 
 ### Fixed
