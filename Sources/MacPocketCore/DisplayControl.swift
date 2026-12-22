@@ -241,6 +241,23 @@ public final class DDCChannel: @unchecked Sendable {
         await BlockingWork.run(on: queue) { self.writeValue(code, value: value, attempts: attempts) }
     }
 
+    /// Queues a write and returns at once, for callers that must not wait on the display (the main thread). It
+    /// runs in order with the other transactions on this channel; the result is not reported.
+    public func enqueueSet(_ code: VCPCode, value: UInt16, attempts: Int = 2) {
+        queue.async { _ = self.writeValue(code, value: value, attempts: attempts) }
+    }
+
+    /// Longest a quitting app waits for queued writes, so a display that stopped answering cannot hold up quit.
+    public static let quitDrainTimeout: TimeInterval = 1
+
+    /// Blocks until the transactions queued so far have finished, or `timeout` passes. Returns false on timeout.
+    @discardableResult
+    public func waitForQueuedWrites(timeout: TimeInterval = DDCChannel.quitDrainTimeout) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { done.signal() }
+        return done.wait(timeout: .now() + timeout) == .success
+    }
+
     /// Must run on `queue`.
     private func writeValue(_ code: VCPCode, value: UInt16, attempts: Int) -> Bool {
         guard let write = Self.write else { return false }

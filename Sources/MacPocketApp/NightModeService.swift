@@ -120,11 +120,11 @@ final class NightModeService: ObservableObject {
         evaluate()
     }
 
-    func stopForModule() {
+    func stopForModule(quitting: Bool = false) {
         if drivingBrightness, !brightness.brightnessHeld(at: now) {
             let bases = resolveBases(brightness.schedule.night?.baseLevels ?? [:])
             for display in brightness.displays {
-                if let base = bases[display.key] { brightness.restoreLevelNow(base, for: display.id) }
+                if let base = bases[display.key] { brightness.restoreLevelNow(base, for: display.id, waitForDisplay: quitting) }
             }
         }
         prepareForQuit()
