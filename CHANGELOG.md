@@ -5,6 +5,36 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.9 — December 22, 2026
+
+### Features
+- The Command Bar answers sums, percentages and length, weight, temperature, data size and time conversions in its first row; Return copies the result.
+- The Hash tool checks a file: drop it or choose it, see its MD5, SHA-1, SHA-256 and SHA-512, and compare with the checksum a download page publishes.
+- Task Manager can keep the Mac awake until a chosen process ends, from its right-click menu; Keep Awake shows which process it waits for.
+- Screen Recording records the full screen, an area you drag or a single window, picked the same way as a screenshot; the shortcut uses the last choice.
+
+### Fixed
+- Clipboard history no longer replaces a saved history it could not read with new copies, so pinned items are kept until it can be read.
+- Clipboard history no longer holds up MacPocket at launch while it reads a large saved history.
+- Storage Location now finds the Go module cache when GOPATH was saved with go env -w, instead of showing and moving the default folder.
+- The network scan keeps the MAC addresses found in the other ranges when one range fails in the helper, and still shows the error.
+- Internet Control lists a connection once even when it is open on two descriptors, and no longer lists closed sockets.
+- Projects notice a commit on a branch with a slash in its name, made in another worktree, right away instead of after up to 30 seconds.
+- Menu bar readings and resource alerts no longer freeze when a mounted network share stops answering.
+- CPU percentages in the process list no longer spike after a quick refresh.
+- Close Protection, App Freezer, Screen Recording and Keep Awake rules apply imported or reset settings at once.
+- Reset All Settings keeps the Weather menu bar item on, as on a fresh install.
+- Forgotten Processes, Clipboard History, Screenshot, the mouse and trackpad tools and others keep imported or reset settings after the next change.
+- App Freezer keeps its record of frozen apps on this Mac: Reset no longer clears it while apps are frozen, and export and import leave it out.
+- English counts of one now read correctly (1 task selected, 1 open file, 1 item removed).
+- The shortcut recorder no longer keeps its modifier warning after a shortcut is saved or recording is cancelled.
+- Pasting an image onto a full shelf now says the shelf is full.
+- The Keep Awake automation app warning clears once a later pick succeeds.
+- Picking the same app twice in Close Protection or App Freezer adds it once, so removing it no longer takes a second row along.
+- Returning to a weather source you left mid-load no longer shows an empty panel with Refresh disabled; it loads right away.
+- Switching off remembering changes during an automatic System Data scan or clean no longer brings the erased history back; a failed erase is now reported.
+- Window shortcuts pressed while an app is not responding no longer replay every position afterwards; the window ends where the last press put it.
+
 ## 1.5.8 — December 22, 2026
 
 ### Fixed
