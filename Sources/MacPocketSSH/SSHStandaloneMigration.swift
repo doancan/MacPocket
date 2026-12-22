@@ -34,27 +34,33 @@ enum SSHStandaloneMigration {
             if values.isDirectory == true {
                 try merge(child, into: target, fileManager: fileManager)
             } else {
-                var copyTarget = target
-                if fileManager.fileExists(atPath: target.path) {
-                    if try Data(contentsOf: child) == Data(contentsOf: target) { continue }
-                    // A filename collision must retain both backups. Preserve BackupManager's timestamp
-                    // format.
-                    let name = child.lastPathComponent
-                    let stamp = String(name.prefix(15))
-                    let suffix = name.dropFirst(15)
-                    let originalName = suffix.drop(while: { $0 != "-" }).dropFirst()
-                    guard name.count > 16, !originalName.isEmpty else {
-                        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: target.path])
-                    }
-                    var sequence = 2
-                    repeat {
-                        copyTarget = destination.appending(path: "\(stamp)_\(sequence)-\(originalName)")
-                        sequence += 1
-                    } while fileManager.fileExists(atPath: copyTarget.path)
-                }
+                guard let copyTarget = try copyDestination(for: child, target: target, in: destination,
+                                                           fileManager: fileManager) else { continue }
                 try fileManager.copyItem(at: child, to: copyTarget)
                 try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copyTarget.path)
             }
+        }
+    }
+
+    /// Where to copy `file`, or nil when the destination already holds identical content under the original
+    /// name or any earlier numbered copy (so a retried run does not add the same backup again). A collision
+    /// with different content keeps both files: BackupManager-named files get `stamp_N-name`, other names `name_N`.
+    private static func copyDestination(for file: URL, target: URL, in destination: URL,
+                                        fileManager: FileManager) throws -> URL? {
+        guard fileManager.fileExists(atPath: target.path) else { return target }
+        let content = try Data(contentsOf: file)
+        if try Data(contentsOf: target) == content { return nil }
+        let name = file.lastPathComponent
+        let stamp = String(name.prefix(15))
+        let originalName = name.dropFirst(15).drop(while: { $0 != "-" }).dropFirst()
+        let hasStamp = name.count > 16 && !originalName.isEmpty
+        var sequence = 2
+        while true {
+            let numberedName = hasStamp ? "\(stamp)_\(sequence)-\(originalName)" : "\(name)_\(sequence)"
+            let numbered = destination.appending(path: numberedName)
+            guard fileManager.fileExists(atPath: numbered.path) else { return numbered }
+            if try Data(contentsOf: numbered) == content { return nil }
+            sequence += 1
         }
     }
 }
