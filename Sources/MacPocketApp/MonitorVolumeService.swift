@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import MacPocketCore
 
@@ -40,7 +41,7 @@ final class MonitorVolumeService: ObservableObject {
     @Published var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
-            if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Settings.storageKey) }
+            if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: Settings.storageKey) }
             configureTap()
         }
     }
@@ -58,8 +59,17 @@ final class MonitorVolumeService: ObservableObject {
     private let audioObservers = AudioPropertyObservers()
     private var refreshAgain = false
 
-    private init() {
-        settings = Settings.stored(in: .standard, key: Settings.storageKey)
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
+
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = Settings.stored(in: defaults, key: Settings.storageKey)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them. A new value
+        // sets up or drops the key tap like one the person changed here.
+        settingsObserver = DefaultsKeyObserver.shared.follow([Settings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: { Settings.stored(in: $0, key: Settings.storageKey) })
     }
 
     func start() {

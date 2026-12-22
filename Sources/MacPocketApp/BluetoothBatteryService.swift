@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import IOKit
 import MacPocketCore
 import UserNotifications
@@ -75,13 +76,20 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     var onRefreshFinished: (@MainActor () -> Void)?
     private let defaults: UserDefaults
     private let sources: Sources
+    private var settingsObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard, sources: Sources = .live) {
         self.defaults = defaults
         self.sources = sources
-        let loaded = defaults.data(forKey: Settings.storageKey).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
-        settings = loaded
+        settings = Self.storedSettings(in: defaults)
         super.init()
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([Settings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: Self.storedSettings(in:))
+    }
+
+    private static func storedSettings(in defaults: UserDefaults) -> Settings {
+        defaults.data(forKey: Settings.storageKey).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
     }
 
     /// Stops reading and lets go of the last readings; the next start reads the accessories again. Settings and the

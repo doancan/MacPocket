@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketNetworkPolicy
 import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
@@ -353,6 +354,60 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         let stored = HomebrewAutoUpdateSettings.load(from: defaults)
         XCTAssertEqual(stored.packages, imported.packages, "the edit must not save the older copy")
         XCTAssertTrue(stored.notifies)
+    }
+
+    func testBluetoothBatteryKeepsImportedSettingsAfterTheNextEdit() {
+        let service = BluetoothBatteryService(defaults: defaults)
+        let keyboard = BluetoothDeviceReference(id: "aa-bb-cc", name: "Keyboard", kind: .keyboard)
+        let imported = BluetoothBatterySettings(lowBatteryAlerts: false, threshold: 30, hiddenDevices: [keyboard])
+        defaults.set(try? JSONEncoder().encode(imported), forKey: BluetoothBatterySettings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.threshold = 15
+        let stored = try? JSONDecoder().decode(BluetoothBatterySettings.self, from: defaults.data(forKey: BluetoothBatterySettings.storageKey) ?? Data())
+        XCTAssertEqual(stored?.hiddenDevices, [keyboard], "the edit must not save the older copy")
+        XCTAssertEqual(stored?.lowBatteryAlerts, false)
+        XCTAssertEqual(stored?.threshold, 15)
+    }
+
+    func testBrightnessKeepsImportedSettingsAfterTheNextEdit() {
+        let service = DisplayBrightnessService(defaults: defaults)
+        var imported = DisplayBrightnessService.Settings()
+        imported.target = .main
+        imported.levels = ["1-2-3": 0.4]
+        defaults.set(try? JSONEncoder().encode(imported), forKey: DisplayBrightnessService.Settings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.showIndicator = false
+        let stored = DisplayBrightnessService.Settings.stored(in: defaults, key: DisplayBrightnessService.Settings.storageKey)
+        XCTAssertEqual(stored.levels, ["1-2-3": 0.4], "the edit must not save the older copy")
+        XCTAssertEqual(stored.target, .main)
+        XCTAssertFalse(stored.showIndicator)
+    }
+
+    func testMonitorVolumeFollowsAnImportAndAReset() {
+        let store = temporaryDefaultsStore()
+        let service = MonitorVolumeService(defaults: store.defaults)
+        var imported = MonitorVolumeService.Settings()
+        imported.keysEnabled = true
+        store.defaults.set(try? JSONEncoder().encode(imported), forKey: MonitorVolumeService.Settings.storageKey)
+        XCTAssertTrue(service.settings.keysEnabled, "the page shows the imported setting")
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertFalse(service.settings.keysEnabled, "a reset turns the monitor volume keys off")
+    }
+
+    func testScreenGrabKeepsImportedShortcutsAfterTheNextEdit() {
+        let service = ScreenGrabService(defaults: defaults)
+        var imported = ScreenGrabService.Settings()
+        imported.shortcuts = [.ruler: KeyCombo(keyCode: 15, modifiers: [.control, .option])]
+        defaults.set(try? JSONEncoder().encode(imported), forKey: ScreenGrabService.Settings.storageKey)
+        XCTAssertEqual(service.settings, imported)
+
+        service.settings.colorFormat = .rgb
+        let stored = ScreenGrabService.Settings.stored(in: defaults, key: ScreenGrabService.Settings.storageKey)
+        XCTAssertEqual(stored.shortcuts, imported.shortcuts, "the edit must not save the older copy")
+        XCTAssertEqual(stored.colorFormat, .rgb)
     }
 }
 

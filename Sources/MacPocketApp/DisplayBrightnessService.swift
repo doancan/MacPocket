@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketUI
 import SwiftUI
 import ApplicationServices
@@ -73,7 +74,7 @@ final class DisplayBrightnessService: ObservableObject {
     @Published var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
-            if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Settings.storageKey) }
+            if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: Settings.storageKey) }
             if settings.methods != oldValue.methods { Task { await refreshDisplays() } }
             configureTap()
         }
@@ -113,8 +114,17 @@ final class DisplayBrightnessService: ObservableObject {
     /// Never dim software displays to black: the screen would look off with no way to see the slider.
     private static let softwareFloor = 0.12
 
-    private init() {
-        settings = Settings.stored(in: .standard, key: Settings.storageKey)
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
+
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settings = Settings.stored(in: defaults, key: Settings.storageKey)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them. A new value
+        // runs the same follow-ups as one the person changed here (display detection, the key tap).
+        settingsObserver = DefaultsKeyObserver.shared.follow([Settings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: { Settings.stored(in: $0, key: Settings.storageKey) })
     }
 
     func stopForModule() {
