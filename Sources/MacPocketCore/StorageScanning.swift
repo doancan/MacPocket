@@ -305,6 +305,13 @@ public struct VolumeCapacity: Codable, Sendable, Equatable {
         self.importantAvailableBytes = importantAvailableBytes
     }
 
+    /// Free space excluding purgeable data, the same number as `read(_:).availableBytes`. It leaves out the
+    /// important-usage key, which makes macOS compute purgeable space and costs milliseconds; callers that run on
+    /// the main thread and only compare free space against a line use this.
+    public static func readAvailableBytes(_ url: URL = URL(fileURLWithPath: NSHomeDirectory())) throws -> Int64 {
+        Int64(try url.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0)
+    }
+
     public static func read(_ url: URL = URL(fileURLWithPath: NSHomeDirectory())) throws -> VolumeCapacity {
         let values = try url.resourceValues(forKeys: [.volumeLocalizedNameKey, .volumeTotalCapacityKey,
                                                       .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey])

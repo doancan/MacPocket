@@ -30,7 +30,7 @@ final class SystemDataAutomationService {
         lastCheck = now
         let settings = SystemDataAutomationSettings.load(from: defaults)
         var state = SystemDataAutomationState.load(from: defaults)
-        let free = settings.lowSpaceClean ? (try? VolumeCapacity.read())?.availableBytes : nil
+        let free = settings.lowSpaceClean ? (try? VolumeCapacity.readAvailableBytes()) : nil
         // Back above the line: the next fall below it may clean again.
         let before = state
         SystemDataAutomationPolicy.resetLowSpaceCleanIfRecovered(settings, state: &state, freeBytes: free)
@@ -75,7 +75,7 @@ final class SystemDataAutomationService {
     /// put it in the history, so the clean not running is never silent.
     private func tellIncompleteLowSpaceScan(settings: SystemDataAutomationSettings) async {
         var state = SystemDataAutomationState.load(from: defaults)
-        let free = (try? VolumeCapacity.read())?.availableBytes
+        let free = try? VolumeCapacity.readAvailableBytes()
         guard SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(settings, state: &state, freeBytes: free) else { return }
         state.save(to: defaults)
         let message = SystemDataLowSpaceNotice.incompleteLowSpaceScan
