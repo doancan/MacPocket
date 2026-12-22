@@ -325,6 +325,12 @@ struct GitProjectScannerTests {
         #expect(GitProjectScanner.fingerprint(main) != before, "the repository's status can change with a commit in another worktree")
     }
 
+    private func makeNestedHeadsFolder(_ repository: String) throws -> String {
+        let folder = repository + "/.git/refs/heads/zeta/topic"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
     @Test func theFingerprintFollowsNestedRefFoldersAndStaysBounded() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -338,7 +344,13 @@ struct GitProjectScannerTests {
         for index in 0..<(GitProjectScanner.fingerprintFolderLimit + 50) {
             try FileManager.default.createDirectory(atPath: path + "/.git/refs/remotes/origin/b\(index)", withIntermediateDirectories: true)
         }
-        #expect(GitProjectScanner.fingerprint(path).count <= GitProjectScanner.fingerprintFolderLimit + 12)
+        #expect(GitProjectScanner.fingerprint(path).count <= 2 * GitProjectScanner.fingerprintFolderLimit + 12)
+        // Many remote folders do not hide a change to a nested local branch.
+        let heads = try makeNestedHeadsFolder(path)
+        let crowded = GitProjectScanner.fingerprint(path)
+        var later = [timeval(tv_sec: 1_800_000_000, tv_usec: 0), timeval(tv_sec: 1_800_000_000, tv_usec: 0)]
+        #expect(utimes(heads, &later) == 0)
+        #expect(GitProjectScanner.fingerprint(path) != crowded)
     }
 
     @Test func linkedWorktreesFindTheirGitFolderThroughThePointerFile() throws {
