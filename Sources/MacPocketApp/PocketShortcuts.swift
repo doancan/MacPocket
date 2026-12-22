@@ -63,8 +63,15 @@ final class PocketShortcutRegistry {
         if held != entries { entries = held }
     }
 
-    /// The working shortcut that uses `combo`, if any; the first by id when several share it.
+    /// The working shortcut that uses `combo`, if any; the first by id when several share it. While held, a
+    /// shortcut registered since is found too, and so is one that stepped aside for the recording (the Window
+    /// Switcher clears its entries while its keys are given back).
     func owner(of combo: KeyCombo) -> PocketShortcutOwner? {
+        let held = pending.flatMap { Self.owner(of: combo, in: $0) }
+        return held ?? Self.owner(of: combo, in: entries)
+    }
+
+    private static func owner(of combo: KeyCombo, in entries: [String: Entry]) -> PocketShortcutOwner? {
         entries.values.filter { $0.registered && $0.combo == combo }.min { $0.id < $1.id }?.owner
     }
 
