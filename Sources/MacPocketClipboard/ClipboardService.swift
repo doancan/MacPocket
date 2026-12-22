@@ -19,9 +19,9 @@ package final class ClipboardService: ObservableObject {
             apply(old: oldValue)
         }
     }
-    /// Whether `history` is the one saved on disk, read in, rather than the empty stand-in kept while the module is
-    /// off. Disk storage may only be erased once the saved history is in memory.
-    private var holdsStoredHistory = false
+    /// How `history` relates to the history saved on disk. Disk storage may only be erased, and written, once the
+    /// saved history is in memory.
+    private var storedHistory = StoredHistory.notRead
     @Published package private(set) var history = ClipboardHistory() {
         didSet {
             if history != oldValue {
@@ -137,7 +137,7 @@ package final class ClipboardService: ObservableObject {
         guard settings.enabled, settings.saveToDisk, !historyNeedsSave else { return }
         invalidatePendingSave()
         history = ClipboardHistory()
-        holdsStoredHistory = false
+        storedHistory = .notRead
         // The emptied history only stands in for the saved one; it must never be written over it.
         historyNeedsSave = false
         memoryImages = [:]
@@ -639,7 +639,8 @@ package final class ClipboardService: ObservableObject {
     package func clearHistory(includingPinned: Bool) {
         captureGeneration &+= 1
         deleteImages(history.clear(includingPinned: includingPinned))
-        if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
+        // An unread saved history still points to its images.
+        if settings.saveToDisk, storedHistory == .read { archive.removeUnreferencedImages(keeping: history) }
         scheduleSave()
     }
 
@@ -716,14 +717,30 @@ package final class ClipboardService: ObservableObject {
 
     // MARK: Storage
 
+    /// What `history` is next to the history saved on disk.
+    private enum StoredHistory {
+        /// An empty stand-in: the saved history has not been read (the module is off or has not started).
+        case notRead
+        /// The saved history, or what replaces it on purpose (storage switched to disk, everything erased).
+        case read
+        /// The saved file is still there but could not be read. Writing would put what memory holds over it, pinned
+        /// items included, so the history stays in memory until a later read succeeds.
+        case unreadable
+    }
+
     func loadStoredHistory() {
         invalidatePendingSave()
         do {
             history = try archiveWriter.loadSynchronously()
-            holdsStoredHistory = true
+            storedHistory = .read
             historyNeedsSave = false
             if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
-        } catch { report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)")) }
+        } catch {
+            // A file that no longer decodes was moved aside, so nothing is left to protect. One that could not be
+            // read at all is still in place.
+            storedHistory = FileManager.default.fileExists(atPath: archive.historyFile.path) ? .unreadable : .read
+            report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)"))
+        }
     }
 
     private func enforceLimits() {
@@ -739,14 +756,15 @@ package final class ClipboardService: ObservableObject {
             for (name, data) in memoryImages { _ = try? archive.storeImage(data, named: name) }
             memoryImages = [:]
             historyNeedsSave = true
+            // The history in memory replaces what is on disk, unless that is a saved history that could not be read.
+            if storedHistory != .unreadable { storedHistory = .read }
             flushSave()
-            holdsStoredHistory = true
         } else {
             // Keep what is shown, but move it into memory and erase it from disk. Before the module started, or
             // after it stopped, memory holds only a stand-in: the saved history is read first so it is not lost.
-            if !holdsStoredHistory {
+            if storedHistory != .read {
                 loadStoredHistory()
-                guard holdsStoredHistory else { return }
+                guard storedHistory == .read else { return }
             }
             for item in history.items {
                 if case let .image(reference) = item.content,
@@ -771,9 +789,12 @@ package final class ClipboardService: ObservableObject {
         if settings.saveToDisk { archive.deleteImages(names) }
     }
 
+    /// Unsaved changes that may go to disk: only over the saved history once it was read.
+    private var mayWriteHistory: Bool { settings.saveToDisk && historyNeedsSave && storedHistory == .read }
+
     /// Coalesces bursts of copies into one write a second later.
     private func scheduleSave() {
-        guard settings.saveToDisk, historyNeedsSave else { return }
+        guard mayWriteHistory else { return }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -786,7 +807,7 @@ package final class ClipboardService: ObservableObject {
     func saveInBackground() {
         saveTask?.cancel()
         saveTask = nil
-        guard settings.saveToDisk, historyNeedsSave else { return }
+        guard mayWriteHistory else { return }
         guard !backgroundSaveInFlight else { saveAgainWhenReady = true; return }
         saveRequest &+= 1
         let request = saveRequest, revision = storageRevision
@@ -824,7 +845,7 @@ package final class ClipboardService: ObservableObject {
         saveRequest &+= 1
         backgroundSaveInFlight = false
         saveAgainWhenReady = false
-        guard settings.saveToDisk, historyNeedsSave else { return }
+        guard mayWriteHistory else { return }
         do {
             try archiveWriter.saveSynchronously(history, revision: storageRevision)
             historyNeedsSave = false
@@ -837,7 +858,7 @@ package final class ClipboardService: ObservableObject {
         invalidatePendingSave()
         history = ClipboardHistory()
         // Nothing is kept anywhere now, so the empty history is the real one.
-        holdsStoredHistory = true
+        storedHistory = .read
         memoryImages = [:]
         imageCache.removeAllObjects()
         thumbnailCache.removeAllObjects()

@@ -5,8 +5,12 @@ import MacPocketCore
 import MacPocketTestSupport
 
 @MainActor final class ClipboardPersistenceTests: XCTestCase {
+    /// The fixture's private pasteboard, for tests that copy something.
+    private var pasteboard: NSPasteboard?
+
     private func fixture(history: ClipboardHistory = ClipboardHistory(),
-                         onWrite: (@Sendable (ClipboardHistory) throws -> Void)? = nil) throws -> (ClipboardService, ClipboardArchive) {
+                         onWrite: (@Sendable (ClipboardHistory) throws -> Void)? = nil,
+                         read: (@Sendable (ClipboardArchive) throws -> ClipboardHistory)? = nil) throws -> (ClipboardService, ClipboardArchive) {
         let suite = "MacPocket.ClipboardPersistence." + UUID().uuidString
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let archive = ClipboardArchive(directory: directory)
@@ -20,10 +24,20 @@ import MacPocketTestSupport
             await MainActor.run { NSPasteboard(name: .init(suite)).releaseGlobally() }
             try? FileManager.default.removeItem(at: directory)
         }
-        let writer = onWrite.map { hook in
-            ClipboardArchiveWriter(archive: archive, write: { history in try hook(history); try archive.save(history) })
-        }
-        return (ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer), archive)
+        self.pasteboard = pasteboard
+        let writer = (onWrite == nil && read == nil) ? nil : ClipboardArchiveWriter(
+            archive: archive,
+            read: { try read?(archive) ?? archive.load() },
+            write: { history in try onWrite?(history); try archive.save(history) })
+        return (ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: pasteboard, archiveWriter: writer,
+                                 pasteAccess: { .allowed }), archive)
+    }
+
+    private func copyText(_ text: String, into service: ClipboardService) throws {
+        let board = try XCTUnwrap(pasteboard)
+        board.clearContents()
+        board.setString(text, forType: .string)
+        service.poll()
     }
 
     private func item(_ content: ClipboardContent = .text("fixture"), pinned: Bool = false) -> ClipboardItem {
@@ -59,6 +73,66 @@ import MacPocketTestSupport
         XCTAssertEqual(service.history, history)
         service.settings.saveToDisk = true
         XCTAssertEqual(try archive.load(), history)
+    }
+
+    /// A history file that could not be read (here: no permission) stays on disk as it was: the copies made after
+    /// the failed read are kept in memory only, so they cannot replace the saved history and its pinned items.
+    func testHistoryThatCouldNotBeReadIsNeverOverwritten() async throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(pinned: true)]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadNoPermission) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.loadStoredHistory()
+        XCTAssertNotNil(service.lastError, "The failed read is reported")
+
+        try copyText("after the failed read", into: service)
+        XCTAssertEqual(service.history.items.map(\.content), [.text("after the failed read")], "The copy is still kept in memory")
+        service.saveInBackground()
+        service.flushSave()
+
+        XCTAssertTrue(probe.snapshots.isEmpty, "Nothing was written over the unread history")
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Turning disk storage off and on again after a failed read must not write the in-memory history over it either.
+    func testStorageSwitchAfterAFailedReadKeepsTheUnreadHistory() throws {
+        let probe = ClipboardWriteProbe()
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), onWrite: probe.write,
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        let original = try Data(contentsOf: archive.historyFile)
+        service.loadStoredHistory()
+        try copyText("in memory", into: service)
+        service.settings.saveToDisk = false
+        service.settings.saveToDisk = true
+        service.flushSave()
+        XCTAssertTrue(probe.snapshots.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: archive.historyFile), original)
+    }
+
+    /// Clearing the shown history after a failed read must not delete the images the unread history points to.
+    func testClearingAfterAFailedReadKeepsTheUnreadHistorysImages() throws {
+        let image = ClipboardImageReference(fileName: "0123456789abcdef.png", pixelWidth: 1, pixelHeight: 1, byteCount: 3)
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.image(image))]),
+                                             read: { _ in throw CocoaError(.fileReadUnknown) })
+        _ = try archive.storeImage(Data([1, 2, 3]), named: image.fileName)
+        service.loadStoredHistory()
+        service.clearHistory(includingPinned: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.imageURL(image.fileName).path))
+    }
+
+    /// A file that no longer decodes is moved aside, so the history is saved again from then on.
+    func testHistoryThatNoLongerDecodesIsSetAsideAndNewCopiesAreSaved() throws {
+        let (service, archive) = try fixture()
+        let damaged = Data("not a history".utf8)
+        try damaged.write(to: archive.historyFile)
+        service.loadStoredHistory()
+        XCTAssertNotNil(service.lastError)
+        XCTAssertEqual(try Data(contentsOf: archive.unreadableHistoryFile), damaged)
+
+        try copyText("after the damaged file", into: service)
+        service.flushSave()
+
+        XCTAssertEqual(try archive.load().items.map(\.content), [.text("after the damaged file")])
     }
 
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {

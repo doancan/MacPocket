@@ -4,17 +4,20 @@ import Foundation
 /// Mutable state is accessed exclusively on `queue`; callbacks never hold that queue waiting for the UI.
 package final class ClipboardArchiveWriter: @unchecked Sendable {
     private let archive: ClipboardArchive
+    private let read: @Sendable () throws -> ClipboardHistory
     private let write: @Sendable (ClipboardHistory) throws -> Void
     private let queue = DispatchQueue(label: "com.doancan.MacPocket.clipboard-storage", qos: .utility,
                                       autoreleaseFrequency: .workItem)
     private var savedRevision: UInt64?
 
     convenience init(archive: ClipboardArchive) {
-        self.init(archive: archive, write: { try archive.save($0) })
+        self.init(archive: archive, read: { try archive.load() }, write: { try archive.save($0) })
     }
 
-    init(archive: ClipboardArchive, write: @escaping @Sendable (ClipboardHistory) throws -> Void) {
+    init(archive: ClipboardArchive, read: @escaping @Sendable () throws -> ClipboardHistory,
+         write: @escaping @Sendable (ClipboardHistory) throws -> Void) {
         self.archive = archive
+        self.read = read
         self.write = write
     }
 
@@ -31,7 +34,7 @@ package final class ClipboardArchiveWriter: @unchecked Sendable {
     }
 
     func loadSynchronously() throws -> ClipboardHistory {
-        try queue.sync { try archive.load() }
+        try queue.sync { try read() }
     }
 
     func eraseAllSynchronously() throws {

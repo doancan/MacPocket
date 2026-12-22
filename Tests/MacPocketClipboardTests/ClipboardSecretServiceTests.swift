@@ -24,6 +24,7 @@ import MacPocketTestSupport
         let archive = ClipboardArchive(directory: directory)
         let service = ClipboardService(host: .idle, defaults: defaults, archive: archive, pasteboard: board)
         service.runWithoutSystemHooksForTesting()
+        service.loadStoredHistory() // As starting the module does: the file is written only once it was read.
 
         for text in ["first note", token] {
             board.clearContents()
