@@ -668,7 +668,7 @@ package final class ClipboardService: ObservableObject {
         captureGeneration &+= 1
         if storedHistory == .loading { clearAfterStoredHistoryRead = includingPinned || clearAfterStoredHistoryRead == true }
         deleteImages(history.clear(includingPinned: includingPinned))
-        if savedHistoryKept { eraseKeptHistory() }
+        if savedHistoryKept { clearKeptHistory(includingPinned: includingPinned) }
         // An unread saved history still points to its images.
         if settings.saveToDisk, storedHistory == .read { archive.removeUnreferencedImages(keeping: history) }
         scheduleSave()
@@ -841,7 +841,11 @@ package final class ClipboardService: ObservableObject {
             // after it stopped, memory holds only a stand-in: the saved history is read first so it is not lost.
             if storedHistory != .read {
                 loadStoredHistory()
-                guard storedHistory == .read else { return }
+                guard storedHistory == .read else {
+                    // Unreadable, not gone: the file is still there.
+                    savedHistoryKept = FileManager.default.fileExists(atPath: archive.historyFile.path)
+                    return
+                }
             }
             for item in history.items {
                 if case let .image(reference) = item.content,
@@ -855,18 +859,41 @@ package final class ClipboardService: ObservableObject {
         }
     }
 
-    /// Storage is on again and a history was kept on disk: that file is the history, not the one in memory (which was
-    /// kept in memory only meanwhile).
+    /// Storage is on again and a history was kept on disk: that file is the history. What was copied meanwhile lived only
+    /// in memory; it goes on top of the file's items, and the result is saved.
     private func useKeptHistory() {
         savedHistoryKept = false
+        let memoryOnly = history, memoryOnlyImages = memoryImages
         memoryImages = [:]
         storedHistory = .notRead
         loadStoredHistory()
+        guard storedHistory == .read else {
+            // The file could not be read: it stays as it is and memory keeps what it had.
+            memoryImages = memoryOnlyImages
+            return
+        }
+        history.merge(newerItemsOf: memoryOnly)
+        for (name, data) in memoryOnlyImages { _ = try? archive.storeImage(data, named: name) }
+        flushSave()
+    }
+
+    /// Clearing while the saved file is kept: unpinned items go from it too, pinned ones stay, as with storage on.
+    private func clearKeptHistory(includingPinned: Bool) {
+        guard !includingPinned else { return eraseKeptHistory() }
+        do {
+            var kept = try archiveWriter.loadSynchronously()
+            let orphaned = kept.clear(includingPinned: false)
+            storageRevision &+= 1
+            try archiveWriter.saveSynchronously(kept, revision: storageRevision)
+            archive.deleteImages(orphaned)
+        } catch { report(error.localizedDescription) }
     }
 
     private func eraseKeptHistory() {
-        savedHistoryKept = false
-        do { try archiveWriter.eraseAllSynchronously() } catch { report(error.localizedDescription) }
+        do {
+            try archiveWriter.eraseAllSynchronously()
+            savedHistoryKept = false
+        } catch { report(error.localizedDescription) }
     }
 
     private func forgetImage(_ name: String, onDisk: Bool) {
@@ -957,13 +984,13 @@ package final class ClipboardService: ObservableObject {
         history = ClipboardHistory()
         // Nothing is kept anywhere now, so the empty history is the real one.
         storedHistory = .read
-        savedHistoryKept = false
         memoryImages = [:]
         imageCache.removeAllObjects()
         thumbnailCache.removeAllObjects()
         do {
             try archiveWriter.eraseAllSynchronously()
             historyNeedsSave = false
+            savedHistoryKept = false
         } catch { report(error.localizedDescription) }
     }
 

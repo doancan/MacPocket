@@ -74,7 +74,7 @@ import MacPocketTestSupport
     }
 
     /// With disk storage off nothing is written to the kept file, and turning it on again uses that file instead of
-    /// writing the history in memory over it.
+    /// writing the history in memory over it. Copies made meanwhile are put on top of it, not dropped.
     func testTurningDiskStorageBackOnAfterAnImportUsesTheKeptFile() throws {
         let saved = ClipboardHistory(items: [item(.text("saved"), pinned: true)])
         let (service, archive) = try fixture(history: saved)
@@ -83,9 +83,84 @@ import MacPocketTestSupport
         try copyText("copied while off", into: service)
         service.flushSave()
         XCTAssertEqual(try archive.load(), saved, "Nothing is written while disk storage is off")
+        XCTAssertEqual(service.history.items.map(\.content), [.text("copied while off"), .text("saved")])
         try importSettings(saveToDisk: true, into: service)
-        XCTAssertEqual(try archive.load(), saved)
-        XCTAssertEqual(service.history, saved)
+        let expected: [ClipboardContent] = [.text("copied while off"), .text("saved")]
+        XCTAssertEqual(service.history.items.map(\.content), expected)
+        XCTAssertEqual(try archive.load().items.map(\.content), expected)
+        XCTAssertTrue(try archive.load().items[1].pinned)
+    }
+
+    /// A copy made while storage was off that the kept file already holds refreshes that item instead of doubling it.
+    func testACopyOfAKeptItemMadeWhileOffIsNotDuplicated() throws {
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.text("again")), item(.text("older"))]))
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        try copyText("again", into: service)
+        try importSettings(saveToDisk: true, into: service)
+        XCTAssertEqual(try archive.load().items.map(\.content), [.text("again"), .text("older")])
+    }
+
+    /// Clearing the unpinned items keeps the pinned ones in the kept file, as it does with disk storage on.
+    func testClearingUnpinnedItemsWhileTheFileIsKeptKeepsItsPinnedItems() throws {
+        let pinned = item(.text("pinned"), pinned: true)
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.text("loose")), pinned]))
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        service.clearHistory(includingPinned: false)
+        XCTAssertEqual(try archive.load().items.map(\.content), [.text("pinned")])
+        XCTAssertTrue(service.savedHistoryKept)
+    }
+
+    func testClearingEverythingWhileTheFileIsKeptDeletesIt() throws {
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item(.text("pinned"), pinned: true)]))
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        service.clearHistory(includingPinned: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.historyFile.path))
+        XCTAssertFalse(service.savedHistoryKept)
+    }
+
+    func testErasingEverythingWhileTheFileIsKeptDeletesIt() throws {
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]))
+        service.loadStoredHistory()
+        try importSettings(saveToDisk: false, into: service)
+        service.eraseEverything()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.historyFile.path))
+        XCTAssertFalse(service.savedHistoryKept)
+    }
+
+    /// A saved file that cannot be read is still on disk, so it counts as kept (the caption must not say it is gone).
+    func testAnUnreadableSavedFileCountsAsKeptWhenAnImportSwitchesStorageOff() throws {
+        let (service, archive) = try fixture(history: ClipboardHistory(items: [item()]), read: { _ in throw CocoaError(.fileReadUnknown) })
+        try importSettings(saveToDisk: false, into: service)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.historyFile.path))
+        XCTAssertTrue(service.savedHistoryKept)
+    }
+
+    /// When the erase fails the file is still there: the service keeps saying so and reports the error.
+    func testAFailedEraseKeepsTheFileMarkedAsKept() throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocket.ClipboardErase." + UUID().uuidString)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let archive = ClipboardArchive(directory: parent.appendingPathComponent("Clipboard"))
+        try archive.save(ClipboardHistory(items: [item()]))
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: archive.directory.path)
+            try? FileManager.default.removeItem(at: parent)
+        }
+        let defaults = temporaryDefaults()
+        self.defaults = defaults
+        var settings = ClipboardSettings()
+        settings.saveToDisk = false
+        settings.save(to: defaults)
+        let service = ClipboardService(host: .idle, defaults: defaults, archive: archive,
+                                       pasteboard: NSPasteboard(name: .init(parent.lastPathComponent)), pasteAccess: { .allowed })
+        XCTAssertTrue(service.savedHistoryKept)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: archive.directory.path)
+        service.clearHistory(includingPinned: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.historyFile.path))
+        XCTAssertTrue(service.savedHistoryKept)
+        XCTAssertNotNil(service.lastError)
     }
 
     /// The same after a relaunch: the file is there from an earlier run and the memory holds only a stand-in.
