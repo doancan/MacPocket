@@ -63,4 +63,36 @@ struct StandaloneMigrationTests {
         #expect(!tmp.defaults.bool(forKey: SSHStandaloneMigration.completedKey))
         #expect(try tmp.read("blocked") == "keep")
     }
+
+    @Test func retryingAfterAFailedFileDoesNotCopyAnUnchangedCollisionAgain() throws {
+        let tmp = try TempDir()
+        _ = try tmp.file("old/config/20261105-180000-config", "Host imported\n")
+        _ = try tmp.file("new/config/20261105-180000-config", "Host existing\n")
+        let unreadable = try tmp.file("old/config/20261105-190000-config", "Host other\n", permissions: 0o000)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: unreadable.path) }
+        for _ in 0..<3 {
+            #expect(throws: (any Error).self) {
+                try SSHStandaloneMigration.run(defaults: tmp.defaults, legacy: [:],
+                    oldBackups: tmp.url.appending(path: "old"), newBackups: tmp.url.appending(path: "new"))
+            }
+        }
+        #expect(!tmp.defaults.bool(forKey: SSHStandaloneMigration.completedKey))
+        let names = try FileManager.default.contentsOfDirectory(atPath: tmp.url.appending(path: "new/config").path)
+        #expect(names.filter { $0.hasPrefix("20261105-180000_") }.count == 1)
+        #expect(try tmp.read("new/config/20261105-180000-config") == "Host existing\n")
+    }
+
+    @Test func collidingNameWithoutTimestampKeepsBothFiles() throws {
+        let tmp = try TempDir()
+        _ = try tmp.file("old/notes.txt", "imported\n")
+        _ = try tmp.file("new/notes.txt", "existing\n")
+        for _ in 0..<2 {
+            tmp.defaults.removeObject(forKey: SSHStandaloneMigration.completedKey)
+            try SSHStandaloneMigration.run(defaults: tmp.defaults, legacy: [:],
+                oldBackups: tmp.url.appending(path: "old"), newBackups: tmp.url.appending(path: "new"))
+        }
+        #expect(try tmp.read("new/notes.txt") == "existing\n")
+        #expect(try tmp.read("new/notes.txt_2") == "imported\n")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tmp.url.appending(path: "new").path).count == 2)
+    }
 }
