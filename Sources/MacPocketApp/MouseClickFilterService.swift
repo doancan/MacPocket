@@ -121,6 +121,7 @@ final class MouseClickFilterHandler: TrackpadTapHandling, @unchecked Sendable {
     private var creationFailed = false
     private var activationObserver: NSObjectProtocol?
     private var permissionWatch: AnyCancellable?
+    private var settingsObserver: AnyCancellable?
 
     init(defaults: UserDefaults = .standard, isTrusted: @escaping @MainActor () -> Bool = { AccessibilityTrustMonitor.shared.isTrusted() },
          senders: PointerSenderDirectory = .shared,
@@ -136,6 +137,9 @@ final class MouseClickFilterHandler: TrackpadTapHandling, @unchecked Sendable {
         handler = MouseClickFilterHandler(origin: { [senders] in senders.origin(of: $0) }) { _ in counter.record() }
         counter.owner = self
         handler.publish(settings)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([MouseClickFilterSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: MouseClickFilterSettings.load(from:))
     }
 
     /// Whether the device behind a click can be read here; without it the filter cannot keep away from trackpads.

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import MacPocketShared
 import MacPocketUI
@@ -14,7 +15,7 @@ package final class ScreenshotService: ObservableObject {
     @Published package var settings: ScreenshotSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
+            settings.save(to: defaults)
             registerShortcuts()
         }
     }
@@ -41,12 +42,19 @@ package final class ScreenshotService: ObservableObject {
     private var captureID: UUID?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
+    private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
 
-    package init(host: ScreenshotHost) {
+    /// The app passes `.app` and the standard preferences; tests pass their own.
+    package init(host: ScreenshotHost, defaults: UserDefaults = .standard) {
         self.host = host
-        settings = ScreenshotSettings.load(from: .standard)
+        self.defaults = defaults
+        settings = ScreenshotSettings.load(from: defaults)
         history = (try? Data(contentsOf: host.historyURL)).flatMap { try? JSONDecoder().decode(ScreenshotHistory.self, from: $0) } ?? ScreenshotHistory()
         history.prune(now: Date()) { FileManager.default.fileExists(atPath: $0) }
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([ScreenshotSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: ScreenshotSettings.load(from:))
     }
 
     package func stopForModule() {

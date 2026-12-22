@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 
 /// Global shortcuts that move and resize the focused window.
@@ -29,6 +30,7 @@ final class WindowLayoutService: ObservableObject {
     private var hotKeys: [WindowLayoutAction: PocketGlobalHotKey] = [:]
     private var presetHotKeys: [WindowSizePreset.ID: PocketGlobalHotKey] = [:]
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let system: WindowLayoutSystem
     private let arrangements: WindowArrangementService
     private let mover: WindowLayoutMover
@@ -48,6 +50,9 @@ final class WindowLayoutService: ObservableObject {
         self.arrangements = arrangements
         mover = WindowLayoutMover(focusedWindow: system.focusedWindow)
         settings = WindowLayoutSettings.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([WindowLayoutSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: WindowLayoutSettings.load(from:))
     }
 
     func stopForModule() {

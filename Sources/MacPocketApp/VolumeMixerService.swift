@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreAudio
 import MacPocketCore
 
@@ -58,6 +59,7 @@ final class VolumeMixerService {
     private(set) var refreshing = false
     @ObservationIgnored private(set) var moduleRunning = false
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let readInventory: @Sendable ([MixerRunningApp]) throws -> MixerInventory
     private let buildPath: PathBuilder
     private let observesHardware: Bool
@@ -97,6 +99,9 @@ final class VolumeMixerService {
         self.buildPath = buildPath
         self.observesHardware = observesHardware
         settings = VolumeMixerSettings.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([VolumeMixerSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: VolumeMixerSettings.load(from:))
     }
 
     func start() {

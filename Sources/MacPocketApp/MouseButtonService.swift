@@ -44,6 +44,7 @@ final class MouseButtonService: ObservableObject {
     var recordingShortcut = false { didSet { generation &+= 1; publishSnapshot() } }
     private(set) var moduleRunning = false
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let usesHardware: Bool
     private let executor: any InputActionPerforming
     private var eventTap: (any TrackpadEventTapping)?
@@ -80,6 +81,9 @@ final class MouseButtonService: ObservableObject {
         })
         box.service = self
         publishSnapshot()
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([MouseButtonSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: MouseButtonSettings.load(from:))
     }
 
     /// The handler's way back to the service without keeping it alive.

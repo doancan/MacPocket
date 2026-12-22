@@ -867,6 +867,13 @@ private struct SystemDataAutomationTab: View {
             if alertsTurnedOn { Task { _ = await PocketAlertNotifier.requestAuthorization(); notificationsDenied = await PocketAlertNotifier.authorizationDenied() } }
         }
         .task { notificationsDenied = await PocketAlertNotifier.authorizationDenied(); state = SystemDataAutomationState.load(from: .standard) }
+        .task {
+            // Follows Settings › Import and Reset while the tab is open, so its next change does not save the older copy.
+            for await _ in DefaultsKeyObserver.shared.changes(of: [SystemDataAutomationSettings.key]) {
+                let stored = SystemDataAutomationSettings.load(from: .standard)
+                if settings != stored { settings = stored }
+            }
+        }
     }
 
     @ViewBuilder private func lastRun(_ title: LocalizedStringKey, _ date: Date?) -> some View {

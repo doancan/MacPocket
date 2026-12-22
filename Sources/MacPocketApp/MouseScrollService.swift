@@ -40,6 +40,7 @@ final class MouseScrollService: ObservableObject {
     /// Accessibility as the last check saw it; the direction card warns when a choice cannot apply without it.
     @Published private(set) var trusted: Bool
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let isTrusted: @MainActor () -> Bool
     /// Installs the event tap; false when macOS refused it. Replaced in tests, which never touch real input.
     private let tapInstaller: ((MouseScrollService) -> Bool)?
@@ -72,6 +73,9 @@ final class MouseScrollService: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.applyGlide(request) } }
         }
         publishSnapshot()
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([MouseScrollSettings.storageKey], in: defaults, into: self, \.settings,
+                                                             load: { [weak self] in MouseScrollSettings.load(from: $0, systemNatural: self?.systemNatural) })
     }
 
     private func publishSnapshot() {

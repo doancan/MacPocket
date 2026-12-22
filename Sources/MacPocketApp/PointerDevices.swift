@@ -133,6 +133,7 @@ struct PointerDevice: Identifiable, Equatable, Sendable {
     @Published private(set) var outcome: PointerController.Outcome = .idle
     private(set) var moduleRunning = false
     private let defaults: UserDefaults
+    private var settingsObserver: AnyCancellable?
     private let access: any PointerPropertyAccess
     private let controller: PointerController
     private let monitor: PointerDeviceMonitor?
@@ -144,6 +145,9 @@ struct PointerDevice: Identifiable, Equatable, Sendable {
         self.access = access
         settings = PointerSettings.load(from: defaults, key: Self.settingsKey)
         controller = PointerController(access: access, defaults: defaults, markerKey: Self.restoreMarkerKey)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([Self.settingsKey], in: defaults, into: self, \.settings,
+                                                             load: { PointerSettings.load(from: $0, key: MousePointerService.settingsKey) })
     }
 
     /// Restores what a crashed or killed run left changed. Runs at launch, whatever the module's state.

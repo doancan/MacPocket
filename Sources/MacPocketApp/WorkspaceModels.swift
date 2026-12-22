@@ -49,10 +49,10 @@ final class ApplicationWorkspaceModel {
     var applications: [InstalledApplication] = []
     var casks: [HomebrewCask] = []
     var updates: [HomebrewCask] = []
-    var updateSettings = ApplicationUpdateSettings.load(from: .standard) {
+    var updateSettings: ApplicationUpdateSettings {
         didSet {
             guard updateSettings != oldValue else { return }
-            updateSettings.save(to: .standard)
+            updateSettings.save(to: defaults)
             updatesCheckedAt = nil
             updateSourceResults = [:]
             remoteUpdates = []
@@ -115,8 +115,10 @@ final class ApplicationWorkspaceModel {
     private let uninstallProcesses: any UninstallProcessManaging
     private let uninstallRemoval: UninstallRemoval
     @ObservationIgnored private var updateTask: Task<Void, Never>?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var settingsObserver: AnyCancellable?
 
-    init(updateScanner: ApplicationUpdateScanner = ApplicationUpdateScanner(),
+    init(defaults: UserDefaults = .standard, updateScanner: ApplicationUpdateScanner = ApplicationUpdateScanner(),
          uninstallProcesses: any UninstallProcessManaging = ApplicationUninstallProcesses(),
          uninstallRemoval: @escaping UninstallRemoval = { requests, mode, prompt, labels in
              await FileTrashService().remove(requests, mode: mode, administratorPrompt: prompt, launchdLabels: labels)
@@ -124,6 +126,11 @@ final class ApplicationWorkspaceModel {
         self.updateScanner = updateScanner
         self.uninstallProcesses = uninstallProcesses
         self.uninstallRemoval = uninstallRemoval
+        self.defaults = defaults
+        updateSettings = ApplicationUpdateSettings.load(from: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
+        settingsObserver = DefaultsKeyObserver.shared.follow([ApplicationUpdateSettings.storageKey], in: defaults, into: self, \.updateSettings,
+                                                             load: ApplicationUpdateSettings.load(from:))
     }
     func uninstallPreparation(for application: InstalledApplication) -> UninstallPreparationModel {
         .init(application: application, service: uninstallProcesses)
