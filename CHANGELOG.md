@@ -5,6 +5,30 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.8 — December 22, 2026
+
+### Fixed
+- AI Usage keeps its accounts and settings when they include an account from a newer version of MacPocket, such as after a downgrade.
+- Bluetooth Batteries no longer runs overlapping reads when you turn the module off and on while a read is in progress.
+- Space Map’s duplicate search progress bar only moves forward.
+- Fans return to the system when the fan helper is stopped, even if a manual speed was being set at that moment.
+- System Data now shows the Homebrew cleanup size in the same units Homebrew prints, matching the Homebrew page.
+- System Data no longer counts Homebrew’s install logs twice in its totals and cleanup plan.
+- Network speed and totals no longer jump after a connection drops and comes back, and count very fast transfers in full.
+- Night mode no longer freezes MacPocket for a moment when it is turned off while an external display is slow to answer.
+- Clipboard History no longer crashes when its shortcut is used while no display is connected.
+- System Data no longer offers the Ollama, Rancher Desktop or Podman folders for deletion as unexplained folders, also from a saved report.
+- Power Center’s History keeps the next reading after a crash cuts the power log off mid-line, instead of losing it.
+- Power Center’s History stops reading the Mac’s power log at once when you reload or leave it just as the read starts.
+- Close Protection no longer cancels a new hold of ⌘W or ⌘Q when you switch from one shortcut to the other.
+- SSH no longer copies the same imported backup again at every launch when an earlier backup import was interrupted.
+- Turning off Window Layout now stops a window restore in progress, so no more windows are moved after the module is off.
+- Turning off Menu Bar Organizer now stops its scan of the running apps' menu bar icons.
+- System Data History keeps what the automatic scan and Shortcuts saved, and history erased by turning off Remember what changed stays erased.
+- CPU, network and disk readings no longer spike right after a wake or a manual refresh, nor average network and disk over sleep.
+- Window Switcher no longer freezes menus and other shortcuts while it takes Command-Tab over or gives it back, such as when an app in Exceptions comes forward.
+- Window Layout shortcuts no longer freeze MacPocket while the app in front is not responding; repeated presses still apply in order.
+
 ## 1.5.7 — December 19, 2026
 
 ### Features

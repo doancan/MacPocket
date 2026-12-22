@@ -7,6 +7,30 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.8 — December 22, 2026
+
+### Fixed
+- AI Kullanımı, MacPocket’in daha yeni bir sürümünden gelen bir hesap içerdiğinde (örneğin sürüm düşürüldükten sonra) hesaplarını ve ayarlarını korur.
+- Bluetooth Pilleri, modülü bir okuma sürerken kapatıp açtığında artık üst üste binen okumalar başlatmaz.
+- Alan Haritası’nın yinelenen dosya aramasındaki ilerleme çubuğu yalnızca ileri gider.
+- Fan yardımcısı durdurulduğunda, o anda elle bir hız ayarlanıyor olsa bile fanlar sisteme geri bırakılır.
+- Sistem Verisi, Homebrew temizlik boyutunu Homebrew'un yazdığı birimlerle gösterir; Homebrew sayfasındaki değerle aynıdır.
+- Sistem Verisi, Homebrew’un kurulum günlüklerini toplamlarında ve temizlik planında artık iki kez saymaz.
+- Ağ hızı ve toplamları bağlantı kopup geri geldiğinde artık sıçramıyor ve çok hızlı aktarımları eksiksiz sayıyor.
+- Gece modu, yavaş yanıt veren bir harici ekran varken kapatıldığında MacPocket’in kısa süre donmasına yol açmaz.
+- Pano Geçmişi, hiçbir ekran bağlı değilken kısayolu kullanıldığında artık çökmüyor.
+- Sistem Verisi, Ollama, Rancher Desktop ve Podman klasörlerini artık kaydedilmiş bir raporda da açıklanamayan klasör olarak silmeye sunmuyor.
+- Güç Merkezi’nin Geçmiş bölümü, çökme güç günlüğünü satır ortasında kesse bile sonraki ölçümü kaybetmez.
+- Güç Merkezi’nin Geçmiş bölümü, okuma başlarken yenilediğinde ya da bölümden çıktığında Mac’in güç günlüğünü okumayı hemen bırakır.
+- Kapatma Koruması, bir kısayoldan diğerine geçtiğinde ⌘W ya da ⌘Q için başlayan yeni basılı tutmayı artık iptal etmez.
+- SSH, yarım kalan bir yedek içe aktarımından sonra aynı yedeği her açılışta yeniden kopyalamaz.
+- Pencere Yerleşimi kapatıldığında süren pencere geri yükleme işlemi durur; modül kapandıktan sonra hiçbir pencere taşınmaz.
+- Menü Çubuğu Düzenleyici kapatıldığında çalışan uygulamaların menü çubuğu simgelerini taramayı bırakır.
+- Sistem Verisi geçmişi otomatik taramanın ve Kestirmeler’in kaydettiklerini korur; Neyin değiştiğini hatırla kapatılınca silinen geçmiş geri gelmez.
+- İşlemci, ağ ve disk değerleri uyanma ya da elle yenilemenin hemen ardından sıçramaz, ağ ve disk hızları uyku süresinin ortalamasını göstermez.
+- Pencere Geçişi, Command-Tab’i devralırken veya geri verirken (örneğin İstisnalar’daki bir uygulama öne gelince) artık menüleri ve diğer kısayolları dondurmaz.
+- Pencere Yerleşimi kısayolları, öndeki uygulama yanıt vermezken MacPocket’i artık dondurmaz; art arda basışlar yine sırayla uygulanır.
+
 ## 1.5.7 — December 19, 2026
 
 ### Features

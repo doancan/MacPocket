@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.7<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.8<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-8">1.5.8</a></li>
           <li><a href="#v1-5-7">1.5.7</a></li>
           <li><a href="#v1-5-6">1.5.6</a></li>
           <li><a href="#v1-5-5">1.5.5</a></li>
@@ -157,8 +158,34 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-8">
+          <h2>1.5.8 <span class="badge-latest">En yeni</span> <time datetime="2026-12-22">22 Aralık 2026</time></h2>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>AI Kullanımı, MacPocket’in daha yeni bir sürümünden gelen bir hesap içerdiğinde (örneğin sürüm düşürüldükten sonra) hesaplarını ve ayarlarını korur.</li>
+            <li>Bluetooth Pilleri, modülü bir okuma sürerken kapatıp açtığında artık üst üste binen okumalar başlatmaz.</li>
+            <li>Alan Haritası’nın yinelenen dosya aramasındaki ilerleme çubuğu yalnızca ileri gider.</li>
+            <li>Fan yardımcısı durdurulduğunda, o anda elle bir hız ayarlanıyor olsa bile fanlar sisteme geri bırakılır.</li>
+            <li>Sistem Verisi, Homebrew temizlik boyutunu Homebrew'un yazdığı birimlerle gösterir; Homebrew sayfasındaki değerle aynıdır.</li>
+            <li>Sistem Verisi, Homebrew’un kurulum günlüklerini toplamlarında ve temizlik planında artık iki kez saymaz.</li>
+            <li>Ağ hızı ve toplamları bağlantı kopup geri geldiğinde artık sıçramıyor ve çok hızlı aktarımları eksiksiz sayıyor.</li>
+            <li>Gece modu, yavaş yanıt veren bir harici ekran varken kapatıldığında MacPocket’in kısa süre donmasına yol açmaz.</li>
+            <li>Pano Geçmişi, hiçbir ekran bağlı değilken kısayolu kullanıldığında artık çökmüyor.</li>
+            <li>Sistem Verisi, Ollama, Rancher Desktop ve Podman klasörlerini artık kaydedilmiş bir raporda da açıklanamayan klasör olarak silmeye sunmuyor.</li>
+            <li>Güç Merkezi’nin Geçmiş bölümü, çökme güç günlüğünü satır ortasında kesse bile sonraki ölçümü kaybetmez.</li>
+            <li>Güç Merkezi’nin Geçmiş bölümü, okuma başlarken yenilediğinde ya da bölümden çıktığında Mac’in güç günlüğünü okumayı hemen bırakır.</li>
+            <li>Kapatma Koruması, bir kısayoldan diğerine geçtiğinde ⌘W ya da ⌘Q için başlayan yeni basılı tutmayı artık iptal etmez.</li>
+            <li>SSH, yarım kalan bir yedek içe aktarımından sonra aynı yedeği her açılışta yeniden kopyalamaz.</li>
+            <li>Pencere Yerleşimi kapatıldığında süren pencere geri yükleme işlemi durur; modül kapandıktan sonra hiçbir pencere taşınmaz.</li>
+            <li>Menü Çubuğu Düzenleyici kapatıldığında çalışan uygulamaların menü çubuğu simgelerini taramayı bırakır.</li>
+            <li>Sistem Verisi geçmişi otomatik taramanın ve Kestirmeler’in kaydettiklerini korur; Neyin değiştiğini hatırla kapatılınca silinen geçmiş geri gelmez.</li>
+            <li>İşlemci, ağ ve disk değerleri uyanma ya da elle yenilemenin hemen ardından sıçramaz, ağ ve disk hızları uyku süresinin ortalamasını göstermez.</li>
+            <li>Pencere Geçişi, Command-Tab’i devralırken veya geri verirken (örneğin İstisnalar’daki bir uygulama öne gelince) artık menüleri ve diğer kısayolları dondurmaz.</li>
+            <li>Pencere Yerleşimi kısayolları, öndeki uygulama yanıt vermezken MacPocket’i artık dondurmaz; art arda basışlar yine sırayla uygulanır.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-7">
-          <h2>1.5.7 <span class="badge-latest">En yeni</span> <time datetime="2026-12-19">19 Aralık 2026</time></h2>
+          <h2>1.5.7 <time datetime="2026-12-19">19 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li>Pencere Geçişi’nde 1–9 rakam tuşlarıyla ilk dokuz pencereye geçebilirsin; bu kartlarda numaraları görünür.</li>
@@ -1789,7 +1816,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.7<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.8<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
