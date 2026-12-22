@@ -8,7 +8,10 @@ import SystemExtensions
 
 @MainActor final class InternetControlModel: NSObject, ObservableObject, OSSystemExtensionRequestDelegate {
     static let extensionID = "com.doancan.MacPocket.NetworkFilter"
-    @Published private(set) var policy: AppNetworkPolicy
+    /// New rules reach the filter only through "Kuralları Uygula", whether they were edited here or imported.
+    @Published private(set) var policy: AppNetworkPolicy {
+        didSet { if policy != oldValue { policyApplied = false } }
+    }
     @Published private(set) var enabled = false
     @Published private(set) var busy = false
     @Published private(set) var extensionReady = false
@@ -22,20 +25,32 @@ import SystemExtensions
     private var pendingRequest: OSSystemExtensionRequest?
     private let manager = NEFilterManager.shared()
     private let defaults: UserDefaults
+    private var policyObserver: AnyCancellable?
+    private static let policyKey = "MacPocket.internetControl.policy"
     var packaged: Bool {
         FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Library/SystemExtensions/\(Self.extensionID).systemextension").path)
     }
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let stored = defaults.object(forKey: "MacPocket.internetControl.policy")
-        let data = stored as? Data
-        let decoded = data.flatMap { try? AppNetworkPolicy.decode($0) }
-        policy = decoded ?? .init()
+        let stored = Self.storedPolicy(in: defaults)
+        policy = stored ?? .init()
         super.init()
-        if stored != nil && decoded == nil {
-            policyReadable = false
-            message = String(localized: "Kayıtlı ağ kuralları okunamadı. Mevcut veri korunuyor; uygulamadan önce kuralları sıfırla.")
-        }
+        if stored == nil { markPolicyUnreadable() }
+        // Follows Settings › Import and Reset, so the next rule change does not save the older rules over them. Data
+        // that cannot be read keeps the rules in memory; persist() then leaves the stored data alone.
+        policyObserver = DefaultsKeyObserver.shared.follow([Self.policyKey], in: defaults, into: self, \.policy,
+                                                           load: { [weak self] in Self.storedPolicy(in: $0) ?? self?.policy ?? .init() })
+    }
+
+    /// The saved rules; none saved is an empty policy, saved but undecodable is nil.
+    private static func storedPolicy(in defaults: UserDefaults) -> AppNetworkPolicy? {
+        guard let stored = defaults.object(forKey: policyKey) else { return .init() }
+        return (stored as? Data).flatMap { try? AppNetworkPolicy.decode($0) }
+    }
+
+    private func markPolicyUnreadable() {
+        policyReadable = false
+        message = String(localized: "Kayıtlı ağ kuralları okunamadı. Mevcut veri korunuyor; uygulamadan önce kuralları sıfırla.")
     }
     func reload() async {
         guard packaged else { message = String(localized: "Filtre uzantısı bu pakette yok. Network Extension imzalama profiliyle filtreli paket hazırlanmalı."); return }
@@ -80,8 +95,12 @@ import SystemExtensions
     func remove(_ id: AppNetworkIdentity) { guard !busy else { return }; policy.rules.removeAll { $0.id == id }; persist() }
     private func persist() {
         guard policyReadable else { return }
+        guard Self.storedPolicy(in: defaults) != nil else { return markPolicyUnreadable() }
+        store()
+    }
+    private func store() {
         guard let data = try? JSONEncoder().encode(policy) else { return }
-        defaults.set(data, forKey: "MacPocket.internetControl.policy")
+        defaults.set(data, forKey: Self.policyKey)
         policyApplied = false
         message = String(localized: "Kurallar kaydedildi. Filtreye göndermek için Kuralları Uygula’yı kullan.")
     }
@@ -120,7 +139,7 @@ import SystemExtensions
         guard !busy else { return }
         policy = .init()
         policyReadable = true
-        persist()
+        store()
     }
     func refreshConnections() async {
         guard !readingConnections else { return }

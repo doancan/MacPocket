@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import Observation
 import os
@@ -104,6 +105,9 @@ final class SystemDataViewModel {
     @ObservationIgnored private let summaryFile: URL?
     @ObservationIgnored private let authenticate: (String) async -> RemovalAuthentication
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var uiStateObserver: AnyCancellable?
+    /// Set while the stored page state is applied, so assigning its three parts does not save half of it back.
+    @ObservationIgnored private var applyingStoredUIState = false
 
     /// Tests and the runtime audit pass a fixture environment and remover; the app uses the live ones.
     init(defaults: UserDefaults = .standard, store: SystemDataHistoryStore = SystemDataHistoryStore(),
@@ -123,7 +127,10 @@ final class SystemDataViewModel {
         self.remover = remover
         self.archiver = archiver
         self.shrinker = shrinker
-        restoreUIState()
+        uiState = Self.storedUIState(in: defaults)
+        // Follows Settings › Import and Reset, so the next change on the page does not save the older state over them.
+        uiStateObserver = DefaultsKeyObserver.shared.follow([Self.uiStateKey], in: defaults, into: self, \.uiState,
+                                                            load: Self.storedUIState(in:))
     }
 
     static func keptPaths(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: keptPathsKey) ?? []) }
@@ -148,18 +155,35 @@ final class SystemDataViewModel {
         }, gate: .shared)
     }
 
-    private struct UIState: Codable { var tab: String; var sort: String; var expandedGroups: [String] }
-
-    private func saveUIState() {
-        let state = UIState(tab: tab.rawValue, sort: sort.rawValue, expandedGroups: expandedGroups.map(\.rawValue).sorted())
-        if let data = try? JSONEncoder().encode(state) { defaults.set(data, forKey: Self.uiStateKey) }
+    private struct UIState: Codable, Equatable {
+        var tab: String
+        var sort: String
+        var expandedGroups: [String]
+        static let initial = UIState(tab: Tab.items.rawValue, sort: Sort.size.rawValue, expandedGroups: [])
     }
 
-    private func restoreUIState() {
-        guard let data = defaults.data(forKey: Self.uiStateKey), let state = try? JSONDecoder().decode(UIState.self, from: data) else { return }
-        tab = Tab(rawValue: state.tab) ?? .items
-        sort = Sort(rawValue: state.sort) ?? .size
-        expandedGroups = Set(state.expandedGroups.compactMap(SystemDataGroup.init(rawValue:)))
+    /// The three remembered parts of the page as one value, so they can be read and followed together.
+    private var uiState: UIState {
+        get { UIState(tab: tab.rawValue, sort: sort.rawValue, expandedGroups: expandedGroups.map(\.rawValue).sorted()) }
+        set {
+            applyingStoredUIState = true
+            defer { applyingStoredUIState = false }
+            tab = Tab(rawValue: newValue.tab) ?? .items
+            sort = Sort(rawValue: newValue.sort) ?? .size
+            expandedGroups = Set(newValue.expandedGroups.compactMap(SystemDataGroup.init(rawValue:)))
+        }
+    }
+
+    /// The saved page state with names it no longer knows dropped; the initial state when none is saved or it is unreadable.
+    private static func storedUIState(in defaults: UserDefaults) -> UIState {
+        guard let data = defaults.data(forKey: uiStateKey), let state = try? JSONDecoder().decode(UIState.self, from: data) else { return .initial }
+        return UIState(tab: (Tab(rawValue: state.tab) ?? .items).rawValue, sort: (Sort(rawValue: state.sort) ?? .size).rawValue,
+                       expandedGroups: state.expandedGroups.compactMap(SystemDataGroup.init(rawValue:)).map(\.rawValue).sorted())
+    }
+
+    private func saveUIState() {
+        guard !applyingStoredUIState else { return }
+        if let data = try? JSONEncoder().encode(uiState) { defaults.set(data, forKey: Self.uiStateKey) }
     }
 
     var rememberChanges: Bool {
