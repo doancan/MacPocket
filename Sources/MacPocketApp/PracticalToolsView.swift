@@ -12,6 +12,7 @@ struct PracticalDraft: Sendable {
     var compact = false
     var urlSafe = false
     var hash = PracticalHash.sha256
+    var hashFile = false
     var count = 1
     var uppercaseUUID = false
     var length = 24
@@ -400,6 +401,14 @@ struct PracticalToolsView: View {
 
     @ViewBuilder private var toolBody: some View {
         options
+        if tool == .hash && draft.hashFile {
+            PracticalFileChecksumPanel(copy: copy)
+        } else {
+            textToolBody
+        }
+    }
+
+    @ViewBuilder private var textToolBody: some View {
         if tool != .uuid && tool != .password {
             if tool == .qr && draft.wifi { wifiFields }
             else if tool == .diff { diffInputs }
@@ -437,9 +446,15 @@ struct PracticalToolsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         case .hash:
-            Picker("Algoritma", selection: binding(\.hash)) {
-                ForEach(PracticalHash.allCases) { Text($0.localizedTitle).tag($0) }
+            Picker("Kaynak", selection: binding(\.hashFile)) {
+                Text("Metin").tag(false)
+                Text("Dosya").tag(true)
             }.pickerStyle(.segmented)
+            if !draft.hashFile {
+                Picker("Algoritma", selection: binding(\.hash)) {
+                    ForEach(PracticalHash.allCases) { Text($0.localizedTitle).tag($0) }
+                }.pickerStyle(.segmented)
+            }
         case .uuid:
             Stepper(value: binding(\.count), in: 1...100) { Text("Adet: \(draft.count)") }
             Toggle("Büyük harf kullan", isOn: binding(\.uppercaseUUID)).toggleStyle(.checkbox)

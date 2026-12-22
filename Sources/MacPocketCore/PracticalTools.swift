@@ -30,7 +30,7 @@ public enum PracticalTool: String, CaseIterable, Identifiable, Sendable {
         case .base64: String(localized: "UTF-8 metni standart veya URL uyumlu Base64 biçimine dönüştür.")
         case .url: String(localized: "Bir URL parametresini kodla veya yüzde kodlamasını çöz.")
         case .jwt: String(localized: "JWT başlığını, içeriğini ve bildirilen zaman aralığını incele.")
-        case .hash: String(localized: "Metnin SHA-256 veya SHA-512 özetini hesapla.")
+        case .hash: String(localized: "Metnin veya bir dosyanın özetini hesapla; dosyayı yayımlanan değerle karşılaştır.")
         case .uuid: String(localized: "Tek veya toplu UUID v4 kimlikleri oluştur.")
         case .password: String(localized: "Seçtiğin karakterlerle güvenli rastgele parola veya token üret.")
         case .timestamp: String(localized: "Unix saniye/milisaniye değerleri ile tarih arasında dönüşüm yap.")
