@@ -82,3 +82,95 @@ final class RecordingMicrophoneTests: XCTestCase {
         XCTAssertEqual(RecordingMicrophoneAccess.step(wantsMicrophone: true, access: .denied), .blocked)
     }
 }
+
+final class RecordingScopeSettingsTests: XCTestCase {
+    func testTheChosenScopeIsKept() {
+        let defaults = temporaryDefaults()
+        var settings = ScreenRecordingSettings()
+        settings.scope = .window
+        settings.save(to: defaults)
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).scope, .window)
+    }
+
+    func testOldOrUnknownScopeRecordsTheDisplay() {
+        let defaults = temporaryDefaults()
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).scope, .display)
+        let old = #"{"systemAudio":false,"microphone":true,"showCursor":false,"framesPerSecond":30,"codec":"h264"}"#
+        defaults.set(Data(old.utf8), forKey: ScreenRecordingSettings.storageKey)
+        let loaded = ScreenRecordingSettings.load(from: defaults)
+        XCTAssertEqual(loaded.scope, .display)
+        XCTAssertFalse(loaded.showCursor)
+        let unknown = #"{"scope":"application","framesPerSecond":30}"#
+        defaults.set(Data(unknown.utf8), forKey: ScreenRecordingSettings.storageKey)
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).scope, .display)
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).framesPerSecond, 30)
+    }
+}
+
+final class RecordingStreamGeometryTests: XCTestCase {
+    private let display = CGSize(width: 1512, height: 982)
+
+    func testRetinaAreaRecordsItsPixelsOneToOne() throws {
+        let geometry = try XCTUnwrap(RecordingStreamGeometry.area(CGRect(x: 100, y: 50, width: 400, height: 300), displaySize: display, scale: 2))
+        XCTAssertEqual(geometry, RecordingStreamGeometry(sourceRect: CGRect(x: 100, y: 50, width: 400, height: 300), width: 800, height: 600))
+    }
+
+    func testOddPixelSizesShrinkToEven() throws {
+        let geometry = try XCTUnwrap(RecordingStreamGeometry.area(CGRect(x: 10, y: 10, width: 201, height: 151), displaySize: display, scale: 1))
+        XCTAssertEqual(geometry.width, 200)
+        XCTAssertEqual(geometry.height, 150)
+        XCTAssertEqual(geometry.sourceRect, CGRect(x: 10, y: 10, width: 200, height: 150))
+    }
+
+    func testFractionalPointsSnapToWholePixels() throws {
+        let geometry = try XCTUnwrap(RecordingStreamGeometry.area(CGRect(x: 10.3, y: 20.6, width: 100.4, height: 80.2), displaySize: display, scale: 2))
+        XCTAssertEqual(geometry.width, 200)
+        XCTAssertEqual(geometry.height, 160)
+        XCTAssertEqual(geometry.sourceRect, CGRect(x: 10.5, y: 20.5, width: 100, height: 80))
+        XCTAssertEqual(geometry.width % 2, 0)
+        XCTAssertEqual(geometry.height % 2, 0)
+    }
+
+    func testAnAreaPastTheDisplayEdgeIsClippedToTheStartDisplay() throws {
+        // A drag that ran onto the display on the right: only the part on the start display is recorded.
+        let geometry = try XCTUnwrap(RecordingStreamGeometry.area(CGRect(x: 1400, y: -40, width: 500, height: 200), displaySize: display, scale: 2))
+        XCTAssertEqual(geometry, RecordingStreamGeometry(sourceRect: CGRect(x: 1400, y: 0, width: 112, height: 160), width: 224, height: 320))
+    }
+
+    func testTinyAreasAreRefused() {
+        XCTAssertNil(RecordingStreamGeometry.area(CGRect(x: 0, y: 0, width: 63, height: 400), displaySize: display, scale: 1))
+        XCTAssertNotNil(RecordingStreamGeometry.area(CGRect(x: 0, y: 0, width: 32, height: 32), displaySize: display, scale: 2))
+        XCTAssertNil(RecordingStreamGeometry.area(CGRect(x: 1500, y: 0, width: 400, height: 400), displaySize: display, scale: 2))
+        XCTAssertNil(RecordingStreamGeometry.area(CGRect(x: 2000, y: 0, width: 400, height: 400), displaySize: display, scale: 2))
+        XCTAssertNil(RecordingStreamGeometry.area(CGRect(x: 0, y: 0, width: 400, height: 400), displaySize: display, scale: 0))
+    }
+
+    func testWindowPixelsAreEvenAtEveryScale() {
+        XCTAssertEqual(RecordingStreamGeometry.windowPixels(size: CGSize(width: 801, height: 601), scale: 1).width, 800)
+        let retina = RecordingStreamGeometry.windowPixels(size: CGSize(width: 800.5, height: 600.25), scale: 2)
+        XCTAssertEqual(retina.width, 1600)
+        XCTAssertEqual(retina.height, 1200)
+        XCTAssertEqual(RecordingStreamGeometry.windowPixels(size: .zero, scale: 2).width, 2)
+    }
+}
+
+final class RecordingCapturePlanTests: XCTestCase {
+    private let builtIn: CGDirectDisplayID = 1
+    private func metrics(_ display: CGDirectDisplayID) -> (size: CGSize, scale: CGFloat)? {
+        display == builtIn ? (CGSize(width: 1512, height: 982), 2) : nil
+    }
+
+    func testEachTargetGetsItsOwnFilter() {
+        XCTAssertEqual(RecordingCapturePlan.plan(for: .display(builtIn), displayMetrics: metrics), .success(.display(builtIn)))
+        XCTAssertEqual(RecordingCapturePlan.plan(for: .window(42), displayMetrics: metrics), .success(.window(42)))
+        let area = RecordingCapturePlan.plan(for: .area(display: builtIn, rect: CGRect(x: 0, y: 0, width: 200, height: 100)), displayMetrics: metrics)
+        XCTAssertEqual(area, .success(.area(builtIn, RecordingStreamGeometry(sourceRect: CGRect(x: 0, y: 0, width: 200, height: 100), width: 400, height: 200))))
+    }
+
+    func testAnAreaNeedsItsDisplayAndASensibleSize() {
+        XCTAssertEqual(RecordingCapturePlan.plan(for: .area(display: 9, rect: CGRect(x: 0, y: 0, width: 200, height: 100)), displayMetrics: metrics),
+                       .failure(.noDisplay))
+        XCTAssertEqual(RecordingCapturePlan.plan(for: .area(display: builtIn, rect: CGRect(x: 0, y: 0, width: 20, height: 100)), displayMetrics: metrics),
+                       .failure(.areaTooSmall))
+    }
+}

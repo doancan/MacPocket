@@ -422,7 +422,7 @@ package final class ScreenshotService: ObservableObject {
     }
 
     /// Normal windows on screen, front to back, in AppKit global coordinates; MacPocket's chrome is left out.
-    private static func windowsOnScreen() -> [FrozenWindow] {
+    static func windowsOnScreen() -> [FrozenWindow] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         let chrome = Set(NSApp.windows.filter { $0 is ScreenshotChrome }.map { CGWindowID($0.windowNumber) })
