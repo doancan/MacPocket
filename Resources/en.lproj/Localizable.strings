@@ -75,7 +75,6 @@
 "%lld çekirdek · %@" = "%lld cores · %@";
 "%lld öğe" = "%lld items";
 "%lld öğe · %@" = "Items: %1$lld · %2$@";
-"%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır." = "Moved to Trash: %1$lld items (%2$@). You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.";
 "%lld öğe Çöp’e taşındı." = "Moved %lld items to the Trash.";
 "%lld öğe Çöp’e taşındı. %lld öğe artık kurulu bir uygulamayla eşleştiği için atlandı." = "Items moved to the Trash: %lld. Skipped because they now match an installed app: %lld.";
 "%lld öğe Çöp’e taşınıyor…" = "Moving %lld items to the Trash…";
@@ -2256,7 +2255,6 @@
 
 /* Maintenance */
 "%lld başarılı · %lld başarısız · %lld atlandı · %@ sn" = "%lld succeeded · %lld failed · %lld skipped · %@ s";
-"%lld görev seçili" = "%lld tasks selected";
 "Adres çözümleme önbelleğini boşaltır; bir site açılmıyor ya da eski adrese gidiyorsa işe yarar." = "Empties the name resolution cache; helps when a site won’t open or goes to an old address.";
 "Arama sonuçları eksik ya da yanlışsa başlangıç diskinin arama dizinini sıfırdan oluşturur." = "Rebuilds the startup disk’s search index from scratch when search results are missing or wrong.";
 "Açık uygulamaları yeniden başlatman gerekebilir." = "You may need to restart open apps.";
@@ -4182,7 +4180,6 @@
 "Kablosunu çekersen hangi disklerin, açık dosyaların, ağ oturumlarının ve ekranların etkileneceğini burada görürsün." = "See which disks, open files, network sessions and displays would be affected if you unplugged its cable.";
 "Thunderbolt bağlantısı" = "Thunderbolt connection";
 "USB bağlantısı" = "USB connection";
-"Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir." = "Eject the disk first: %lld files are open. Unplugging now can lose unsaved data.";
 "Önce diski güvenle çıkar; çıkarmadan çekersen veri bozulabilir." = "Eject the disk safely first; unplugging without ejecting can corrupt data.";
 "Çekersen kullanılan bağlantılar kesilir." = "Unplugging cuts off connections that are in use.";
 "Bağlı kaynaklar şu an kullanılmıyor; çekmek güvenli görünüyor." = "Nothing connected through it is in use right now; unplugging looks safe.";
@@ -4542,7 +4539,6 @@
 "%@ ile ilişkili sistem dosyalarını silmek için yönetici izni gerekiyor." = "Administrator permission is needed to delete the system files that belong to %@.";
 "%@ tamamen kaldırılsın mı?" = "Remove %@ completely?";
 "%lld öğe artık kurulu bir uygulamayla eşleştiği için atlandı." = "Skipped %lld because they now match an installed app.";
-"%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz." = "Permanently deleted %1$lld items (%2$@). The space is free now; this cannot be undone.";
 "Anahtarı açtıysan macOS’un uygulaması için MacPocket’ı yeniden başlat." = "If you turned the switch on, relaunch MacPocket so macOS applies it.";
 "Ayarları Yeniden Aç" = "Reopen Settings";
 "Ayrıcalıklı yardımcı" = "Privileged helper";

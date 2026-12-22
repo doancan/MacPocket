@@ -2457,5 +2457,69 @@
 			<string>%lld processes ended during the reading or couldn’t be read.</string>
 		</dict>
 	</dict>
+	<key>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ (%@). You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Moved to Trash: %lld item</string>
+			<key>other</key>
+			<string>Moved to Trash: %lld items</string>
+		</dict>
+	</dict>
+	<key>%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ (%@). The space is free now; this cannot be undone.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Permanently deleted %lld item</string>
+			<key>other</key>
+			<string>Permanently deleted %lld items</string>
+		</dict>
+	</dict>
+	<key>%lld görev seçili</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld task selected</string>
+			<key>other</key>
+			<string>%lld tasks selected</string>
+		</dict>
+	</dict>
+	<key>Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ Unplugging now can lose unsaved data.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Eject the disk first: %lld file is open.</string>
+			<key>other</key>
+			<string>Eject the disk first: %lld files are open.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
