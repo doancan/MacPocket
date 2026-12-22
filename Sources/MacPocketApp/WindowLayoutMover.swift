@@ -65,8 +65,9 @@ actor WindowLayoutMover {
     func forgetLastPress() { lastPress = nil }
 
     /// `pressedAt` is when the shortcut was pressed, so a slow window does not break a cycle of quick presses.
+    /// `startsNewCycle` is set when earlier presses were dropped: this one then counts as a first press.
     func place(_ action: WindowLayoutAction, pressedAt now: Date, settings: WindowLayoutSettings,
-               screens: [WindowLayoutScreen]) -> WindowLayoutOutcome {
+               screens: [WindowLayoutScreen], startsNewCycle: Bool = false) -> WindowLayoutOutcome {
         guard let window = focusedWindow(), let axFrame = window.frame(), let primaryHeight = screens.first?.frame.maxY else { return .failed }
         let frame = WindowLayoutGeometry.flip(axFrame, primaryHeight: primaryHeight)
         guard let screen = Self.screen(for: frame, among: screens) else { return .failed }
@@ -87,9 +88,11 @@ actor WindowLayoutMover {
             target = Self.neighbour(of: screen, among: screens, forward: action == .nextDisplay)
                 .map { WindowLayoutGeometry.move(frame, from: screen.visibleFrame, to: $0.visibleFrame) }
         default:
-            let previous = lastPress.flatMap { $0.window.identity == window.identity ? ($0.action, $0.step, $0.at) : nil }
+            let previous = startsNewCycle ? nil : lastPress.flatMap { $0.window.identity == window.identity ? ($0.action, $0.step, $0.at) : nil }
             let step = WindowLayoutGeometry.nextStep(previous: previous, action: action, now: now, cycling: settings.cycleOnRepeat)
             target = WindowLayoutGeometry.frame(for: action, in: screen.visibleFrame, gap: settings.gap, step: step, current: frame)
+            // A press cancelled while the app answered must not leave cycle memory behind a module stop.
+            guard !Task.isCancelled else { return .stopped }
             lastPress = (action, step, now, window)
         }
         guard let target else { return .failed }

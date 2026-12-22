@@ -34,13 +34,13 @@ final class WindowLayoutService: ObservableObject {
     private let mover: WindowLayoutMover
     /// The press being carried out. Every other press waits for it, so presses apply in order and a cycle steps on
     /// from the frame the previous press left.
-    private var running: (id: UInt64, task: Task<Void, Never>)?
-    /// The one press allowed to wait behind the running one. A newer press replaces it, so an app that stops
-    /// answering never builds a backlog that replays through every position once it recovers.
-    private var waiting: (id: UInt64, task: Task<Void, Never>)?
-    /// Every press not finished yet, so turning the module off stops each one, including the one in progress.
-    private var unfinished: [UInt64: Task<Void, Never>] = [:]
-    private var nextPress: UInt64 = 0
+    private var running: (press: LayoutPress, task: Task<Void, Never>)?
+    /// The one press allowed to wait behind the running one, held as work not yet started. A newer press replaces
+    /// it and drops its work at once, so an app that stops answering never builds a backlog that replays through
+    /// every position once it recovers.
+    private var waiting: LayoutPress?
+    /// Set when the module stops while a press is still running: the cycle memory is cleared once that press ends.
+    private var forgetPending = false
 
     init(defaults: UserDefaults, system: WindowLayoutSystem, arrangements: WindowArrangementService) {
         self.defaults = defaults
@@ -59,9 +59,15 @@ final class WindowLayoutService: ObservableObject {
         refused = []
         refusedPresets = []
         // A cancelled press stops before it moves the window.
-        unfinished.values.forEach { $0.cancel() }
-        let mover = mover
-        enqueue({ await mover.forgetLastPress(); return .stopped }, preset: nil)
+        running?.task.cancel()
+        waiting?.complete()
+        waiting = nil
+        if running == nil {
+            let mover = mover
+            Task { await mover.forgetLastPress() }
+        } else {
+            forgetPending = true
+        }
         arrangements.update(running: false, settings: settings)
     }
 
@@ -122,7 +128,7 @@ final class WindowLayoutService: ObservableObject {
             return nil
         }
         let mover = mover, pressedAt = Date(), settings = settings, screens = system.screens()
-        return enqueue({ await mover.place(action, pressedAt: pressedAt, settings: settings, screens: screens) }, preset: nil)
+        return enqueue({ await mover.place(action, pressedAt: pressedAt, settings: settings, screens: screens, startsNewCycle: $0) }, preset: nil)
     }
 
     /// Gives the focused window the preset's exact size (in points), keeping its top-left corner or centring it.
@@ -135,40 +141,49 @@ final class WindowLayoutService: ObservableObject {
         }
         let mover = mover, size = CGSize(width: preset.width, height: preset.height)
         let centered = settings.centersSizedWindows, screens = system.screens()
-        return enqueue({ await mover.resize(to: size, centered: centered, screens: screens) }, preset: preset)
+        return enqueue({ _ in await mover.resize(to: size, centered: centered, screens: screens) }, preset: preset)
     }
 
     /// Runs `move` once the running press has finished, then reports its outcome here on the main actor. At most
-    /// one press waits: a newer one takes its place, and the replaced press does nothing.
+    /// one press waits: a newer one takes its place, and the replaced press is finished without running. The flag
+    /// `move` receives says an earlier press was dropped, so the cycle starts over as for a first press.
     @discardableResult
-    private func enqueue(_ move: @escaping @Sendable () async -> WindowLayoutOutcome, preset: WindowSizePreset?) -> Task<Void, Never> {
-        let id = nextPress
-        nextPress &+= 1
-        let previous = running?.task
-        let press = Task { [weak self] in
-            defer { self?.finish(id) }
-            await previous?.value
-            guard !Task.isCancelled else { return }
-            let outcome = await move()
-            guard !Task.isCancelled else { return }
-            self?.show(outcome, preset: preset)
-        }
-        // Added before the press can run: it starts on the main actor only after this method returns.
-        unfinished[id] = press
+    private func enqueue(_ move: @escaping @Sendable (_ startsNewCycle: Bool) async -> WindowLayoutOutcome,
+                         preset: WindowSizePreset?) -> Task<Void, Never> {
+        let press = LayoutPress(work: move, preset: preset)
         if running == nil {
-            running = (id, press)
+            start(press)
         } else {
-            waiting?.task.cancel()
-            waiting = (id, press)
+            if let replaced = waiting {
+                press.startsNewCycle = true
+                replaced.complete()
+            }
+            waiting = press
         }
-        return press
+        return Task { await press.completion() }
     }
 
-    private func finish(_ id: UInt64) {
-        unfinished[id] = nil
-        guard running?.id == id else { return }
-        running = waiting
+    private func start(_ press: LayoutPress) {
+        let task = Task { [weak self] in
+            if !Task.isCancelled, let work = press.work {
+                let outcome = await work(press.startsNewCycle)
+                if !Task.isCancelled { self?.show(outcome, preset: press.preset) }
+            }
+            await self?.finishRunning(press)
+        }
+        running = (press, task)
+    }
+
+    private func finishRunning(_ press: LayoutPress) async {
+        if forgetPending {
+            forgetPending = false
+            await mover.forgetLastPress()
+        }
+        press.complete()
+        running = nil
+        guard let next = waiting else { return }
         waiting = nil
+        start(next)
     }
 
     private func show(_ outcome: WindowLayoutOutcome, preset: WindowSizePreset?) {
@@ -196,3 +211,31 @@ extension WindowLayoutService {
     }
 }
 #endif
+
+/// One shortcut press, from being queued until it has run or been dropped.
+@MainActor
+private final class LayoutPress {
+    private(set) var work: (@Sendable (_ startsNewCycle: Bool) async -> WindowLayoutOutcome)?
+    let preset: WindowSizePreset?
+    var startsNewCycle = false
+    private var finished = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(work: @escaping @Sendable (Bool) async -> WindowLayoutOutcome, preset: WindowSizePreset?) {
+        self.work = work
+        self.preset = preset
+    }
+
+    /// Releases the work and wakes everyone waiting for this press.
+    func complete() {
+        finished = true
+        work = nil
+        waiters.forEach { $0.resume() }
+        waiters = []
+    }
+
+    func completion() async {
+        guard !finished else { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+}
