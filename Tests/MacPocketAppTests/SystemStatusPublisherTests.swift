@@ -98,6 +98,25 @@ final class SystemStatusPublisherTests: XCTestCase {
         XCTAssertEqual(desktop.reloads, 3)
     }
 
+    func testAWriteOnItsWayAtQuitDoesNotReplaceTheLastOne() async {
+        let stored = Mutex<[SystemStatusSnapshot.Monitoring]>([]), started = Mutex(false), disk = DispatchSemaphore(value: 0)
+        let publisher = SystemStatusPublisher(environment: .storing(isInstalled: { true }, reload: {}, store: { snapshot in
+            if snapshot.monitoring == .active {
+                started.withLock { $0 = true }
+                disk.wait()
+            }
+            stored.withLock { $0.append(snapshot.monitoring) }
+        }))
+        let reading = system(at: 0)
+        let publishing = Task { await publisher.publish(reading, awake: nil) }
+        while !started.withLock({ $0 }) { await Task.yield() }
+        // The slow write ends while the app is quitting.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { disk.signal() }
+        publisher.stop()
+        await publishing.value
+        XCTAssertEqual(stored.withLock { $0 }, [.active, .stopped], "the widget would go on showing a running MacPocket")
+    }
+
     func testKeepAwakeShowsOnTheNextRefresh() async {
         let desktop = Desktop()
         let publisher = SystemStatusPublisher(environment: desktop.environment)
