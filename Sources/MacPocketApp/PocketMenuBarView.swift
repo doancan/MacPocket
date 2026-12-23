@@ -183,8 +183,9 @@ struct PocketMenuBarView: View {
     /// Process sampling is costly; it runs only while a process list is on screen.
     private func updateProcessSampling() {
         let wanted = module.showsProcesses
-        let wasWanted = model.menuBarProcessesWanted
+        let wasWanted = model.menuBarProcessesWanted && (model.menuBarCPUUsersWanted || module != .cpu)
         model.menuBarProcessesWanted = wanted
+        model.menuBarCPUUsersWanted = module == .cpu
         if wanted && !wasWanted && !model.paused {
             Task { await model.refresh() }
         }

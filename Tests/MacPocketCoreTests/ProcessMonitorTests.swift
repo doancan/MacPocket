@@ -21,21 +21,21 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
 
     /// The Sistem scope was always empty: every process of another user (root's launchd, WindowServer, logd) failed
     /// the task and BSD reads and was only counted as unreadable. The kernel's process table still names them.
-    func testOtherUsersProcessesAreListedWithoutUsageAndCannotBeEnded() async throws {
-        let snapshot = try await ProcessMonitor().snapshot(includingOtherUsers: true)
+    func testOtherUsersProcessesAreListedAndCannotBeEnded() async throws {
+        let snapshot = try await ProcessMonitor().snapshotAccountingForCPU(systemCPUPercent: nil)
         let launchd = try XCTUnwrap(snapshot.otherUserProcesses.first { $0.pid == 1 })
         XCTAssertEqual(launchd.name, "launchd")
         XCTAssertEqual(launchd.identity.effectiveUserID, 0)
         XCTAssertEqual(launchd.user, "root")
         XCTAssertFalse(launchd.memorySampleAvailable)
-        XCTAssertFalse(launchd.cpuSampleAvailable)
+        XCTAssertFalse(launchd.cpuSampleAvailable, "one sample is no interval")
         XCTAssertFalse(launchd.canTerminate)
         XCTAssertNil(launchd.threadCount)
         XCTAssertGreaterThan(launchd.identity.startSeconds, 0, "the identity carries the start time")
         XCTAssertFalse(snapshot.processes.contains { $0.pid == 1 }, "other users' rows stay out of the own-process list")
         XCTAssertLessThan(snapshot.unreadableProcessCount, snapshot.otherUserProcesses.count,
                           "a listed process is no longer counted as unreadable")
-        // Without the request the list stays as every other reader of the snapshot expects it.
+        // The plain snapshot stays as every other reader expects it.
         let plain = try await ProcessMonitor().snapshot()
         XCTAssertTrue(plain.otherUserProcesses.isEmpty)
     }

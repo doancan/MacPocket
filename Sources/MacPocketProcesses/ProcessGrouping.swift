@@ -13,6 +13,14 @@ struct ProcessGroups: Equatable {
 /// the twenty helpers of a browser read as one row. It uses the executable path every entry already carries,
 /// so it needs no sampling of its own.
 enum ProcessGrouping {
+    /// The Task Manager's rows before a filter. Other users' processes are never folded: they are not the person's
+    /// application, whichever bundle they live in.
+    static func rows(own: [ProcessEntry], otherUsers: [ProcessEntry], appPIDs: Set<Int32>, groupsByApp: Bool) -> ProcessGroups {
+        var groups = groupsByApp ? group(own, preferredLeads: appPIDs) : ProcessGroups(rows: own)
+        groups.rows += otherUsers
+        return groups
+    }
+
     static func group(_ entries: [ProcessEntry], preferredLeads: Set<Int32> = []) -> ProcessGroups {
         var byBundle: [String: [ProcessEntry]] = [:]
         var singles: [ProcessEntry] = []
@@ -27,6 +35,10 @@ enum ProcessGrouping {
                 groups.rows.append(contentsOf: members)
                 continue
             }
+            let shortLived = members.filter { $0.shortLivedCPUPercent != nil }
+                .sorted { ($0.shortLivedCPUPercent ?? 0) > ($1.shortLivedCPUPercent ?? 0) }
+            var names: [String] = []
+            for name in shortLived.flatMap({ $0.shortLivedNames ?? [] }) where !names.contains(name) { names.append(name) }
             let row = lead.standingForGroup(
                 name: "\(bundleName(bundle)) ×\(members.count)",
                 cpuPercent: members.reduce(0) { $0 + $1.cpuPercent },
@@ -36,7 +48,9 @@ enum ProcessGrouping {
                     member.threadCount.map { (total ?? 0).addingReportingOverflow($0).partialValue } ?? total
                 },
                 cpuSampleAvailable: members.contains(where: \.cpuSampleAvailable),
-                memorySampleAvailable: members.contains(where: \.memorySampleAvailable))
+                memorySampleAvailable: members.contains(where: \.memorySampleAvailable),
+                shortLivedCPUPercent: shortLived.isEmpty ? nil : shortLived.reduce(0) { $0 + ($1.shortLivedCPUPercent ?? 0) },
+                shortLivedNames: shortLived.isEmpty ? nil : Array(names.prefix(shownShortLivedNames)))
             groups.rows.append(row)
             groups.members[lead.pid] = members.sorted { $0.cpuPercent > $1.cpuPercent || ($0.cpuPercent == $1.cpuPercent && $0.pid < $1.pid) }
         }
@@ -48,6 +62,8 @@ enum ProcessGrouping {
     private static func total(_ values: [UInt64]) -> UInt64 {
         values.reduce(0) { $0.addingReportingOverflow($1).overflow ? .max : $0 + $1 }
     }
+
+    private static let shownShortLivedNames = 3
 
     static func bundlePath(of executable: String) -> String? {
         guard let range = executable.range(of: ".app/") else { return nil }

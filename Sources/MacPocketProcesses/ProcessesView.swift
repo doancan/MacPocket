@@ -50,7 +50,7 @@ enum ProcessKindText {
 
     static func help(_ kind: ProcessKind, canTerminate: Bool) -> String? {
         switch kind {
-        case .system: String(localized: "root gibi başka bir hesaba ait. macOS, CPU ve bellek kullanımını okumaya ve sonlandırmaya izin vermez.")
+        case .system: String(localized: "root gibi başka bir hesaba ait. macOS, bellek kullanımını okumaya ve sonlandırmaya izin vermez.")
         case _ where !canTerminate: String(localized: "Oturumun çalışması için gereken bir macOS süreci; MacPocket sonlandırmaz.")
         default: nil
         }
@@ -111,7 +111,7 @@ package struct ProcessesView: View {
     @State private var menuActionMessage: String?
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
-    @AppStorage("manager.groupByApp") private var groupByApp = true
+    @AppStorage(ProcessCPUUsers.groupsByAppKey) private var groupByApp = true
     @AppStorage("manager.showGrowth") private var showGrowth = true
     @AppStorage("manager.showFolder") private var showFolder = false
     @AppStorage("manager.showAllRows") private var showAllRows = false
@@ -119,6 +119,7 @@ package struct ProcessesView: View {
     /// body pass.
     @State private var groups = ProcessGroups()
     @State private var summary = ProcessSummary()
+    @State private var origin = ProcessOrigin()
     @State private var growth: [Int32: Int64] = [:]
 
     /// The rows shown when the person has not asked for all of them: a thousand rows rebuilt every sample made the
@@ -229,7 +230,8 @@ package struct ProcessesView: View {
                 } else {
                     "Normal sonlandırma isteği gönderilecek."
                 }
-                Text("\(entry.name) · PID \(String(entry.pid))\n\(Text(note))")
+                let message = Text("\(entry.name) · PID \(String(entry.pid))\n\(Text(note))")
+                if let limit = ShortLivedCPUText.terminationNote(entry) { Text("\(message)\n\(Text(verbatim: limit))") } else { message }
             }
         }
     }
@@ -281,13 +283,11 @@ package struct ProcessesView: View {
             .settingsSearchAnchor(Self.groupsByApp)
     }
 
-    /// Folds by application unless a search is typed: searching for a helper must find the helper itself. Other
-    /// users' processes are never folded: they are not the person's application, whichever bundle they live in.
+    /// Folds by application unless a search is typed: searching for a helper must find the helper itself.
     private func regroup() {
-        groups = groupByApp && state.search.isEmpty
-            ? ProcessGrouping.group(model.processes, preferredLeads: model.appPIDs)
-            : ProcessGroups(rows: model.processes)
-        groups.rows += model.otherUserProcesses
+        groups = ProcessGrouping.rows(own: model.processes, otherUsers: model.otherUserProcesses, appPIDs: model.appPIDs,
+                                      groupsByApp: groupByApp && state.search.isEmpty)
+        origin = ProcessOrigin(own: model.processes, otherUsers: model.otherUserProcesses)
         summary = ProcessSummary.make(all: model.processes + model.otherUserProcesses, rows: groups.rows)
         ProcessGrowth.update(&state.growthBaselines, with: model.processes)
         growth = ProcessGrowth.deltas(rows: groups.rows, members: groups.members, baselines: state.growthBaselines)
@@ -377,7 +377,7 @@ package struct ProcessesView: View {
 
     private func processTable(_ visible: [ProcessEntry], selected: ProcessEntry?) -> some View {
         ProcessNativeTable(entries: visible, selection: $state.selectedPID, revealRequest: state.revealRequest,
-                           showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, showFolder: showFolder, growth: growth,
+                           showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, showFolder: showFolder, growth: growth, origin: origin,
                            icon: { entry in
                                model.appPIDs.contains(entry.pid) ? NSRunningApplication(processIdentifier: entry.pid)?.icon : nil
                            },
@@ -421,20 +421,17 @@ package struct ProcessesView: View {
     /// What the list does not account for, so it adds up to the header. Pinned below the table whatever the
     /// sort is, not selectable, and absent when the list is filtered (a filtered list is not the whole Mac).
     @ViewBuilder private var residualRow: some View {
-        let scale = cpuScale
-        if scale.showsResidualRow, state.search.isEmpty, state.scope == .all,
-           let residual = ProcessCPUResidual.wholeMacPercent(systemTotal: model.system?.cpuTotalPercent, processes: model.processes,
-                                                             logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount) {
+        if state.search.isEmpty, state.scope == .all, let residual = model.unattributedCPUPercent {
             HStack(spacing: PocketSpacing.s) {
                 Image(systemName: "gearshape.2").foregroundStyle(.secondary)
-                Text("Sistem ve diğer süreçler")
+                Text("kernel_task ve diğerleri")
                 Spacer(minLength: PocketSpacing.s)
-                Text(pocketPercent(residual, decimals: true)).monospacedDigit()
+                Text(pocketProcessCPU(residual * Double(ProcessInfo.processInfo.activeProcessorCount))).monospacedDigit()
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .padding(.horizontal, PocketSpacing.m)
-            .help("kernel_task ve WindowServer gibi sistem süreçleri ile ölçüm aralığında kapanan süreçler. MacPocket bunları tek tek okuyamaz.")
+            .help("macOS çekirdeğinin kendi işi (kernel_task) ile hangi süreçten geldiği belirlenemeyen kısa işler. Satırlarla birlikte Mac’in toplam CPU kullanımını verir.")
             .accessibilityElement(children: .combine)
         }
     }
@@ -475,8 +472,12 @@ package struct ProcessesView: View {
                         detail("Kullanıcı", entry.user)
                         detail("Tür", ProcessKindText.title(kind(of: entry), canTerminate: entry.canTerminate))
                         detail("Üst süreç", String(entry.parentPID))
-                        detail("CPU", entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent)
-                               : kind(of: entry) == .system ? String(localized: "Okunamıyor") : String(localized: "Örnek bekleniyor"))
+                        if let path = origin.path(to: entry) { detail("Başlatan", path).help(path) }
+                        detail("CPU", cpuText(entry))
+                        if let shortLived = entry.shortLivedCPUPercent, ShortLivedCPUText.matters(entry) {
+                            detail("Kısa süreli süreçler", pocketProcessCPU(shortLived))
+                            if let names = ShortLivedCPUText.names(entry) { detail("Son bitenler", names) }
+                        }
                         detail("Bellek", entry.memorySampleAvailable && !entry.memoryIsResidentSize ? pocketBytes(entry.memoryBytes) : String(localized: "Okunamıyor"))
                         detail("Yerleşik bellek (RSS)", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
                         detail("İş parçacığı", entry.threadCount.map { String($0) } ?? "—")
@@ -500,6 +501,17 @@ package struct ProcessesView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    /// The share and the number of cores it means: a full core reads as a small share of the whole Mac.
+    private func cpuText(_ entry: ProcessEntry) -> String {
+        guard entry.cpuSampleAvailable else {
+            // Once the others are measured, a missing value will not come with the next sample.
+            return kind(of: entry) == .system && model.unattributedCPUPercent != nil
+                ? String(localized: "Okunamıyor") : String(localized: "Örnek bekleniyor")
+        }
+        let cores = MenuBarFormatter.number(entry.cpuPercent / 100, fractionDigits: 1)
+        return String(localized: "\(pocketProcessCPU(entry.cpuPercent)) · \(cores) çekirdek")
     }
 
     /// The busiest processes behind a group row. Resident sizes of processes that share pages overlap, so the
@@ -678,7 +690,7 @@ struct ProcessFooterCount: Equatable {
     var text: String { String(localized: "\(shownRows) satır · \(ownProcesses + otherUserProcesses) süreç") }
 
     var help: String {
-        let readable = String(localized: "\(ownProcesses) sürecin kullanımı okunuyor; diğer hesapların \(otherUserProcesses) sürecinin kullanımını macOS vermiyor.")
+        let readable = String(localized: "\(ownProcesses) sürecin kullanımı okunuyor; diğer hesapların \(otherUserProcesses) sürecinin yalnız CPU kullanımı okunabiliyor.")
         guard unreadable > 0 else { return readable }
         return readable + " " + String(localized: "\(unreadable) süreç ölçüm sırasında kapandı ya da okunamadı.")
     }

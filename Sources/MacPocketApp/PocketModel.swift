@@ -12,8 +12,10 @@ import MacPocketProcesses
 final class PocketModel {
     var system: SystemSnapshot?
     var processes: [ProcessEntry] = []
-    /// Root's and the service accounts' processes, read only for the Task Manager list (its Sistem scope).
+    /// Root's and the service accounts' processes, read only for a surface that shows who uses the CPU.
     var otherUserProcesses: [ProcessEntry] = []
+    /// The share of the Mac's CPU no listed process accounts for; measured together with the lists.
+    var unattributedCPUPercent: Double?
     var appPIDs: Set<Int32> = []
     var paused = false
     var refreshSeconds = RefreshInterval.defaultSeconds {
@@ -56,8 +58,17 @@ final class PocketModel {
     /// Set by the menu bar while a popover showing top processes is open; process sampling is
     /// otherwise limited to the visible Task Manager.
     @ObservationIgnored var menuBarProcessesWanted = false {
-        didSet { if oldValue != menuBarProcessesWanted { forgetProcessesIfUnwanted() } }
+        didSet {
+            if !menuBarProcessesWanted { menuBarCPUUsersWanted = false }
+            if oldValue != menuBarProcessesWanted { forgetProcessesIfUnwanted() }
+        }
     }
+    /// Set with `menuBarProcessesWanted` while the popover's list is the one of CPU users. Only that list and the Task
+    /// Manager need other users' processes and short-lived ones accounted for, which costs a run of `ps` per sample.
+    @ObservationIgnored var menuBarCPUUsersWanted = false {
+        didSet { if oldValue != menuBarCPUUsersWanted { forgetProcessesIfUnwanted() } }
+    }
+    var cpuUsersWanted: Bool { taskManagerVisible || menuBarCPUUsersWanted }
     /// Set by the menu bar from its preferences: the network item's value is the Wi-Fi signal, and that item is in
     /// the menu bar.
     @ObservationIgnored var menuBarWiFiSignalSelected = false {
@@ -213,7 +224,9 @@ final class PocketModel {
     /// when a surface opens again.
     private func forgetProcessesIfUnwanted() {
         if !processes.isEmpty && !processSamplingWanted { processes = [] }
-        if !otherUserProcesses.isEmpty && !taskManagerVisible { otherUserProcesses = [] }
+        guard !cpuUsersWanted else { return }
+        if !otherUserProcesses.isEmpty { otherUserProcesses = [] }
+        if unattributedCPUPercent != nil { unattributedCPUPercent = nil }
     }
 
     func setMainWindowVisible(_ visible: Bool) {
@@ -333,10 +346,12 @@ final class PocketModel {
                 // after it starts remains pending, including a restore during history I/O.
                 pendingAutomaticProcessRefresh = false
                 let snapshot = if let readProcessSnapshot { try await readProcessSnapshot() } else {
-                    try await processMonitor.snapshot(includingOtherUsers: taskManagerVisible)
+                    cpuUsersWanted ? try await processMonitor.snapshotAccountingForCPU(systemCPUPercent: system.cpuTotalPercent)
+                        : try await processMonitor.snapshot()
                 }
                 processes = snapshot.processes
                 if otherUserProcesses != snapshot.otherUserProcesses { otherUserProcesses = snapshot.otherUserProcesses }
+                if unattributedCPUPercent != snapshot.unattributedCPUPercent { unattributedCPUPercent = snapshot.unattributedCPUPercent }
                 if unreadableCount != snapshot.unreadableProcessCount { unreadableCount = snapshot.unreadableProcessCount }
             }
             // Leaving the Task Manager page (the window stays open) is not a visibility change.

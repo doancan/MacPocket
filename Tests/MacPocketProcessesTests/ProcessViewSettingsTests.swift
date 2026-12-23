@@ -57,6 +57,7 @@ private final class FixedProcesses: ProcessListSource {
                      canTerminate: true)
     }
     let otherUserProcesses: [ProcessEntry] = []
+    let unattributedCPUPercent: Double? = nil
     let appPIDs: Set<Int32> = []
     let paused = false
     let error: String? = nil

@@ -1,6 +1,7 @@
 import AppKit
 import Charts
 import MacPocketCore
+import MacPocketProcesses
 import MacPocketUI
 import SwiftUI
 
@@ -215,18 +216,34 @@ private struct TopProcessList: View {
     let metric: Metric
     /// The disk metric's rates by PID, from the list's own sampler; nil until it has a reading.
     var diskActivity: ProcessDiskActivity? = nil
-    @State private var forceQuitCandidate: ProcessEntry?
+    @State private var terminationQuestion: TerminationQuestion?
+
+    private struct TerminationQuestion {
+        let process: ProcessEntry
+        let force: Bool
+        /// What ending the process does not stop; see `ShortLivedCPUText.terminationNote`.
+        let limit: String?
+    }
     /// The last termination's outcome from this list.
     @State private var terminationStatus: String?
     @AppStorage(ProcessCPUScale.key) private var cpuScale = ProcessCPUScale.defaultValue
+    /// The Task Manager's choice: both lists name the same rows.
+    @AppStorage(ProcessCPUUsers.groupsByAppKey) private var groupsByApp = true
+
+    /// The CPU list also has the rest of the Mac below it, so it names one more than the other lists.
+    private static let cpuRowCount = 6
 
     var body: some View {
         let processes = model.processes
+        let cpuUsers = metric == .cpu
+            ? ProcessCPUUsers(own: processes, otherUsers: model.otherUserProcesses, appPIDs: model.appPIDs, groupsByApp: groupsByApp,
+                              limit: Self.cpuRowCount) : nil
         let sorted: [ProcessEntry] = switch metric {
-        case .cpu: Array(processes.filter(\.cpuSampleAvailable).sorted { $0.cpuPercent > $1.cpuPercent }.prefix(5))
+        case .cpu: cpuUsers?.top ?? []
         case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.memoryBytes > $1.memoryBytes }.prefix(5))
         case .disk: Array(processes.filter { diskRate($0) != nil }.sorted { diskRate($0) ?? 0 > diskRate($1) ?? 0 }.prefix(5))
         }
+        let origin = metric == .cpu ? ProcessOrigin(own: processes, otherUsers: model.otherUserProcesses) : nil
         let placeholder = TopProcessListPlaceholder.resolve(rowsEmpty: sorted.isEmpty, isDisk: metric == .disk,
                                                            processesEmpty: processes.isEmpty,
                                                            diskMeasured: diskActivity?.measured == true, paused: model.paused)
@@ -259,7 +276,7 @@ private struct TopProcessList: View {
                 ForEach(sorted) { process in
                     HStack(spacing: PocketSpacing.s) {
                         ProcessIcon(command: process.command)
-                        Text(process.name).lineLimit(1).truncationMode(.middle)
+                        name(of: process, details: ShortLivedCPUText.help(process, origin: origin?.path(to: process)))
                         Spacer(minLength: PocketSpacing.s)
                         if model.terminatingPID == process.pid { ProgressView().controlSize(.mini) }
                         Text(value(process)).monospacedDigit().foregroundStyle(.secondary)
@@ -269,6 +286,7 @@ private struct TopProcessList: View {
                     .accessibilityElement(children: .combine)
                     .contextMenu { actions(for: process) }
                 }
+                if let cpuUsers { remainder(cpuUsers) }
                 if let status = terminationStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -280,13 +298,53 @@ private struct TopProcessList: View {
                     .padding(.top, 2)
             }
         }
-        .confirmationDialog("Süreç zorla sonlandırılsın mı?", isPresented: Binding(
-            get: { forceQuitCandidate != nil }, set: { if !$0 { forceQuitCandidate = nil } }),
-                            presenting: forceQuitCandidate) { process in
-            Button("Zorla Sonlandır", role: .destructive) { terminate(process, force: true) }
-        } message: { process in
-            Text("\(process.name) kaydedilmemiş verilerini kaybedebilir.")
+        .confirmationDialog(terminationQuestion?.force == false ? "Süreç sonlandırılsın mı?" : "Süreç zorla sonlandırılsın mı?", isPresented: Binding(
+            get: { terminationQuestion != nil }, set: { if !$0 { terminationQuestion = nil } }),
+                            presenting: terminationQuestion) { question in
+            Button(question.force ? "Zorla Sonlandır" : "Sonlandır", role: .destructive) { terminate(question.process, force: question.force) }
+        } message: { question in
+            let loss = Text("\(question.process.name) kaydedilmemiş verilerini kaybedebilir.")
+            switch (question.force, question.limit) {
+            case (true, let limit?): Text("\(loss)\n\(Text(verbatim: limit))")
+            case (true, nil): loss
+            case (false, let limit): Text(verbatim: [question.process.name, limit].compactMap { $0 }.joined(separator: "\n"))
+            }
         }
+    }
+
+    /// The name and the programs its CPU includes that came and went. `details` says where the use comes from.
+    private func name(of process: ProcessEntry, details: String?) -> some View {
+        HStack(spacing: PocketSpacing.xs) {
+            Text(process.name).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            if metric == .cpu, let note = ShortLivedCPUText.note(process) {
+                Text(note).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .help(details ?? "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [process.name, details ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")))
+    }
+
+    /// What the rows above leave out, so the list adds up to the CPU value at the top.
+    @ViewBuilder private func remainder(_ users: ProcessCPUUsers) -> some View {
+        remainderRow("Diğer süreçler (\(users.otherCount))", symbol: "ellipsis", perCorePercent: users.otherCPUPercent)
+        if let unattributed = model.unattributedCPUPercent {
+            remainderRow("kernel_task ve diğerleri", symbol: "gearshape.2",
+                         perCorePercent: unattributed * Double(ProcessInfo.processInfo.activeProcessorCount))
+                .help("macOS çekirdeğinin kendi işi (kernel_task) ile hangi süreçten geldiği belirlenemeyen kısa işler. Satırlarla birlikte Mac’in toplam CPU kullanımını verir.")
+        }
+    }
+
+    private func remainderRow(_ title: LocalizedStringKey, symbol: String, perCorePercent: Double) -> some View {
+        HStack(spacing: PocketSpacing.s) {
+            Image(systemName: symbol).font(.caption2).frame(width: 16, height: 16).accessibilityHidden(true)
+            Text(title).lineLimit(1)
+            Spacer(minLength: PocketSpacing.s)
+            Text(pocketProcessCPU(perCorePercent, scale: cpuScale)).monospacedDigit()
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private func terminate(_ process: ProcessEntry, force: Bool) {
@@ -294,9 +352,14 @@ private struct TopProcessList: View {
     }
 
     @ViewBuilder private func actions(for process: ProcessEntry) -> some View {
-        Button("Sonlandır") { terminate(process, force: false) }
+        // Only this list's rows blame programs that ending the process does not stop: there, ending it asks first.
+        let limit = metric == .cpu ? ShortLivedCPUText.terminationNote(process) : nil
+        Button(limit == nil ? "Sonlandır" : "Sonlandır…") {
+            if limit == nil { terminate(process, force: false) }
+            else { terminationQuestion = TerminationQuestion(process: process, force: false, limit: limit) }
+        }
             .disabled(!process.canTerminate)
-        Button("Zorla Sonlandır…") { forceQuitCandidate = process }
+        Button("Zorla Sonlandır…") { terminationQuestion = TerminationQuestion(process: process, force: true, limit: limit) }
             .disabled(!process.canTerminate)
         Divider()
         if !process.command.isEmpty {
@@ -320,7 +383,7 @@ private struct TopProcessList: View {
 
     private var trailingNote: String? {
         switch metric {
-        case .cpu: cpuScale.menuBarListNote
+        case .cpu: cpuScale.menuBarListNote(logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount)
         case .memory: nil
         case .disk: String(localized: "okuma + yazma")
         }
