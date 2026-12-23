@@ -8,7 +8,7 @@
 "NSLocalNetworkUsageDescription" = "MacPocket scans the local network in the Local Network tool to find the devices in your home and show their names; this information is never sent to the internet.";
 
 "NSSystemExtensionUsageDescription" = "MacPocket allows or blocks network connections according to your application rules.";
-"NSRemovableVolumesUsageDescription" = "MacPocket writes a temporary test file to the external drive you choose in Benchmark or in Developer › Storage Location to measure its speed, and deletes it when the measurement ends. Storage Location also copies the tool data you move to that drive.";
+"NSRemovableVolumesUsageDescription" = "MacPocket writes a temporary test file to the external drive you choose in Benchmark or in Developer › Storage Location to measure its speed, and deletes it when the measurement ends. Storage Location also copies the tool data you move to that drive. An archive you open in Finder on an external drive is extracted next to it.";
 "NSDesktopFolderUsageDescription" = "MacPocket extracts archives on the Desktop next to them and scans this folder in Disk Manager when you ask it to.";
 "NSDocumentsFolderUsageDescription" = "MacPocket extracts archives in Documents next to them and scans this folder in Disk Manager when you ask it to.";
 "NSDownloadsFolderUsageDescription" = "MacPocket extracts archives in Downloads next to them and scans this folder in Disk Manager when you ask it to.";

@@ -39,7 +39,14 @@ first. Two choices follow: how Finder hands the file over, and what reads it.
 - **Nothing partial, nothing outside.** The archive is extracted into a temporary folder on the destination's volume
   and moved with one rename that never replaces anything. Before that, absolute paths, `..` and links that lead out are
   refused, the listed size is checked against the free space and the archive's own size, and the written size against
-  the listed one. The archive's quarantine mark goes on everything that comes out.
+  the listed one. What came out is compared with the list. Names the volume does not tell apart (letter case, Unicode
+  form) are found by trying them out on it and refused, because bsdtar lets the later one replace the earlier. The
+  archive's quarantine mark goes on everything that comes out.
+- **Nothing left running or lying around.** The reader ends when a pipe MacPocket holds open closes, so it does not
+  outlive a crash. A lock file marks each temporary folder; the next extraction to the same volume removes those whose
+  lock is free.
+- **No modal session.** Errors are standard alerts shown as ordinary windows, so quitting, an update's restart and a
+  logout never wait for an answer.
 - **MacPocket Dev does not claim the type**, so it never competes with the installed release; its menu item and its
   service port carry its own name. `MACPOCKET_DEV_OPENS_RAR=1` builds one that does, to try a double-click.
 
