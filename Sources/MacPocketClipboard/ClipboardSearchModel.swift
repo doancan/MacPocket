@@ -115,6 +115,12 @@ import MacPocketCore
         return items.indices.contains(selectedIndex) ? items[selectedIndex] : items.first
     }
 
+    /// Back to the whole history: no query and every kind.
+    package func clearSearch() {
+        query = ""
+        kind = nil
+    }
+
     package func move(by offset: Int) {
         guard !items.isEmpty, !isSearching else { return }
         selectedIndex = min(max(0, selectedIndex + offset), items.count - 1)

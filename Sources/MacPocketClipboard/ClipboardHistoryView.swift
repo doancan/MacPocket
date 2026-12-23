@@ -140,12 +140,8 @@ private struct ClipboardHistoryBrowser: View {
             if search.isSearching {
                 PocketProgressRow(message: "Aranıyor…")
             } else if items.isEmpty {
-                ContentUnavailableView(search.query.isEmpty ? "Geçmiş boş" : "Eşleşen öğe yok",
-                                       systemImage: search.query.isEmpty ? "clipboard" : "magnifyingglass",
-                                       description: Text(service.settings.enabled ? "Bir şey kopyaladığında burada görünür."
-                                                                                   : "Pano geçmişini başlıktaki anahtarla aç."))
-                    .frame(maxWidth: .infinity, minHeight: 220)
-                    .pocketCard()
+                ClipboardEmptyView(reason: ClipboardEmptyReason(historyIsEmpty: service.history.items.isEmpty, enabled: service.settings.enabled),
+                                   clearSearch: search.clearSearch)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -181,6 +177,43 @@ private struct ClipboardHistoryBrowser: View {
         }
         Divider()
         Button("Sil", role: .destructive) { service.remove(item) }
+    }
+}
+
+/// Why the history page shows no rows.
+enum ClipboardEmptyReason: Hashable {
+    case nothingCopied, off
+    /// The history has items; the search or the chosen kind leaves none.
+    case noMatch
+
+    init(historyIsEmpty: Bool, enabled: Bool) {
+        self = !historyIsEmpty ? .noMatch : enabled ? .nothingCopied : .off
+    }
+}
+
+struct ClipboardEmptyView: View {
+    let reason: ClipboardEmptyReason
+    let clearSearch: () -> Void
+
+    var body: some View {
+        Group {
+            switch reason {
+            case .nothingCopied:
+                ContentUnavailableView("Geçmiş boş", systemImage: "clipboard", description: Text("Bir şey kopyaladığında burada görünür."))
+            case .off:
+                ContentUnavailableView("Geçmiş boş", systemImage: "clipboard", description: Text("Pano geçmişini başlıktaki anahtarla aç."))
+            case .noMatch:
+                ContentUnavailableView {
+                    Label("Eşleşen öğe yok", systemImage: "magnifyingglass")
+                } description: {
+                    Text("Başka bir sözcük dene ya da Tüm türler’i seç.")
+                } actions: {
+                    Button("Aramayı Temizle", action: clearSearch)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 220)
+        .pocketCard()
     }
 }
 
