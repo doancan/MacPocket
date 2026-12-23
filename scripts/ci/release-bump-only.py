@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Decides whether a release pull request changes only what `scripts/release/prepare.sh` changes.
+"""Decides whether a change is only what `scripts/release/prepare.sh` changes for a release.
 
-    python3 -I scripts/ci/release-bump-only.py <base-ref>     prints `true` or `false`
+    python3 -I scripts/ci/release-bump-only.py <base-ref> [<head-ref>]     prints `true` or `false`
     python3 -I scripts/ci/release-bump-only.py --self-test
 
-Such a pull request raises the version in Resources/Info.plist, folds the changelog fragments into CHANGELOG.md
-and CHANGELOG.tr.md (deleting the fragments) and regenerates the site. None of that changes what the build and
-tests compile, so CI skips them on the pull request. The push to main still runs everything, and the release
-workflow only builds a commit whose own CI run on main passed, so nothing is released untested.
+Such a change raises the version in Resources/Info.plist, folds the changelog fragments into CHANGELOG.md and
+CHANGELOG.tr.md (deleting the fragments) and regenerates the site. None of that changes what the app job compiles
+or tests, so its result for the content before the change also holds after it (scripts/ci/plan-jobs.py).
 
 Anything else in the diff, any other Info.plist key, or a fragment that is added or edited rather than deleted,
-prints `false`, and the pull request gets the full run.
+prints `false`. So does a CHANGELOG.md whose recent releases name an area (`- **Area:** text`) they did not name
+before: WhatsNewTests checks that the app knows every one of them.
 """
 import plistlib
 import subprocess
@@ -20,9 +20,16 @@ INFO_PLIST = "Resources/Info.plist"
 VERSION_KEYS = {"CFBundleShortVersionString", "CFBundleVersion"}
 
 
-def is_release_bump(changes, plist_before, plist_after):
-    """`changes`: (status, path) pairs from `git diff --name-status`; plists: parsed dicts, or None if unchanged."""
-    if not changes:
+def area_entries(changelog):
+    """The entries with an area label in the releases WhatsNewTests reads: the newest five, without Unreleased."""
+    releases = [part for part in changelog.split("\n## ")[1:] if not part.startswith("Unreleased")][:5]
+    return {line for release in releases for line in release.split("\n") if line.startswith("- **") and ":**" in line}
+
+
+def is_release_bump(changes, plist_before, plist_after, changelog_before="", changelog_after=""):
+    """`changes`: (status, path) pairs from `git diff --name-status`; plists: parsed dicts, or None if unchanged;
+    changelogs: the text of CHANGELOG.md."""
+    if not changes or not area_entries(changelog_after) <= area_entries(changelog_before):
         return False
     for status, path in changes:
         if path in ("CHANGELOG.md", "CHANGELOG.tr.md") and status == "M":
@@ -47,17 +54,18 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], check=True, capture_output=True).stdout
 
 
-def main(base):
-    merge_base = git("merge-base", base, "HEAD").decode().strip()
+def main(base, head):
+    merge_base = git("merge-base", base, head).decode().strip()
     changes = []
-    for line in git("diff", "--name-status", "--no-renames", merge_base, "HEAD").decode().splitlines():
+    for line in git("diff", "--name-status", "--no-renames", merge_base, head).decode().splitlines():
         status, _, path = line.partition("\t")
         changes.append((status, path))
     before = after = None
     if any(path == INFO_PLIST for _, path in changes):
         before = plistlib.loads(git("show", f"{merge_base}:{INFO_PLIST}"))
-        after = plistlib.loads(git("show", f"HEAD:{INFO_PLIST}"))
-    print("true" if is_release_bump(changes, before, after) else "false")
+        after = plistlib.loads(git("show", f"{head}:{INFO_PLIST}"))
+    changelogs = [git("show", f"{commit}:CHANGELOG.md").decode() for commit in (merge_base, head)]
+    print("true" if is_release_bump(changes, before, after, *changelogs) else "false")
 
 
 def self_test():
@@ -84,6 +92,20 @@ def self_test():
         if is_release_bump(changes, before, after) != expected:
             print(f"self-test: expected {expected} for {changes}", file=sys.stderr)
             failures += 1
+    label = "- **Menu bar:** Shows the time.\n"
+    old = "# Changelog\n\n## Unreleased\n\n## 5\n- a\n## 4\n- a\n## 3\n- a\n## 2\n- a\n## 1\n- a\n## 0\n" + label
+    new = lambda entry: old.replace("## 5\n", "## 6\n" + entry + "## 5\n")
+    changelogs = [
+        (True, "an entry without an area", old, new("- The menu bar shows the time.\n")),
+        (True, "an area the recent releases already name", old.replace("## 5\n", "## 5\n" + label), new(label + "## 5\n" + label)),
+        (False, "a new area", old, new(label)),
+        (False, "an area that was in Unreleased", old.replace("Unreleased\n", "Unreleased\n" + label), new(label)),
+        (False, "a removed heading that brings an older release back", old, old.replace("## 5\n", "")),
+    ]
+    for expected, case, before, after in changelogs:
+        if is_release_bump(release, plist, bumped, before, after) != expected:
+            print(f"self-test: expected {expected} for a changelog with {case}", file=sys.stderr)
+            failures += 1
     if failures == 0:
         print("release-bump-only: self-test passed")
     return 1 if failures else 0
@@ -92,6 +114,6 @@ def self_test():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
-    if len(sys.argv) != 2:
-        sys.exit("usage: release-bump-only.py <base-ref> | --self-test")
-    main(sys.argv[1])
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage: release-bump-only.py <base-ref> [<head-ref>] | --self-test")
+    main(*(sys.argv[1:] + ["HEAD"])[:2])
