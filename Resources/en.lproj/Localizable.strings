@@ -1728,6 +1728,8 @@
 "GIF yapmayı durdurur; kayıt video olarak saklanır." = "Stops making the GIF; the recording is kept as a video.";
 "GIF kaydedildi: %@" = "GIF saved: %@";
 "GIF Olarak Kaydet" = "Save as GIF";
+"GIF dosyası klasörde oluşturulamadı" = "the GIF file couldn’t be created in the folder";
+"bir kare GIF’e dönüştürülemedi" = "a frame couldn’t be converted to GIF";
 "GIF yapmayı durdurur; video olduğu gibi kalır." = "Stops making the GIF; the video stays as it is.";
 "GIF oluşturulamadı: %@" = "Couldn’t make the GIF: %@";
 "GIF oluşturma durduruldu; kayıt video olarak saklandı: %@" = "Making the GIF was stopped; the recording was kept as a video: %@";

@@ -21,6 +21,7 @@ final class ScreenRecorderServiceTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
         let message = try XCTUnwrap(service.message)
         XCTAssertTrue(message.contains(kept.path), message)
+        XCTAssertFalse(message.contains("RecordingGIFWriter"), message)
         XCTAssertEqual(notices, [.failure(message, file: kept)])
     }
 

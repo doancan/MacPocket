@@ -58,11 +58,19 @@ public struct RecordingGIFPlan: Equatable, Sendable {
 /// Like most of a screen recording, most of a frame is usually what the frame before showed: only the rectangle that
 /// changed is written, and a frame that changed nothing lengthens the one before instead.
 public final class RecordingGIFWriter {
-    public enum Failure: Error, Equatable {
+    public enum Failure: Error, LocalizedError, Equatable {
         case cannotCreate
         /// ImageIO could not encode a frame, or produced data this writer does not understand.
         case cannotEncodeFrame
         case noFrames
+
+        public var errorDescription: String? {
+            switch self {
+            case .cannotCreate: String(localized: "GIF dosyası klasörde oluşturulamadı")
+            case .cannotEncodeFrame: String(localized: "bir kare GIF’e dönüştürülemedi")
+            case .noFrames: String(localized: "Kayıtta görüntü yok.")
+            }
+        }
     }
 
     private let handle: FileHandle
