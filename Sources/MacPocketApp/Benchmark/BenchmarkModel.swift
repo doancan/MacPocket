@@ -1,5 +1,6 @@
 import MacPocketBenchmark
 import AppKit
+import Combine
 import MacPocketCore
 import Observation
 import SwiftUI
@@ -42,14 +43,15 @@ final class BenchmarkModel {
 
     var section = Section.benchmark
     var selectedCategories: Set<BenchmarkCategory> {
-        didSet { UserDefaults.standard.set(selectedCategories.map(\.rawValue).sorted(), forKey: Keys.categories) }
+        didSet { defaults.set(selectedCategories.map(\.rawValue).sorted(), forKey: Keys.categories) }
     }
     /// Volumes the disk test measures, by mount point; the first selected in list order is the scored one.
-    var diskVolumePaths: Set<String> { didSet { UserDefaults.standard.set(diskVolumePaths.sorted(), forKey: Keys.volumes) } }
-    var diskFileSize: Int64 { didSet { UserDefaults.standard.set(diskFileSize, forKey: Keys.fileSize) } }
+    var diskVolumePaths: Set<String> { didSet { defaults.set(diskVolumePaths.sorted(), forKey: Keys.volumes) } }
+    var diskFileSize: Int64 { didSet { defaults.set(diskFileSize, forKey: Keys.fileSize) } }
     var stressPlan: StressTestPlan {
         didSet {
-            let defaults = UserDefaults.standard
+            savingStressPlan = true
+            defer { savingStressPlan = false }
             defaults.set(stressPlan.cpu, forKey: Keys.stressCPU)
             defaults.set(stressPlan.gpu, forKey: Keys.stressGPU)
             defaults.set(stressPlan.memory, forKey: Keys.stressMemory)
@@ -102,6 +104,9 @@ final class BenchmarkModel {
 
     @ObservationIgnored private var benchmarkStop: BenchmarkStop?
     @ObservationIgnored private var stressStop: BenchmarkStop?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var settingsObservers: [AnyCancellable] = []
+    @ObservationIgnored private var savingStressPlan = false
     @ObservationIgnored private let store: BenchmarkHistoryStore
     @ObservationIgnored private let stressStore: StressHistoryStore
     /// The last stress runs, newest first; read with the benchmark history.
@@ -119,23 +124,55 @@ final class BenchmarkModel {
         static let stressMemory = "MacPocket.stress.memory"
         static let stressDuration = "MacPocket.stress.duration"
         static let stressMemoryBytes = "MacPocket.stress.memoryBytes"
+        static let stress = [stressCPU, stressGPU, stressMemory, stressDuration, stressMemoryBytes]
     }
 
     /// The app uses `shared`; render tests make their own over a copy of a history file.
-    init(store: BenchmarkHistoryStore = BenchmarkHistoryStore(), stressStore: StressHistoryStore = StressHistoryStore()) {
+    init(store: BenchmarkHistoryStore = BenchmarkHistoryStore(), stressStore: StressHistoryStore = StressHistoryStore(),
+         defaults: UserDefaults = .standard) {
         self.store = store
         self.stressStore = stressStore
-        let defaults = UserDefaults.standard
+        self.defaults = defaults
+        selectedCategories = Self.storedCategories(in: defaults)
+        diskVolumePaths = Self.storedVolumes(in: defaults)
+        diskFileSize = Self.storedFileSize(in: defaults)
+        stressPlan = Self.storedStressPlan(in: defaults)
+        // Follows Settings › Import and Reset, so the next change does not save the older choices over them.
+        settingsObservers = [
+            DefaultsKeyObserver.shared.follow([Keys.categories], in: defaults, into: self, \.selectedCategories, load: Self.storedCategories(in:)),
+            DefaultsKeyObserver.shared.follow([Keys.volumes], in: defaults, into: self, \.diskVolumePaths, load: Self.storedVolumes(in:)),
+            DefaultsKeyObserver.shared.follow([Keys.fileSize], in: defaults, into: self, \.diskFileSize, load: Self.storedFileSize(in:)),
+            DefaultsKeyObserver.shared.observe(Keys.stress, in: defaults) { [weak self] in self?.reloadStressPlan() },
+        ]
+    }
+
+    private static func storedCategories(in defaults: UserDefaults) -> Set<BenchmarkCategory> {
         let stored = (defaults.stringArray(forKey: Keys.categories) ?? []).compactMap(BenchmarkCategory.init(rawValue:))
-        selectedCategories = stored.isEmpty ? Set(BenchmarkCategory.allCases) : Set(stored)
-        diskVolumePaths = Set(defaults.stringArray(forKey: Keys.volumes) ?? ["/"])
+        return stored.isEmpty ? Set(BenchmarkCategory.allCases) : Set(stored)
+    }
+
+    private static func storedVolumes(in defaults: UserDefaults) -> Set<String> {
+        Set(defaults.stringArray(forKey: Keys.volumes) ?? ["/"])
+    }
+
+    private static func storedFileSize(in defaults: UserDefaults) -> Int64 {
         let size = Int64(defaults.integer(forKey: Keys.fileSize))
-        diskFileSize = DiskBenchmark.fileSizeChoices.contains(size) ? size : DiskBenchmark.defaultFileSize
-        stressPlan = StressTestPlan(cpu: defaults.object(forKey: Keys.stressCPU) as? Bool ?? true,
-                                    gpu: defaults.bool(forKey: Keys.stressGPU),
-                                    memory: defaults.bool(forKey: Keys.stressMemory),
-                                    durationSeconds: defaults.object(forKey: Keys.stressDuration) as? Double ?? 5 * 60,
-                                    memoryBytes: defaults.object(forKey: Keys.stressMemoryBytes) as? Int ?? StressTestPlan.defaultMemoryBytes())
+        return DiskBenchmark.fileSizeChoices.contains(size) ? size : DiskBenchmark.defaultFileSize
+    }
+
+    private static func storedStressPlan(in defaults: UserDefaults) -> StressTestPlan {
+        StressTestPlan(cpu: defaults.object(forKey: Keys.stressCPU) as? Bool ?? true,
+                       gpu: defaults.bool(forKey: Keys.stressGPU),
+                       memory: defaults.bool(forKey: Keys.stressMemory),
+                       durationSeconds: defaults.object(forKey: Keys.stressDuration) as? Double ?? 5 * 60,
+                       memoryBytes: defaults.object(forKey: Keys.stressMemoryBytes) as? Int ?? StressTestPlan.defaultMemoryBytes())
+    }
+
+    /// The plan is stored under several keys; while they are written one by one the stored plan is half old.
+    private func reloadStressPlan() {
+        guard !savingStressPlan else { return }
+        let stored = Self.storedStressPlan(in: defaults)
+        if stressPlan != stored { stressPlan = stored }
     }
 
     // MARK: Derived
