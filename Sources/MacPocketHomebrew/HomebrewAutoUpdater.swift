@@ -190,6 +190,12 @@ package final class HomebrewAutoUpdater {
         var outcomes = plan.skipped
         for item in plan.upgrades {
             guard !Task.isCancelled else { break }
+            // An earlier upgrade can take many minutes: an app opened or a package switched off meanwhile is left alone.
+            let current = HomebrewAutoUpdatePolicy.plan(settings, inventory: inventory, runningApps: runningApps(), ownApps: ownApps)
+            guard current.upgrades.contains(item) else {
+                outcomes += current.skipped.filter { $0.kind == item.kind && ($0.package == item.name || $0.package.hasSuffix("/" + item.name)) }
+                continue
+            }
             currentStep = String(localized: "\(item.name) güncelleniyor")
             do {
                 try await client.perform(.upgrade(item.id), label: label, onOutput: { _ in })
