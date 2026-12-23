@@ -46,6 +46,8 @@ final class MouseButtonService: ObservableObject {
     private let defaults: UserDefaults
     private var settingsObserver: AnyCancellable?
     private let usesHardware: Bool
+    /// Whether a password field holds the keyboard; the bindings stop then.
+    private let secureInput: @MainActor () -> Bool
     private let executor: any InputActionPerforming
     private var eventTap: (any TrackpadEventTapping)?
     private let handler: MouseButtonTapHandler
@@ -71,7 +73,8 @@ final class MouseButtonService: ObservableObject {
     init(defaults: UserDefaults = .standard, usesHardware: Bool = true, executor: (any InputActionPerforming)? = nil,
          now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          tapStarter: ((MouseButtonTapHandler) -> (any TrackpadEventTapping)?)? = nil,
-         logitechHardware: (any LogitechHardware)? = nil) {
+         logitechHardware: (any LogitechHardware)? = nil, secureInput: (@MainActor () -> Bool)? = nil) {
+        self.secureInput = secureInput ?? { usesHardware && IsSecureEventInputEnabled() }
         self.defaults = defaults
         self.usesHardware = usesHardware
         self.executor = executor ?? SystemInputActions.shared
@@ -87,6 +90,7 @@ final class MouseButtonService: ObservableObject {
             DispatchQueue.main.async { MainActor.assumeIsolated { box.service?.captured(input) } }
         })
         logitech = LogitechDeviceService(hardware: logitechHardware ?? (usesHardware ? SystemLogitechHardware() : nil),
+                                         recordFile: usesHardware ? PocketIdentity.supportDirectory.appending(path: "LogitechDiverts.json") : nil,
                                          event: { [handler] in handler.handle($0) })
         box.service = self
         publishSnapshot()
@@ -113,7 +117,7 @@ final class MouseButtonService: ObservableObject {
         handler.publish(snapshot)
         let awake = moduleRunning && sessionActive && !sleeping
         logitech.update(active: awake && (pageVisible || capturing || (settings.enabled && settings.usesLogitechControls)),
-                        request: MouseButtonTapHandler.logitechRequest(for: snapshot))
+                        request: MouseButtonTapHandler.logitechRequest(for: snapshot, secureInput: secureInput()))
     }
     func start() {
         guard !moduleRunning else { return }
@@ -130,7 +134,7 @@ final class MouseButtonService: ObservableObject {
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.configureTap(resetFailure: true)
-                self?.logitech.refreshAccess()
+                self?.logitech.refresh()
             }
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -186,7 +190,7 @@ final class MouseButtonService: ObservableObject {
             if failure != nil { failure = nil }
         }
         let enabled = moduleRunning && settings.enabled && sessionActive && !sleeping
-        let wanted = enabled && trusted && !IsSecureEventInputEnabled() && usesHardware
+        let wanted = enabled && trusted && !secureInput() && usesHardware
         if wanted, eventTap == nil, !creationFailed {
             if let started = tapStarter(handler) {
                 eventTap = started
@@ -217,7 +221,7 @@ final class MouseButtonService: ObservableObject {
     private var acceptsInputIgnoringSecureInput: Bool {
         moduleRunning && settings.enabled && sessionActive && !sleeping && !recordingShortcut && !capturing && (!usesHardware || trusted)
     }
-    private var acceptsInput: Bool { acceptsInputIgnoringSecureInput && (!usesHardware || !IsSecureEventInputEnabled()) }
+    private var acceptsInput: Bool { acceptsInputIgnoringSecureInput && !secureInput() }
     func actionAvailable(_ action: MouseButtonAction) -> Bool { executor.isAvailable(action) }
 
     /// The tap's request, on the main actor: it runs only if nothing changed since the tap decided.

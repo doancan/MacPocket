@@ -181,9 +181,11 @@ final class MouseButtonTapHandler: TrackpadTapHandling, @unchecked Sendable {
 
     /// What the Logitech devices should hand over now: controls whose action would run in the app in front, and the
     /// thumb wheel only when both directions have one, since a diverted wheel no longer scrolls. While a button is
-    /// being detected, everything.
-    static func logitechRequest(for snapshot: Snapshot) -> LogitechDivertRequest {
+    /// being detected, everything. During secure input no action runs, so nothing is taken: a diverted wheel would neither
+    /// scroll nor act.
+    static func logitechRequest(for snapshot: Snapshot, secureInput: Bool) -> LogitechDivertRequest {
         guard !snapshot.capturing else { return .everything }
+        guard !secureInput else { return .only(.init()) }
         let settings = snapshot.settings
         let profile = snapshot.frontmost.flatMap { settings.profiles[$0] } ?? [:]
         let controls = Set(settings.bindings.keys).union(profile.keys)

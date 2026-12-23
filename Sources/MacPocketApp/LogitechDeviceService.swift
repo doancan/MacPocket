@@ -16,13 +16,21 @@ import MacPocketCore
     private(set) var isActive = false
     private var request: LogitechDivertRequest?
     private var engine: LogitechDeviceEngine?
+    private var observers: Set<AnyCancellable> = []
 
     /// Without `hardware` the service stays empty: for tests and renders. `event` is called on the engine's queue.
-    init(hardware: (any LogitechHardware)?, event: @escaping @Sendable (LogitechDeviceEngine.Event) -> Void) {
+    init(hardware: (any LogitechHardware)?, recordFile: URL?, event: @escaping @Sendable (LogitechDeviceEngine.Event) -> Void) {
         guard let hardware else { return }
-        engine = LogitechDeviceEngine(hardware: hardware, vendorSoftwareRuns: { Self.runningVendorSoftware() != nil }, publish: { [weak self] state in
+        engine = LogitechDeviceEngine(hardware: hardware, ledger: LogitechDivertLedger(file: recordFile), publish: { [weak self] state in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(state) } }
         }, event: event)
+        // Logitech's software gives its buttons back when it quits.
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.publisher(for: name)
+                .filter { Self.isVendorSoftware($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) }
+                .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+                .store(in: &observers)
+        }
     }
 
     /// The buttons of the connected mice that only HID++ reports.
@@ -47,9 +55,9 @@ import MacPocketCore
 
     func waitUntilStopped() { engine?.stop(wait: Self.quitDeadline) }
 
-    func refreshAccess() {
+    func refresh() {
         guard isActive else { return }
-        engine?.refreshAccess()
+        engine?.refresh()
         refreshVendorSoftware()
     }
 
@@ -67,10 +75,11 @@ import MacPocketCore
     }
 
     nonisolated private static func runningVendorSoftware() -> String? {
-        let running = NSWorkspace.shared.runningApplications.first { application in
-            vendorSoftware.contains { application.bundleIdentifier?.hasPrefix($0) == true }
-        }
-        return running.map { $0.localizedName ?? "Logitech" }
+        NSWorkspace.shared.runningApplications.first(where: isVendorSoftware).map { $0.localizedName ?? "Logitech" }
+    }
+
+    nonisolated private static func isVendorSoftware(_ application: NSRunningApplication?) -> Bool {
+        vendorSoftware.contains { application?.bundleIdentifier?.hasPrefix($0) == true }
     }
 
     #if DEBUG

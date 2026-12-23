@@ -6,6 +6,8 @@ import MacPocketCore
 /// An open device as the engine uses it; tests stand in for the hardware here.
 protocol LogitechLink: HIDPPLink, Sendable {
     func close()
+    /// Ends the exchange in flight, if any, without an answer. Called from another thread than the exchange.
+    func cancelPending()
 }
 
 extension HIDPPConnection: LogitechLink {}
@@ -95,7 +97,7 @@ struct LogitechDeviceState: Identifiable, Equatable, Sendable {
     let id: String
     let profile: LogitechDeviceProfile
     /// Controls another program holds; MacPocket leaves them alone.
-    let heldByOthers: LogitechDiverts
+    var heldByOthers: LogitechDiverts
 }
 
 /// A connected device or receiver MacPocket could not read anything from.
@@ -109,7 +111,7 @@ struct LogitechUnreadDevice: Identifiable, Equatable, Sendable {
 /// Reads the connected Logitech devices and diverts the controls that have an action, on one serial queue: a slow or
 /// silent device never blocks the main thread. A divert is temporary; the device also forgets it when it disconnects.
 final class LogitechDeviceEngine: @unchecked Sendable {
-    // Safe to share: every stored variable is only touched on `queue`.
+    // Safe to share: every stored variable is only touched on `queue`; `interruption` guards itself.
 
     struct State: Equatable, Sendable {
         var devices: [LogitechDeviceState] = []
@@ -126,15 +128,25 @@ final class LogitechDeviceEngine: @unchecked Sendable {
 
     /// The device needs a moment after it reconnects before it accepts requests.
     static let reconnectDelay: TimeInterval = 0.2
-    /// A device that did not answer is asked again a few times: right after it connects or wakes it may stay silent.
+    /// A device that did not answer is asked again: right after it connects or wakes it may stay silent.
     static let retryDelay: TimeInterval = 1
-    static let maximumRetries = 3
-    private static let replyTimeout: TimeInterval = 0.6
+    static let maximumRetries = 2
+    /// How often a device that shows itself is read without success before MacPocket stops trying.
+    static let maximumAttempts = 5
+    /// How long the first answer may take. A sleeping mouse wakes on the question; Solaar and the Linux driver wait
+    /// 4 and 5 seconds.
+    private static let wakeTimeout: TimeInterval = 4
+    private static let replyTimeout: TimeInterval = 2
+    /// A receiver answers for itself at once.
+    private static let receiverTimeout: TimeInterval = 1
+    /// While everything is given back, no device may hold up the others.
+    private static let releaseTimeout: TimeInterval = 0.25
 
     private final class Device {
-        let nodeID: UInt64
         let endpoint: HIDPPDevice
-        let state: LogitechDeviceState
+        /// The device in MacPocket's record of its own diverts.
+        let key: String
+        var state: LogitechDeviceState
         /// What MacPocket diverted on the device.
         var diverted = LogitechDiverts()
         var presses = LogitechPressTracker()
@@ -143,9 +155,9 @@ final class LogitechDeviceEngine: @unchecked Sendable {
         /// The device may have forgotten what it was told, so all of it is sent again.
         var outdated = false
 
-        init(nodeID: UInt64, endpoint: HIDPPDevice, state: LogitechDeviceState) {
-            self.nodeID = nodeID
+        init(endpoint: HIDPPDevice, key: String, state: LogitechDeviceState) {
             self.endpoint = endpoint
+            self.key = key
             self.state = state
         }
     }
@@ -153,34 +165,65 @@ final class LogitechDeviceEngine: @unchecked Sendable {
     private final class Node {
         let hid: LogitechHIDNode
         var link: (any LogitechLink)?
+        /// Closed for good after it was read: there is nothing on it to listen to.
+        var finished = false
+        var isReceiver = false
         var devices: [UInt8: Device] = [:]
-        /// Receiver slots waiting to be read.
-        var pendingSlots: Set<UInt8> = []
+        /// Device indexes waiting to be read, and how often each was read without success.
+        var pending: Set<UInt8> = []
+        var attempts: [UInt8: Int] = [:]
         /// Why nothing was read, once there is nothing left to try.
         var failure: String?
         init(_ hid: LogitechHIDNode) { self.hid = hid }
     }
 
+    /// Lets `stop`, called from another thread, end a read in progress: the buttons of the other devices must be given
+    /// back before MacPocket quits.
+    private final class Interruption: @unchecked Sendable {
+        // Safe to share: both variables are only touched under `lock`.
+        private let lock = NSLock()
+        private var stops = 0
+        private var links: [UInt64: any LogitechLink] = [:]
+
+        var isStopping: Bool { lock.withLock { stops > 0 } }
+        func opened(_ link: any LogitechLink, for id: UInt64) { lock.withLock { links[id] = link } }
+        func closed(_ id: UInt64) { lock.withLock { links[id] = nil } }
+        func begin() {
+            let open = lock.withLock { stops += 1; return Array(links.values) }
+            for link in open { link.cancelPending() }
+        }
+        func end() { lock.withLock { stops -= 1 } }
+    }
+
+    /// A link that asks nothing more once MacPocket is stopping. Giving the buttons back uses the link itself.
+    private final class ReadingLink: HIDPPLink {
+        private let link: any LogitechLink
+        private let interruption: Interruption
+        init(_ link: any LogitechLink, _ interruption: Interruption) { self.link = link; self.interruption = interruption }
+        func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? {
+            interruption.isStopping ? nil : link.exchange(request, timeout: timeout)
+        }
+    }
+
     private let queue: DispatchQueue
     private let hardware: any LogitechHardware
-    /// Whether Logitech's own software runs, so a control found diverted belongs to it rather than to an earlier
-    /// MacPocket that did not quit cleanly.
-    private let vendorSoftwareRuns: @Sendable () -> Bool
+    private let ledger: LogitechDivertLedger
     private let after: @Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void
     private let publish: @Sendable (State) -> Void
     private let event: @Sendable (Event) -> Void
+    private let interruption = Interruption()
     private var nodes: [UInt64: Node] = [:]
     private var request = LogitechDivertRequest.only(.init())
     private var published = State()
     private var running = false
 
     /// `publish` and `event` are called on `queue`. `after` runs work on `queue` later; tests run it at will.
-    init(hardware: any LogitechHardware, vendorSoftwareRuns: @escaping @Sendable () -> Bool,
+    init(hardware: any LogitechHardware, ledger: LogitechDivertLedger,
          queue: DispatchQueue = DispatchQueue(label: "MacPocket.logitech", qos: .userInitiated),
          after: (@Sendable (TimeInterval, @escaping @Sendable () -> Void) -> Void)? = nil,
          publish: @escaping @Sendable (State) -> Void, event: @escaping @Sendable (Event) -> Void) {
         self.hardware = hardware
-        self.vendorSoftwareRuns = vendorSoftwareRuns
+        self.ledger = ledger
         self.queue = queue
         self.after = after ?? { delay, work in queue.asyncAfter(deadline: .now() + delay, execute: work) }
         self.publish = publish
@@ -195,20 +238,22 @@ final class LogitechDeviceEngine: @unchecked Sendable {
         }
     }
 
-    /// Gives every control back and closes the devices. With `wait`, returns once that is done or after `wait` seconds:
-    /// a device that stopped answering must not hold up quitting.
+    /// Gives every control back and closes the devices, ending a read in progress. With `wait`, returns once that is
+    /// done or after `wait` seconds: a device that stopped answering must not hold up quitting.
     func stop(wait: TimeInterval? = nil) {
+        interruption.begin()
         let done = DispatchSemaphore(value: 0)
         queue.async { [self] in
-            defer { done.signal() }
+            defer {
+                interruption.end()
+                done.signal()
+            }
             guard running else { return }
             running = false
             hardware.stop()
             request = .only(.init())
-            for node in nodes.values {
-                for device in node.devices.values { apply(to: device) }
-                node.link?.close()
-            }
+            for device in devices { release(device) }
+            for node in nodes.values { close(node) }
             nodes = [:]
             refreshState()
         }
@@ -219,15 +264,22 @@ final class LogitechDeviceEngine: @unchecked Sendable {
         queue.async { [self] in
             guard running, wanted != request else { return }
             request = wanted
-            for device in devices { apply(to: device) }
+            for node in nodes.values { for device in node.devices.values { apply(to: device, of: node.hid.id) } }
         }
     }
 
-    /// Opens the devices that could not be opened, in case Input Monitoring was allowed meanwhile.
-    func refreshAccess() {
+    /// Looks again at what may have changed outside MacPocket: Input Monitoring, and the controls another program held.
+    func refresh() {
         queue.async { [self] in
             guard running else { return }
-            for node in nodes.values where node.link == nil { connect(node) }
+            for node in nodes.values {
+                node.attempts = [:]
+                if node.link == nil, !node.finished { connect(node) }
+                for device in node.devices.values where device.state.heldByOthers != .init() {
+                    recheckHeld(device)
+                    apply(to: device, of: node.hid.id)
+                }
+            }
             refreshState()
         }
     }
@@ -246,13 +298,21 @@ final class LogitechDeviceEngine: @unchecked Sendable {
 
     private func left(_ id: UInt64) {
         guard let node = nodes.removeValue(forKey: id) else { return }
-        node.link?.close()
+        close(node)
+        // The device forgot its diverts with the connection.
+        for device in node.devices.values { ledger.set(.init(), for: device.key) }
         refreshState()
+    }
+
+    private func close(_ node: Node) {
+        interruption.closed(node.hid.id)
+        node.link?.close()
+        node.link = nil
     }
 
     private func connect(_ node: Node) {
         let id = node.hid.id
-        guard hardware.accessGranted else { return }
+        guard hardware.accessGranted, !interruption.isStopping else { return }
         node.failure = nil
         guard let link = hardware.open(node.hid, received: { [weak self] message in
             guard let self else { return }
@@ -262,44 +322,103 @@ final class LogitechDeviceEngine: @unchecked Sendable {
             return
         }
         node.link = link
+        interruption.opened(link, for: id)
         read(node, retry: 0)
     }
 
     /// Reads the device itself, or, when it is a receiver, the devices paired with it.
     private func read(_ node: Node, retry: Int) {
         guard let link = node.link else { return }
+        if node.hid.transport == .usb, answersAsReceiver(link) {
+            node.isReceiver = true
+            // An empty or sleeping slot refuses at once.
+            for slot in HIDPP.receiverSlots { try? readDevice(at: slot, of: node, over: link) }
+            if node.devices.isEmpty { node.failure = "a receiver without a paired device that answers" }
+            return
+        }
         do throws(HIDPPFailure) {
             try readDevice(at: HIDPP.directDevice, of: node, over: link)
+            closeIfFinished(node)
         } catch {
             switch error {
-            case .refused(.v1) where node.hid.transport == .usb:
-                // A receiver: it speaks HID++ 1.0 itself. An empty or sleeping slot refuses at once.
-                for slot in HIDPP.receiverSlots { try? readDevice(at: slot, of: node, over: link) }
-                if node.devices.isEmpty { node.failure = "a receiver without a paired device that answers" }
             case .noAnswer where retry < Self.maximumRetries:
                 later(Self.retryDelay, node.hid.id) { engine, node in
                     guard node.devices.isEmpty else { return }
                     engine.read(node, retry: retry + 1)
                     engine.refreshState()
                 }
+                return
+            // Stays open: a mouse that slept through the questions is read once it says something.
             case .noAnswer: node.failure = "no answer to HID++ requests"
             case .refused(let error): node.failure = error.description
             case .malformed: node.failure = "not a HID++ 2.0 device, or an answer that does not follow it"
             }
+            if error != .noAnswer || node.hid.isKeyboard { finish(node) }
         }
     }
 
+    /// A receiver speaks HID++ 1.0 itself and refuses the question; it is sure to understand only a short report.
+    private func answersAsReceiver(_ link: any LogitechLink) -> Bool {
+        let endpoint = HIDPPDevice(link: ReadingLink(link, interruption), deviceIndex: HIDPP.directDevice, softwareID: HIDPP.controlsSoftwareID)
+        do throws(HIDPPFailure) {
+            _ = try endpoint.protocolVersion(short: true, timeout: Self.receiverTimeout)
+            return false
+        } catch {
+            if case .refused(.v1) = error { return true }
+            return false
+        }
+    }
+
+    /// Closes a device MacPocket has nothing to listen to on. A Bluetooth keyboard delivers every key press to whoever
+    /// has it open, so it stays open only while it is read.
+    private func closeIfFinished(_ node: Node) {
+        guard !node.isReceiver, let device = node.devices[HIDPP.directDevice], !device.state.profile.hasAssignableInput else { return }
+        finish(node)
+    }
+
+    private func finish(_ node: Node) {
+        node.finished = true
+        close(node)
+    }
+
     private func readDevice(at index: UInt8, of node: Node, over link: any LogitechLink) throws(HIDPPFailure) {
-        let endpoint = HIDPPDevice(link: link, deviceIndex: index, softwareID: HIDPP.controlsSoftwareID, timeout: Self.replyTimeout)
-        let profile = try LogitechDeviceProfile.read(endpoint, productName: node.hid.productName, productID: node.hid.productID,
-                                                     transport: node.hid.transport)
-        let state = LogitechDeviceState(id: "\(node.hid.id)-\(index)", profile: profile,
-                                        heldByOthers: vendorSoftwareRuns() ? profile.foundDiverted : .init())
-        let device = Device(nodeID: node.hid.id, endpoint: endpoint, state: state)
-        // Left behind by a MacPocket that did not quit cleanly: ours to use or to give back.
-        if state.heldByOthers == .init() { device.diverted = profile.foundDiverted }
+        func endpoint(_ link: any HIDPPLink) -> HIDPPDevice {
+            HIDPPDevice(link: link, deviceIndex: index, softwareID: HIDPP.controlsSoftwareID, timeout: Self.replyTimeout)
+        }
+        let profile = try LogitechDeviceProfile.read(endpoint(ReadingLink(link, interruption)), productName: node.hid.productName,
+                                                     productID: node.hid.productID, transport: node.hid.transport,
+                                                     wakeTimeout: node.isReceiver ? Self.replyTimeout : Self.wakeTimeout)
+        let id = "\(node.hid.id)-\(index)"
+        // The name tells a mouse from another one paired in the same slot.
+        let device = Device(endpoint: endpoint(link), key: id + "-" + profile.name,
+                            state: LogitechDeviceState(id: id, profile: profile, heldByOthers: .init()))
+        sortOut(profile.foundDiverted, on: device)
         node.devices[index] = device
-        apply(to: device)
+        node.attempts[index] = nil
+        apply(to: device, of: node.hid.id)
+    }
+
+    /// Of what is diverted on the device, MacPocket's own is what its record says; the rest belongs to other programs.
+    private func sortOut(_ found: LogitechDiverts, on device: Device) {
+        let recorded = ledger.diverts(for: device.key)
+        device.diverted = LogitechDiverts(controls: found.controls.intersection(recorded.controls), thumbWheel: found.thumbWheel && recorded.thumbWheel)
+        device.state.heldByOthers = LogitechDiverts(controls: found.controls.subtracting(recorded.controls),
+                                                    thumbWheel: found.thumbWheel && !recorded.thumbWheel)
+        ledger.set(device.diverted, for: device.key)
+    }
+
+    /// Asks again about the controls another program held; those it gave back are free. No answer changes nothing.
+    private func recheckHeld(_ device: Device) {
+        let profile = device.state.profile
+        if let index = profile.reprogIndex {
+            for cid in device.state.heldByOthers.controls where (try? device.endpoint.isDiverted(cid, reprogIndex: index)) == false {
+                device.state.heldByOthers.controls.remove(cid)
+            }
+        }
+        if device.state.heldByOthers.thumbWheel, let index = profile.thumbWheelIndex,
+           (try? device.endpoint.isThumbWheelDiverted(index: index)) == false {
+            device.state.heldByOthers.thumbWheel = false
+        }
     }
 
     private func refreshState() {
@@ -317,46 +436,72 @@ final class LogitechDeviceEngine: @unchecked Sendable {
     // MARK: Diverting
 
     /// Brings the device to what is wanted now. A device that stays silent is asked again later.
-    private func apply(to device: Device) {
-        let profile = device.state.profile
-        let wanted = request.diverts(for: profile, heldByOthers: device.state.heldByOthers)
-        let afresh = device.outdated
-        guard afresh || wanted != device.diverted else { return }
-        var silent = false
+    private func apply(to device: Device, of node: UInt64) {
+        let wanted = request.diverts(for: device.state.profile, heldByOthers: device.state.heldByOthers)
+        guard device.outdated || wanted != device.diverted else { return }
+        // Written first: killed in between, MacPocket still knows the divert is its own.
+        ledger.set(LogitechDiverts(controls: device.diverted.controls.union(wanted.controls),
+                                   thumbWheel: device.diverted.thumbWheel || wanted.thumbWheel), for: device.key)
+        let answered = send(wanted, to: device, over: device.endpoint, stopsWhenSilent: true)
+        ledger.set(LogitechDiverts(controls: device.diverted.controls.union(answered ? [] : wanted.controls),
+                                   thumbWheel: device.diverted.thumbWheel || (!answered && wanted.thumbWheel)), for: device.key)
+        guard !answered else {
+            device.retries = 0
+            device.outdated = false
+            return
+        }
+        guard device.retries < Self.maximumRetries else { return }
+        device.retries += 1
+        let index = device.endpoint.deviceIndex
+        later(Self.retryDelay, node) { engine, node in
+            if let device = node.devices[index] { engine.apply(to: device, of: node.hid.id) }
+        }
+    }
+
+    /// Gives back everything MacPocket diverted on the device, without waiting long for any answer.
+    private func release(_ device: Device) {
+        let endpoint = HIDPPDevice(link: device.endpoint.link, deviceIndex: device.endpoint.deviceIndex,
+                                   softwareID: HIDPP.controlsSoftwareID, timeout: Self.releaseTimeout)
+        // Also what was asked for without an answer: the device may have taken it.
+        device.diverted.controls.formUnion(ledger.diverts(for: device.key).controls)
+        device.diverted.thumbWheel = device.diverted.thumbWheel || ledger.diverts(for: device.key).thumbWheel
+        guard device.diverted != .init() else { return }
+        send(.init(), to: device, over: endpoint, stopsWhenSilent: false)
+        ledger.set(device.diverted, for: device.key)
+    }
+
+    /// Sends the difference between what the device has and `wanted`, or all of it when the device may have forgotten.
+    /// False when the device left a request unanswered.
+    @discardableResult
+    private func send(_ wanted: LogitechDiverts, to device: Device, over endpoint: HIDPPDevice, stopsWhenSilent: Bool) -> Bool {
+        let profile = device.state.profile, afresh = device.outdated
+        var answered = true
         if let index = profile.reprogIndex {
             let changed = afresh ? wanted.controls.union(device.diverted.controls) : wanted.controls.symmetricDifference(device.diverted.controls)
             for cid in changed.sorted() {
                 let divert = wanted.controls.contains(cid)
                 do throws(HIDPPFailure) {
-                    try device.endpoint.setDiverted(divert, cid: cid, reprogIndex: index)
+                    try endpoint.setDiverted(divert, cid: cid, reprogIndex: index)
                     if divert { device.diverted.controls.insert(cid) } else {
                         device.diverted.controls.remove(cid)
                         device.presses.forget(cid)
                     }
                 } catch {
-                    if error == .noAnswer { silent = true; break }
+                    guard error == .noAnswer else { continue }
+                    answered = false
+                    if stopsWhenSilent { return false }
                 }
             }
         }
-        if !silent, wanted.thumbWheel != device.diverted.thumbWheel || (afresh && wanted.thumbWheel), let index = profile.thumbWheelIndex {
+        if wanted.thumbWheel != device.diverted.thumbWheel || (afresh && wanted.thumbWheel), let index = profile.thumbWheelIndex {
             do throws(HIDPPFailure) {
-                try device.endpoint.setThumbWheelDiverted(wanted.thumbWheel, index: index)
+                try endpoint.setThumbWheelDiverted(wanted.thumbWheel, index: index)
                 device.diverted.thumbWheel = wanted.thumbWheel
             } catch {
-                silent = error == .noAnswer
+                if error == .noAnswer { answered = false }
             }
         }
-        guard silent else {
-            device.retries = 0
-            device.outdated = false
-            return
-        }
-        guard running, device.retries < Self.maximumRetries else { return }
-        device.retries += 1
-        let index = device.endpoint.deviceIndex
-        later(Self.retryDelay, device.nodeID) { engine, node in
-            if let device = node.devices[index] { engine.apply(to: device) }
-        }
+        return answered
     }
 
     /// Runs `work` later if the node is still connected.
@@ -369,10 +514,13 @@ final class LogitechDeviceEngine: @unchecked Sendable {
 
     // MARK: Events
 
-    private func received(_ message: HIDPPMessage, from id: UInt64) {
+    private func received(_ report: HIDPPMessage, from id: UInt64) {
         guard running, let node = nodes[id] else { return }
+        var message = report
+        // Some Bluetooth devices report as 0 where 0xFF is expected.
+        if node.hid.transport == .bluetooth, message.deviceIndex == 0 { message.deviceIndex = HIDPP.directDevice }
         guard let device = node.devices[message.deviceIndex] else {
-            appeared(at: message.deviceIndex, of: node)
+            if message.showsDevicePresent { readLater(message.deviceIndex, of: node) }
             return
         }
         switch LogitechDeviceEvent.parse(message, profile: device.state.profile) {
@@ -383,23 +531,40 @@ final class LogitechDeviceEngine: @unchecked Sendable {
                   let left = device.wheel.turned(rotation: rotation, ended: ended, wheel: wheel) else { return }
             event(.thumbWheel(left: left))
         case .reconnected:
-            later(Self.reconnectDelay, id) { engine, node in
-                guard let device = node.devices[message.deviceIndex] else { return }
-                device.outdated = true
-                device.retries = 0
-                engine.apply(to: device)
-            }
+            // In a receiver's slot another device may be paired by now, with its features at other indexes.
+            if node.isReceiver { readLater(message.deviceIndex, of: node) } else { divertAgain(message.deviceIndex, of: node) }
         case nil: break
         }
     }
 
-    /// A paired device that was off or asleep when the receiver was read said something.
-    private func appeared(at index: UInt8, of node: Node) {
-        guard HIDPP.receiverSlots.contains(index), node.hid.transport == .usb, node.pendingSlots.insert(index).inserted else { return }
+    /// The device lost its link and forgot its diverts, those of other programs included.
+    private func divertAgain(_ index: UInt8, of node: Node) {
         later(Self.reconnectDelay, node.hid.id) { engine, node in
-            node.pendingSlots.remove(index)
-            guard node.devices[index] == nil, let link = node.link else { return }
-            try? engine.readDevice(at: index, of: node, over: link)
+            guard let device = node.devices[index] else { return }
+            engine.recheckHeld(device)
+            device.outdated = true
+            device.retries = 0
+            engine.apply(to: device, of: node.hid.id)
+            engine.refreshState()
+        }
+    }
+
+    /// Reads a device that showed itself: one that was off or asleep before, or a slot's device after it reconnected.
+    private func readLater(_ index: UInt8, of node: Node) {
+        guard node.link != nil, node.isReceiver ? HIDPP.receiverSlots.contains(index) : index == HIDPP.directDevice,
+              node.attempts[index, default: 0] < Self.maximumAttempts, node.pending.insert(index).inserted else { return }
+        node.attempts[index, default: 0] += 1
+        later(Self.reconnectDelay, node.hid.id) { engine, node in
+            node.pending.remove(index)
+            guard let link = node.link else { return }
+            do throws(HIDPPFailure) {
+                try engine.readDevice(at: index, of: node, over: link)
+                engine.closeIfFinished(node)
+            } catch {
+                // Still waking up: asked again, within the same limit. What was known about the slot no longer counts.
+                node.devices[index] = nil
+                if error == .noAnswer { engine.readLater(index, of: node) }
+            }
             engine.refreshState()
         }
     }
