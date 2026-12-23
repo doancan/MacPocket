@@ -237,6 +237,39 @@ final class HomebrewFeatureModelTests: XCTestCase {
         XCTAssertEqual(HomebrewAutoUpdateState.load(from: defaults).history.count, 1, "the history outlives the app")
     }
 
+    /// Upgrading `node` can take many minutes; the cask after it is judged again when its turn comes.
+    private func upgradesWhile(_ event: @escaping @MainActor @Sendable (HomebrewAutoUpdater) -> Void, opening app: String? = nil) async throws
+        -> (changes: [[String]], outcomes: [HomebrewAutoUpdateOutcome]) {
+        let brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let updater = HomebrewAutoUpdater(defaults: temporaryDefaults(), makeClient: { client }, runningApps: {
+            guard brew.changes.contains(["upgrade", "--formula", "node"]) else { return [] }
+            return Set([app].compactMap { $0 })
+        }, ownApps: [], permitted: { true }, notify: { _ in }, busy: { _ in })
+        updater.setChosen(.init(kind: .formula, name: "node"), true)
+        updater.setChosen(.init(kind: .cask, name: "example-editor"), true)
+        // Called while each change runs.
+        brew.sudo = { [unowned brew] _ in
+            if brew.changes.last == ["upgrade", "--formula", "node"] { await event(updater) }
+            return ""
+        }
+        updater.runNow()
+        try await waitForRun(updater)
+        return (brew.changes, updater.state.history.first?.outcomes ?? [])
+    }
+
+    func testAnAppOpenedDuringTheRunIsNotReplaced() async throws {
+        let run = try await upgradesWhile({ _ in }, opening: "Example Editor.app")
+        XCTAssertEqual(run.changes, [["update"], ["upgrade", "--formula", "node"]])
+        XCTAssertEqual(run.outcomes.last?.result, .skipped(.appRunning))
+    }
+
+    func testAPackageSwitchedOffDuringTheRunIsNotUpgraded() async throws {
+        let run = try await upgradesWhile({ $0.setChosen(.init(kind: .cask, name: "example-editor"), false) })
+        XCTAssertEqual(run.changes, [["update"], ["upgrade", "--formula", "node"]])
+        XCTAssertEqual(run.outcomes.map(\.package), ["node"])
+    }
+
     func testARunThatUpgradedNothingStillSaysTheListsMayHaveChanged() async throws {
         let updater = makeUpdater(defaults: temporaryDefaults())
         var finished = 0
