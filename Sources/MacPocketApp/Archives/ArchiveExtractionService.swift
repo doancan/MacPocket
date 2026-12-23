@@ -114,7 +114,7 @@ final class ArchiveExtractionService {
                 destination = chosen
                 showStatus()
             } catch {
-                throw error as? ArchiveExtractionError ?? .damaged
+                throw error as? ArchiveExtractionError ?? .unexpected(error.localizedDescription)
             }
         }
     }

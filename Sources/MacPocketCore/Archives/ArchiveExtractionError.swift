@@ -20,6 +20,8 @@ public enum ArchiveExtractionError: Error, Equatable, Sendable {
     case destinationNotWritable
     case cancelled
     case timedOut
+    /// Something other than the archive went wrong; says what, as far as it is known.
+    case unexpected(String)
 }
 
 extension ArchiveExtractionError: LocalizedError {
@@ -44,6 +46,7 @@ extension ArchiveExtractionError: LocalizedError {
         case .destinationNotWritable: String(localized: "Arşivin klasörüne yazılamıyor. Dosyaların çıkarılacağı başka bir klasör seç.")
         case .cancelled: String(localized: "İşlem durduruldu.")
         case .timedOut: String(localized: "Süre sınırı aşıldı; işlem durduruldu.")
+        case let .unexpected(reason): String(localized: "Beklenmeyen bir sorun çıktı: \(reason) Sorun arşivde olmayabilir; yeniden dene.")
         }
     }
 }

@@ -168,8 +168,27 @@ import Testing
         #expect(try work.results().count == 4)
     }
 
+    /// What went wrong around the reader says nothing about the archive.
+    @Test(arguments: [(1, "bsdtar: could not chdir to '/tmp/contents'\n\n", "bsdtar: could not chdir to '/tmp/contents'."),
+                      (1, "a.txt: Can't create 'a.txt': Permission denied\nbsdtar: Error exit delayed from previous errors.",
+                       "a.txt: Can't create 'a.txt': Permission denied."),
+                      (1, "cat: /Volumes/Disk/a.part2.rar: Device not configured\na.txt: File CRC error: Inappropriate file type or format",
+                       "cat: /Volumes/Disk/a.part2.rar: Device not configured."),
+                      (143, "", "bsdtar 143."), (254, "bash: fork: Resource temporarily unavailable", "bsdtar 254, bash: fork: Resource temporarily unavailable.")])
+    func aProblemOutsideTheArchiveIsNotCalledDamage(status: Int32, message: String, reason: String) async throws {
+        let extractor = ArchiveExtractor(run: { _, _, _, _ in .init(status: status, output: "", errorOutput: message) })
+        try await expectRefusal(.unexpected(reason), extractor: extractor) { try $0.copy("rar5-stored.rar") }
+    }
+
+    @Test func anUnknownErrorIsNotCalledDamage() async throws {
+        let error = POSIXError(.EAGAIN)
+        let extractor = ArchiveExtractor(run: { _, _, _, _ in throw error })
+        try await expectRefusal(.unexpected(error.localizedDescription), extractor: extractor) { try $0.copy("rar5-stored.rar") }
+    }
+
     /// The reader's messages start with the name of the file they are about.
     @Test(arguments: [("encrypted unsupported notes.txt: Checksum error: CRC32: Inappropriate file type or format", ArchiveExtractionError.damaged),
+                      ("cat: File CRC error: Inappropriate file type or format\ncat: stdout: Broken pipe", .damaged),
                       ("bsdtar: Declared dictionary size is not supported.", .unsupported),
                       ("a.txt: Parsing filters is unsupported.: Inappropriate file type or format", .unsupported)])
     func aFileNameDoesNotDecideTheReason(message: String, expected: ArchiveExtractionError) async throws {
