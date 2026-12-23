@@ -34,6 +34,9 @@ final class ScreenshotEditorRenderTests: XCTestCase {
         let model = QuickAccessModel(capture: try capture(), service: .shared)
         let card = QuickAccessCardView(model: model, hovering: true).frame(width: 236, height: 168).padding(16)
         try await PageRenderHarness.capture(card, name: "screenshot-card", into: directory, variants: variants(268, 200))
+        let white = QuickAccessModel(capture: try capture(windowMargin: false), service: .shared)
+        let whiteCard = QuickAccessCardView(model: white, hovering: true).frame(width: 236, height: 168).padding(16)
+        try await PageRenderHarness.capture(whiteCard, name: "screenshot-card-white", into: directory, variants: variants(268, 200))
     }
 
     private func editor(tool: EditorTool) throws -> ScreenshotEditorModel {
@@ -42,15 +45,15 @@ final class ScreenshotEditorRenderTests: XCTestCase {
         return model
     }
 
-    /// A capture-like picture: a light window with text on a coloured desktop.
-    private func capture() throws -> ScreenshotCapture {
+    /// A capture-like picture: a light window with text on a coloured desktop, or only the window without a margin.
+    private func capture(windowMargin: Bool = true) throws -> ScreenshotCapture {
         let width = 1_280, height = 800
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(CGColor(srgbRed: 0.20, green: 0.42, blue: 0.75, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.setFillColor(CGColor(srgbRed: 0.97, green: 0.97, blue: 0.97, alpha: 1))
-        context.fill(CGRect(x: 120, y: 80, width: 1_040, height: 640))
+        context.fill(windowMargin ? CGRect(x: 120, y: 80, width: 1_040, height: 640) : CGRect(x: 0, y: 0, width: width, height: height))
         let previous = NSGraphicsContext.current
         defer { NSGraphicsContext.current = previous }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)

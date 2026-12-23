@@ -2017,7 +2017,9 @@
 "Panoya kopyalandı" = "Copied to clipboard";
 "Ekran Resmi" = "Screenshot";
 "Kaydedildi" = "Saved";
-"Kalınlık" = "Thickness";
+"İnce" = "Thin";
+"Orta kalınlık" = "Medium thickness";
+"Kalın" = "Thick";
 "Geri al (⌘Z)" = "Undo (⌘Z)";
 "Yinele (⇧⌘Z)" = "Redo (⇧⌘Z)";
 "Farklı Kaydet…" = "Save As…";

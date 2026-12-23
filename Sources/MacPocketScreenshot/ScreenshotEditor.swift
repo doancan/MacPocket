@@ -167,6 +167,30 @@ enum EditorTool: String, CaseIterable, Identifiable {
     }
 }
 
+extension AnnotationColor {
+    /// The name of a palette color, shown and spoken on its button.
+    var title: LocalizedStringKey {
+        switch self {
+        case .red: "Kırmızı"
+        case .yellow: "Sarı"
+        case .green: "Yeşil"
+        case .blue: "Mavi"
+        case .purple: "Mor"
+        case .white: "Beyaz"
+        case .black: "Siyah"
+        default: "Renk"
+        }
+    }
+}
+
+private extension View {
+    /// VoiceOver on macOS does not read the trait on a button; the value says it too.
+    func accessibilitySelected(_ selected: Bool) -> some View {
+        accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(selected ? Text("Seçili") : Text(verbatim: ""))
+    }
+}
+
 /// What the editor changes and undo restores: the picture, cropped or not, and the layers over it in its pixels.
 private struct ScreenshotDrawing {
     var image: CGImage
@@ -431,6 +455,8 @@ struct ScreenshotEditorView: View {
     @State private var dragCurrent: CGPoint?
     @FocusState private var textFocused: Bool
     private static let imageCornerRadius: CGFloat = 6
+    /// Names of the model's three weights, thinnest first.
+    static let weightTitles: [LocalizedStringKey] = ["İnce", "Orta kalınlık", "Kalın"]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -485,9 +511,15 @@ struct ScreenshotEditorView: View {
         HStack(spacing: PocketSpacing.s) {
             Text(verbatim: model.capture.fileURL?.lastPathComponent ?? String(localized: "Ekran Görüntüsünü Düzenle"))
                 .font(.callout.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            if model.hasUnsavedWork { Circle().fill(.secondary).frame(width: 6, height: 6).help("Kaydedilmemiş değişiklikler") }
+            if model.hasUnsavedWork {
+                Circle().fill(.secondary).frame(width: 6, height: 6).help("Kaydedilmemiş değişiklikler")
+                    .accessibilityElement().accessibilityLabel("Kaydedilmemiş değişiklikler")
+            }
             if model.outputBusy { ProgressView().controlSize(.small) }
-            if model.renderFailed { Image(systemName: "exclamationmark.triangle").help("Görüntü işlenemedi; dışa aktarmadan önce son değişikliği geri al.") }
+            if model.renderFailed {
+                Image(systemName: "exclamationmark.triangle").help("Görüntü işlenemedi; dışa aktarmadan önce son değişikliği geri al.")
+                    .accessibilityLabel("Görüntü işlenemedi; dışa aktarmadan önce son değişikliği geri al.")
+            }
             Spacer(minLength: PocketSpacing.m)
             Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                 .disabled(!model.canUndo).help("Geri al (⌘Z)").accessibilityLabel("Geri al")
@@ -524,6 +556,7 @@ struct ScreenshotEditorView: View {
                 .buttonStyle(.plain)
                 .help(tool.title)
                 .accessibilityLabel(tool.title)
+                .accessibilitySelected(model.tool == tool)
             }
             railSeparator
             LazyVGrid(columns: [GridItem(.fixed(22), spacing: 4), GridItem(.fixed(22), spacing: 4)], spacing: 4) {
@@ -537,13 +570,16 @@ struct ScreenshotEditorView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .help(color.title)
+                    .accessibilityLabel(color.title)
+                    .accessibilitySelected(model.color == color)
                 }
             }
             .frame(width: 48)
             .disabled(!model.tool.usesColor)
             .opacity(model.tool.usesColor ? 1 : 0.35)
             railSeparator
-            ForEach(0..<3, id: \.self) { weight in
+            ForEach(Self.weightTitles.indices, id: \.self) { weight in
                 Button { model.weight = weight } label: {
                     Circle().fill(.white).frame(width: CGFloat(5 + weight * 3), height: CGFloat(5 + weight * 3))
                         .frame(width: 30, height: 22)
@@ -551,7 +587,9 @@ struct ScreenshotEditorView: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Kalınlık")
+                .help(Self.weightTitles[weight])
+                .accessibilityLabel(Self.weightTitles[weight])
+                .accessibilitySelected(model.weight == weight)
             }
             .disabled(!model.tool.usesWeight)
             .opacity(model.tool.usesWeight ? 1 : 0.35)
