@@ -32,6 +32,17 @@ struct RestoreTests {
         try await ProcessRunner().run(URL(filePath: "/usr/bin/ssh-keygen"), arguments: arguments, environment: [:], timeout: .seconds(30)).exitCode
     }
 
+    @Test func theBackupMessageNamesTheFilesItLacks() async throws {
+        let tmp = try TempDir()
+        try tmp.file(".ssh/id_work", "key", permissions: 0o000)
+        let model = makeTestModel(tmp, config: "Host a\n")
+        let drive = tmp.url.appending(path: "USB")
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        await model.exportSSHFolder(to: drive)
+        let result = try #require(model.exportResult)
+        #expect(Messages.text(for: result, folder: "USB").contains("id_work"))
+    }
+
     @Test func backupOnOneMacThenRestoreOnAFreshOne() async throws {
         // Old Mac.
         let old = try TempDir()

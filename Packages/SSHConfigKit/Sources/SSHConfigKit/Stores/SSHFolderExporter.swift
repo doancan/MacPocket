@@ -5,7 +5,9 @@ public struct SSHExportResult: Equatable, Sendable {
     public let folder: URL
     /// Copied files, relative to the folder, sorted.
     public let files: [String]
-    /// Entries left out (sockets, symlinked folders, unreadable files), relative to the source, sorted.
+    /// Entries the backup lacks (symlinked folders, unreadable or too large files), relative to the source, sorted; a
+    /// config or known_hosts used from outside it by its full path. Sockets, FIFOs and devices hold nothing to back up
+    /// and are not listed.
     public let skipped: [String]
 }
 
@@ -53,7 +55,7 @@ public struct SSHFolderExporter: Sendable {
         var files: [String] = []
         var skipped: [String] = []
         try copyContents(of: URL(filePath: sourcePath), to: folder, relative: "", depth: 0, files: &files, skipped: &skipped)
-        try addOutsideFiles(to: folder, sourcePath: sourcePath, files: &files)
+        try addOutsideFiles(to: folder, sourcePath: sourcePath, files: &files, skipped: &skipped)
         return SSHExportResult(folder: folder, files: files.sorted(), skipped: skipped.sorted())
     }
 
@@ -85,6 +87,7 @@ public struct SSHFolderExporter: Sendable {
             let path = relative.isEmpty ? name : relative + "/" + name
             var info = stat()
             guard lstat(item.path, &info) == 0 else { skipped.append(path); continue }
+            if Self.isSpecialFile(item) { continue }
             switch info.st_mode & S_IFMT {
             case S_IFDIR:
                 guard depth < Self.maxDepth else { skipped.append(path); continue }
@@ -100,25 +103,38 @@ public struct SSHFolderExporter: Sendable {
                 try Self.writeNew(data, to: target.appending(path: name))
                 files.append(path)
             default:
-                skipped.append(path)   // sockets (ControlMaster), FIFOs, devices
+                continue
             }
         }
     }
 
-    /// A config or known_hosts the app uses from outside `source`: what restoring must bring back.
-    private func addOutsideFiles(to folder: URL, sourcePath: String, files: inout [String]) throws {
+    /// A socket (ControlMaster, an agent's), FIFO or device, or a link to one.
+    private static func isSpecialFile(_ url: URL) -> Bool {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return false }
+        return ![S_IFDIR, S_IFREG].contains(info.st_mode & S_IFMT)
+    }
+
+    /// A config or known_hosts the app uses from outside `source`: what restoring must bring back. One that is there
+    /// but cannot be read is named in `skipped`.
+    private func addOutsideFiles(to folder: URL, sourcePath: String, files: inout [String], skipped: inout [String]) throws {
         func outside(_ url: URL?) -> URL? {
             guard let url else { return nil }
             let path = url.resolvingSymlinksInPath().standardizedFileURL.path
             return path.hasPrefix(sourcePath + "/") ? nil : url
         }
-        if let config = outside(configFile), let data = try? RegularFile.read(config, limit: Self.maxFileSize) {
+        func contents(of url: URL) -> Data? {
+            if let data = try? RegularFile.read(url, limit: Self.maxFileSize + 1), data.count <= Self.maxFileSize { return data }
+            if (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil { skipped.append(url.path) }
+            return nil
+        }
+        if let config = outside(configFile), let data = contents(of: config) {
             let target = folder.appending(path: "config")
             unlink(target.path)   // the copy of ~/.ssh/config just made in our own new folder
             try Self.writeNew(data, to: target)
             if !files.contains("config") { files.append("config") }
         }
-        if let known = outside(knownHostsFile), let data = try? RegularFile.read(known, limit: Self.maxFileSize) {
+        if let known = outside(knownHostsFile), let data = contents(of: known) {
             let target = folder.appending(path: "known_hosts")
             let ours = (try? RegularFile.read(target, limit: Self.maxFileSize)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             let merged = KnownHostsMerge.appending(KnownHostsMerge.linesToAdd(from: String(decoding: data, as: UTF8.self), into: ours), to: ours)

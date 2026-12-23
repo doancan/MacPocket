@@ -233,9 +233,7 @@ private struct ExportButton: View {
                 }
                 Button(String(localized: "SSH.action.close", defaultValue: "Kapat"), role: .cancel) { model.exportResult = nil }
             } message: { result in
-                let count = String(result.files.count)
-                let folder = model.settings.displayPath(for: result.folder)
-                Text(String(localized: "SSH.export.done.message %@ %@", defaultValue: "\(count) dosya şuraya kopyalandı: \(folder). Yeni Mac’te SSH Ayarları → “Yedekten Geri Yükle…” ile geri yükle."))
+                Text(Messages.text(for: result, folder: model.settings.displayPath(for: result.folder)))
             }
     }
 }
