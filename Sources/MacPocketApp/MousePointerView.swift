@@ -40,7 +40,7 @@ struct MousePointerView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Hız", icon: "speedometer")
             HStack {
-                Text(Self.speedItem.title).frame(width: 110, alignment: .leading)
+                Text(Self.speedItem.title).frame(width: MouseView.labelWidth, alignment: .leading)
                 Slider(value: speedBinding, in: PointerSettings.speedRange) { Text(Self.speedItem.title) } minimumValueLabel: {
                     Image(systemName: "tortoise").accessibilityHidden(true)
                 } maximumValueLabel: {
