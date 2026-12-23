@@ -248,6 +248,10 @@ private struct ProjectRow: View {
                     PocketStatusBadge(text: "\(status.unpushedBranches.count) push bekleyen dal", systemImage: "arrow.up.circle", tone: .warning)
                         .help(status.unpushedBranches.joined(separator: ", "))
                 }
+                if status.hasDetachedCommits {
+                    PocketStatusBadge(text: "Dalsız commit", systemImage: "exclamationmark.triangle", tone: .warning)
+                        .help("HEAD bir dala bağlı değil ve hiçbir dalda olmayan commit’ler içeriyor; bunlar yalnız bu Mac’te.")
+                }
                 // Merged branches are only ever found against a known default branch.
                 if let base = status.defaultBranch, !status.mergedBranches.isEmpty {
                     PocketStatusBadge(text: "\(status.mergedBranches.count) birleşmiş dal", systemImage: "arrow.triangle.merge", tone: .neutral)

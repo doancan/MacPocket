@@ -111,25 +111,36 @@ public actor GitProjectScanner {
                                                                            "--no-contains=" + defaultBranch, "refs/heads"], in: path, timeout: timeout))
             }
             var applied: Set<String> = []
+            // Commits made on a detached HEAD are on no branch, so the branches alone do not show them.
+            var detachedTip: String?
+            if status.branch == nil, let head = status.headCommit {
+                let ownCommits = GitOutputParser.commitNames(try await runner.run(
+                    ["rev-list", "--max-count=1", "HEAD", "--not", "--branches", "--tags", "--remotes"], in: path, timeout: timeout))
+                if !ownCommits.isEmpty { detachedTip = head }
+            }
             if let defaultBranch {
                 let candidates = GitOutputParser.branchesOnNoRemote(refs: refs, commitsOnNoRemote: commitsOnNoRemote)
-                let defaultTip = candidates.isEmpty ? ""
+                let defaultTip = candidates.isEmpty && detachedTip == nil ? ""
                     : try await runner.run(["rev-parse", "--verify", "--quiet", defaultBranch], in: path, timeout: timeout)
                         .trimmingCharacters(in: .whitespacesAndNewlines)
-                for branch in candidates {
-                    guard let tip = refs.first(where: { $0.name == "refs/heads/" + branch })?.objectName else { continue }
+                func isMerged(_ ref: String, tip: String) async throws(GitCommandError) -> Bool {
                     let key = path + "\u{0}" + tip + "\u{0}" + defaultTip
-                    var verdict = await verdicts.verdict(for: key)
-                    if verdict == nil {
-                        verdict = try await Self.isApplied(branch, to: defaultBranch, in: path, runner: runner, timeout: timeout)
-                        if let verdict { await verdicts.remember(verdict, for: key) }
-                    }
-                    if verdict == true { applied.insert(branch) }
+                    if let known = await verdicts.verdict(for: key) { return known }
+                    let verdict = try await Self.isApplied(ref, to: defaultBranch, in: path, runner: runner, timeout: timeout)
+                    if let verdict { await verdicts.remember(verdict, for: key) }
+                    return verdict == true
                 }
+                for branch in candidates {
+                    let ref = "refs/heads/" + branch
+                    guard let tip = refs.first(where: { $0.name == ref })?.objectName else { continue }
+                    if try await isMerged(ref, tip: tip) { applied.insert(branch) }
+                }
+                if let tip = detachedTip, try await isMerged("HEAD", tip: tip) { detachedTip = nil }
             }
             var repository = GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
                                                         commitsOnNoRemote: commitsOnNoRemote, appliedToDefault: applied,
                                                         defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index")))
+            repository.hasDetachedCommits = detachedTip != nil
             repository.identity = try await identity(in: path, runner: runner, timeout: timeout)
             return .read(repository)
         } catch .cancelled {
@@ -140,13 +151,12 @@ public actor GitProjectScanner {
         }
     }
 
-    /// Whether the default branch already holds everything `branch` changed: each of its commits was rebased or
+    /// Whether the default branch already holds everything `ref` changed: each of its commits was rebased or
     /// cherry-picked there, or one commit there makes exactly the branch's whole change, blob for blob (a squash
     /// merge). A squash that also took other changes, or any doubt, leaves the branch unpushed. Nil when git did not
     /// answer in time: unknown, so not remembered.
-    static func isApplied(_ branch: String, to defaultBranch: String, in path: String, runner: any GitRunning,
+    static func isApplied(_ ref: String, to defaultBranch: String, in path: String, runner: any GitRunning,
                           timeout: TimeInterval) async throws(GitCommandError) -> Bool? {
-        let ref = "refs/heads/" + branch
         do {
             if GitOutputParser.everyCommitIsApplied(try await runner.run(["cherry", defaultBranch, ref], in: path, timeout: timeout)) {
                 return true

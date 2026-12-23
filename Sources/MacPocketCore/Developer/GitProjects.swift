@@ -34,6 +34,8 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
     /// Local branches whose tip is on no remote branch but whose changes the default branch already holds, merged by
     /// squash or rebase: deleting them loses no work.
     public let mergedBranches: [String]
+    /// HEAD is detached and holds commits that no branch, tag or remote has: nothing else keeps them.
+    public var hasDetachedCommits = false
     /// False when the repository has no remote at all: nothing in it exists anywhere else.
     public let hasRemote: Bool
     public let hasStash: Bool
@@ -50,9 +52,9 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
     public var id: String { path }
     public var name: String { (path as NSString).lastPathComponent }
     public var isClean: Bool { changedFiles == 0 && untrackedFiles == 0 }
-    /// Everything committed also exists on a remote: the current branch is not ahead, no other branch holds
-    /// unpushed commits and nothing is stashed.
-    public var isPushed: Bool { hasRemote && unpushedBranches.isEmpty && !hasStash }
+    /// Everything committed also exists on a remote: the current branch is not ahead, no other branch and no detached
+    /// HEAD holds unpushed commits and nothing is stashed.
+    public var isPushed: Bool { hasRemote && unpushedBranches.isEmpty && !hasDetachedCommits && !hasStash }
     public var needsAttention: Bool { !isClean || !isPushed || !mergedWorktrees.isEmpty }
 
     public init(path: String, branch: String?, upstream: String?, ahead: Int, behind: Int, changedFiles: Int, untrackedFiles: Int,
@@ -79,6 +81,8 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
 /// Parses the porcelain output of read-only git commands. Pure; the scanner decides what to run.
 public enum GitOutputParser {
     public struct Status: Equatable, Sendable {
+        /// The commit HEAD is at; nil in a repository without commits.
+        public var headCommit: String?
         public var branch: String?
         public var upstream: String?
         public var ahead = 0
@@ -100,7 +104,10 @@ public enum GitOutputParser {
     public static func status(_ output: String) -> Status {
         var status = Status()
         for line in output.split(whereSeparator: \.isNewline) {
-            if line.hasPrefix("# branch.head ") {
+            if line.hasPrefix("# branch.oid ") {
+                let commit = String(line.dropFirst("# branch.oid ".count))
+                status.headCommit = commit == "(initial)" ? nil : commit
+            } else if line.hasPrefix("# branch.head ") {
                 let head = String(line.dropFirst("# branch.head ".count))
                 status.branch = head == "(detached)" ? nil : head
             } else if line.hasPrefix("# branch.upstream ") {
