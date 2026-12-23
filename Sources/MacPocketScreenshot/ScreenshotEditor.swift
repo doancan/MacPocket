@@ -193,6 +193,8 @@ private extension View {
 
 /// What the editor changes and undo restores: the picture, cropped or not, and the layers over it in its pixels.
 private struct ScreenshotDrawing {
+    /// Tells a state of the picture from every other one, so undoing back to the saved one is recognized.
+    let id = UUID()
     var image: CGImage
     var annotations: [Annotation] = []
 
@@ -217,7 +219,8 @@ package final class ScreenshotEditorModel: ObservableObject {
     @Published var editingText: (point: CGPoint, text: String)?
     /// The area to keep, in image pixels, drawn with the crop tool and not applied yet.
     @Published private(set) var cropSelection: CGRect?
-    @Published private(set) var dirty = false
+    /// The drawing the capture or its file holds; the edits before it stay undoable after a save.
+    @Published private var savedDrawing: UUID
     @Published private(set) var outputBusy = false
     @Published private(set) var renderFailed = false
     private(set) var outputTask: Task<Void, Never>?
@@ -234,9 +237,14 @@ package final class ScreenshotEditorModel: ObservableObject {
         self.service = service
         self.textCopier = textCopier
         self.onSave = onSave
-        drawing = ScreenshotDrawing(image: capture.image)
+        let drawing = ScreenshotDrawing(image: capture.image)
+        self.drawing = drawing
+        savedDrawing = drawing.id
         rendered = capture.image
     }
+
+    /// Whether the picture on the canvas is another one than the saved one.
+    var dirty: Bool { drawing.id != savedDrawing }
 
     var imageSize: CGSize { CGSize(width: drawing.image.width, height: drawing.image.height) }
 
@@ -263,7 +271,6 @@ package final class ScreenshotEditorModel: ObservableObject {
         redoStack.removeAll()
         drawing = next
         cropSelection = nil
-        dirty = true
     }
 
     func selectCrop(from start: CGPoint, to end: CGPoint) {
@@ -286,7 +293,6 @@ package final class ScreenshotEditorModel: ObservableObject {
         redoStack.append(drawing)
         drawing = previous
         cropSelection = nil
-        dirty = true
     }
 
     func redo() {
@@ -296,7 +302,6 @@ package final class ScreenshotEditorModel: ObservableObject {
         undoStack.append(drawing)
         drawing = next
         cropSelection = nil
-        dirty = true
     }
 
     func commitText() {
@@ -422,6 +427,7 @@ package final class ScreenshotEditorModel: ObservableObject {
         guard !outputBusy, !closed, !renderFailed else { return }
         var updated = capture
         updated.image = rendered
+        let savedDrawing = drawing.id
         let settings = service.settings
         outputBusy = true
         outputTask = Task { [weak self] in
@@ -438,7 +444,7 @@ package final class ScreenshotEditorModel: ObservableObject {
                 try Task.checkCancellation()
                 guard !self.closed else { return }
                 if let url = updated.fileURL { self.service.noteSaved(url, image: updated.image, mode: updated.mode) }
-                self.finishSave(updated)
+                self.finishSave(updated, of: savedDrawing)
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
     }
@@ -449,12 +455,9 @@ package final class ScreenshotEditorModel: ObservableObject {
         service.host.notify(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
     }
 
-    private func finishSave(_ updated: ScreenshotCapture) {
+    private func finishSave(_ updated: ScreenshotCapture, of drawing: UUID) {
         capture = updated
-        drawing = ScreenshotDrawing(image: updated.image)
-        undoStack = []
-        redoStack = []
-        dirty = false
+        savedDrawing = drawing
         window?.title = updated.fileURL?.lastPathComponent ?? window?.title ?? ""
         onSave(updated)
         service.host.notify(String(localized: "Kaydedildi"), "checkmark.circle")
