@@ -232,7 +232,8 @@ private struct ProjectRow: View {
                 .help(reason.localizedDescription)
                 .accessibilityValue(Text(verbatim: reason.localizedDescription))
         case .read(let status):
-            HStack(spacing: PocketSpacing.xs) {
+            // Badges wrap to another line in a narrow window; in a plain row their words break letter by letter.
+            PocketFlowLayout {
                 if status.isClean && status.isPushed && status.mergedWorktrees.isEmpty {
                     PocketStatusBadge(text: "Temiz", systemImage: "checkmark", tone: .success)
                 }
