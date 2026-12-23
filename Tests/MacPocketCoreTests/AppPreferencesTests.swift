@@ -66,7 +66,7 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertTrue(SettingsTransfer.isTransferable("switcher.style", policy: .test))
         XCTAssertFalse(SettingsTransfer.isTransferable("MacPocket.", policy: .test))
         XCTAssertFalse(SettingsTransfer.isTransferable("AppleLanguages", policy: .test))
-        XCTAssertFalse(SettingsTransfer.isTransferable("manager.showUser", policy: .test))
+        XCTAssertTrue(SettingsTransfer.isTransferable("manager.showUser", policy: .test))
         XCTAssertFalse(SettingsTransfer.isTransferable("NSWindow Frame main", policy: .test))
     }
 
@@ -121,10 +121,49 @@ final class AppPreferencesTests: XCTestCase {
         defaults.set(1, forKey: "MacPocket.a")
         defaults.set(2, forKey: "switcher.b")
         defaults.set(3, forKey: "manager.c")
+        defaults.set(4, forKey: "configPath")
         SettingsTransfer.reset(defaults, domain: domain, policy: .test)
         XCTAssertNil(defaults.object(forKey: "MacPocket.a"))
         XCTAssertNil(defaults.object(forKey: "switcher.b"))
-        XCTAssertEqual(defaults.integer(forKey: "manager.c"), 3)
+        XCTAssertNil(defaults.object(forKey: "manager.c"))
+        XCTAssertEqual(defaults.integer(forKey: "configPath"), 4)
+    }
+
+    func testTaskManagerViewTravelsWithTheSettings() throws {
+        let (source, sourceDomain) = defaults()
+        source.set(true, forKey: "manager.showFolder")
+        let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source, domain: sourceDomain, policy: .test), policy: .test)
+        let (target, targetDomain) = defaults()
+        target.set(false, forKey: "manager.showUser")
+        try SettingsTransfer.importAndApply(data, to: target, domain: targetDomain, policy: .test)
+        XCTAssertTrue(target.bool(forKey: "manager.showFolder"))
+        XCTAssertNil(target.object(forKey: "manager.showUser"), "the other Mac shows the default column")
+    }
+
+    /// Files written before Task Manager's columns were part of the settings know nothing about them.
+    func testAnOlderFileLeavesTheTaskManagerViewAlone() throws {
+        let (target, domain) = defaults()
+        target.set(false, forKey: "manager.showUser")
+        target.set(true, forKey: "MacPocket.stale")
+        let older = #"{"format":"MacPocket.settings","version":1,"values":{"MacPocket.appearance":"dark"}}"#
+        try SettingsTransfer.importAndApply(Data(older.utf8), to: target, domain: domain, policy: .test)
+        XCTAssertEqual(target.string(forKey: "MacPocket.appearance"), "dark")
+        XCTAssertNil(target.object(forKey: "MacPocket.stale"))
+        XCTAssertEqual(target.object(forKey: "manager.showUser") as? Bool, false)
+    }
+
+    /// The list in the file can only add to what every file replaces, so no file turns an import into a merge.
+    func testAFileCannotNarrowWhatAnImportReplaces() throws {
+        for list in ["[]", #"["manager."]"#, #"["AppleLanguages"]"#, #""manager.""#] {
+            let (target, domain) = defaults()
+            target.set(true, forKey: "MacPocket.stale")
+            target.set("kept", forKey: "other.app")
+            let file = #"{"format":"MacPocket.settings","version":1,"keyPrefixes":\#(list),"values":{"MacPocket.appearance":"dark"}}"#
+            try SettingsTransfer.importAndApply(Data(file.utf8), to: target, domain: domain, policy: .test)
+            XCTAssertEqual(target.string(forKey: "MacPocket.appearance"), "dark", list)
+            XCTAssertNil(target.object(forKey: "MacPocket.stale"), list)
+            XCTAssertEqual(target.string(forKey: "other.app"), "kept", list)
+        }
     }
 
     // MARK: Alerts

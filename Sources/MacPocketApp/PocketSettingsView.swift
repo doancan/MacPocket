@@ -688,7 +688,7 @@ private struct PocketAdvancedSettings: View {
                     .disabled(filePanel != nil)
                 }
                 .settingsSearchAnchor(Self.settingsFile)
-                Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır.")
+                Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare, trackpad ve Görev Yöneticisi sütunları dahil) JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır. SSH ayarları dahil değildir.")
                     .font(.callout).foregroundStyle(.secondary)
                 LabeledContent(Self.reset.title) {
                     Button("Tüm Ayarları Sıfırla…", role: .destructive) { confirmReset = true }
@@ -735,12 +735,12 @@ private struct PocketAdvancedSettings: View {
             Button("İçe Aktar", role: .destructive) { applyImport(data) }
             Button("Vazgeç", role: .cancel) {}
         } message: { _ in
-            Text("Mevcut ayarların yerine dosyadakiler geçer; eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları ve özel LAN aralıkları da buna dahildir. Dosyada olmayanlar silinir ya da varsayılana döner. Dosyada olmayan hesapların API anahtarları da Anahtar Zinciri’nden silinir.")
+            Text("Mevcut ayarların yerine dosyadakiler geçer; eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları ve özel LAN aralıkları da buna dahildir. Dosyada olmayanlar silinir ya da varsayılana döner. Dosyada olmayan hesapların API anahtarları da Anahtar Zinciri’nden silinir. SSH ayarları değişmez.")
         }
         .confirmationDialog("Tüm ayarlar sıfırlansın mı?", isPresented: $confirmReset) {
             Button("Ayarları Sıfırla", role: .destructive, action: resetSettings)
         } message: {
-            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları ve özel LAN aralıkları da silinir. Saklamak istiyorsan önce ayarları dışa aktar. AI Kullanımı’na girdiğin API anahtarları da Anahtar Zinciri’nden silinir; dosyaya yazılmadıkları için yeniden girmen gerekir. Dil seçimi, ölçüm geçmişleri, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları ile kurulum bilgileri korunur.")
+            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare, trackpad ve Görev Yöneticisi sütunları dahil) varsayılanlara döner. Eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları ve özel LAN aralıkları da silinir. Saklamak istiyorsan önce ayarları dışa aktar. AI Kullanımı’na girdiğin API anahtarları da Anahtar Zinciri’nden silinir; dosyaya yazılmadıkları için yeniden girmen gerekir. Dil seçimi, ölçüm geçmişleri, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları ile kurulum bilgileri korunur. SSH ayarları sıfırlanmaz.")
         }
         .confirmationDialog("Güç geçmişi temizlensin mi?", isPresented: $confirmClearHistory) {
             Button("Geçmişi Temizle", role: .destructive) {
