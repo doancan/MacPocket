@@ -87,6 +87,12 @@ final class SystemDataViewModel {
     var archiveAwaitingDeletion: SystemDataArchiveRecord?
     private(set) var archivingID: String?
     private(set) var shrinkingID: String?
+    /// Shrink or Archive is running, from the tap on: `shrinkingID` and `archivingID` follow only once the first
+    /// folder's turn comes.
+    private(set) var packing = false
+    /// A scan empties the list and fills it again, so nothing in it may be changed meanwhile and none starts while a
+    /// folder is being changed.
+    var canChangeList: Bool { !isScanning && !removing && !packing }
     private(set) var scanProgress: SystemDataScanProgress?
     /// True after a permanent removal whose space did not come back: local snapshots probably still hold it.
     private(set) var snapshotsMayHoldSpace = false
@@ -215,9 +221,9 @@ final class SystemDataViewModel {
     // MARK: Scanning
 
     func startScan() {
-        guard !isScanning else { return }
+        guard canChangeList else { return }
         // The list is emptied and refilled: an open confirmation would act on whatever is found so far.
-        if !removing { cancelRemoval() }
+        cancelRemoval()
         errorMessage = nil
         statusMessage = nil
         freeUpNote = nil
@@ -463,7 +469,7 @@ final class SystemDataViewModel {
     /// every command.
     func cleanSafeNow() {
         let ids = Set(cleanableNow.map(\.id))
-        guard !ids.isEmpty, !needsRescanBeforeCleaning else { return }
+        guard !ids.isEmpty, !needsRescanBeforeCleaning, canChangeList else { return }
         selection = ids
         freeUpNote = nil
         requestRemoval()
@@ -507,7 +513,7 @@ final class SystemDataViewModel {
     /// other removal.
     func removeSnapshots() {
         let snapshots = items.filter { $0.group == .snapshots }
-        guard !snapshots.isEmpty else { return }
+        guard !snapshots.isEmpty, canChangeList else { return }
         snapshotsMayHoldSpace = false
         selection = Set(snapshots.map(\.id))
         requestRemoval()
@@ -558,7 +564,7 @@ final class SystemDataViewModel {
 
     func requestRemoval(of subset: [SystemDataItem]? = nil) {
         let chosen = (subset ?? selectedItems).filter(\.isRemovable)
-        guard !chosen.isEmpty, !removing else { return }
+        guard !chosen.isEmpty, canChangeList else { return }
         confirmationProblem = nil
         pendingPreview = SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
                                                           temporaryDirectory: environment.temporaryDirectory)
@@ -691,7 +697,9 @@ final class SystemDataViewModel {
 
     /// Stores the item's folders compressed in place. Nothing is deleted and every path keeps working.
     func shrink(_ subset: [SystemDataItem]) async {
-        guard shrinkingID == nil, archivingID == nil else { return }
+        guard canChangeList else { return }
+        packing = true
+        defer { packing = false }
         let chosen = await offeredNow(subset.filter(\.isShrinkable))
         guard !chosen.isEmpty else { return }
         statusMessage = nil
@@ -751,7 +759,9 @@ final class SystemDataViewModel {
     }
 
     func archive(_ subset: [SystemDataItem]) async {
-        guard archivingID == nil else { return }
+        guard canChangeList else { return }
+        packing = true
+        defer { packing = false }
         let chosen = await offeredNow(subset.filter(\.isArchivable))
         guard !chosen.isEmpty else { return }
         statusMessage = nil
