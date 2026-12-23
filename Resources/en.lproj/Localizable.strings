@@ -2071,6 +2071,12 @@
 "Geçmişten Kaldır" = "Remove from History";
 "Alan, pencere ya da tam ekran çek; önizlemeden kopyala, kaydet, sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle." = "Capture an area, a window or the full screen; copy, save or drag from the preview; mark up with arrow, highlighter, pixelate and text.";
 "Kaydedilmemiş değişiklikler" = "Unsaved changes";
+"Değişiklikler kaydedilsin mi?" = "Save your changes?";
+"Kaydetmezsen bu görüntüde yaptığın düzenlemeler kaybolur." = "If you don’t save, your edits to this screenshot will be lost.";
+"Kaydetmeden Kapat" = "Close Without Saving";
+"Kaydedilmemiş ekran görüntüsü düzenlemeleri var" = "You have unsaved screenshot edits";
+"Çıkarsan bu düzenlemeler kaybolur." = "If you quit, these edits will be lost.";
+"Düzenleyiciyi Göster" = "Show Editor";
 "Ok çizmek için sürükle" = "Drag to draw an arrow";
 "Dikdörtgen" = "Rectangle";
 "Çerçeve çizmek için alan sürükle" = "Drag an area to outline";

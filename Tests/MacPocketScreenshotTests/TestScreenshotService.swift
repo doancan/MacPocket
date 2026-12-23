@@ -15,6 +15,15 @@ extension XCTestCase {
         addTeardownBlock { @MainActor in _ = service }
         return service
     }
+
+    /// A white picture.
+    func testPicture(width: Int = 100, height: Int = 80) throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return try XCTUnwrap(context.makeImage())
+    }
 }
 
 private final class SilentHotKey: ScreenshotHotKeyRegistering {

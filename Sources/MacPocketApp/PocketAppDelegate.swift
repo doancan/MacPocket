@@ -6,6 +6,7 @@ import MacPocketProcesses
 import MacPocketWindowSwitcher
 import MacPocketAIUsage
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketSSH
 
 @MainActor
@@ -286,8 +287,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The checks after operations: keep-awake and unsaved SSH changes. A logout doesn't ask about keep-awake,
-    /// which ends with the session anyway.
+    /// The checks after operations: keep-awake, unsaved screenshot edits and unsaved SSH changes. A logout doesn't ask
+    /// about keep-awake, which ends with the session anyway, or about the edits: nobody may be there to answer.
     private func remainingQuitChecks(_ sender: NSApplication, request: QuitRequest) -> NSApplication.TerminateReply {
         let defaults = UserDefaults.standard
         if request == .person, PocketApplicationState.shared.model.awakeSession?.active == true, !UpdateService.restartingFromCue,
@@ -308,6 +309,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             if alert.suppressionButton?.state == .on { defaults.set(false, forKey: PocketPreferenceKey.confirmQuitWhileAwake) }
             if response != .alertFirstButtonReturn { return cancelTermination() }
         }
+        guard ScreenshotEditor.allowsQuit(request) else { return cancelTermination() }
         // SSH is asked only while its module runs: asking would otherwise load it just to quit.
         let sshReply = PocketModuleRuntime.shared.isRunning(.ssh)
             ? SSHRuntime.shared.prepareToTerminate(sender) { PocketLaunch.terminating = true } : .terminateNow

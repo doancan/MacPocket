@@ -8,25 +8,31 @@ import MacPocketShared
 /// The annotation editor: arrow, rectangle, highlighter, pixelate, text and crop over a capture, with undo, copy and save.
 @MainActor
 package enum ScreenshotEditor {
-    private static var windows: [NSWindow] = []
-    private static var models: [Int: ScreenshotEditorModel] = [:]
-    static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil || $0.cropSelection != nil } }
+    private static var windows: [ScreenshotEditorWindow] = []
+    /// Work a module stop would cut off: unsaved edits, an open text field or an output still running.
+    static var hasUnsavedChanges: Bool { windows.contains { $0.model.hasUnsavedWork || $0.model.outputBusy || $0.model.editingText != nil } }
     package static func closeAll() { for window in windows { window.close() } }
     #if DEBUG
     package static var diagnosticWindows: Int { windows.count }
-    package static var diagnosticModel: ScreenshotEditorModel? { models.values.first }
+    package static var diagnosticModel: ScreenshotEditorModel? { windows.first?.model }
     #endif
 
     package static func open(_ capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void = { _ in }) {
         guard service.moduleRunning, !service.busy else { return }
-        let model = ScreenshotEditorModel(capture: capture, service: service, onSave: onSave)
+        let window = makeWindow(for: ScreenshotEditorModel(capture: capture, service: service, onSave: onSave))
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// The editor's window, tracked until it closes and not shown yet.
+    static func makeWindow(for model: ScreenshotEditorModel) -> ScreenshotEditorWindow {
+        let capture = model.capture
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let pointSize = NSSize(width: CGFloat(capture.image.width) / capture.scale, height: CGFloat(capture.image.height) / capture.scale)
         let fit = min(1, (area.width * 0.85) / pointSize.width, (area.height * 0.85 - 60) / pointSize.height)
         let size = NSSize(width: max(820, pointSize.width * fit + 120), height: max(520, pointSize.height * fit + 120))
-        let window = ScreenshotEditorWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = ScreenshotEditorWindow(model: model, contentRect: NSRect(origin: .zero, size: size))
         window.title = capture.fileURL?.lastPathComponent ?? String(localized: "Ekran Görüntüsünü Düzenle")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -34,22 +40,95 @@ package enum ScreenshotEditor {
         window.contentView = NSHostingView(rootView: ScreenshotEditorView(model: model))
         window.center()
         windows.append(window)
-        let number = window.windowNumber
-        models[number] = model
-        window.onClosed = {
-            model.cancelOutput()
-            models.removeValue(forKey: number)
-            windows.removeAll { $0.windowNumber == number }
+        window.onClosed = { [unowned window] in
+            window.model.cancelOutput()
+            windows.removeAll { $0 === window }
         }
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
         model.window = window
+        return window
+    }
+
+    // MARK: Quitting
+
+    /// Whether the quit may go on. A person is asked once about unsaved edits, however many editors are open; a
+    /// logout, restart or shutdown never is. Refusing brings the editors with unsaved edits to the front.
+    package static func allowsQuit(_ request: QuitRequest) -> Bool { allowsQuit(request, ask: askToQuit, show: show) }
+
+    static func allowsQuit(_ request: QuitRequest, ask: () -> Bool, show: ([ScreenshotEditorWindow]) -> Void) -> Bool {
+        let unsaved = windows.filter(\.model.hasUnsavedWork)
+        guard request == .person, !unsaved.isEmpty else { return true }
+        if ask() { return true }
+        show(unsaved)
+        return false
+    }
+
+    private static func askToQuit() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Kaydedilmemiş ekran görüntüsü düzenlemeleri var")
+        alert.informativeText = String(localized: "Çıkarsan bu düzenlemeler kaybolur.")
+        alert.addButton(withTitle: String(localized: "Düzenleyiciyi Göster"))
+        let quit = alert.addButton(withTitle: String(localized: "Yine de Çık"))
+        quit.hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private static func show(_ windows: [ScreenshotEditorWindow]) {
+        for window in windows {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 }
 
-private final class ScreenshotEditorWindow: NSWindow, ScreenshotChrome {
+final class ScreenshotEditorWindow: NSWindow, NSWindowDelegate, ScreenshotChrome {
+    enum CloseAnswer { case save, cancel, discard }
+
+    let model: ScreenshotEditorModel
     var onClosed: (() -> Void)?
+    /// Tests answer here instead of the sheet.
+    var askAboutUnsavedWork: @MainActor (ScreenshotEditorWindow) async -> CloseAnswer = { await $0.askInSheet() }
+    private(set) var closeTask: Task<Void, Never>?
+
+    init(model: ScreenshotEditorModel, contentRect: NSRect) {
+        self.model = model
+        super.init(contentRect: contentRect, styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                   backing: .buffered, defer: false)
+        delegate = self
+    }
+
+    /// The red button and ⌘W. `close()` itself never asks: stopping the tool and quitting go through it.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard attachedSheet == nil, closeTask == nil else { return false }
+        guard model.hasUnsavedWork else { return true }
+        closeTask = Task {
+            defer { closeTask = nil }
+            switch await askAboutUnsavedWork(self) {
+            case .save: if await model.saveBeforeClosing() { close() }
+            case .discard: close()
+            case .cancel: break
+            }
+        }
+        return false
+    }
+
+    private func askInSheet() async -> CloseAnswer {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Değişiklikler kaydedilsin mi?")
+        alert.informativeText = String(localized: "Kaydetmezsen bu görüntüde yaptığın düzenlemeler kaybolur.")
+        alert.addButton(withTitle: String(localized: "Kaydet"))
+        alert.addButton(withTitle: String(localized: "Vazgeç")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Kaydetmeden Kapat")).hasDestructiveAction = true
+        switch await alert.beginSheetModal(for: self) {
+        case .alertFirstButtonReturn: return .save
+        case .alertThirdButtonReturn: return .discard
+        default: return .cancel
+        }
+    }
+
     override func close() {
+        // The question goes with the window when the tool stops while it is open.
+        if closeTask != nil, let sheet = attachedSheet { endSheet(sheet) }
         let callback = onClosed
         onClosed = nil
         callback?()
@@ -138,6 +217,11 @@ package final class ScreenshotEditorModel: ObservableObject {
     var strokeWidth: Double { [3.0, 5.0, 8.0][weight] * capture.scale }
     var textSize: Double { [16.0, 24.0, 36.0][weight] * capture.scale }
     var pixelBlock: Double { [8.0, 12.0, 18.0][weight] * capture.scale }
+
+    /// What closing the window would lose: edits, text still being typed and a drawn crop, which saving applies.
+    var hasUnsavedWork: Bool {
+        dirty || cropSelection != nil || editingText?.text.contains { !$0.isWhitespace } == true
+    }
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
@@ -263,6 +347,18 @@ package final class ScreenshotEditorModel: ObservableObject {
         saveUpdated(to: capture.fileURL)
     }
 
+    /// Saves what is unsaved, after an output still running. False when it could not be saved.
+    func saveBeforeClosing() async -> Bool {
+        await outputTask?.value
+        guard hasUnsavedWork else { return true }
+        save()
+        await outputTask?.value
+        if renderFailed, !closed {
+            service.host.notify(String(localized: "Görüntü işlenemedi; dışa aktarmadan önce son değişikliği geri al."), "exclamationmark.triangle")
+        }
+        return !hasUnsavedWork
+    }
+
     func saveAs() {
         guard !outputBusy, !closed else { return }
         guard commitPending() else { return }
@@ -376,6 +472,7 @@ struct ScreenshotEditorView: View {
         }
         .frame(minWidth: 760, minHeight: 520)
         .background { KeyCommands(model: model) }
+        .onChange(of: model.hasUnsavedWork) { model.window?.isDocumentEdited = model.hasUnsavedWork }
     }
 
     // MARK: Title bar
@@ -385,7 +482,7 @@ struct ScreenshotEditorView: View {
         HStack(spacing: PocketSpacing.s) {
             Text(verbatim: model.capture.fileURL?.lastPathComponent ?? String(localized: "Ekran Görüntüsünü Düzenle"))
                 .font(.callout.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            if model.dirty { Circle().fill(.secondary).frame(width: 6, height: 6).help("Kaydedilmemiş değişiklikler") }
+            if model.hasUnsavedWork { Circle().fill(.secondary).frame(width: 6, height: 6).help("Kaydedilmemiş değişiklikler") }
             if model.outputBusy { ProgressView().controlSize(.small) }
             if model.renderFailed { Image(systemName: "exclamationmark.triangle").help("Görüntü işlenemedi; dışa aktarmadan önce son değişikliği geri al.") }
             Spacer(minLength: PocketSpacing.m)
