@@ -116,13 +116,14 @@ public final class RecordingGIFWriter {
 
     private func writePending() throws {
         guard let pending else { return }
-        try handle.write(contentsOf: pending.frame.blocks(left: pending.left, top: pending.top, delayHundredths: Self.hundredths(pending.delay)))
+        // A frame shows for at most 65,535 hundredths of a second; a longer still picture is written again.
+        var left = pending.delay.isFinite ? max(0, Int((pending.delay * 100).rounded())) : 0
+        repeat {
+            let delay = UInt16(clamping: left)
+            try handle.write(contentsOf: pending.frame.blocks(left: pending.left, top: pending.top, delayHundredths: delay))
+            left -= Int(delay)
+        } while left > 0
         self.pending = nil
-    }
-
-    static func hundredths(_ seconds: Double) -> UInt16 {
-        guard seconds.isFinite else { return 0 }
-        return UInt16(clamping: Int((seconds * 100).rounded()))
     }
 
     /// GIF89a, no global palette (every frame brings its own), and the NETSCAPE2.0 extension with a loop count of 0:

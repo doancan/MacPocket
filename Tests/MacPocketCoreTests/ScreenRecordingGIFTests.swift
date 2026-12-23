@@ -100,6 +100,19 @@ final class RecordingGIFWriterTests: XCTestCase {
         XCTAssertEqual(try Self.delays(source), [0.13, 0.07])
     }
 
+    /// One GIF frame shows for at most 655.35 seconds.
+    func testAStillPictureLongerThanAFrameCanShowKeepsItsLength() throws {
+        let writer = try RecordingGIFWriter(url: url)
+        let still = try Self.image(width: 40, height: 30, colour: (1, 0, 0))
+        for _ in 0..<2 { try writer.add(still, delay: 700) }
+        try writer.add(Self.image(width: 40, height: 30, colour: (0, 1, 0)), delay: 0.07)
+        try writer.finish()
+
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        XCTAssertEqual(try Self.delays(source).reduce(0, +), 1_400.07, accuracy: 0.001)
+        XCTAssertEqual(try Self.pixel(XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 2, nil)), x: 5, y: 5).red, 255)
+    }
+
     func testOnlyTheChangedPartIsWrittenAndTheRestStaysOnScreen() throws {
         let writer = try RecordingGIFWriter(url: url)
         try writer.add(Self.image(width: 40, height: 30, colour: (0.5, 0.5, 0.5)), delay: 0.07)
