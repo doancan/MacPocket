@@ -2,6 +2,18 @@ import XCTest
 @testable import MacPocketCore
 
 final class NightModeTests: XCTestCase {
+    /// West of the date line the date is a day ahead of the longitude: noon in Samoa must not be night.
+    func testTheDayHoldsItsOwnSunNearTheDateLine() throws {
+        for (zone, latitude, longitude, offset) in [("Pacific/Apia", -13.83, -171.77, "+13:00"), ("Pacific/Kiritimati", 1.87, -157.4, "+14:00"),
+                                                    ("Pacific/Honolulu", 21.3, -157.86, "-10:00"), ("Pacific/Auckland", -36.85, 174.76, "+13:00")] {
+            let noon = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-09T12:00:00" + offset))
+            let day = SolarCalculator.day(containing: noon, at: Coordinate(latitude: latitude, longitude: longitude),
+                                          timeZone: try XCTUnwrap(TimeZone(identifier: zone)))
+            guard case let .normal(sunrise, sunset) = day else { return XCTFail(zone) }
+            XCTAssertTrue((sunrise...sunset).contains(noon), zone)
+            XCTAssertEqual(NightCurve.target(at: noon, day: day, settings: NightSettings()).night, 0, zone)
+        }
+    }
     /// The Pacific islands west of the date line keep a date ahead of their longitude, and in June the sun of Tromsø or
     /// Reykjavik sets after midnight or not at all.
     func testNightFollowsTheSunOnBothSidesOfTheDateLineAndPastMidnight() throws {
