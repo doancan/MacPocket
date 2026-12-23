@@ -60,11 +60,14 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private let areaFrame = RecordingAreaFrame()
     private let windowWatch = RecordedWindowWatch()
     private let defaults: UserDefaults
+    /// Takes a video the recordings folder can't: that folder is on a disk that was ejected, say.
+    private let fallbackFolder: URL
     private var settingsObserver: AnyCancellable?
 
-    /// `shared` in the app; tests pass their own preferences.
-    init(defaults: UserDefaults = .standard) {
+    /// `shared` in the app; tests pass their own preferences and fallback folder.
+    init(defaults: UserDefaults = .standard, fallbackFolder: URL = ScreenRecorderService.moviesFolder) {
         self.defaults = defaults
+        self.fallbackFolder = fallbackFolder
         settings = ScreenRecordingSettings.load(from: defaults)
         super.init()
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
@@ -99,9 +102,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     }
 
     var folder: URL {
-        settings.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+        settings.folder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? Self.moviesFolder
     }
+
+    nonisolated static var moviesFolder: URL { FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0] }
 
     func toggle() async {
         isRecording ? await stop() : await begin()
@@ -398,6 +402,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         // The file the person gets: the recording itself, or for a GIF the video it is made from, moved next to where
         // the GIF would have gone whenever no GIF is made.
         var kept = finishedFile
+        var placeNote: String?
         if let gifFile, let finishedFile {
             switch GIFRecordingStep(outcome: outcome, quitting: quitting) {
             case .makeGIF:
@@ -406,7 +411,11 @@ final class ScreenRecorderService: NSObject, ObservableObject {
                 await makeGIF(from: finishedFile, to: gifFile, note: Self.endNote(windowClosed: windowClosed, stopReason: stopReason))
                 return
             case .keepVideo:
-                kept = keepVideo(finishedFile, insteadOf: gifFile)
+                // A failed recording may have left no file to keep.
+                guard fileExists else { break }
+                let video = Self.keepVideo(finishedFile, insteadOf: gifFile, fallback: fallbackFolder)
+                kept = video
+                placeNote = Self.placeNote(for: video, insteadOf: gifFile)
             case .nothingToKeep:
                 kept = nil
             }
@@ -415,10 +424,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         isSaving = false
         switch outcome {
         case .failed(let reason):
-            message = String(localized: "Kayıt tamamlanamadı: \(reason)")
+            message = [String(localized: "Kayıt tamamlanamadı: \(reason)"), placeNote].compactMap { $0 }.joined(separator: " ")
             if fileExists, let kept { lastFile = kept }
         case .saved(let stopReason):
-            let notes = [Self.endNote(windowClosed: windowClosed, stopReason: stopReason), mixNote].compactMap { $0 }
+            let notes = [Self.endNote(windowClosed: windowClosed, stopReason: stopReason), mixNote, placeNote].compactMap { $0 }
             message = notes.isEmpty ? nil : notes.joined(separator: " ")
             lastFile = kept
             if let kept { PocketToast.show(String(localized: "Kayıt kaydedildi: \(kept.lastPathComponent)"), symbol: "record.circle") }
@@ -436,7 +445,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
 
     /// Turns the recorded video into the GIF off the main actor. Stopped or failed, the recording is kept as a video
     /// next to where the GIF would have gone, never thrown away.
-    private func makeGIF(from video: URL, to gif: URL, note: String?) async {
+    func makeGIF(from video: URL, to gif: URL, note: String?) async {
         transitioning = true
         isSaving = true
         gifProgress = 0
@@ -472,14 +481,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             lastFile = gif
             PocketToast.show(String(localized: "GIF kaydedildi: \(gif.lastPathComponent)"), symbol: "record.circle")
         case .failure(let error):
-            guard let kept = keepVideo(video, insteadOf: gif) else {
-                message = String(localized: "GIF oluşturulamadı ve kayıt videosu klasöre taşınamadı: \(error.localizedDescription)")
-                return
-            }
+            let kept = Self.keepVideo(video, insteadOf: gif, fallback: fallbackFolder)
+            // The name is enough in the recordings folder; anywhere else the person needs the place too.
+            let place = Self.isBeside(gif, kept) ? kept.lastPathComponent : Self.shownPath(kept)
             lastFile = kept
             message = cancelled
-                ? String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(kept.lastPathComponent)")
-                : String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(kept.lastPathComponent)")
+                ? String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(place)")
+                : String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
         }
     }
 
@@ -504,20 +512,36 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         await stop()
     }
 
-    /// Moves a recorded video from the temporary folder to the recordings folder, named like the GIF it was for.
-    private func keepVideo(_ video: URL?, insteadOf gif: URL) -> URL? {
-        guard let video else { return nil }
-        let destination = ScreenRecordingFiles.unused(gif.deletingPathExtension().lastPathComponent, in: gif.deletingLastPathComponent(),
-                                                      fileExtension: ScreenRecordingSettings.Output.video.fileExtension) {
-            FileManager.default.fileExists(atPath: $0.path)
+    /// Moves a recorded video from the temporary folder to the recordings folder, named like the GIF it was for, or
+    /// to `fallback` when that folder can't take it. Returns where the video is now: its old place if neither can.
+    static func keepVideo(_ video: URL, insteadOf gif: URL, fallback: URL) -> URL {
+        for folder in [gif.deletingLastPathComponent(), fallback] {
+            let destination = ScreenRecordingFiles.unused(gif.deletingPathExtension().lastPathComponent, in: folder,
+                                                          fileExtension: ScreenRecordingSettings.Output.video.fileExtension) {
+                FileManager.default.fileExists(atPath: $0.path)
+            }
+            do {
+                // Only the fallback is made: the folder of an ejected disk would be made on this one.
+                if folder == fallback { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+                try FileManager.default.moveItem(at: video, to: destination)
+                return destination
+            } catch {
+                continue
+            }
         }
-        do {
-            try FileManager.default.moveItem(at: video, to: destination)
-            return destination
-        } catch {
-            return nil
-        }
+        return video
     }
+
+    /// Where a video is that could not go next to `gif`; nil when it is there.
+    private static func placeNote(for video: URL, insteadOf gif: URL) -> String? {
+        isBeside(gif, video) ? nil : String(localized: "Kayıt klasörüne ulaşılamadı; video burada: \(shownPath(video))")
+    }
+
+    private static func isBeside(_ one: URL, _ other: URL) -> Bool {
+        one.deletingLastPathComponent().standardizedFileURL.path == other.deletingLastPathComponent().standardizedFileURL.path
+    }
+
+    private static func shownPath(_ file: URL) -> String { (file.path as NSString).abbreviatingWithTildeInPath }
 
     func chooseFolder() {
         let panel = NSOpenPanel()
