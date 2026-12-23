@@ -5,6 +5,41 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.6.0 — December 23, 2026
+
+### Features
+- Double-click a RAR archive in Finder, or right-click it and choose Extract Archive, and its files appear next to it without opening MacPocket.
+- The gesture, scroll mode and other extra buttons of Logitech mice can be given actions, without Logitech's own software.
+- Scroll direction, speed, smoothness and the other scroll settings can differ per app, in the same app profiles as the mouse buttons.
+- Mouse button profiles list apps with icons, mark the profile in use now, and can be switched off, copied or added from open apps.
+- Screen recordings can show a ring where you click, for area, window and full-screen recordings.
+- Screen recordings can be paused and resumed from the recording bar or the page; the paused time is left out of the file.
+- Screen recordings can be saved as a looping GIF, made after recording at up to 960 pixels wide and 15 frames a second, without sound.
+- Screenshots can wait 3, 5 or 10 seconds before capturing, so menus and hover states can be opened first.
+- Copy Text on a screenshot’s preview card and in the editor puts the text in the picture on the clipboard.
+- Screenshot editor: a rectangle tool outlines an area in the chosen color and thickness.
+- Screenshot editor: a crop tool keeps only the area you drag over; undo brings the rest back.
+- Screenshot quick copy: each capture goes to the clipboard and shows briefly in the corner instead of the preview card, then closes by itself.
+- Screenshots can be saved to the chosen folder, to a place asked for after each capture, or not saved at all.
+- Search in Settings finds single settings, on tool pages too, in Turkish or English, opens and marks them; the Command Bar finds them too.
+- Shortcut recorders now catch keys other MacPocket tools use, name the tool that has them, and warn when macOS uses them too.
+- Screenshot shortcuts can go back to their default keys, and the warning beside a shortcut says whether macOS or a screenshot app has it.
+
+### Fixed
+- The Mouse page asks for Bluetooth permission when it finds no mouse, instead of saying none is connected while a Bluetooth mouse is hidden.
+- Mouse buttons are left unchanged until you pick an action, and Back and Forward use the app's own command or the mouse's back and forward buttons.
+- After a screenshot, focus returns to the app you were using instead of staying on MacPocket.
+- Grab from Screen reads small text in large selections, such as a whole 5K screen, instead of missing most of it.
+- Keep Awake shows the chosen end time correctly on days when the clocks change.
+- The weather panel shows the last update time in 24-hour form.
+- The automation time limit menu shows an imported limit instead of staying empty.
+- Importing or resetting settings no longer deletes the saved clipboard history when it turns off saving to disk; only switching it off yourself does.
+- Fan speeds, display brightness, weather, Internet Control, the LAN scanner and other tools keep imported or reset settings after the next change.
+- Desktop Tidy's kept-back files and Night Shift's saved state stay on this Mac: export, import and Reset leave them alone.
+- Cancelling a speed test right after starting it now stops it, and saved screenshots are readable like other files.
+- Benchmark no longer risks quitting when its core activity view is shown at zero size.
+- Tools that read other programs' output no longer show empty or cut-off results when the Mac was very busy or asleep at that moment.
+
 ## 1.5.9 — December 22, 2026
 
 ### Features
