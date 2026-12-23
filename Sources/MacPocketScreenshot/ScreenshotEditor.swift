@@ -10,7 +10,7 @@ import MacPocketShared
 package enum ScreenshotEditor {
     private static var windows: [NSWindow] = []
     private static var models: [Int: ScreenshotEditorModel] = [:]
-    static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil } }
+    static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil || $0.cropSelection != nil } }
     package static func closeAll() { for window in windows { window.close() } }
     #if DEBUG
     package static var diagnosticWindows: Int { windows.count }
@@ -195,6 +195,14 @@ package final class ScreenshotEditorModel: ObservableObject {
         if !text.isEmpty { add(.text(text, at: editing.point, color: color, size: textSize)) }
     }
 
+    /// Finishes what is on the canvas but not applied yet, before the picture goes anywhere: typed text, and a drawn
+    /// crop, whose surroundings already look cut away. False when the picture cannot be made as shown.
+    private func commitPending() -> Bool {
+        commitText()
+        applyCrop()
+        return cropSelection == nil && !renderFailed
+    }
+
     private func render() {
         guard let image = AnnotationRenderer.render(drawing.image, annotations: drawing.annotations) else { renderFailed = true; return }
         rendered = image
@@ -205,8 +213,7 @@ package final class ScreenshotEditorModel: ObservableObject {
 
     func copy() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let image = rendered, scale = Double(capture.scale)
         outputBusy = true
         outputTask = Task { [weak self] in
@@ -226,8 +233,7 @@ package final class ScreenshotEditorModel: ObservableObject {
     /// Copies the text in the picture as it is shown, so text hidden by pixelation is not read.
     func copyText() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let image = rendered
         outputBusy = true
         outputTask = Task { [weak self] in
@@ -245,8 +251,7 @@ package final class ScreenshotEditorModel: ObservableObject {
 
     func pin() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let current = dirty ? ScreenshotCapture(image: rendered, scale: capture.scale, fileURL: nil, date: Date(), mode: capture.mode) : capture
         _ = service.pin(current)
     }
@@ -254,15 +259,13 @@ package final class ScreenshotEditorModel: ObservableObject {
     /// Overwrites the capture's file, or saves a new one in the screenshot folder when it has none.
     func save() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         saveUpdated(to: capture.fileURL)
     }
 
     func saveAs() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let panel = NSSavePanel()
         let format = service.settings.format
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]

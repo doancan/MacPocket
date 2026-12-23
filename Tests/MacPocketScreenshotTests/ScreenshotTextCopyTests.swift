@@ -68,6 +68,34 @@ final class ScreenshotTextCopyTests: XCTestCase {
         XCTAssertEqual(notices, [])
     }
 
+    /// Leaving the card with the pointer must not close it before the text is read and reported.
+    func testTheCardStaysOpenUntilTheTextIsRead() async throws {
+        let gate = BlockingGate()
+        let model = QuickAccessModel(capture: capture(try image()), service: service(), textCopier: copier { _ in gate.pass(); return "text" })
+        var staysOpen: [Bool] = []
+        model.staysOpenChanged = { staysOpen.append($0) }
+        model.hovering = true
+        model.copyText()
+        let reading = model.outputTask
+        await gate.reached()
+        model.hovering = false
+        XCTAssertEqual(staysOpen, [true, true, true])
+        gate.open()
+        await reading?.value
+        XCTAssertEqual(staysOpen.last, false)
+        XCTAssertEqual(notices, ["text.viewfinder"])
+    }
+
+    /// The canvas already dims what a drawn crop cuts away, so its text must not be copied.
+    func testADrawnCropIsAppliedBeforeReading() async throws {
+        let model = editor(try image(), copier { "\($0.width) × \($0.height)" })
+        model.selectCrop(from: .zero, to: CGPoint(x: 30, y: 20))
+        model.copyText()
+        await model.outputTask?.value
+        XCTAssertEqual(pasteboard.string(forType: .string), "30 × 20")
+        XCTAssertTrue(model.canUndo)
+    }
+
     func testReadsAwayFromTheMainThread() async throws {
         let outcome = try await copier { _ in Thread.isMainThread ? "main" : "background" }.copy(from: try image())
         XCTAssertEqual(outcome, .copied("background"))

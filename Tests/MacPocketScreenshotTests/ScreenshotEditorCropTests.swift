@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import SwiftUI
 import XCTest
 @testable import MacPocketCore
@@ -69,6 +70,20 @@ final class ScreenshotEditorCropTests: XCTestCase {
         XCTAssertTrue(model.canRedo)
     }
 
+    /// What the canvas shows as cut away is not in the saved file.
+    func testSavingAppliesADrawnCrop() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketScreenshotTests-\(UUID().uuidString).png")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        let model = try editor(fileURL: file)
+        model.selectCrop(from: CGPoint(x: 20, y: 10), to: CGPoint(x: 60, y: 50))
+        model.save()
+        await model.outputTask?.value
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
+        XCTAssertEqual(size(try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))), CGSize(width: 40, height: 40))
+        XCTAssertNil(model.cropSelection)
+        XCTAssertFalse(model.dirty)
+    }
+
     func testAClosedEditorIgnoresACrop() throws {
         let model = try editor()
         model.selectCrop(from: .zero, to: CGPoint(x: 50, y: 40))
@@ -106,12 +121,12 @@ final class ScreenshotEditorCropTests: XCTestCase {
     }
 
     /// An editor over a white 100 × 80 picture.
-    private func editor() throws -> ScreenshotEditorModel {
+    private func editor(fileURL: URL? = nil) throws -> ScreenshotEditorModel {
         let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 80, bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 100, height: 80))
-        let capture = ScreenshotCapture(image: try XCTUnwrap(context.makeImage()), scale: 1, fileURL: nil, date: Date(timeIntervalSince1970: 100), mode: .area)
+        let capture = ScreenshotCapture(image: try XCTUnwrap(context.makeImage()), scale: 1, fileURL: fileURL, date: Date(timeIntervalSince1970: 100), mode: .area)
         return ScreenshotEditorModel(capture: capture, service: testScreenshotService()) { _ in }
     }
 
