@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Tracks the containing window, including Hide, minimization and complete occlusion. `opened` reports only
+/// Tracks the containing window, including Hide, minimization, complete occlusion and sleeping displays. `opened` reports only
 /// whether the window is open at all (closed vs. shown), for work that must stop once it is closed.
 struct MainWindowVisibility: NSViewRepresentable {
     let changed: (Bool) -> Void
@@ -14,6 +14,9 @@ struct MainWindowVisibility: NSViewRepresentable {
         var changed: (Bool) -> Void
         var opened: (Bool) -> Void
         private var observers: [NSObjectProtocol] = []
+        private var screenObservers: [NSObjectProtocol] = []
+        /// A window opened while the displays sleep is not reported as covered, though no one can see it.
+        private var screensAsleep = false
         private var lastVisible: Bool?
         private var lastOpen: Bool?
         init(changed: @escaping (Bool) -> Void, opened: @escaping (Bool) -> Void) {
@@ -44,11 +47,20 @@ struct MainWindowVisibility: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.evaluate() }
                 })
             }
+            screensAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+            for (name, asleep) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
+                screenObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.screensAsleep = asleep
+                        self?.evaluate()
+                    }
+                })
+            }
             evaluate()
         }
         private func evaluate() {
             guard let window else { report(false); return }
-            report(window.isVisible && !window.isMiniaturized && !NSApp.isHidden && window.occlusionState.contains(.visible))
+            report(!screensAsleep && window.isVisible && !window.isMiniaturized && !NSApp.isHidden && window.occlusionState.contains(.visible))
             // Minimized or covered windows stay open: rebuilding their page would lose its state.
             reportOpen(window.isVisible || window.isMiniaturized)
         }
@@ -65,6 +77,8 @@ struct MainWindowVisibility: NSViewRepresentable {
         func stop() {
             for observer in observers { NotificationCenter.default.removeObserver(observer) }
             observers.removeAll()
+            for observer in screenObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+            screenObservers.removeAll()
             report(false)
         }
     }
