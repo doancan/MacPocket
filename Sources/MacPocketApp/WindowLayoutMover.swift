@@ -82,11 +82,14 @@ actor WindowLayoutMover {
         }
 
         let target: CGRect?
+        /// Where the window has to stay: the display it goes to.
+        var area = screen.visibleFrame
         switch action {
         case .nextDisplay, .previousDisplay:
             lastPress = nil
-            target = Self.neighbour(of: screen, among: screens, forward: action == .nextDisplay)
-                .map { WindowLayoutGeometry.move(frame, from: screen.visibleFrame, to: $0.visibleFrame) }
+            let neighbour = Self.neighbour(of: screen, among: screens, forward: action == .nextDisplay)
+            area = neighbour?.visibleFrame ?? area
+            target = neighbour.map { WindowLayoutGeometry.move(frame, from: screen.visibleFrame, to: $0.visibleFrame) }
         default:
             let previous = startsNewCycle ? nil : lastPress.flatMap { $0.window.identity == window.identity ? ($0.action, $0.step, $0.at) : nil }
             let step = WindowLayoutGeometry.nextStep(previous: previous, action: action, now: now, cycling: settings.cycleOnRepeat)
@@ -99,7 +102,7 @@ actor WindowLayoutMover {
         guard !Task.isCancelled else { return .stopped }
         guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else { return .refused }
         remember(window, frame)
-        keepOnScreen(window, target: target, area: screen.visibleFrame, primaryHeight: primaryHeight)
+        keepOnScreen(window, target: target, area: area, primaryHeight: primaryHeight)
         return .placed
     }
 
