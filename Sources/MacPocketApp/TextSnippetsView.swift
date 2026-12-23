@@ -126,10 +126,13 @@ struct TextSnippetsView: View {
                 list
                 listActions
             }
-            .frame(width: 300)
-            Divider()
-            editor
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: service.snippets.isEmpty ? .infinity : 300)
+            // Without a snippet there is nothing to edit; the empty list takes the whole card.
+            if !service.snippets.isEmpty {
+                Divider()
+                editor
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         }
         .frame(minHeight: 420)
         .pocketCard()
