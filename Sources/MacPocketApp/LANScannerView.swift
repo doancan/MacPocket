@@ -367,6 +367,7 @@ struct LANScannerView: View {
     @State private var rangeName = ""
     @State private var rangeError: String?
     @State private var mapNetwork: String?
+    @PocketReduceMotion private var reduceMotion
 
     private var selected: LANDevice? { model.devices.first { $0.id == selection } }
 
@@ -386,7 +387,7 @@ struct LANScannerView: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.88), value: selection)
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.88), value: selection)
         .task {
             await model.refreshNetworks()
             if model.results.isEmpty { await model.scan() }
