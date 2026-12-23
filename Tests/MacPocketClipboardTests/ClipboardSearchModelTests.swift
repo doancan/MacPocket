@@ -194,6 +194,20 @@ import MacPocketTestSupport
         model.stop()
     }
 
+    func testClearingTheSearchShowsTheWholeHistory() async throws {
+        let model = ClipboardSearchModel(service: try listFixture(), delay: .zero)
+        model.kind = .image
+        model.query = "yok"
+        try await settle { !model.isSearching }
+        XCTAssertTrue(model.items.isEmpty)
+        model.clearSearch()
+        XCTAssertEqual(model.query, "")
+        XCTAssertNil(model.kind)
+        XCTAssertFalse(model.isSearching)
+        XCTAssertEqual(model.items.count, 6)
+        model.stop()
+    }
+
     func testANewQueryOrKindStartsAtTheFirstRowEvenWhenTheHistoryChangesMeanwhile() async throws {
         let service = try listFixture()
         let model = ClipboardSearchModel(service: service, delay: .zero)

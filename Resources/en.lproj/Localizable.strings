@@ -1222,6 +1222,7 @@
 "Ek parametreler" = "Extra parameters";
 "En fazla" = "Keep up to";
 "Eşleşen öğe yok" = "No matching items";
+"Başka bir sözcük dene ya da Tüm türler’i seç." = "Try another word or choose All types.";
 "Geçmiş boş" = "History is empty";
 "Geçmiş yalnız bellekte tutulur ve MacPocket kapanınca silinir. Diskteki kayıtlı geçmiş silinmedi; bu seçeneği yeniden açınca o kullanılır." = "History is kept only in memory and is erased when MacPocket quits. The history saved on disk was not deleted; it is used again when you turn this on.";
 "Geçmiş yalnız bellekte tutulur ve MacPocket kapanınca silinir; diskteki kopya silindi." = "History is kept only in memory and is erased when MacPocket quits; the copy on disk was deleted.";
