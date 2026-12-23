@@ -8182,3 +8182,5 @@
 "Bu uygulamaya özel · genel ayar: %@" = "Set for this app · general setting: %@";
 "Genel Ayara Dön" = "Use General Setting";
 "%@: Genel Ayara Dön" = "%@: Use General Setting";
+"Okunamayan klasörler: %@." = "Folders that couldn’t be read: %@.";
+"Yalnız bir kısmı okunan kalabalık klasörler: %@." = "Crowded folders read only in part: %@.";

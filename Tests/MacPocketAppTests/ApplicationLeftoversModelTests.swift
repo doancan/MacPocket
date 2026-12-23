@@ -30,7 +30,7 @@ final class ApplicationLeftoversModelTests: XCTestCase {
     }
 
     private func model(_ rows: [ApplicationLeftover], log: RemovalLog, failing: Set<String> = []) -> ApplicationLeftoversModel {
-        ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] }, scanner: { _ in rows }, isRegistered: { _ in false },
+        ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] }, scanner: { _ in ApplicationLeftoverScan(candidates: rows) }, isRegistered: { _ in false },
                                   remove: { requests, mode in
                                       await log.record(mode)
                                       return requests.map { request in
@@ -60,6 +60,20 @@ final class ApplicationLeftoversModelTests: XCTestCase {
         XCTAssertTrue(model.rows.isEmpty)
     }
 
+    /// A folder the scan could not read, or read only in part, can hold leftovers the list does not show.
+    func testTheResultNamesTheFoldersTheScanDidNotRead() async throws {
+        let row = try leftover("com.example.gone")
+        let model = ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] },
+                                              scanner: { _ in
+                                                  ApplicationLeftoverScan(candidates: [row], unreadableFolders: ["Logs", "WebKit"], truncatedFolders: ["Caches"])
+                                              },
+                                              isRegistered: { _ in false })
+        model.scan()
+        await settle(model)
+        let message = try XCTUnwrap(model.message)
+        for folder in ["Logs", "WebKit", "Caches"] { XCTAssertTrue(message.contains(folder), message) }
+    }
+
     func testAFailedLeftoverIsNamed() async throws {
         let log = RemovalLog()
         let model = model([try leftover("com.example.gone"), try leftover("com.example.locked")], log: log, failing: ["com.example.locked"])
@@ -74,7 +88,7 @@ final class ApplicationLeftoversModelTests: XCTestCase {
 
     /// One item at a time, stopping when cancelled, like the real service.
     private func slowModel(_ rows: [ApplicationLeftover]) -> ApplicationLeftoversModel {
-        ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] }, scanner: { _ in rows }, isRegistered: { _ in false },
+        ApplicationLeftoversModel(installedIDs: { ["com.example.installed"] }, scanner: { _ in ApplicationLeftoverScan(candidates: rows) }, isRegistered: { _ in false },
                                   remove: { requests, mode in
                                       var results: [FileTrashResult] = []
                                       for request in requests {
