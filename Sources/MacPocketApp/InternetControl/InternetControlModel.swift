@@ -30,10 +30,21 @@ import SystemExtensions
     /// The filter runs with other rules than the ones shown, for example after a settings reset emptied the list.
     var filterKeepsOlderRules: Bool { enabled && !policyApplied }
 
-    var packaged: Bool {
+    /// Whether this package carries the filter extension.
+    let packaged: Bool
+    private let loadFilter: @MainActor () async throws -> Void
+    private let submit: @MainActor (OSSystemExtensionRequest) -> Void
+
+    private static var hasFilterExtension: Bool {
         FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Library/SystemExtensions/\(Self.extensionID).systemextension").path)
     }
-    init(defaults: UserDefaults = .standard) {
+    /// Tests pass their own `packaged`, `loadFilter` and `submit`, so nothing reaches macOS.
+    init(defaults: UserDefaults = .standard, packaged: Bool? = nil,
+         loadFilter: @escaping @MainActor () async throws -> Void = { try await NEFilterManager.shared().loadFromPreferences() },
+         submit: @escaping @MainActor (OSSystemExtensionRequest) -> Void = { OSSystemExtensionManager.shared.submitRequest($0) }) {
+        self.packaged = packaged ?? Self.hasFilterExtension
+        self.loadFilter = loadFilter
+        self.submit = submit
         self.defaults = defaults
         let stored = Self.storedPolicy(in: defaults)
         policy = stored ?? .init()
@@ -72,13 +83,15 @@ import SystemExtensions
     func reload() async {
         guard packaged else { message = String(localized: "Filtre uzantısı bu pakette yok. Network Extension imzalama profiliyle filtreli paket hazırlanmalı."); return }
         do {
-            try await manager.loadFromPreferences()
+            try await loadFilter()
             show(filterEnabled: manager.isEnabled,
                  rules: manager.providerConfiguration?.vendorConfiguration?[AppNetworkPolicyHolder.configurationKey] as? Data)
+            // An activation started meanwhile brings the extension's state itself; asking now would take its answer's place.
+            guard pendingRequest == nil || !busy else { return }
             let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: Self.extensionID, queue: .main)
             request.delegate = self
             pendingRequest = request
-            OSSystemExtensionManager.shared.submitRequest(request)
+            submit(request)
         }
         catch { message = error.localizedDescription }
     }
@@ -131,7 +144,7 @@ import SystemExtensions
         let request = OSSystemExtensionRequest.activationRequest(forExtensionWithIdentifier: Self.extensionID, queue: .main)
         request.delegate = self
         pendingRequest = request
-        OSSystemExtensionManager.shared.submitRequest(request)
+        submit(request)
     }
     func apply(enabled: Bool) async {
         guard packaged, !busy, !enabled || (extensionReady && policyReadable) else { return }
