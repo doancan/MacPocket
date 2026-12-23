@@ -1012,7 +1012,7 @@ private struct AwakeMenuDetail: View {
             }
             .menuBarSection()
             if let error = model.awakeError {
-                Text(error).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

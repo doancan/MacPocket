@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketShared
 import MacPocketUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -381,7 +382,7 @@ private struct TextSnippetEditor: View {
                     ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
                         Label(issue.message(title), systemImage: issue.isError ? "exclamationmark.triangle.fill" : "info.circle")
                             .font(.callout)
-                            .foregroundStyle(issue.isError ? Color.orange.readableOnTintedFill : .secondary)
+                            .foregroundStyle(issue.isError ? Color.orange.readableText : .secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

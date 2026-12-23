@@ -182,10 +182,10 @@ struct PowerScheduleView: View {
             HStack {
                 if model.isMissingDays {
                     Label("Açık her olay için en az bir gün seç", systemImage: "exclamationmark.circle")
-                        .font(.callout).foregroundStyle(PocketTone.warning.color)
+                        .font(.callout).foregroundStyle(PocketTone.warning.readableTextColor)
                 } else if model.hasChanges {
                     Label("Kaydedilmemiş değişiklik var", systemImage: "pencil.circle")
-                        .font(.callout).foregroundStyle(PocketTone.warning.color)
+                        .font(.callout).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }

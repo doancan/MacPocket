@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketAIUsage
+import MacPocketUI
 import SwiftUI
 import MacPocketShared
 
@@ -38,7 +39,7 @@ struct ClaudeProfileSelector: View {
             }
             if incomplete {
                 Text("Bazı klasörler taranamadı. Aradığın profil görünmüyorsa Klasör Seç’i kullan.")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
             }
             TextField("Klasör yolu (ör. ~/.claude-work)", text: $directory)
                 .pocketRoundedTextField().font(.callout.monospaced())

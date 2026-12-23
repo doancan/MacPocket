@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 /// New key form (spec §8.3). Passphrases live only in this view's state and are cleared on close.
@@ -24,16 +25,16 @@ struct NewKeySheet: View {
             SecureField(String(localized: "SSH.keys.form.passphrase", defaultValue: "Parola"), text: $passphrase)
             SecureField(String(localized: "SSH.keys.form.passphraseRepeat", defaultValue: "Parola tekrarı"), text: $passphraseRepeat)
             if passphrase != passphraseRepeat {
-                Text(String(localized: "SSH.keys.form.passphraseMismatch", defaultValue: "Parolalar eşleşmiyor.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.keys.form.passphraseMismatch", defaultValue: "Parolalar eşleşmiyor.")).font(.footnote).foregroundStyle(Color.red.readableText)
             } else if !KeyManager.isValidPassphrase(passphrase) {
-                Text(Messages.text(for: KeyManager.passphraseError(passphrase))).font(.footnote).foregroundStyle(.red)
+                Text(Messages.text(for: KeyManager.passphraseError(passphrase))).font(.footnote).foregroundStyle(Color.red.readableText)
             }
             Picker(String(localized: "SSH.keys.form.assign", defaultValue: "Hosta ata"), selection: $alias) {
                 Text(String(localized: "SSH.keys.form.assignNone", defaultValue: "Yok")).tag("")
                 ForEach(assignableAliases, id: \.self) { Text(verbatim: $0).tag($0) }
             }
             if let message = keys.errorMessage {
-                Text(verbatim: message).font(.footnote).foregroundStyle(.red)
+                Text(verbatim: message).font(.footnote).foregroundStyle(Color.red.readableText)
             }
             HStack {
                 Spacer()
@@ -82,7 +83,7 @@ struct AddToAgentSheet: View {
         Form {
             Text(verbatim: row.displayPath).font(.headline)
             SecureField(String(localized: "SSH.keys.form.passphrase", defaultValue: "Parola"), text: $passphrase)
-            if let message = keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(.red) }
+            if let message = keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(Color.red.readableText) }
             HStack {
                 Spacer()
                 Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { finish() }.keyboardShortcut(.cancelAction)
@@ -123,11 +124,11 @@ struct ChangePassphraseSheet: View {
             SecureField(String(localized: "SSH.keys.form.newPassphrase", defaultValue: "Yeni parola"), text: $new)
             SecureField(String(localized: "SSH.keys.form.passphraseRepeat", defaultValue: "Parola tekrarı"), text: $newRepeat)
             if new != newRepeat {
-                Text(String(localized: "SSH.keys.form.passphraseMismatch", defaultValue: "Parolalar eşleşmiyor.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.keys.form.passphraseMismatch", defaultValue: "Parolalar eşleşmiyor.")).font(.footnote).foregroundStyle(Color.red.readableText)
             } else if !KeyManager.isValidPassphrase(new) {
-                Text(Messages.text(for: KeyManager.passphraseError(new))).font(.footnote).foregroundStyle(.red)
+                Text(Messages.text(for: KeyManager.passphraseError(new))).font(.footnote).foregroundStyle(Color.red.readableText)
             }
-            if let message = keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(.red) }
+            if let message = keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(Color.red.readableText) }
             HStack {
                 Spacer()
                 Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { finish() }.keyboardShortcut(.cancelAction)
@@ -178,12 +179,12 @@ struct UploadKeySheet: View {
             }
             Text(String(localized: "SSH.keys.form.uploadNote", defaultValue: "ssh-copy-id terminalinde açılır ve sunucu parolasını sorabilir.")).font(.footnote).foregroundStyle(.secondary)
             if row.key.publicURL == nil {
-                Text(String(localized: "SSH.keys.upload.noPublicKey", defaultValue: "Bu anahtarın yüklenecek .pub dosyası yok.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.keys.upload.noPublicKey", defaultValue: "Bu anahtarın yüklenecek .pub dosyası yok.")).font(.footnote).foregroundStyle(Color.red.readableText)
             }
             if !row.key.hasPrivateKey {
-                Text(String(localized: "SSH.keys.upload.needsPrivateKey", defaultValue: "ssh-copy-id, .pub dosyasının yanında özel anahtarı ister.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.keys.upload.needsPrivateKey", defaultValue: "ssh-copy-id, .pub dosyasının yanında özel anahtarı ister.")).font(.footnote).foregroundStyle(Color.red.readableText)
             }
-            if let message = app.keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(.red) }
+            if let message = app.keys.errorMessage { Text(verbatim: message).font(.footnote).foregroundStyle(Color.red.readableText) }
             HStack {
                 Spacer()
                 Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { close() }.keyboardShortcut(.cancelAction)

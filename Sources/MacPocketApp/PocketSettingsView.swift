@@ -231,7 +231,7 @@ private struct PocketGeneralSettings: View {
                 }
                 if let error = loginItem.error {
                     Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                        .font(.callout).foregroundStyle(PocketTone.critical.readableTextColor).textSelection(.enabled)
                 }
                 Toggle(Self.windowAtLaunch.title, isOn: $showWindowAtLaunch)
                     .settingsSearchAnchor(Self.windowAtLaunch)
@@ -593,7 +593,7 @@ struct PocketMonitoringSettings: View {
                 if notificationsDenied {
                     HStack {
                         Label("MacPocket’ın bildirim izni kapalı.", systemImage: "bell.slash")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PocketTone.warning.readableTextColor)
                         Spacer()
                         Button("Bildirim Ayarlarını Aç…") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {

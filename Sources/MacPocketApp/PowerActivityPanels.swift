@@ -1,5 +1,6 @@
 import Charts
 import MacPocketCore
+import MacPocketShared
 import MacPocketUI
 import SwiftUI
 
@@ -102,7 +103,7 @@ struct PowerBlockersPanel: View {
             .frame(width: 170, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
                 Text(pmAssertionTypeTitle(row.type)).font(.callout).lineLimit(1)
-                Text(row.effect.title).font(.caption2).foregroundStyle(color(row.effect))
+                Text(row.effect.title).font(.caption2).foregroundStyle(color(row.effect).readableText)
             }
             .frame(width: 190, alignment: .leading)
             .help(row.type)

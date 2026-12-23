@@ -438,7 +438,7 @@ private struct SystemDataRow: View {
                     metaLine
                     if let warning = item.warning {
                         Label { Text(verbatim: warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -466,7 +466,7 @@ private struct SystemDataRow: View {
             if item.action.manualHint == nil { Text(item.regeneration.localizedTitle) }
             if let days = item.idleDays(), days >= 14 { Text("\(days) gündür dokunulmadı") }
             if let change = model.change(of: item), abs(change) >= 50_000_000 {
-                Text(verbatim: signedByteText(change) + " " + String(localized: "bu hafta")).foregroundStyle(change > 0 ? .orange : .secondary)
+                Text(verbatim: signedByteText(change) + " " + String(localized: "bu hafta")).foregroundStyle(change > 0 ? PocketTone.warning.readableTextColor : .secondary)
             }
         }
         .font(.caption).foregroundStyle(Color.readableSecondary)
@@ -636,7 +636,7 @@ private struct SystemDataProjectsTab: View {
                             }
                             Spacer()
                             if !record.isAvailable {
-                                Label("Arşiv bulunamıyor", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                                Label("Arşiv bulunamıyor", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                                     .help("Bulunduğu disk bağlı değil ya da arşiv taşınmış veya silinmiş.")
                                     .accessibilityHint(Text("Bulunduğu disk bağlı değil ya da arşiv taşınmış veya silinmiş."))
                             }
@@ -688,11 +688,11 @@ private struct SystemDataProjectsTab: View {
                 Spacer()
                 // The date is the build output's, so for a project that is gone "recently used" would be wrong.
                 if project.isDeleted {
-                    Text("Proje klasörü yok").font(.caption).foregroundStyle(.orange)
+                    Text("Proje klasörü yok").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 } else if let days = project.idleDays {
                     let idle = days >= 60
                     Text(idle ? "\(days) gündür boşta" : "Son 60 günde kullanıldı").font(.caption)
-                        .foregroundStyle(idle ? Color.orange : Color.readableSecondary)
+                        .foregroundStyle(idle ? PocketTone.warning.readableTextColor : Color.readableSecondary)
                 }
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
                 if project.items.contains(where: \.isShrinkable) {
@@ -760,7 +760,7 @@ private struct SystemDataHistoryTab: View {
                             Label(alert.group.localizedTitle, systemImage: alert.group.symbol)
                             Spacer()
                             Text("Olağan \(byteText(alert.medianBytes)) → şimdi \(byteText(alert.currentBytes))")
-                                .foregroundStyle(.orange).monospacedDigit()
+                                .foregroundStyle(PocketTone.warning.readableTextColor).monospacedDigit()
                         }
                     }
                     if model.growthAlerts.isEmpty { Text("Olağandışı büyüyen bir grup yok.").foregroundStyle(Color.readableSecondary) }
@@ -965,7 +965,7 @@ private struct SelectionTray: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("\(model.selection.count) öğe seçili · \(byteText(model.selectedBytes))").font(.headline).monospacedDigit()
                     if model.selectedOffScreenCount > 0 {
-                        Text("\(model.selectedOffScreenCount) seçili öğe filtre yüzünden görünmüyor").font(.caption).foregroundStyle(.orange)
+                        Text("\(model.selectedOffScreenCount) seçili öğe filtre yüzünden görünmüyor").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                     }
                 }
                 Spacer()
@@ -1041,7 +1041,7 @@ struct SystemDataConfirmation: View {
                                 }
                                 if let warning = line.warning {
                                     Label { Text(verbatim: warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                                        .font(.caption).foregroundStyle(.orange)
+                                        .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                                 }
                             }
                         }
@@ -1052,14 +1052,14 @@ struct SystemDataConfirmation: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 if preview.emptiesTrash {
                     Label("Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
                 // Said here too, so a folded list of operations does not hide it.
                 let commands = preview.permanentInTrashMode.filter { !$0.emptiesTrash }
                 if !commands.isEmpty {
                     Label("Çöp’e taşınamayan \(commands.count) öğe kalıcı olarak silinir: \(commands.map(\.title).joined(separator: ", ")).",
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
                 if preview.networkBytes > 0 {
                     Text("Bunun \(byteText(preview.networkBytes)) kadarı geri gelmek için internet ister.").font(.caption).foregroundStyle(Color.readableSecondary)
@@ -1071,7 +1071,7 @@ struct SystemDataConfirmation: View {
             }
             if let problem {
                 Label { Text(verbatim: problem) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(PocketTone.warning.readableTextColor)
             }
             HStack {
                 RemovalModePicker()

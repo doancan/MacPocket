@@ -113,7 +113,7 @@ private struct MixerRow: View {
                     .accessibilityLabel(Text("\(app.name) ses düzeyi"))
                     .accessibilityValue(Text(verbatim: pocketPercent(entry.volume * 100)))
                 Text(verbatim: pocketPercent(entry.volume * 100)).monospacedDigit()
-                    .foregroundStyle(entry.volume > 1 ? .orange : .secondary).frame(width: 58, alignment: .trailing)
+                    .foregroundStyle(entry.volume > 1 ? PocketTone.warning.readableTextColor : .secondary).frame(width: 58, alignment: .trailing)
             }
             Picker("Çıkış aygıtı", selection: Binding<String?>(get: { service.settings.entry(for: app.id).outputUID },
                                                               set: { service.setOutput($0, for: app.id) })) {
@@ -156,7 +156,7 @@ private struct MixerRow: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("Yönlendirme uygulanamadı; uygulamanın kendi sesine dönüldü.").font(.caption).foregroundStyle(.orange)
+                Text("Yönlendirme uygulanamadı; uygulamanın kendi sesine dönüldü.").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 Text(verbatim: message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Yeniden Dene") { service.retry(app.id) }.controlSize(.small)
             }

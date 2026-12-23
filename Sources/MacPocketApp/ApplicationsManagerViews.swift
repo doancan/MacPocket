@@ -153,7 +153,7 @@ struct ApplicationSummaryCard: View {
             Group {
                 if let value {
                     Text(value).font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+                        .foregroundStyle(tone == .neutral ? Color.primary : tone.readableTextColor)
                 } else {
                     ProgressView().controlSize(.small).frame(height: 34, alignment: .leading)
                         .accessibilityLabel("Hesaplanıyor")

@@ -63,7 +63,7 @@ struct ForgottenFindingRow: View {
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                 if finding.restartsItself {
-                    Text(verbatim: ForgottenText.restartsSentence).font(.caption).foregroundStyle(.orange)
+                    Text(verbatim: ForgottenText.restartsSentence).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let deadline = service.graceDeadlines[finding.key] {
@@ -140,7 +140,7 @@ private struct ForgottenGraceCountdown: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let seconds = max(0, Int(deadline.timeIntervalSince(context.date).rounded(.up)))
             Text(String(localized: "\(seconds) sn sonra otomatik durdurulacak"))
-                .font(.caption.weight(.semibold)).foregroundStyle(.orange).monospacedDigit()
+                .font(.caption.weight(.semibold)).foregroundStyle(PocketTone.warning.readableTextColor).monospacedDigit()
         }
     }
 }

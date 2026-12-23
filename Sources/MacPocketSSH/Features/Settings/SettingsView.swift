@@ -1,5 +1,6 @@
 import AppKit
 import KeyboardShortcuts
+import MacPocketShared
 import SwiftUI
 
 struct SettingsView: View {
@@ -93,7 +94,7 @@ struct SettingsView: View {
                 RevealInFinderButton(url: model.store.fileURL, exists: model.store.loadState != .missing)
             }
             if let invalidMessage {
-                Text(verbatim: invalidMessage).font(.footnote).foregroundStyle(.red)
+                Text(verbatim: invalidMessage).font(.footnote).foregroundStyle(Color.red.readableText)
             }
             if !model.commandBuilder.usesDefaultConfig {
                 Text(String(localized: "SSH.settings.configFile.customNote", defaultValue: "Terminalde doğrudan “ssh host” yazarsan bu dosya kullanılmaz; uygulama -F ile bağlanır."))
@@ -121,7 +122,7 @@ struct SettingsView: View {
                 RevealInFinderButton(url: model.knownHosts.fileURL, exists: model.knownHosts.loadState != .missing)
             }
             if knownHostsInvalid {
-                Text(String(localized: "SSH.settings.knownHostsFile.invalid", defaultValue: "Bu yol kullanılamaz. Mutlak bir yol seç.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.settings.knownHostsFile.invalid", defaultValue: "Bu yol kullanılamaz. Mutlak bir yol seç.")).font(.footnote).foregroundStyle(Color.red.readableText)
             }
             if model.settings.knownHostsPath != AppSettings.defaultKnownHostsPath {
                 Text(String(localized: "SSH.settings.knownHostsFile.customNote", defaultValue: "ssh, config'inde UserKnownHostsFile ayarlı değilse yine ~/.ssh/known_hosts okur."))

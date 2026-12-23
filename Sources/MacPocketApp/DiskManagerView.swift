@@ -475,7 +475,7 @@ private struct DriveCard: View {
                 Spacer(minLength: 0)
                 if eject.isEjected(drive) {
                     Label("Çıkarıldı · kabloyu çekebilirsin", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(PocketTone.success.color)
+                        .foregroundStyle(PocketTone.success.readableTextColor)
                         .help("Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder.")
                 } else {
                     Button { Task { await eject.eject([drive.id]) } } label: { Label("Çıkar", systemImage: "eject.fill") }

@@ -122,8 +122,9 @@ struct WindowSwitcherOverlayView: View {
     /// One quiet line, shown only when something limits the result (permissions).
     @ViewBuilder private var statusLine: some View {
         if let failure = model.failure {
-            Label(failure, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundStyle(.red).lineLimit(1).help(failure)
+            // On glass over any window, only the label color is sure to be readable; the tone is in the symbol.
+            Label { Text(failure) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PocketTone.critical.color) }
+                .font(.caption).lineLimit(1).help(failure)
         } else if !model.trusted {
             Label("Pencere başlıkları için Erişilebilirlik izni gerekli", systemImage: "lock.fill")
                 .font(.caption).glassLegibleSecondary().frame(height: 16)

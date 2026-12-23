@@ -187,7 +187,7 @@ struct UninstallPlanView: View {
                                 Text(shortPath(candidate.request.url)).font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.middle).help(candidate.request.url.path)
                                 if let ownership = ownershipNote(candidate) {
-                                    Text(ownership).font(.caption).foregroundStyle(.orange)
+                                    Text(ownership).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                                         .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -207,7 +207,7 @@ struct UninstallPlanView: View {
         HStack(alignment: .center, spacing: PocketSpacing.l) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Seçilen öğe sayısı: \(selected.count)").font(.callout.weight(.semibold)).monospacedDigit()
-                Text(selectionSummary).font(.caption).foregroundStyle(userDataSelected ? Color.orange : .secondary)
+                Text(selectionSummary).font(.caption).foregroundStyle(userDataSelected ? PocketTone.warning.readableTextColor : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if plan.requiresAdministrator {
                     Text("Sistem dosyaları bulundu; silmek için yönetici parolası istenecek.").font(.caption).foregroundStyle(.secondary)

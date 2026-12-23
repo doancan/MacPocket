@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 struct DetailView: View {
@@ -154,7 +155,7 @@ private struct LintIssuesList: View {
                 ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Label(Messages.text(for: issue), systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.orange.readableText)
                             .font(.callout)
                         Spacer(minLength: 8)
                         if case .keyPermissionsTooOpen(let path) = issue {

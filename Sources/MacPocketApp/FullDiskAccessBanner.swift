@@ -50,7 +50,7 @@ struct FullDiskAccessBanner: View {
                     Text(consequence).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if monitor.requested {
                         Text("Anahtarı açtıysan macOS’un uygulaması için MacPocket’ı yeniden başlat.")
-                            .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: PocketSpacing.s)
