@@ -80,7 +80,7 @@ struct WindowSwitcherView: View {
 
     private var permissions: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: PocketSpacing.m) { accessibilityCard; screenRecordingCard }
+            HStack(alignment: .top, spacing: PocketSpacing.m) { accessibilityCard; screenRecordingCard }
             VStack(spacing: PocketSpacing.m) { accessibilityCard; screenRecordingCard }
         }
     }
