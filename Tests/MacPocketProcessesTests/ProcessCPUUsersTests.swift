@@ -3,7 +3,7 @@ import XCTest
 @testable import MacPocketCore
 @testable import MacPocketProcesses
 
-/// The Task Manager, the menu bar's list and the health text name the same busiest rows.
+/// The Task Manager, and the menu bar's list name the same busiest rows.
 final class ProcessCPUUsersTests: XCTestCase {
     private func process(_ pid: Int32, _ name: String, cpu: Double?, path: String = "/usr/bin/tool", shortLived: Double? = nil,
                          names: [String]? = nil) -> ProcessEntry {
@@ -33,14 +33,6 @@ final class ProcessCPUUsersTests: XCTestCase {
         XCTAssertEqual(users.top.map(\.name), ["Helper", "Browser"])
         XCTAssertEqual(users.otherCount, 0)
         XCTAssertEqual(users.otherCPUPercent, 0)
-    }
-
-    func testTheBusiestNameCountsHelpersAndSystemProcesses() {
-        let defaults = UserDefaults(suiteName: "ProcessCPUUsersTests-\(UUID().uuidString)")!
-        XCTAssertEqual(ProcessCPUUsers.busiestName(own: browser + [process(3, "a", cpu: 40)], otherUsers: [], defaults: defaults), "Browser ×2")
-        XCTAssertEqual(ProcessCPUUsers.busiestName(own: browser, otherUsers: [process(7, "WindowServer", cpu: 90)], defaults: defaults), "WindowServer")
-        XCTAssertNil(ProcessCPUUsers.busiestName(own: [process(3, "a", cpu: nil)], otherUsers: [], defaults: defaults))
-        XCTAssertNil(ProcessCPUUsers.busiestName(own: [], otherUsers: [], defaults: defaults))
     }
 
     func testAGroupCarriesTheShortLivedWorkOfItsMembers() throws {

@@ -1,30 +1,56 @@
 import Foundation
 import MacPocketCore
+import MacPocketProcesses
 import MacPocketUI
 import UserNotifications
 
 /// Optional system notifications for low disk space, serious thermal state, critical memory pressure,
 /// sustained CPU load, low battery and a high sensor temperature (Settings → Monitoring). Conditions are checked on every monitoring
-/// refresh; each alert is sent at most once per hour.
+/// refresh; each alert is sent at most once per hour. The CPU alert waits for the name of what keeps the CPU busy, which
+/// takes one more refresh.
 @MainActor
 final class PocketAlertNotifier {
     private var limiter = ResourceAlertLimiter()
     private var cpuStreak = SustainedThreshold()
+    private var waitingCPUAlert: (reading: ResourceAlertReading, settings: ResourceAlertSettings)?
+    private let defaults: UserDefaults
+    private let deliver: (@MainActor ([UNNotificationRequest]) -> Void)?
+
+    /// - Parameter deliver: replaces Notification Center in tests.
+    init(defaults: UserDefaults = .standard, deliver: (@MainActor ([UNNotificationRequest]) -> Void)? = nil) {
+        self.defaults = defaults
+        self.deliver = deliver
+    }
 
     /// UserNotifications needs a real app bundle; `swift run` builds have none.
     static var isAvailable: Bool { Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil }
 
     func evaluate(_ snapshot: SystemSnapshot) {
-        var settings = ResourceAlertSettings.load(from: .standard)
+        var settings = ResourceAlertSettings.load(from: defaults)
         let temperature = MenuBarThresholds.temperatureAlert(MenuBarSettingsStore.shared.preferences.settings(for: .power))
         settings.temperatureCelsius = temperature.critical
         // The streak is tracked even while the alert is off, so turning it on doesn't restart the clock.
         let cpuHigh = cpuStreak.update(snapshot.cpuTotalPercent, threshold: settings.cpuPercent, at: snapshot.capturedAt)
-        guard !settings.enabled.isEmpty, Self.isAvailable else { return }
+        guard !settings.enabled.isEmpty, deliver != nil || Self.isAvailable else { return }
         let reading = ResourceAlertReading(snapshot, cpuHighDuration: cpuHigh, temperatureSensor: temperature.sensorName)
         let due = limiter.admit(reading.triggered(settings), now: snapshot.capturedAt)
-        guard !due.isEmpty else { return }
-        let requests = due.map { Self.request(for: $0, reading: reading, settings: settings) }
+        if due.contains(.sustainedCPU) { waitingCPUAlert = (reading, settings) }
+        send(due.filter { $0 != .sustainedCPU }.map { Self.request(for: $0, reading: reading, settings: settings) })
+    }
+
+    var waitsForCPUCause: Bool { waitingCPUAlert != nil }
+
+    /// Sends the CPU alert that waits, if one does.
+    /// - Parameter cause: nil when nothing was measured or nobody has a clear share; the alert then names nobody.
+    func sendWaitingCPUAlert(cause: CPUCause?) {
+        guard let (reading, settings) = waitingCPUAlert else { return }
+        waitingCPUAlert = nil
+        send([Self.request(for: .sustainedCPU, reading: reading, settings: settings, cpuCause: cause)])
+    }
+
+    private func send(_ requests: [UNNotificationRequest]) {
+        guard !requests.isEmpty else { return }
+        if let deliver { deliver(requests); return }
         Task {
             let center = UNUserNotificationCenter.current()
             let status = await center.notificationSettings().authorizationStatus
@@ -45,7 +71,7 @@ final class PocketAlertNotifier {
     }
 
     private static func request(for kind: ResourceAlertKind, reading: ResourceAlertReading,
-                                settings: ResourceAlertSettings) -> UNNotificationRequest {
+                                settings: ResourceAlertSettings, cpuCause: CPUCause? = nil) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         switch kind {
         case .lowDisk:
@@ -60,7 +86,12 @@ final class PocketAlertNotifier {
             content.body = String(localized: "Bellek tükenmek üzere. Kullanmadığın uygulamaları kapatmak Mac’i rahatlatır.")
         case .sustainedCPU:
             content.title = String(localized: "İşlemci uzun süredir yoğun")
-            content.body = String(localized: "İşlemci kullanımı \(settings.cpuMinutes) dakikadır \(pocketPercent(settings.cpuPercent)) üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.")
+            let limit = pocketPercent(settings.cpuPercent)
+            content.body = if let cpuCause {
+                String(localized: "İşlemci kullanımı \(settings.cpuMinutes) dakikadır \(limit) üzerinde. En çok: \(cpuCause.summary).")
+            } else {
+                String(localized: "İşlemci kullanımı \(settings.cpuMinutes) dakikadır \(limit) üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.")
+            }
         case .lowBattery:
             content.title = String(localized: "Pil azaldı")
             content.body = String(localized: "Pil \(pocketPercent(reading.batteryPercent ?? 0)) seviyesinde. Mac’i prize takmayı unutma.")

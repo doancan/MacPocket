@@ -28,8 +28,13 @@ macOS, runs as root and prints the cumulative CPU time of every process without 
   itself had waited for, so what earlier samples counted is taken off. It only distributes the measured difference
   between the header and the listed processes: the shares never add up to more than that difference.
 - **What is left is one row**, "kernel_task and others". It is the header minus the rows, never an estimate.
-- **Only a visible list of CPU users pays for this**: the Task Manager and the menu bar's CPU popover, through
-  `ProcessMonitor.snapshotAccountingForCPU`. Every other reader, the forgotten-process guard among them, keeps the
+- **Only who names CPU users pays for this**, through `ProcessMonitor.snapshotAccountingForCPU`: the Task Manager and the
+  menu bar's CPU popover while visible, and the CPU alert and the health text while they have something to explain.
+  Those two take a pair of samples one refresh apart, once per alert and at most once a minute while the load is above
+  the number of cores; never while the CPU is calm, monitoring is paused or a benchmark runs. The alert waits one
+  refresh for the name and goes out without it if the measurement fails. Another open list (memory, disk) shows those
+  two samples instead of plain ones, which would leave the pair nothing to measure from. A name needs a fifth of the CPU in use;
+  processes of the same name count together, or ten compilers would hide each other. Every other reader, the forgotten-process guard among them, keeps the
   plain `snapshot()`, in which a process stands for its own work alone. Termination rules are unchanged: other users'
   processes cannot be ended.
 

@@ -1,8 +1,8 @@
 import Foundation
 import MacPocketCore
 
-/// Who uses the CPU, the same answer everywhere: the Task Manager's rows, the menu bar's list and the health text all
-/// fold an application's processes together, count macOS's own processes, and so name the same culprit.
+/// Who uses the CPU, the same answer in the Task Manager's rows and the menu bar's list: both fold an application's
+/// processes together and count macOS's own. `CPUCause` words it for the health text and the CPU alert.
 package struct ProcessCPUUsers: Equatable {
     /// The busiest rows.
     package let top: [ProcessEntry]
@@ -20,13 +20,6 @@ package struct ProcessCPUUsers: Equatable {
         otherCount = own.count + otherUsers.count - shown
         otherCPUPercent = max(0, measured.reduce(0) { $0 + $1.cpuPercent } - top.reduce(0) { $0 + $1.cpuPercent })
     }
-
-    /// The name of the busiest row, as the Task Manager shows it; nil while nothing was measured.
-    package static func busiestName(own: [ProcessEntry], otherUsers: [ProcessEntry], defaults: UserDefaults = .standard) -> String? {
-        let groupsByApp = defaults.object(forKey: groupsByAppKey) as? Bool ?? true
-        return ProcessCPUUsers(own: own, otherUsers: otherUsers, appPIDs: [], groupsByApp: groupsByApp, limit: 1).top
-            .first { $0.cpuPercent > 0 }?.name
-    }
 }
 
 /// How a row says that its CPU includes programs that came and went.
@@ -34,17 +27,17 @@ package enum ShortLivedCPUText {
     /// Below a twentieth of a core it is not worth a word.
     private static let minimumPercent = 5.0
     /// Names a row has room for; its help has all of them.
-    private static let shownNames = 2
+    static let shownNames = 2
 
     package static func matters(_ entry: ProcessEntry) -> Bool { (entry.shortLivedCPUPercent ?? 0) >= minimumPercent }
 
     /// Follows the process's name: the programs seen before they ended ("+ tsc, esbuild"), or that there were some.
     /// Nil when short-lived programs do not matter for the row.
-    package static func note(_ entry: ProcessEntry) -> String? {
+    package static func note(_ entry: ProcessEntry, names: Int = shownNames) -> String? {
         guard matters(entry) else { return nil }
         // "bash + bash" says nothing new.
         let others = (entry.shortLivedNames ?? []).filter { $0 != entry.name }
-        return others.isEmpty ? String(localized: "+ kısa süreli süreçler") : "+ " + others.prefix(shownNames).joined(separator: ", ")
+        return others.isEmpty ? String(localized: "+ kısa süreli süreçler") : "+ " + others.prefix(names).joined(separator: ", ")
     }
 
     /// Everything known about where the row's CPU use comes from, for its tooltip and VoiceOver.

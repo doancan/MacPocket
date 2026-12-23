@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import MacPocketUI
 import MacPocketWindowSwitcher
+import os
 import SwiftUI
 import MacPocketAIUsage
 import MacPocketCore
@@ -17,7 +18,12 @@ final class PocketModel {
     /// The share of the Mac's CPU no listed process accounts for; measured together with the lists.
     var unattributedCPUPercent: Double?
     var appPIDs: Set<Int32> = []
-    var paused = false
+    var paused = false {
+        didSet { if paused { abandonCPUCause(); cpuCause = nil } }
+    }
+    /// What kept the CPU busy when it was last measured, for the health text; see `CPUCauseSampling`.
+    private(set) var cpuCause: CPUCause?
+    @ObservationIgnored private var cpuCauseSampling = CPUCauseSampling()
     var refreshSeconds = RefreshInterval.defaultSeconds {
         didSet {
             if refreshSeconds != oldValue { UserDefaults.standard.set(refreshSeconds, forKey: RefreshInterval.key) }
@@ -64,7 +70,8 @@ final class PocketModel {
         }
     }
     /// Set with `menuBarProcessesWanted` while the popover's list is the one of CPU users. Only that list and the Task
-    /// Manager need other users' processes and short-lived ones accounted for, which costs a run of `ps` per sample.
+    /// Manager (and `CPUCauseSampling`, rarely) need other users' processes and short-lived ones accounted for, which costs
+    /// a run of `ps` per sample.
     @ObservationIgnored var menuBarCPUUsersWanted = false {
         didSet { if oldValue != menuBarCPUUsersWanted { forgetProcessesIfUnwanted() } }
     }
@@ -110,7 +117,8 @@ final class PocketModel {
     @ObservationIgnored private lazy var historyStore = PowerHistoryStore(maximumEntries: PowerHistoryRetention.maximumEntries(days: historyDays))
     #endif
     @ObservationIgnored private var historyLoaded = false
-    private let alerts = PocketAlertNotifier()
+    private let alerts: PocketAlertNotifier
+    @ObservationIgnored private let logger = Logger(subsystem: "com.doancan.MacPocket", category: "PocketModel")
     /// Supplies the Mac Status widget; nil in tests and audits, which must not write the file a real widget reads.
     @ObservationIgnored let systemStatus: SystemStatusPublisher?
     @ObservationIgnored private var widgetSupply: Task<Void, Never>?
@@ -120,6 +128,7 @@ final class PocketModel {
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     private let readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)?
     private let readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)?
+    private let readCPUUsersSnapshot: (@Sendable () async throws -> ProcessSnapshot)?
     private let readSleepHolders: @Sendable () -> [SleepHolder]
     /// Whether a terminated process still runs; checked while waiting for it to exit.
     private let processIsRunning: @Sendable (ProcessIdentity) -> Bool
@@ -129,11 +138,14 @@ final class PocketModel {
     init(sleepController: any SleepControlling = SleepController(), startMonitoring: Bool = true,
          readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)? = nil,
          readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
+         readCPUUsersSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
          readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
          historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard,
          readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() },
          processIsRunning: @escaping @Sendable (ProcessIdentity) -> Bool = { ProcessMonitor.isRunning($0) },
-         exitObserver: any ProcessExitObserving = ProcessExitObserver(), systemStatus: SystemStatusPublisher? = nil) {
+         exitObserver: any ProcessExitObserving = ProcessExitObserver(), systemStatus: SystemStatusPublisher? = nil,
+         alerts: PocketAlertNotifier = PocketAlertNotifier()) {
+        self.alerts = alerts
         self.systemStatus = systemStatus
         self.exitObserver = exitObserver
         self.readPower = readPower
@@ -142,6 +154,7 @@ final class PocketModel {
         self.awakePreferences = awakePreferences
         self.readSystemSnapshot = readSystemSnapshot
         self.readProcessSnapshot = readProcessSnapshot
+        self.readCPUUsersSnapshot = readCPUUsersSnapshot ?? readProcessSnapshot
         self.readSleepHolders = readSleepHolders
         if let historyStore { self.historyStore = historyStore }
         refreshSeconds = RefreshInterval.seconds(from: .standard)
@@ -336,28 +349,36 @@ final class PocketModel {
         do {
             let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot(readingWiFiSignal: wifiSignalWanted) }
             self.system = system
+            if !suppressResourceAlerts { alerts.evaluate(system) }
             // A synchronous round trip to powerd (busiest around sleep/wake): keep it off the main thread.
             let read = readSleepHolders
             let holders = await Task.detached { read() }.value
             if holders != sleepHolders { sleepHolders = holders }
             // Resolve automatic demand after the await: the window may have become hidden meanwhile.
+            var accounted: ProcessSnapshot?
+            let showsCPUUsers = cpuUsersWanted
             if includeProcesses ?? processSamplingWanted {
                 // All requests received so far are fulfilled by this read. A request arriving
                 // after it starts remains pending, including a restore during history I/O.
                 pendingAutomaticProcessRefresh = false
-                let snapshot = if let readProcessSnapshot { try await readProcessSnapshot() } else {
-                    cpuUsersWanted ? try await processMonitor.snapshotAccountingForCPU(systemCPUPercent: system.cpuTotalPercent)
-                        : try await processMonitor.snapshot()
-                }
+                // Another list's plain sample between the two that look for the CPU's cause would leave them nothing to
+                // measure from, so while they are due the list shows theirs.
+                let accountsForCPU = showsCPUUsers || wantsCPUCauseSample(system)
+                let snapshot = if accountsForCPU { try await cpuUsersSnapshot(system) }
+                    else if let readProcessSnapshot { try await readProcessSnapshot() }
+                    else { try await processMonitor.snapshot() }
+                if accountsForCPU { accounted = snapshot }
                 processes = snapshot.processes
-                if otherUserProcesses != snapshot.otherUserProcesses { otherUserProcesses = snapshot.otherUserProcesses }
-                if unattributedCPUPercent != snapshot.unattributedCPUPercent { unattributedCPUPercent = snapshot.unattributedCPUPercent }
+                if showsCPUUsers || !accountsForCPU {
+                    if otherUserProcesses != snapshot.otherUserProcesses { otherUserProcesses = snapshot.otherUserProcesses }
+                    if unattributedCPUPercent != snapshot.unattributedCPUPercent { unattributedCPUPercent = snapshot.unattributedCPUPercent }
+                }
                 if unreadableCount != snapshot.unreadableProcessCount { unreadableCount = snapshot.unreadableProcessCount }
             }
             // Leaving the Task Manager page (the window stays open) is not a visibility change.
             if !(includeProcesses ?? processSamplingWanted) { forgetProcessesIfUnwanted() }
             lastUpdate = system.capturedAt
-            if !suppressResourceAlerts { alerts.evaluate(system) }
+            await updateCPUCause(system, accounted: accounted, showsCPUUsers: showsCPUUsers)
             do {
                 if let entry = try await historyStore.record(system) { appendPowerHistory(entry) }
                 if powerHistoryError != nil { powerHistoryError = nil }
@@ -371,7 +392,50 @@ final class PocketModel {
                 samples = updated
             }
             if error != nil { error = nil }
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            abandonCPUCause()
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func cpuUsersSnapshot(_ system: SystemSnapshot) async throws -> ProcessSnapshot {
+        if let readCPUUsersSnapshot { return try await readCPUUsersSnapshot() }
+        return try await processMonitor.snapshotAccountingForCPU(systemCPUPercent: system.cpuTotalPercent)
+    }
+
+    /// Not during a benchmark: it must not be slowed down, and its load is no news.
+    private func wantsCPUCauseSample(_ system: SystemSnapshot) -> Bool {
+        !suppressResourceAlerts && cpuCauseSampling.wantsSample(busy: SystemHealth.cpuSeverity(system) != nil,
+                                                                alertWaiting: alerts.waitsForCPUCause, at: system.capturedAt)
+    }
+
+    /// Finds out who keeps the CPU busy, for the health text and the CPU alert.
+    /// - Parameters:
+    ///   - accounted: the accounted sample a visible list already took on this refresh.
+    ///   - showsCPUUsers: that list is one of CPU users, sampled this way on every refresh.
+    private func updateCPUCause(_ system: SystemSnapshot, accounted: ProcessSnapshot?, showsCPUUsers: Bool) async {
+        let now = system.capturedAt
+        if cpuCause != nil, cpuCauseSampling.isOutdated(at: now) { cpuCause = nil }
+        guard accounted != nil || !suppressResourceAlerts else { return abandonCPUCause() }
+        guard accounted != nil || wantsCPUCauseSample(system) else { return }
+        do {
+            let snapshot = if let accounted { accounted } else { try await cpuUsersSnapshot(system) }
+            let measured = snapshot.unattributedCPUPercent != nil
+            if showsCPUUsers && measured { cpuCauseSampling.measured(at: now) }
+            else if !cpuCauseSampling.sampled(at: now, measured: measured) { return }
+            let cause = CPUCause(snapshot, systemCPUPercent: system.cpuTotalPercent, logicalCPUCount: system.logicalCPUCount)
+            if cause != cpuCause { cpuCause = cause }
+            alerts.sendWaitingCPUAlert(cause: cause)
+        } catch {
+            logger.error("Measuring what keeps the CPU busy failed: \(error.localizedDescription, privacy: .public)")
+            abandonCPUCause()
+        }
+    }
+
+    /// An alert that waits for the cause goes out without it rather than late.
+    private func abandonCPUCause() {
+        cpuCauseSampling.abandon()
+        alerts.sendWaitingCPUAlert(cause: nil)
     }
 
     /// Deletes the stored power history (Settings → Advanced).
