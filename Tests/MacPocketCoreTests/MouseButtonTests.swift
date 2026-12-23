@@ -230,4 +230,55 @@ final class MouseButtonTests: XCTestCase {
         let stored = try XCTUnwrap(String(data: XCTUnwrap(defaults.data(forKey: MouseButtonSettings.storageKey)), encoding: .utf8))
         for action in added { XCTAssertTrue(stored.contains("\"\(action.rawValue)\""), action.rawValue) }
     }
+
+    // MARK: - App profiles
+
+    /// Mouse buttons share the Trackpad's app list: switching an app off keeps its profile, a copy replaces the
+    /// target's, and the list says which row acts in an app.
+    func testProfilesShareTheAppListRules() {
+        var settings = MouseButtonSettings()
+        settings.enabled = true
+        settings.set(.init(.back), for: input(3), application: nil)
+        settings.set(.init(.copy), for: input(4), application: "safari")
+        XCTAssertEqual(settings.overriddenCount(for: "safari"), 1)
+        XCTAssertEqual(settings.governingApplication(for: "safari"), "safari")
+        XCTAssertNil(settings.governingApplication(for: "notes"), "an app without a profile follows the global row")
+        XCTAssertNil(settings.governingApplication(for: nil))
+
+        XCTAssertTrue(settings.setAppEnabled(false, in: "safari"))
+        XCTAssertEqual(settings.binding(for: input(4), application: "safari").action, .native)
+        XCTAssertEqual(settings.binding(for: input(3), application: "safari").action, .native, "not even the global ones")
+        XCTAssertEqual(settings.profiles["safari"]?[input(4).key], .init(.copy), "the profile stays")
+        XCTAssertTrue(settings.setAppEnabled(true, in: "safari"))
+        XCTAssertEqual(settings.binding(for: input(4), application: "safari").action, .copy)
+        XCTAssertEqual(settings.binding(for: input(3), application: "safari").action, .back, "the rest is inherited")
+
+        XCTAssertTrue(settings.copyProfile(from: "safari", to: "chrome"))
+        XCTAssertEqual(settings.binding(for: input(4), application: "chrome").action, .copy)
+        XCTAssertFalse(settings.copyProfile(from: "safari", to: "safari"))
+        XCTAssertEqual(settings.listedApplications, ["chrome", "safari"])
+    }
+
+    func testAddingAProfileKeepsAnExistingOneAndStopsAtTheLimit() {
+        var settings = MouseButtonSettings()
+        settings.set(.init(.copy), for: input(4), application: "safari")
+        XCTAssertTrue(settings.addProfile(for: "safari"))
+        XCTAssertEqual(settings.overriddenCount(for: "safari"), 1, "adding again keeps the assignments")
+        for index in settings.profiles.count..<MouseButtonSettings.maximumProfiles { settings.profiles["app\(index)"] = [:] }
+        XCTAssertFalse(settings.addProfile(for: "one.too.many"))
+        XCTAssertNil(settings.profiles["one.too.many"])
+        XCTAssertFalse(settings.addProfile(for: ""))
+    }
+
+    /// Settings saved before profiles could be switched off still load, with excluded apps as switched-off rows.
+    func testStoredSettingsFromEarlierVersionsLoad() throws {
+        let defaults = temporaryDefaults()
+        let json = #"{"enabled":true,"bindings":{"3":{"action":"back"},"4":{"action":"forward"}},"profiles":{"safari":{"3":{"action":"copy"}}},"excludedBundleIDs":["game"]}"#
+        defaults.set(Data(json.utf8), forKey: MouseButtonSettings.storageKey)
+        let loaded = MouseButtonSettings.load(from: defaults)
+        XCTAssertEqual(loaded.bindings["3"], .init(.back), "a stored back binding is kept")
+        XCTAssertEqual(loaded.listedApplications, ["game", "safari"])
+        XCTAssertFalse(loaded.appEnabled(in: "game"))
+    }
 }
+

@@ -187,7 +187,7 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
     }
 }
 
-public struct MouseButtonSettings: Codable, Equatable, Sendable {
+public struct MouseButtonSettings: Codable, Equatable, Sendable, AppProfileSettings {
     public var enabled = false
     /// Empty by default: every button keeps its own behaviour until the person picks an action. Settings saved by
     /// earlier versions keep the back and forward bindings they stored.
@@ -196,7 +196,12 @@ public struct MouseButtonSettings: Codable, Equatable, Sendable {
     public var profiles: [String: [String: MouseButtonBinding]] = [:]
     public var excludedBundleIDs: [String] = []
     public static let storageKey = "MacPocket.mouseButtons.settings"
+    public static let maximumProfiles = 128
+    public static let maximumExcludedApplications = 256
     public init() {}
+
+    /// How many buttons the app's profile sets for itself, an explicit "Değiştirme" included.
+    public func overriddenCount(for application: String) -> Int { profiles[application]?.count ?? 0 }
 
     public func binding(for input: MouseButtonInput, application: String?) -> MouseButtonBinding {
         guard enabled, application.map({ !excludedBundleIDs.contains($0) }) ?? true else { return .init(.native) }
@@ -218,8 +223,9 @@ public struct MouseButtonSettings: Codable, Equatable, Sendable {
         }
         result.bindings = valid(result.bindings)
         result.profiles = result.profiles.filter { !$0.key.isEmpty && $0.key.utf8.count <= 512 }
-            .sorted { $0.key < $1.key }.prefix(128).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
-        result.excludedBundleIDs = Array(Set(result.excludedBundleIDs.filter { !$0.isEmpty && $0.utf8.count <= 512 })).sorted().prefix(256).map { $0 }
+            .sorted { $0.key < $1.key }.prefix(maximumProfiles).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
+        result.excludedBundleIDs = Array(Set(result.excludedBundleIDs.filter { !$0.isEmpty && $0.utf8.count <= 512 })).sorted()
+            .prefix(maximumExcludedApplications).map { $0 }
         return result
     }
     public func save(to defaults: UserDefaults) {

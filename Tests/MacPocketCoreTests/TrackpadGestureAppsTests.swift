@@ -20,27 +20,27 @@ final class TrackpadGestureAppsTests: XCTestCase {
     func testSwitchingAnAppOffKeepsItsProfileAndActsNowhere() {
         var settings = profiled()
         settings.set(.init(.middleClick), for: .threeFingerTap, application: nil)
-        XCTAssertTrue(settings.setGesturesEnabled(false, in: safari))
-        XCTAssertFalse(settings.gesturesEnabled(in: safari))
+        XCTAssertTrue(settings.setAppEnabled(false, in: safari))
+        XCTAssertFalse(settings.appEnabled(in: safari))
         XCTAssertEqual(settings.profiles[safari], ["pinchClose": .init(.closeTab)], "the profile stays")
         XCTAssertEqual(settings.binding(for: .pinchClose, application: safari), .init(.native))
         XCTAssertEqual(settings.binding(for: .threeFingerTap, application: safari), .init(.native), "not even the global ones")
         XCTAssertEqual(settings.excludedBundleIDs, [safari, game].sorted())
-        XCTAssertTrue(settings.setGesturesEnabled(true, in: safari))
+        XCTAssertTrue(settings.setAppEnabled(true, in: safari))
         XCTAssertEqual(settings.binding(for: .pinchClose, application: safari), .init(.closeTab), "the same assignments come back")
         XCTAssertEqual(settings.excludedBundleIDs, [game])
     }
 
     func testSwitchingIsIdempotentAndBounded() {
         var settings = profiled()
-        settings.setGesturesEnabled(false, in: game)
+        settings.setAppEnabled(false, in: game)
         XCTAssertEqual(settings.excludedBundleIDs, [game], "never listed twice")
-        XCTAssertFalse(settings.setGesturesEnabled(false, in: ""))
-        XCTAssertFalse(settings.setGesturesEnabled(false, in: String(repeating: "a", count: 513)))
+        XCTAssertFalse(settings.setAppEnabled(false, in: ""))
+        XCTAssertFalse(settings.setAppEnabled(false, in: String(repeating: "a", count: 513)))
         settings.excludedBundleIDs = (0..<TrackpadGestureSettings.maximumExcludedApplications).map { "app.\($0)" }
-        XCTAssertFalse(settings.setGesturesEnabled(false, in: safari), "the list is full")
-        XCTAssertTrue(settings.setGesturesEnabled(true, in: "app.3"))
-        XCTAssertTrue(settings.setGesturesEnabled(false, in: safari))
+        XCTAssertFalse(settings.setAppEnabled(false, in: safari), "the list is full")
+        XCTAssertTrue(settings.setAppEnabled(true, in: "app.3"))
+        XCTAssertTrue(settings.setAppEnabled(false, in: safari))
     }
 
     func testASwitchedOffAppsProfileDoesNotCountAsAssigned() {
@@ -48,7 +48,7 @@ final class TrackpadGestureAppsTests: XCTestCase {
         settings.enabled = true
         settings.set(.init(.nextTab), for: .rotateClockwise, application: safari)
         XCTAssertTrue(settings.isAssigned(.rotateClockwise))
-        settings.setGesturesEnabled(false, in: safari)
+        settings.setAppEnabled(false, in: safari)
         XCTAssertFalse(settings.isAssigned(.rotateClockwise), "the gesture can act nowhere, so it is not recognized")
         XCTAssertEqual(settings.arbiterConfiguration()?.rotation, false)
         settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
@@ -66,7 +66,7 @@ final class TrackpadGestureAppsTests: XCTestCase {
         XCTAssertEqual(settings.applications(.profiled, matching: "", name: name), [notes, safari])
         XCTAssertEqual(settings.applications(.excluded, matching: "", name: name), [game])
         var both = settings
-        both.setGesturesEnabled(false, in: safari)
+        both.setAppEnabled(false, in: safari)
         XCTAssertEqual(both.applications(.profiled, matching: "", name: name), [notes, safari], "a switched-off profile is still a profile")
         XCTAssertEqual(both.applications(.excluded, matching: "", name: name), [game, safari])
         let renamed: (String) -> String = { [safari] in $0 == safari ? "Aaa Tarayıcı" : name($0) }
@@ -93,7 +93,7 @@ final class TrackpadGestureAppsTests: XCTestCase {
         defaults.set(Data(#"{"enabled":true,"bindings":{"threeFingerTap":{"action":"middleClick"}}}"#.utf8), forKey: TrackpadGestureSettings.storageKey)
         let loaded = TrackpadGestureSettings.load(from: defaults)
         XCTAssertEqual(loaded.listedApplications, [])
-        XCTAssertTrue(loaded.gesturesEnabled(in: safari))
+        XCTAssertTrue(loaded.appEnabled(in: safari))
         XCTAssertEqual(loaded.binding(for: .threeFingerTap, application: safari), .init(.middleClick))
     }
 
@@ -102,9 +102,9 @@ final class TrackpadGestureAppsTests: XCTestCase {
         let stored = #"{"enabled":true,"bindings":{"pinchOpen":{"action":"reopenTab"}},"profiles":{"com.apple.Safari":{"pinchOpen":{"action":"newTab"}}},"excludedBundleIDs":["com.apple.Safari"],"pinchFingers":2,"rotationSensitivity":"medium","continuousRotation":true,"sideGesture":"swipe","invertSwipe":false,"blockSystemZoom":false,"blockSystemSpacesSwipe":false,"hapticFeedback":false,"pinchDistance":"normal","swipeDistance":"normal"}"#
         defaults.set(Data(stored.utf8), forKey: TrackpadGestureSettings.storageKey)
         var loaded = TrackpadGestureSettings.load(from: defaults)
-        XCTAssertFalse(loaded.gesturesEnabled(in: safari), "an app excluded before the switch existed reads as off")
+        XCTAssertFalse(loaded.appEnabled(in: safari), "an app excluded before the switch existed reads as off")
         XCTAssertEqual(loaded.profiles[safari], ["pinchOpen": .init(.newTab)])
-        loaded.setGesturesEnabled(true, in: safari)
+        loaded.setAppEnabled(true, in: safari)
         loaded.save(to: defaults)
         let reloaded = TrackpadGestureSettings.load(from: defaults)
         XCTAssertEqual(reloaded, loaded)

@@ -138,22 +138,12 @@ public extension TrackpadGestureSettings {
 
     /// How many gestures the app's profile sets for itself, an explicit "Değiştirme" included; slots the current
     /// side-gesture choice leaves out are not counted, since they do nothing now.
-    func overriddenGestureCount(for application: String) -> Int {
+    func overriddenCount(for application: String) -> Int {
         TrackpadGesture.allCases.filter { isActive($0) && profiles[application]?[$0.rawValue] != nil }.count
     }
 
     /// The apps with a profile, sorted by identifier as stored.
     var profiledApplications: [String] { profiles.keys.sorted() }
-
-    /// Copies `source`'s profile to `target`, replacing what `target` had. False when there is nothing to copy, the
-    /// two are the same app or the profile limit is reached.
-    @discardableResult
-    mutating func copyProfile(from source: String, to target: String) -> Bool {
-        guard source != target, !target.isEmpty, target.utf8.count <= 512, let profile = profiles[source],
-              profiles[target] != nil || profiles.count < Self.maximumProfiles else { return false }
-        profiles[target] = profile
-        return true
-    }
 }
 
 // MARK: - Import and export

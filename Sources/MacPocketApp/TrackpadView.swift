@@ -99,7 +99,7 @@ struct TrackpadView: View {
         TrackpadGeneralCard(service: service)
         TrackpadPlaygroundView(service: service)
         Group {
-            TrackpadProfilesCard(service: service, application: $application)
+            AppProfilesCard(owner: service, settings: \.settings, undo: SettingsUndo.trackpad, text: .trackpad, application: $application)
             ForEach(TrackpadGestureGroup.allCases) { group in groupCard(group) }
         }
         .disabled(!service.settings.enabled)

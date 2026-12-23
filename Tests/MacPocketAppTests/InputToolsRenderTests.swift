@@ -42,6 +42,36 @@ final class InputToolsRenderTests: XCTestCase {
         try renderWithModulesOff(into: directory, variants: variants)
     }
 
+    /// Fare › Tuşlar with app profiles: Safari changes one button and inherits the rest, Notes has an empty
+    /// profile, Terminal is switched off, and Safari was used last, so its row carries "Şu an".
+    func testMouseButtonProfilesRender() throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        PageRenderHarness.withPlainChrome(self)
+        let buttons = MouseButtonService.shared
+        let saved = buttons.settings
+        addTeardownBlock { @MainActor in
+            buttons.settings = saved
+            LastUsedApplication.shared.showForRendering(nil)
+        }
+        var settings = MouseButtonSettings()
+        settings.enabled = true
+        let back = try XCTUnwrap(MouseButtonInput(rawValue: 3)), forward = try XCTUnwrap(MouseButtonInput(rawValue: 4))
+        settings.set(.init(.back), for: back, application: nil)
+        settings.set(.init(.missionControl), for: forward, application: nil)
+        settings.set(.init(.nextTab), for: forward, application: "com.apple.Safari")
+        settings.addProfile(for: "com.apple.Notes")
+        settings.setAppEnabled(false, in: "com.apple.Terminal")
+        buttons.settings = settings
+        LastUsedApplication.shared.showForRendering("com.apple.Safari")
+        let variants = [PageRenderHarness.Variant(name: "light", width: 900, height: 1_400, dark: false),
+                        PageRenderHarness.Variant(name: "dark", width: 900, height: 1_400, dark: true),
+                        PageRenderHarness.Variant(name: "narrow", width: 640, height: 1_600, dark: false)]
+        for (name, application) in [("all", nil), ("safari", "com.apple.Safari"), ("terminal", "com.apple.Terminal")] as [(String, String?)] {
+            try PageRenderHarness.render(MouseButtonsView(service: buttons, initialApplication: application),
+                                         name: "mouse-buttons-profiles-\(name)", into: directory, variants: variants)
+        }
+    }
+
     /// The whole Trackpad page (tall enough that nothing scrolls away) with every gesture on, reversed, in a profile
     /// and with half taps, so every row, option and conflict note is seen. The service is not started and reads
     /// made-up system settings in which every conflicting gesture is on, and the Window Switcher on four fingers.

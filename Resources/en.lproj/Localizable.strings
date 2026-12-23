@@ -3160,7 +3160,6 @@
 "%@ hariç tutmasını kaldır" = "Remove the exclusion for %@";
 "10 saniye içinde bu pencerenin üzerinde bir yan tuşa bas veya yan tekeri çevir." = "Within 10 seconds, press an extra button or turn the side wheel over this window.";
 "Bu eylem şu anda kapalı. İlgili aracı veya modülü etkinleştir." = "This action is currently off. Enable its tool or module.";
-"Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz." = "This app is excluded; saved bindings are not applied.";
 "Değiştirme" = "Leave unchanged";
 "Ek tuş" = "Extra button";
 "Fare Tuşları" = "Mouse Buttons";
@@ -6096,7 +6095,6 @@
 "Tuşlara eylem ata, kaydırmayı ve imleci farene göre ayarla." = "Assign actions to buttons and tune scrolling and the pointer for your mouse.";
 "Tuşları ve kaydırmayı değiştirmek için." = "To change buttons and scrolling.";
 "Tuşu Algıla…" = "Detect a Button…";
-"Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, uygulamanın Geri ve İleri menü komutlarını kullanır; olmayan uygulamada farenin geri ve ileri tuşu gibi davranır. Yan teker, hareket serisi başına bir kez tetikler." = "App profiles inherit global bindings for buttons you have not changed. Actions for disabled MacPocket modules are skipped, preserving the button’s normal behavior. Back and forward use the app’s Back and Forward menu commands; in an app without them they act like the mouse’s back and forward buttons. The side wheel triggers once per movement burst.";
 "Yan tuşlara ve yan tekere eylem ata; her uygulama için ayrı seçim yap. Sol ve sağ tıklama değişmez." = "Assign actions to extra buttons and the side wheel, with separate choices for each app. Left and right clicks stay unchanged.";
 "Yatay hız" = "Horizontal speed";
 "Dokunma, döndürme, kıstırma ve kaydırmaya eylem ata: sekmeler, kenar çubukları, orta tıklama ya da kendi kısayolun." = "Assign actions to taps, rotation, pinch and swipes: tabs, sidebars, middle click or your own shortcut.";
@@ -6278,7 +6276,7 @@
 "“%@” için zaten bir profil var. Değiştirilsin mi?" = "“%@” already has a profile. Replace it?";
 "“%@” profili kaldırılsın mı?" = "Remove the “%@” profile?";
 "TrackpadDistance.long" = "Long";
-"Profil kopyalanamadı; en fazla 128 uygulama profili olabilir." = "Couldn’t copy the profile; there can be at most 128 app profiles.";
+"Profil kopyalanamadı; en fazla %lld uygulama profili olabilir." = "Couldn’t copy the profile; there can be at most %lld app profiles.";
 "Masaüstünü değiştirmek için ⌘ basılı tutarak kaydır" = "To switch desktops, swipe while holding ⌘";
 "Önerilen ayarlar: üç parmakla dokunma orta tıklar, döndürme sekme değiştirir, parmakları birleştirmek sekmeyi kapatır, ayırmak kapatılanı geri açar ya da yeni sekme açar, dört parmak kenar çubuklarını açar." = "Recommended settings: a three-finger tap middle-clicks, rotating switches tabs, pinching closes a tab, spreading reopens a closed one or opens a new tab, four fingers open the sidebars.";
 "Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin." = "All gesture assignments, app profiles and switched-off apps are deleted. You can take it back with Edit › Undo.";
@@ -8015,3 +8013,18 @@
 "Farenin geri tuşu" = "The mouse’s back button";
 "Farenin ileri tuşu" = "The mouse’s forward button";
 "Bluetooth" = "Bluetooth";
+"%@ uygulamasında şu an bu ayarlar geçerli" = "These settings apply in %@ now";
+"En fazla %lld uygulama profili olabilir." = "There can be at most %lld app profiles.";
+"Bir uygulamada tuşların başka bir şey yapmasını istersen ona bir profil ekle; tuşlara hiç dokunulmamasını istersen kapalı olarak ekle." = "To make the buttons do something else in an app, add a profile for it; to leave the buttons alone there, add it as switched off.";
+"Bu uygulamada tuş atamaları kapalı; kayıtlı atamalar saklanır ama uygulanmaz." = "Button assignments are off in this app; saved assignments are kept but not applied.";
+"Değiştirmediğin tuşlar genel atamayı kullanır." = "Buttons you don’t change use the global assignment.";
+"Bu uygulamada tuş atamalarını kapat" = "Turn button assignments off in this app";
+"Bu uygulamada tuş atamalarını aç" = "Turn button assignments on in this app";
+"%@ için tuş atamaları" = "Button assignments in %@";
+"En fazla 256 uygulamada tuş atamaları kapatılabilir." = "Button assignments can be switched off in at most 256 apps.";
+"Seçtiğin uygulamalarda tuşlar hep kendi işini yapar; örneğin kendi tuş ayarları olan oyunlar." = "In the apps you choose, the buttons always do their own job; for example games with their own button settings.";
+"Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, uygulamanın Geri ve İleri menü komutlarını kullanır; olmayan uygulamada farenin geri ve ileri tuşu gibi davranır. Yan teker, hareket serisi başına bir kez tetikler." = "Actions for disabled MacPocket modules are skipped, preserving the button’s normal behavior. Back and forward use the app’s Back and Forward menu commands; in an app without them they act like the mouse’s back and forward buttons. The side wheel triggers once per movement burst.";
+"Düzenlenen profil: %@" = "Profile being edited: %@";
+"Düzenlenen profil: Tüm uygulamalar" = "Profile being edited: All apps";
+"Genel atamadan: %@" = "From the global assignment: %@";
+"Bu uygulamaya özel · genel atama: %@" = "Set for this app · global assignment: %@";
