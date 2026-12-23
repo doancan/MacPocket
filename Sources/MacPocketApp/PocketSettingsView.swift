@@ -147,7 +147,7 @@ extension PocketSettingsNavigation.Section {
 
 // MARK: - General
 
-private struct PocketGeneralSettings: View {
+struct PocketGeneralSettings: View {
     @State private var confirmationsSkipped = false
     @ObservedObject private var modules = PocketModuleRuntime.shared
     var model: PocketModel
@@ -379,7 +379,7 @@ struct OwnUsageRow: View {
 
 // MARK: - Appearance
 
-private struct PocketAppearanceSettings: View {
+struct PocketAppearanceSettings: View {
     @AppStorage("MacPocket.appearance") private var appearance = PocketAppearance.defaultValue
     @AppStorage(PocketPreferenceKey.accentStyle) private var accent = PocketAccentStyle.brand
     @AppStorage(PocketPreferenceKey.theme) private var theme = PocketAppTheme.defaultValue
@@ -656,7 +656,7 @@ struct PocketMonitoringSettings: View {
 
 // MARK: - Advanced
 
-private struct PocketAdvancedSettings: View {
+struct PocketAdvancedSettings: View {
     var model: PocketModel
     @State private var message: PocketSettingsMessage?
     @State private var confirmReset = false

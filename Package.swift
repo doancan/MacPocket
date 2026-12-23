@@ -63,7 +63,7 @@ let package = Package(
         .testTarget(name: "MacPocketCoreTests", dependencies: ["MacPocketCore", "MacPocketTestSupport"], exclude: ["Fixtures"]),
         .testTarget(name: "MacPocketBenchmarkTests", dependencies: ["MacPocketBenchmark", "MacPocketCore", "CCoreMark", "CBenchKernels"]),
         .testTarget(name: "MacPocketWidgetTests", dependencies: ["MacPocketWidgetUI", "MacPocketShared", "MacPocketTestSupport"]),
-        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketUI", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", "MacPocketTestSupport", "MacPocketHomebrewTestSupport"], exclude: ["Fixtures"]),
+        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketUI", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", "MacPocketSSH", "MacPocketTestSupport", "MacPocketHomebrewTestSupport"], exclude: ["Fixtures"]),
         .testTarget(name: "MacPocketWindowSwitcherTests", dependencies: ["MacPocketWindowSwitcher", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketMenuBarOrganizerTests", dependencies: ["MacPocketMenuBarOrganizer", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketScreenshotTests", dependencies: ["MacPocketScreenshot", "MacPocketCore", "MacPocketTestSupport"]),
