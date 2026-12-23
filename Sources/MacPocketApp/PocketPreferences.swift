@@ -221,6 +221,23 @@ enum PocketLaunch {
     /// The main window is created by SwiftUI at launch; when hidden at launch it is closed on first
     /// appearance.
     static var handledFirstWindow = false
+    /// macOS started MacPocket to open an archive or answer its Finder menu item: no window, welcome or What's New.
+    static var startedInBackground = false
+    /// Set when the person asks for the main window, which then stays open whatever this launch hides.
+    static var windowRequested = false
+    /// Whether a main window that appears now came with the launch and has to go. The welcome and What's New wait for
+    /// the first window the person opens after a background launch.
+    static func closesLaunchWindow(startedInBackground: Bool, windowRequested: Bool, showsWindow: Bool) -> Bool {
+        !windowRequested && (startedInBackground || !showsWindow)
+    }
+
+    /// The Apple event of the launch: documents to open, or an "open application" marked as started for a service.
+    static func isBackgroundLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event, event.eventClass == AEEventClass(kCoreEventClass) else { return false }
+        if event.eventID == AEEventID(kAEOpenDocuments) { return true }
+        return event.eventID == AEEventID(kAEOpenApplication)
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsServiceItem)
+    }
     /// Set once termination is approved (also when macOS quits the app to apply a permission), so windows
     /// closing during shutdown aren't mistaken for the user closing them.
     static var terminating = false

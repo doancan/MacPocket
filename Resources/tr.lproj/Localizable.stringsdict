@@ -777,5 +777,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld tuş bu uygulamaya özel</string>
 	</dict>
+	<key>%lld arşiv çıkarılamadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld arşiv çıkarılamadı</string>
+	</dict>
 </dict>
 </plist>

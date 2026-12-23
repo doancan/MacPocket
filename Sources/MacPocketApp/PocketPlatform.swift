@@ -44,6 +44,7 @@ extension Notification.Name {
 
 @MainActor
 func showPocketWindow(_ openWindow: OpenWindowAction) {
+    PocketLaunch.windowRequested = true
     openWindow(id: "main")
     NSApp.activate(ignoringOtherApps: true)
 }
