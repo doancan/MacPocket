@@ -159,7 +159,7 @@ package struct ForgottenSettingsSections: View {
         } else if notificationStatus == .denied {
             HStack {
                 Label("MacPocket’ın bildirim izni kapalı; bulgular yalnız uygulamada görünür.", systemImage: "bell.slash")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(PocketTone.warning.readableTextColor)
                 Spacer()
                 Button("Bildirim Ayarlarını Aç…") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {

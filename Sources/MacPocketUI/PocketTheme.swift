@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketShared
 import SwiftUI
 
 /// The app-wide color theme chosen in Settings → Appearance: the brand colors and the tint of every surface.
@@ -183,14 +184,8 @@ extension PocketTone {
         }
     }
 
-    /// The tone's color darkened (light mode) or lightened (dark mode) toward the label color, so
-    /// caption-size badge text reaches the 4.5:1 contrast WCAG AA asks for. The plain tone colors measure 2.1
-    /// to 3.0:1 on their tinted badge.
-    package var readableTextColor: Color { color.readableOnTintedFill }
-}
-
-extension Color {
-    /// The color as text on its own pale fill: pulled toward the label color, so it stays readable in both
-    /// appearances.
-    package var readableOnTintedFill: Color { mix(with: .primary, by: 0.55) }
+    /// The tone's color for text, on a badge or directly on a page, card or panel: it reaches the 4.5:1 contrast
+    /// WCAG AA asks for on every theme's surfaces. `color` is for symbols, fills and lines; as text it measures as
+    /// low as 2.1:1.
+    package var readableTextColor: Color { color.readableText }
 }

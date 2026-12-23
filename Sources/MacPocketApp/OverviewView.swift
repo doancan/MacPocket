@@ -2,6 +2,7 @@ import AppKit
 import MacPocketClipboard
 import MacPocketCore
 import MacPocketProcesses
+import MacPocketShared
 import MacPocketUI
 import SwiftUI
 import SystemConfiguration
@@ -626,7 +627,7 @@ private struct NetworkTile: View {
 
     private func reading(_ title: LocalizedStringKey, symbol: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-            Label { Text(title) } icon: { Image(systemName: symbol).fontWeight(.bold).foregroundStyle(color.readableOnTintedFill) }
+            Label { Text(title) } icon: { Image(systemName: symbol).fontWeight(.bold).foregroundStyle(color.readableText) }
                 .font(.subheadline).foregroundStyle(.secondary)
             Text(verbatim: value)
                 .font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit()

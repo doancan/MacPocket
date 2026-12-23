@@ -242,7 +242,7 @@ private struct MaintenanceTaskRow: View {
                 }
                 Text(task.detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if let caution = task.caution {
-                    Label(caution, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                    Label(caution, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if case .unavailable(let reason) = task.support {
@@ -289,13 +289,13 @@ private struct MaintenanceTaskRow: View {
         case let .ran(seconds, note):
             Label(String(localized: "Tamamlandı · \(seconds.formatted(.number.precision(.fractionLength(1)))) sn") + (note.map { " · \($0)" } ?? ""),
                   systemImage: "checkmark.circle.fill")
-                .font(.caption).foregroundStyle(PocketTone.success.color)
+                .font(.caption).foregroundStyle(PocketTone.success.readableTextColor)
         case .skipped(let reason):
             Label(String(localized: "Atlandı: \(reason)"), systemImage: "arrow.uturn.right.circle")
                 .font(.caption).foregroundStyle(.secondary)
         case .failed(let message):
             Label(String(localized: "Başarısız: \(message)"), systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundStyle(PocketTone.warning.color).textSelection(.enabled)
+                .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor).textSelection(.enabled)
         }
     }
 }

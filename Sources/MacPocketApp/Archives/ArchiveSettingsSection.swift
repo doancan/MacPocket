@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketUI
 import SwiftUI
 
 /// Settings › General: which app opens a double-clicked RAR archive.
@@ -18,7 +19,7 @@ struct ArchiveSettingsSection: View {
                 }
                 if let error {
                     Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .font(.callout).foregroundStyle(.red)
+                        .font(.callout).foregroundStyle(PocketTone.critical.readableTextColor)
                 }
                 Text(explanation).font(.callout).foregroundStyle(.secondary)
             } header: { Text("Arşivler") }

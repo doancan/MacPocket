@@ -1,3 +1,4 @@
+import MacPocketShared
 import SwiftUI
 
 package struct PocketSectionHeader<Trailing: View>: View {
@@ -163,7 +164,7 @@ package struct PocketStatusBadge: View {
             }
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(selected ? Color.white : tint?.readableOnTintedFill ?? tone.readableTextColor)
+        .foregroundStyle(selected ? Color.white : tint?.readableText ?? tone.readableTextColor)
         .padding(.horizontal, PocketSpacing.s)
         .padding(.vertical, PocketSpacing.xxs + 1)
         // Selected: no fill, so the white text keeps the row text's own contrast on the highlight; an outline keeps the shape.
@@ -312,6 +313,9 @@ package struct PocketMetricTile: View {
         self.historyCeiling = historyCeiling
     }
 
+    /// The value in the tile's color, dark or light enough to read; the icon and the trend line keep the color itself.
+    package static func valueColor(_ color: Color) -> Color { color.readableText }
+
     package var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             HStack(spacing: PocketSpacing.s) {
@@ -323,7 +327,7 @@ package struct PocketMetricTile: View {
             }
             Text(value)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(color)
+                .foregroundStyle(Self.valueColor(color))
                 .monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(detail)

@@ -205,7 +205,7 @@ struct PocketMenuBarView: View {
             if model.paused {
                 Label("Duraklatıldı", systemImage: "pause.circle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(PocketTone.warning.readableTextColor)
                     .labelStyle(.titleAndIcon)
                     .accessibilityLabel("İzleme duraklatıldı")
             }

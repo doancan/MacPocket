@@ -245,7 +245,7 @@ struct AIUsageSettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             Button("Tanılama Özetini Kopyala") { AIUsageIntegration.shared.copyDiagnostics() }
                 .help("Tanılama özeti oturum anahtarı içermez.")
-            if let error = error ?? service.storageError { Text(error).foregroundStyle(.orange).font(.callout) }
+            if let error = error ?? service.storageError { Text(error).foregroundStyle(PocketTone.warning.readableTextColor).font(.callout) }
         } header: { Text("Oturum ve Tanılama") }
     }
 
@@ -416,7 +416,7 @@ struct AIUsageAddAccountSheet: View {
                     }
                     Text(provider.loginHelp).font(.caption).foregroundStyle(.secondary)
                 }
-                if let error { Text(error).foregroundStyle(.orange).font(.callout) }
+                if let error { Text(error).foregroundStyle(PocketTone.warning.readableTextColor).font(.callout) }
             }
             .formStyle(.grouped)
             HStack {

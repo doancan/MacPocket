@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 struct KeysWindow: View {
@@ -179,7 +180,7 @@ struct KeysWindow: View {
             Text(String(localized: "SSH.keys.passphrase.yes", defaultValue: "Var"))
         case .unencrypted:
             Label(String(localized: "SSH.keys.passphrase.no", defaultValue: "Yok"), systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.orange.readableText)
                 .help(String(localized: "SSH.keys.passphrase.noHelp", defaultValue: "Bu özel anahtarın parolası yok. Dosyayı kopyalayan herkes kullanabilir."))
         case .unknown where row.key.unreadable:
             Image(systemName: "lock.slash").foregroundStyle(.orange)
@@ -194,7 +195,7 @@ struct KeysWindow: View {
     private func agentCell(_ row: KeyRow) -> some View {
         switch row.inAgent {
         case .some(true):
-            Label(String(localized: "SSH.keys.agent.loaded", defaultValue: "Yüklü"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label(String(localized: "SSH.keys.agent.loaded", defaultValue: "Yüklü"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.green.readableText)
         case .some(false):
             Text(verbatim: "—").foregroundStyle(.secondary)
         case .none:

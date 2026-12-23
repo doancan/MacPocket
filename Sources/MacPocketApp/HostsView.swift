@@ -294,7 +294,7 @@ private struct HostsGroupCard: View {
                 .toggleStyle(.checkbox).labelsHidden()
                 .disabled(entry.isSystem)
             Text(verbatim: entry.address).font(.callout.monospaced()).frame(width: 170, alignment: .leading)
-                .foregroundStyle(entry.isBlock ? .orange : .primary)
+                .foregroundStyle(entry.isBlock ? PocketTone.warning.readableTextColor : .primary)
                 .textSelection(.enabled)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: entry.hostnames.joined(separator: "  ")).lineLimit(2).textSelection(.enabled)

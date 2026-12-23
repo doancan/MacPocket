@@ -98,7 +98,7 @@ struct WeatherDetail: View {
                 }
                 if let error = service.error {
                     Label { Text(error).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
                 let hours = Array(snapshot.hourly.filter { $0.time >= Date().timeIntervalSince1970 }.prefix(12))
                 let days = Array(snapshot.forecast.filter { ($0.end ?? $0.start + 86_400) > Date().timeIntervalSince1970 }.prefix(5))

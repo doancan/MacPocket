@@ -135,7 +135,7 @@ struct SwitcherSettingsForm: View {
 
                 Section {
                     if let error = controller.actionEditingError {
-                        Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)
+                        Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(PocketTone.critical.readableTextColor)
                     }
                     ForEach(controller.actionBindings) { binding in
                         SwitcherActionRow(binding: binding, allBindings: controller.actionBindings, recordingLocked: controller.recordingShortcut,
@@ -508,7 +508,7 @@ private struct SwitcherActionRow: View {
                     .help("Eylem kısayolunu kaldır").accessibilityLabel("Eylem kısayolunu kaldır")
                 }
             }
-            if let problem { Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red) }
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(PocketTone.critical.readableTextColor) }
         }
         .onDisappear { stopRecording() }
         .onChange(of: recordingLocked) { _, locked in if !locked && recording { stopRecording() } }

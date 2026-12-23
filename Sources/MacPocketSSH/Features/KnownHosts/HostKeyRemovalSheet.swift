@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 struct HostKeyRemovalSheet: View {
@@ -26,7 +27,7 @@ struct HostKeyRemovalSheet: View {
                 let joined = names.joined(separator: ", ")
                 Text(String(localized: "SSH.hostKeyRemoval.nothingFound %@", defaultValue: "\(joined) ile eşleşen known_hosts kaydı yok."))
             case .failed(let message):
-                Text(verbatim: message).foregroundStyle(.red)
+                Text(verbatim: message).foregroundStyle(Color.red.readableText)
             }
             ForEach(removal.notes, id: \.self) { note in
                 Label { Text(verbatim: note) } icon: { Image(systemName: "info.circle") }

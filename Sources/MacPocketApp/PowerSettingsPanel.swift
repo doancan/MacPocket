@@ -112,7 +112,7 @@ struct PowerSettingRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let note = live?.note ?? value.note {
                     Label(translate(note), systemImage: "exclamationmark.circle")
-                        .font(.subheadline).foregroundStyle(.orange)
+                        .font(.subheadline).foregroundStyle(PocketTone.warning.readableTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -244,7 +244,7 @@ struct HealthMenuDetail: View {
                 ForEach(report.issues) { issue in issueRow(issue) }
                 if report.issues.isEmpty {
                     Label("İşlemci, bellek, ısı ve disk normal aralıkta.", systemImage: "checkmark.circle.fill")
-                        .font(.callout).foregroundStyle(.green).menuBarSection()
+                        .font(.callout).foregroundStyle(PocketTone.success.readableTextColor).menuBarSection()
                 }
             } else {
                 PocketProgressRow(message: "Ölçümler alınıyor…").menuBarSection()
@@ -686,7 +686,7 @@ struct DiskForecastRow: View {
             Label(days >= 365 ? String(localized: "Bu hızla bir yıldan uzun sürede dolar.")
                               : String(localized: "Bu hızla yaklaşık \(Int(days.rounded())) gün içinde dolar."),
                   systemImage: days < 30 ? "exclamationmark.triangle.fill" : "calendar")
-                .font(.callout).foregroundStyle(days < 30 ? Color.orange : Color.secondary)
+                .font(.callout).foregroundStyle(days < 30 ? PocketTone.warning.readableTextColor : Color.secondary)
                 .menuBarSection()
         }
     }

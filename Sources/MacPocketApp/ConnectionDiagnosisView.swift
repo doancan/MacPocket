@@ -596,7 +596,7 @@ struct ConnectionOutageCard: View {
             }
             if let since = watch.log.ongoingSince {
                 Label("Şu an çevrimdışı · \(since.formatted(date: .omitted, time: .shortened)) itibarıyla", systemImage: "wifi.slash")
-                    .foregroundStyle(PocketTone.critical.color)
+                    .foregroundStyle(PocketTone.critical.readableTextColor)
             }
             if watch.log.outages.isEmpty {
                 Text("MacPocket açıkken kesinti kaydedilmedi. 5 saniyeden kısa kopmalar (ör. erişim noktası değişimi) sayılmaz.")

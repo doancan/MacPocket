@@ -32,7 +32,7 @@ struct ApplicationUpdateSourcesView: View {
                             if !result.failures.isEmpty {
                                 DisclosureGroup("Kaynak hataları") {
                                     Text(result.failures.prefix(3).joined(separator: "\n")).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                }.font(.caption).foregroundStyle(PocketTone.warning.color)
+                                }.font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                             }
                         } else { Text("Henüz denetlenmedi").font(.caption).foregroundStyle(.secondary) }
                     }.frame(maxWidth: .infinity, alignment: .topLeading)

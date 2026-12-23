@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 struct HostEditorView: View {
@@ -15,7 +16,7 @@ struct HostEditorView: View {
             if editor.isStale {
                 Section {
                     Label(String(localized: "SSH.editor.stale", defaultValue: "Bu host düzenleyici dışında değiştirildi."), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.orange.readableText)
                     Button(String(localized: "SSH.editor.stale.reload", defaultValue: "Host'u Yeniden Yükle"), action: reload)
                 }
             }
@@ -107,10 +108,10 @@ struct HostEditorView: View {
                 Section(String(localized: "SSH.editor.issues", defaultValue: "Sorunlar")) {
                     ForEach(Array(editor.issues.enumerated()), id: \.offset) { _, issue in
                         Label(Messages.text(for: issue), systemImage: issue.isBlocking ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(issue.isBlocking ? .red : .orange)
+                            .foregroundStyle(issue.isBlocking ? Color.red.readableText : Color.orange.readableText)
                     }
                     if let error = editor.failure {
-                        Label(Messages.text(for: error), systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                        Label(Messages.text(for: error), systemImage: "xmark.octagon.fill").foregroundStyle(Color.red.readableText)
                     }
                 }
             }
