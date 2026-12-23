@@ -129,7 +129,8 @@ cannot remove, and a command shown with an administrator fallback, which asks on
 - A GLM (Z.ai) account uses an API key the user types in. MacPocket keeps it in its
   own login Keychain item (service `MacPocket AI Usage`, account = the account's
   identifier; the login Keychain never syncs to iCloud); the settings hold only that identifier, and
-  removing the account deletes the item ([ADR 0019](../decisions/0019-storing-ai-usage-api-keys-in-the-keychain.md)).
+  removing the account deletes the item, and so does a settings reset or import that leaves the account out
+  ([ADR 0019](../decisions/0019-storing-ai-usage-api-keys-in-the-keychain.md)).
 - A Claude profile whose `settings.json` sends Claude Code to Z.ai
   (`ANTHROPIC_BASE_URL`) is neither added nor renewed as a Claude account; only that
   URL is read from the file.

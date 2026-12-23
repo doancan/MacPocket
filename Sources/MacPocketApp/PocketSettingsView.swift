@@ -735,12 +735,12 @@ private struct PocketAdvancedSettings: View {
             Button("İçe Aktar", role: .destructive) { applyImport(data) }
             Button("Vazgeç", role: .cancel) {}
         } message: { _ in
-            Text("Mevcut ayarların yerine dosyadakiler geçer; eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da buna dahildir. Dosyada olmayanlar silinir ya da varsayılana döner.")
+            Text("Mevcut ayarların yerine dosyadakiler geçer; eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da buna dahildir. Dosyada olmayanlar silinir ya da varsayılana döner. Dosyada olmayan hesapların API anahtarları da Anahtar Zinciri’nden silinir.")
         }
         .confirmationDialog("Tüm ayarlar sıfırlansın mı?", isPresented: $confirmReset) {
             Button("Ayarları Sıfırla", role: .destructive, action: resetSettings)
         } message: {
-            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da silinir. Saklamak istiyorsan önce ayarları dışa aktar (API anahtarları dosyaya yazılmaz). Dil seçimi, ölçüm geçmişleri ve kurulum bilgileri korunur.")
+            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da silinir. Saklamak istiyorsan önce ayarları dışa aktar. AI Kullanımı’na girdiğin API anahtarları da Anahtar Zinciri’nden silinir; dosyaya yazılmadıkları için yeniden girmen gerekir. Dil seçimi, ölçüm geçmişleri ve kurulum bilgileri korunur.")
         }
         .confirmationDialog("Güç geçmişi temizlensin mi?", isPresented: $confirmClearHistory) {
             Button("Geçmişi Temizle", role: .destructive) {
@@ -802,7 +802,7 @@ private struct PocketAdvancedSettings: View {
 
     private func applyImport(_ data: Data) {
         do {
-            try SettingsTransfer.importAndApply(data, to: .standard, domain: PocketDefaults.domain, policy: .app)
+            try SettingsTransfer.importApp(data)
             settingsDidChange()
             message = PocketSettingsMessage(key: "Ayarlar içe aktarıldı.", tone: .success)
         } catch {
@@ -828,7 +828,7 @@ private struct PocketAdvancedSettings: View {
     }
 
     private func resetSettings() {
-        SettingsTransfer.reset(.standard, domain: PocketDefaults.domain, policy: .app)
+        SettingsTransfer.resetApp()
         settingsDidChange()
         message = PocketSettingsMessage(key: "Tüm ayarlar varsayılanlara döndü.", tone: .success)
     }
