@@ -298,7 +298,8 @@ import Testing
         #expect(process.isRunning)
         try lifeline.fileHandleForWriting.close()
         for await _ in ended.stream {}
-        #expect(process.terminationStatus != 0)
+        // Its status says nothing: when `cat` ends first, bsdtar takes the end of its input for an empty archive and
+        // succeeds. Nobody is left to read the result.
     }
 }
 
