@@ -72,7 +72,7 @@ package final class ScreenshotService: ObservableObject {
         self.returnFocus = returnFocus
         self.defaults = defaults
         settings = ScreenshotSettings.load(from: defaults)
-        history = (try? Data(contentsOf: host.historyURL)).flatMap { try? JSONDecoder().decode(ScreenshotHistory.self, from: $0) } ?? ScreenshotHistory()
+        (history, message) = Self.storedHistory(at: host.historyURL)
         history.prune(now: Date()) { FileManager.default.fileExists(atPath: $0) }
         // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
         settingsObserver = DefaultsKeyObserver.shared.follow([ScreenshotSettings.storageKey], in: defaults, into: self, \.settings,
@@ -475,7 +475,31 @@ package final class ScreenshotService: ObservableObject {
     }
 
     private func saveHistory() {
-        if let data = try? JSONEncoder().encode(history) { try? data.write(to: host.historyURL, options: .atomic) }
+        do { try JSONEncoder().encode(history).write(to: host.historyURL, options: .atomic) } catch {
+            report(String(localized: "Çekim geçmişi kaydedilemedi: \(error.localizedDescription)"))
+        }
+    }
+
+    /// The saved history. A file that can't be read (damaged, or from a newer version) is moved aside, since the next
+    /// capture saves a new one in its place, and the page says so.
+    private static func storedHistory(at url: URL) -> (ScreenshotHistory, message: String?) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return (ScreenshotHistory(), nil) }
+        do {
+            return (try JSONDecoder().decode(ScreenshotHistory.self, from: Data(contentsOf: url)), nil)
+        } catch {
+            let base = url.deletingPathExtension()
+            var kept = base.appendingPathExtension("unreadable.json"), number = 2
+            while FileManager.default.fileExists(atPath: kept.path) {
+                kept = base.appendingPathExtension("unreadable-\(number).json")
+                number += 1
+            }
+            do {
+                try FileManager.default.moveItem(at: url, to: kept)
+                return (ScreenshotHistory(), String(localized: "Çekim geçmişi okunamadı; eski dosya “\(kept.lastPathComponent)” adıyla saklandı."))
+            } catch {
+                return (ScreenshotHistory(), String(localized: "Çekim geçmişi okunamadı: \(error.localizedDescription)"))
+            }
+        }
     }
 
     // MARK: Previous area

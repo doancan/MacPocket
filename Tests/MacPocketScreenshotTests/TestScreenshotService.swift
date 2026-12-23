@@ -37,7 +37,7 @@ extension XCTestCase {
     }
 }
 
-private final class SilentHotKey: ScreenshotHotKeyRegistering {
+final class SilentHotKey: ScreenshotHotKeyRegistering {
     func register(_ combo: KeyCombo) -> Bool { true }
     func unregister() {}
 }

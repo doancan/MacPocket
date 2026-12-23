@@ -8184,3 +8184,6 @@
 "%@: Genel Ayara Dön" = "%@: Use General Setting";
 "Okunamayan klasörler: %@." = "Folders that couldn’t be read: %@.";
 "Yalnız bir kısmı okunan kalabalık klasörler: %@." = "Crowded folders read only in part: %@.";
+"Çekim geçmişi kaydedilemedi: %@" = "The screenshot history couldn’t be saved: %@";
+"Çekim geçmişi okunamadı: %@" = "The screenshot history couldn’t be read: %@";
+"Çekim geçmişi okunamadı; eski dosya “%@” adıyla saklandı." = "The screenshot history couldn’t be read; the old file is kept as “%@”.";
