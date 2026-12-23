@@ -28,6 +28,22 @@ final class BoundedProcessTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 0.5 + BoundedProcess.killGrace + 2, "escalated to SIGKILL")
     }
 
+    /// After a Mac stood still for a moment, the time limit can pass before the reading thread gets its turn. What the
+    /// tool wrote is in the pipe by then and still belongs to the result, also while a leftover child holds it open.
+    func testOutputTheReadingThreadHadNoTimeForIsKept() async throws {
+        let pipe = Pipe(), stalled = DispatchQueue(label: "stalled")
+        stalled.suspend()
+        let reader = PipeReader(pipe.fileHandleForReading, queue: stalled)
+        // As much as a pipe holds, in one write that doesn't wait for a reader.
+        let written = Data((0..<60_000).map { UInt8(truncatingIfNeeded: $0) })
+        try pipe.fileHandleForWriting.write(contentsOf: written)
+        let collected = await reader.collect(limit: 0)
+        XCTAssertEqual(collected, written)
+        stalled.resume()
+        try pipe.fileHandleForWriting.close()
+        stalled.sync {}
+    }
+
     /// Every run parks two reader tasks until its process exits. With more runs than CPU cores, blocking those
     /// reads (or the kill grace) on the cooperative pool starves the watchdogs that would end the processes.
     func testManyConcurrentTimeoutsDoNotStarveTheThreadPool() async throws {
