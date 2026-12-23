@@ -60,9 +60,26 @@ struct ArchiveReader {
         "Files with unknown unpacked size are not supported", "Unsupported Host OS",
     ]
 
+    /// Messages about the Mac or its disk, not about the archive.
+    private static let systemProblems = ["could not chdir to", "Can't create", "Write failed"]
+    /// How `cat` starts when it cannot read a part, for example after its disk was ejected: parts have absolute paths.
+    private static let unreadablePart = "cat: /"
+    private static let failureStatus: Int32 = 1
+
     /// Every message follows a colon, after the name of the program or of the file it is about.
-    static func error(_ output: String) -> ArchiveExtractionError {
-        limits.contains { output.contains(": " + $0) } ? .unsupported : .damaged
+    static func error(_ result: BoundedProcess.Result) -> ArchiveExtractionError {
+        let output = result.errorOutput
+        let lines = output.split(separator: "\n")
+        if let problem = lines.first(where: { line in
+            line.hasPrefix(unreadablePart) || systemProblems.contains { line.contains(": " + $0) }
+        }) {
+            return .unexpected("\(problem).")
+        }
+        // The reader itself fails with 1; any other status means that it was ended or never ran.
+        guard result.status == failureStatus else {
+            return .unexpected(["bsdtar \(result.status)", lines.last.map(String.init)].compactMap { $0 }.joined(separator: ", ") + ".")
+        }
+        return limits.contains { output.contains(": " + $0) } ? .unsupported : .damaged
     }
 
     static func ranOutOfSpace(_ output: String) -> Bool { output.contains(": No space left on device") }

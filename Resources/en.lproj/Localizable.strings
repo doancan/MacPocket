@@ -8111,6 +8111,7 @@
 "Arşiv parola korumalı ve MacPocket parolalı RAR arşivlerini açamıyor. Parola destekleyen bir arşiv uygulaması kullan ya da göndereninden parolasız bir kopya iste." = "The archive is password protected, and MacPocket can’t open RAR archives with a password. Use an archive app that supports passwords, or ask the sender for a copy without one.";
 "Çok parçalı arşivin “%@” parçası bulunamadı. Bütün parçaları aynı klasöre koyup yeniden dene." = "“%@”, a part of this multi-part archive, wasn’t found. Put all the parts in the same folder and try again.";
 "Arşivin sonu eksik; büyük olasılıkla indirme yarım kaldı. Arşivi yeniden indir." = "The end of the archive is missing, most likely because the download didn’t finish. Download the archive again.";
+"Beklenmeyen bir sorun çıktı: %@ Sorun arşivde olmayabilir; yeniden dene." = "Something unexpected went wrong: %@ The archive may be fine; try again.";
 "Arşiv bozuk. Yeniden indir ya da göndereninden yeni bir kopya iste." = "The archive is damaged. Download it again or ask the sender for a new copy.";
 "Arşiv, macOS’in RAR okuyucusunun desteklemediği bir özellikle hazırlanmış. Başka bir arşiv uygulaması kullan ya da göndereninden ZIP olarak iste." = "The archive uses a feature that the RAR reader in macOS doesn’t support. Use another archive app, or ask the sender for a ZIP file.";
 "Arşiv, kendi klasörünün dışına dosya yazmaya çalışıyor. Mac’ini korumak için hiçbir şey çıkarılmadı." = "The archive tries to write files outside its own folder. To protect your Mac, nothing was extracted.";
