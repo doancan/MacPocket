@@ -1,6 +1,5 @@
 import AppKit
 import MacPocketCore
-import MacPocketProcesses
 import Observation
 import os
 import MacPocketShared
@@ -61,8 +60,7 @@ final class MenuBarInsights {
     }
 
     func health(_ snapshot: SystemSnapshot, model: PocketModel) -> HealthReport {
-        SystemHealth.evaluate(snapshot, busiestProcess: ProcessCPUUsers.busiestName(own: model.processes, otherUsers: model.otherUserProcesses),
-                              diskDaysLeft: diskDaysLeft)
+        SystemHealth.evaluate(snapshot, busiestProcess: model.cpuCause?.subject, diskDaysLeft: diskDaysLeft)
     }
 
     func save(now: Date = Date()) {
