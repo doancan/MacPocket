@@ -135,4 +135,46 @@ private final class Moves: Sendable {
                                                CGRect(x: 300, y: 100, width: 600, height: 400)])
         XCTAssertEqual(arrangements.lastResult, String(localized: "Yerine kondu: \(WindowArrangementService.windows(3))."))
     }
+
+    /// A monitor is unplugged and, right after the windows were put back for the remaining display, plugged in again:
+    /// they go back to where they were with both displays, and that arrangement is not lost.
+    func testDisplaysThatReturnRightAfterARestoreGetTheirWindowsBack() async {
+        let laptop = display, monitor = ArrangementDisplay(id: "monitor", frame: CGRect(x: 1_440, y: 0, width: 2_560, height: 1_440))
+        let places = [WindowArrangementSetup.key([laptop]): CGRect(x: 100, y: 100, width: 600, height: 400),
+                      WindowArrangementSetup.key([laptop, monitor]): CGRect(x: 2_000, y: 200, width: 900, height: 700)]
+        let defaults = temporaryDefaults()
+        var store = WindowArrangementStore()
+        for (setup, frame) in places {
+            store.save(WindowArrangement(setup: setup, windows: [ArrangedWindow(bundleID: app.bundleID, title: "One", frame: frame)], savedAt: Date()))
+        }
+        store.save(to: defaults)
+
+        let displays = OSAllocatedUnfairLock(initialState: [laptop, monitor])
+        let position = OSAllocatedUnfairLock(initialState: CGRect(x: 2_000, y: 200, width: 900, height: 700))
+        let app = app
+        let system = WindowArrangementSystem(
+            accessibilityTrusted: { true }, displays: { displays.withLock { $0 } }, applications: { [app] },
+            windows: { app in
+                [ArrangementWindowHandle(window: ArrangedWindow(bundleID: app.bundleID, title: "One", frame: position.withLock { $0 }),
+                                         move: { frame in position.withLock { $0 = frame }; return true })]
+            })
+        // The second wait is the pause after the first restore; it lasts until the next change cancels it.
+        let waits = OSAllocatedUnfairLock(initialState: 0)
+        let restored = AsyncStream<Void>.makeStream()
+        let arrangements = WindowArrangementService(defaults: defaults, system: system, sleep: { _ in
+            guard waits.withLock({ $0 += 1; return $0 }) == 2 else { return }
+            restored.continuation.finish()
+            try await Task.sleep(for: .seconds(60))
+        })
+
+        displays.withLock { $0 = [laptop] }
+        arrangements.displaysChanged(wokeFromSleep: false)
+        for await _ in restored.stream {}
+        XCTAssertEqual(position.withLock { $0 }, places[WindowArrangementSetup.key([laptop])])
+
+        displays.withLock { $0 = [laptop, monitor] }
+        arrangements.displaysChanged(wokeFromSleep: false)
+        await arrangements.waitUntilSettled()
+        XCTAssertEqual(position.withLock { $0 }, places[WindowArrangementSetup.key([laptop, monitor])])
+    }
 }
