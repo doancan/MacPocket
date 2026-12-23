@@ -45,6 +45,46 @@ final class SystemDataConfirmationTests: XCTestCase {
         return Setup(root: root, page: page, item: item)
     }
 
+    /// A scan reads the hidden rows when it starts; one hidden while it runs must not come back when it ends or is
+    /// stopped, where "select the safe ones" would pick it.
+    func testARowHiddenDuringAScanStaysHidden() async throws {
+        let s = try await scannedPage()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        s.page.startScan()
+        s.page.hide(s.item)
+        s.page.cancelScan()
+        XCTAssertFalse(s.page.items.contains { $0.id == s.item.id }, "after a stopped scan")
+
+        s.page.unhideAll()
+        for _ in 0..<400 where s.page.isScanning { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(s.page.items.contains { $0.id == s.item.id })
+        s.page.startScan()
+        await Task.yield()  // the scan task starts with the lists as they are here
+        s.page.hide(s.item)
+        for _ in 0..<400 where s.page.isScanning { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(s.page.isScanning)
+        XCTAssertFalse(s.page.items.contains { $0.id == s.item.id }, "after a finished scan")
+        XCTAssertFalse(try XCTUnwrap(s.page.report).items.contains { $0.id == s.item.id })
+    }
+
+    /// The daily scan runs for minutes before it cleans.
+    func testARowHiddenOrCleaningSwitchedOffDuringTheAutomaticScanIsRespected() async throws {
+        let s = try await scannedPage()
+        defer { try? FileManager.default.removeItem(at: s.root) }
+        let report = try XCTUnwrap(s.page.report), defaults = temporaryDefaults()
+        var settings = SystemDataAutomationSettings()
+        settings.autoClean = true
+        settings.save(to: defaults)
+        XCTAssertTrue(SystemDataAutomationService.wanted(report, in: defaults).report.items.contains { $0.id == s.item.id })
+
+        defaults.set([s.item.id], forKey: SystemDataViewModel.hiddenKey)
+        settings.autoClean = false
+        settings.save(to: defaults)
+        let wanted = SystemDataAutomationService.wanted(report, in: defaults)
+        XCTAssertFalse(wanted.report.items.contains { $0.id == s.item.id })
+        XCTAssertFalse(wanted.settings.autoClean)
+    }
+
     /// The picker in the open confirmation changes the mode the plan shows and the removal uses.
     func testChangingTheModeInTheOpenConfirmationChangesThePlan() async throws {
         let box = ModeBox()

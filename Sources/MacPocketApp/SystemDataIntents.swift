@@ -56,13 +56,17 @@ struct SystemDataShortcuts: AppShortcutsProvider {
 enum SystemDataIntentRunner {
     @MainActor static func scan(environment: SystemDataEnvironment = SystemDataViewModel.liveEnvironment,
                                 hidden: Set<String>? = nil) async -> SystemDataReport {
-        let hiddenIDs = hidden ?? Set(UserDefaults.standard.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? [])
         var finished: SystemDataReport?
-        let kept = SystemDataViewModel.keptPaths(in: .standard)
+        func lists() -> (hidden: Set<String>, kept: Set<String>) {
+            (hidden ?? SystemDataViewModel.storedHiddenIDs(in: .standard), SystemDataViewModel.keptPaths(in: .standard))
+        }
+        let (hiddenIDs, kept) = lists()
         for await event in SystemDataScanner(environment: environment).scan(hidden: hiddenIDs, keptPaths: kept) {
             if case .finished(let report) = event { finished = report }
         }
-        return finished ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
+        // A row hidden while the scan ran is not cleaned either.
+        let (hiddenNow, keptNow) = lists()
+        return finished?.leavingOut(hidden: hiddenNow, keptPaths: keptNow) ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
     }
 
     /// What a Shortcut clean did: deleted and moved to the Trash kept apart, every row that stayed, and the
