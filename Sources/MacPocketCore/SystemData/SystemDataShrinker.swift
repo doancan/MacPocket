@@ -67,8 +67,6 @@ public actor SystemDataShrinker {
     public static let spaceMargin: Int64 = 200_000_000
     /// Files modified more recently than this are skipped: they are probably being written.
     public static let quietSeconds: TimeInterval = 600
-    static let fullCompareLimit: Int64 = 128_000_000
-    static let sampleBytes = 1_000_000
     static let temporaryMarker = ".mpshrink-"
     static let temporaryTokenLength = 8
     /// The longest name the hidden copy adds to a file's name: "." before it, then the marker, "l" (for a hard
@@ -370,19 +368,13 @@ public actor SystemDataShrinker {
             guard let original = read(left, offset: UInt64(offset), count: count) else { return false }
             return original == read(right, offset: UInt64(offset), count: count)
         }
-        if size <= fullCompareLimit {
-            var offset: Int64 = 0
-            let chunk: Int64 = 4_194_304
-            while offset < size {
-                let count = Int(min(chunk, size - offset))
-                if !same(at: offset, count: count) { return false }
-                offset += Int64(count)
-            }
-            return true
-        }
-        let window = Int64(sampleBytes)
-        for offset in [0, size / 4, size / 2, size * 3 / 4, max(0, size - window)] {
-            if !same(at: offset, count: sampleBytes) { return false }
+        // The whole file, however large: the original is gone once the copy takes its place.
+        var offset: Int64 = 0
+        let chunk: Int64 = 4_194_304
+        while offset < size {
+            let count = Int(min(chunk, size - offset))
+            guard autoreleasepool(invoking: { same(at: offset, count: count) }) else { return false }
+            offset += Int64(count)
         }
         return true
     }
