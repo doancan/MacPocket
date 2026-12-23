@@ -94,7 +94,8 @@ final class ArchiveExtractionService {
         interface.hideProgress()
         if !results.isEmpty { interface.reveal(results) }
         if !failures.isEmpty { interface.report(failures) }
-        if results.isEmpty { interface.returnToFinder() }
+        // An error's window steps back to Finder when it is closed.
+        if results.isEmpty, failures.isEmpty { interface.returnToFinder() }
     }
 
     /// Next to the archive, or in the folder the person chooses when nothing can be written there.
@@ -108,7 +109,7 @@ final class ArchiveExtractionService {
                 }
             } catch ArchiveExtractionError.destinationNotWritable {
                 interface.hideProgress()
-                guard !Task.isCancelled, let chosen = interface.chooseFolder(for: archive.lastPathComponent) else { throw .cancelled }
+                guard !Task.isCancelled, let chosen = await interface.chooseFolder(for: archive.lastPathComponent) else { throw .cancelled }
                 chosenFolders[folder] = chosen
                 destination = chosen
                 showStatus()
@@ -140,13 +141,14 @@ struct ArchiveExtractionStatus: Equatable {
     var progress: ArchiveExtractor.Progress?
 }
 
-/// Everything the person sees of an extraction.
+/// Everything the person sees of an extraction. Nothing here may block the main thread or start a modal session:
+/// MacPocket's menus, quitting and logging out go on working.
 @MainActor
 protocol ArchiveExtractionInterface {
     func showProgress(_ status: ArchiveExtractionStatus, cancel: @escaping @MainActor () -> Void)
     func hideProgress()
     /// Another folder for an archive whose own folder cannot be written to; nil when the person cancels.
-    func chooseFolder(for archiveName: String) -> URL?
+    func chooseFolder(for archiveName: String) async -> URL?
     func reveal(_ items: [URL])
     func report(_ failures: [ArchiveExtractionService.Failure])
     func returnToFinder()

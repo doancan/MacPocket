@@ -22,7 +22,10 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         if StatusPopoverRuntimeAudit.requested { StatusPopoverRuntimeAudit.launch(); return }
         if SystemDataRuntimeAudit.requested { SystemDataRuntimeAudit.launch(); return }
         #endif
-        if PocketLaunch.isBackgroundLaunch(NSAppleEventManager.shared().currentAppleEvent) { PocketLaunch.startedInBackground = true }
+        if PocketLaunch.isBackgroundLaunch(NSAppleEventManager.shared().currentAppleEvent) {
+            PocketLaunch.startedInBackground = true
+            PocketLaunch.observeMenuCommands()
+        }
         archiveService.register()
         _ = PocketRelaunch.languageAtLaunch
         // Decided now, against this launch's state (setup wizard pending, relaunch marker), not whenever a view
@@ -168,7 +171,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
 
     /// Dock icon click with no window open (for example after "show window at launch" was turned off).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        guard !flag, let open = PocketApplicationState.shared.model.openMainWindow else { return true }
+        PocketLaunch.windowRequested = true
+        guard PocketLaunch.reopenShowsMainWindow(sender.windows), let open = PocketApplicationState.shared.model.openMainWindow else { return true }
         open()
         return false
     }

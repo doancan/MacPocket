@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 final class LiveArchiveExtractionInterface: ArchiveExtractionInterface {
     private var panel: NSPanel?
+    private var failureWindows: [ArchiveFailureWindow] = []
     private let model = ArchiveProgressModel()
 
     nonisolated init() {}
@@ -39,7 +40,7 @@ final class LiveArchiveExtractionInterface: ArchiveExtractionInterface {
         return panel
     }
 
-    func chooseFolder(for archiveName: String) -> URL? {
+    func chooseFolder(for archiveName: String) async -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -47,14 +48,28 @@ final class LiveArchiveExtractionInterface: ArchiveExtractionInterface {
         panel.message = String(localized: "“\(archiveName)” arşivinin klasörüne yazılamıyor. Dosyaların çıkarılacağı klasörü seç.")
         panel.prompt = String(localized: "Buraya Çıkar")
         NSApp.activate(ignoringOtherApps: true)
-        return panel.runModal() == .OK ? panel.url : nil
+        // Cancelling the extraction, by quitting for example, closes the question.
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                panel.begin { continuation.resume(returning: $0 == .OK ? panel.url : nil) }
+                if Task.isCancelled { panel.cancel(nil) }
+            }
+        } onCancel: {
+            Task { @MainActor in panel.cancel(nil) }
+        }
     }
 
     func reveal(_ items: [URL]) { NSWorkspace.shared.activateFileViewerSelecting(items) }
 
     func report(_ failures: [ArchiveExtractionService.Failure]) {
+        let window = ArchiveFailureWindow(Self.makeAlert(failures)) { [weak self] closed in
+            guard let self else { return }
+            failureWindows.removeAll { $0 === closed }
+            if failureWindows.isEmpty { returnToFinder() }
+        }
+        failureWindows.append(window)
         NSApp.activate(ignoringOtherApps: true)
-        Self.makeAlert(failures).runModal()
+        window.show(cascade: failureWindows.count - 1)
     }
 
     static func makeAlert(_ failures: [ArchiveExtractionService.Failure]) -> NSAlert {
@@ -78,6 +93,39 @@ final class LiveArchiveExtractionInterface: ArchiveExtractionInterface {
     func returnToFinder() {
         guard NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) else { return }
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+    }
+}
+
+/// A standard alert shown as an ordinary window. `runModal` would hold back a quit, an update's restart and a logout
+/// until somebody answers.
+@MainActor
+final class ArchiveFailureWindow: NSObject {
+    let alert: NSAlert
+    private let closed: (ArchiveFailureWindow) -> Void
+
+    init(_ alert: NSAlert, closed: @escaping (ArchiveFailureWindow) -> Void) {
+        self.alert = alert
+        self.closed = closed
+        super.init()
+        for button in alert.buttons {
+            button.target = self
+            button.action = #selector(close)
+        }
+        alert.layout()
+        alert.window.isReleasedWhenClosed = false
+    }
+
+    /// Later alerts leave the ones before them readable.
+    func show(cascade: Int) {
+        let window = alert.window, step = CGFloat(cascade) * 24
+        window.center()
+        window.setFrameOrigin(NSPoint(x: window.frame.minX + step, y: window.frame.minY - step))
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func close() {
+        alert.window.orderOut(nil)
+        closed(self)
     }
 }
 

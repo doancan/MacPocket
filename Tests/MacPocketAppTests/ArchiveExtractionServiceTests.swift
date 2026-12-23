@@ -125,7 +125,7 @@ private final class InterfaceRecorder: ArchiveExtractionInterface {
         panels.continuation.yield(status)
     }
     func hideProgress() { isPanelVisible = false }
-    func chooseFolder(for archiveName: String) -> URL? { folderQuestions.append(archiveName); return chosenFolder }
+    func chooseFolder(for archiveName: String) async -> URL? { folderQuestions.append(archiveName); return chosenFolder }
     func reveal(_ items: [URL]) { revealed.append(items) }
     func report(_ failures: [ArchiveExtractionService.Failure]) { self.failures.append(failures) }
     func returnToFinder() { returnsToFinder += 1 }
@@ -174,6 +174,36 @@ private final class InterfaceRecorder: ArchiveExtractionInterface {
         #expect(!PocketLaunch.isBackgroundLaunch(nil))
     }
 
+    /// SwiftUI's Window > MacPocket opens the window without MacPocket's own code.
+    @Test func aMenuCommandMakesTheWindowThePersons() {
+        let center = NotificationCenter()
+        PocketLaunch.windowRequested = false
+        defer { PocketLaunch.windowRequested = false }
+        PocketLaunch.observeMenuCommands(in: center)
+        #expect(!PocketLaunch.windowRequested)
+        center.post(name: NSMenu.willSendActionNotification, object: NSMenu())
+        #expect(PocketLaunch.windowRequested)
+    }
+
+    /// The panel is on screen while the person clicks the Dock icon to get the main window.
+    @Test func onlyARealWindowKeepsTheDockClickFromOpeningOne() {
+        #expect(PocketLaunch.reopenShowsMainWindow([]))
+        #expect(PocketLaunch.reopenShowsMainWindow([VisibleWindow(main: false)]))
+        #expect(!PocketLaunch.reopenShowsMainWindow([VisibleWindow(main: false), VisibleWindow(main: true)]))
+        #expect(!LiveArchiveExtractionInterface.makePanel(ArchiveProgressModel()).canBecomeMain)
+    }
+
+    /// The alert answers through its own button, without a modal session around it.
+    @Test func theErrorWindowClosesByItsButton() throws {
+        let alert = LiveArchiveExtractionInterface.makeAlert([.init(name: "a.rar", error: .damaged)])
+        var closed = 0
+        let window = ArchiveFailureWindow(alert) { _ in closed += 1 }
+        #expect(!alert.window.canBecomeMain)
+        try #require(window.alert.buttons.first).performClick(nil)
+        #expect(closed == 1)
+        #expect(NSApplication.shared.modalWindow == nil)
+    }
+
     @Test func aWindowThePersonAsksForStaysOpen() {
         func closes(background: Bool, requested: Bool, shows: Bool) -> Bool {
             PocketLaunch.closesLaunchWindow(startedInBackground: background, windowRequested: requested, showsWindow: shows)
@@ -183,4 +213,16 @@ private final class InterfaceRecorder: ArchiveExtractionInterface {
         #expect(closes(background: true, requested: false, shows: true))
         #expect(!closes(background: true, requested: true, shows: false))
     }
+}
+
+/// A window that counts as visible without being on screen.
+private final class VisibleWindow: NSWindow {
+    private var main = false
+    convenience init(main: Bool) {
+        self.init(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        isReleasedWhenClosed = false
+        self.main = main
+    }
+    override var isVisible: Bool { true }
+    override var canBecomeMain: Bool { main }
 }
