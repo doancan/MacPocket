@@ -41,7 +41,7 @@ extension OnboardingPermission {
         case .accessibility: "Pencereleri yönetmek, kısayolları ve fare tekerleğini dinlemek için."
         case .screenRecording: "Ekran görüntüsü, ekran kaydı ve pencere geçişindeki canlı önizlemeler için."
         case .fullDiskAccess: "Temizlik, disk analizi ve tam kaldırmanın korunan klasörlerdeki (Mail, Safari, uygulama kapsayıcıları) önbellek ve kalıntıları görüp kalıcı silebilmesi için."
-        case .inputMonitoring: "Logitech fare ve klavyelerin pil seviyesini okumak için."
+        case .inputMonitoring: "Logitech fare ve klavyelerin pil seviyesini okumak, farelerdeki ek tuşlara eylem atamak için."
         case .location: "Wi-Fi ağ adlarını göstermek ve gece modunda gün batımını hesaplamak için. Konum bu Mac’ten çıkmaz."
         case .notifications: "Düşük pil, dolan disk ve aşırı ısınma uyarıları için."
         }

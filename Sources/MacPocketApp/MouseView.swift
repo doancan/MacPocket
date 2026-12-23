@@ -46,6 +46,8 @@ struct MouseView: View {
     @ObservedObject private var bluetooth = BluetoothPermission.shared
     @State private var interest = PointerDeviceInterest()
     @State private var trusted = false
+    /// The app whose profile the Tuşlar and Kaydırma tabs edit; nil for all apps.
+    @State private var application: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -74,8 +76,8 @@ struct MouseView: View {
                                                  granted: false, request: { bluetooth.request() }, settingsURL: BluetoothPermission.settingsURL)
                         }
                         switch tab {
-                        case .buttons: MouseButtonsView()
-                        case .scrolling: MouseScrollView()
+                        case .buttons: MouseButtonsView(application: $application)
+                        case .scrolling: MouseScrollView(application: $application)
                         case .pointer: MousePointerView()
                         }
                     }

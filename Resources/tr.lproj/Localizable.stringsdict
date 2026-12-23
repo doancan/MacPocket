@@ -772,10 +772,25 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir.</string>
 	</dict>
-	<key>%lld tuş bu uygulamaya özel</key>
+	<key>%lld ek tuş</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld tuş bu uygulamaya özel</string>
+		<string>%lld ek tuş</string>
+	</dict>
+	<key>%lld tuş başka bir uygulamada</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld tuş başka bir uygulamada</string>
+	</dict>
+	<key>%lld özel tuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld özel tuş</string>
+	</dict>
+	<key>%lld özel kaydırma ayarı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld özel kaydırma ayarı</string>
 	</dict>
 </dict>
 </plist>

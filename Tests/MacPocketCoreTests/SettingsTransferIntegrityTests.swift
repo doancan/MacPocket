@@ -108,6 +108,8 @@ final class SettingsTransferIntegrityTests: XCTestCase {
         buttons.save(to: source)
         var scrolling = MouseScrollSettings()
         scrolling.excludedBundleIDs = ["com.example.game"]
+        scrolling.profiles["com.example.browser"] = .init()
+        scrolling.profiles["com.example.browser"]?.verticalSpeed = 2
         scrolling.save(to: source)
 
         let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source,domain: sourceName,policy: .test),policy: .test)
