@@ -149,7 +149,18 @@ private struct ClipboardHistoryBrowser: View {
                             ClipboardItemRow(item: item, service: service)
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) { service.copy(item) }
-                                .contextMenu { menu(for: item) }
+                                .contextMenu {
+                                    commands(for: item)
+                                    Divider()
+                                    deleteButton(item)
+                                }
+                                // VoiceOver reaches the double click and the context menu's commands as actions of the row.
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityAction { service.copy(item) }
+                                .accessibilityActions {
+                                    commands(for: item)
+                                    deleteButton(item)
+                                }
                         }
                     }
                     .padding(PocketSpacing.s)
@@ -161,7 +172,7 @@ private struct ClipboardHistoryBrowser: View {
         .onDisappear { search.stop() }
     }
 
-    @ViewBuilder private func menu(for item: ClipboardItem) -> some View {
+    @ViewBuilder private func commands(for item: ClipboardItem) -> some View {
         Button("Kopyala") { service.copy(item) }
         if item.content.kind != .image {
             Button("Düz metin olarak kopyala") { service.copy(item, plain: true) }
@@ -181,7 +192,9 @@ private struct ClipboardHistoryBrowser: View {
         if case let .files(urls) = item.content {
             Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
         }
-        Divider()
+    }
+
+    private func deleteButton(_ item: ClipboardItem) -> some View {
         Button("Sil", role: .destructive) { service.remove(item) }
     }
 
