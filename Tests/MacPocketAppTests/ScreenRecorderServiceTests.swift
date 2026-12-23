@@ -56,6 +56,55 @@ final class ScreenRecorderServiceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: video.path))
     }
 
+    // MARK: - A GIF from the last video
+
+    func testAGIFFromTheLastVideoGetsAFreeNameAndLeavesTheVideo() async throws {
+        let (service, video) = try await serviceWithLastVideo()
+        let taken = video.deletingPathExtension().appendingPathExtension("gif")
+        try Data("earlier".utf8).write(to: taken)
+        await service.makeGIFFromLastVideo()
+        let gif = try XCTUnwrap(service.lastFile)
+        XCTAssertEqual(gif.lastPathComponent, "Recording (2).gif")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: gif.path))
+        XCTAssertEqual(try Data(contentsOf: taken), Data("earlier".utf8))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: video.path))
+        XCTAssertNil(service.message)
+        XCTAssertEqual(notices.map(\.file), [gif])
+        XCTAssertFalse(service.isSaving || service.transitioning)
+    }
+
+    func testStoppingAGIFFromTheLastVideoChangesNothing() async throws {
+        let (service, video) = try await serviceWithLastVideo()
+        let making = Task { await service.makeGIFFromLastVideo() }
+        while service.gifProgress == nil { await Task.yield() }
+        service.cancelGIF()
+        await making.value
+        XCTAssertEqual(service.lastFile, video)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: video.deletingLastPathComponent().path), [video.lastPathComponent])
+        XCTAssertNil(service.message)
+        XCTAssertEqual(notices, [])
+    }
+
+    func testAGIFThatFailsFromTheLastVideoLeavesTheVideo() async throws {
+        let (service, video) = try await serviceWithLastVideo()
+        try Data("not a movie".utf8).write(to: video)
+        await service.makeGIFFromLastVideo()
+        XCTAssertEqual(service.lastFile, video)
+        XCTAssertEqual(try Data(contentsOf: video), Data("not a movie".utf8))
+        let message = try XCTUnwrap(service.message)
+        XCTAssertEqual(notices, [.failure(message)])
+    }
+
+    private func serviceWithLastVideo() async throws -> (ScreenRecorderService, URL) {
+        let folder = try temporaryFolder()
+        let recorded = folder.appendingPathComponent("temporary.mov")
+        try await TestMovie.write(to: recorded, width: 1_280, height: 720, seconds: 2, framesPerSecond: 30)
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), fallbackFolder: folder.appendingPathComponent("Movies"), edges: edges())
+        await service.makeGIF(from: recorded, to: folder.appendingPathComponent("ejected/Recording.gif"), note: nil)
+        notices = []
+        return (service, try XCTUnwrap(service.lastFile))
+    }
+
     func testOpeningAMissingRecordingsFolderMakesItFirst() throws {
         let folder = try temporaryFolder().appendingPathComponent("Recordings", isDirectory: true)
         let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges())

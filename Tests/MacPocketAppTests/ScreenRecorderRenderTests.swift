@@ -53,9 +53,15 @@ final class ScreenRecorderRenderTests: XCTestCase {
         try await TestMovie.write(to: video, width: 64, height: 64, seconds: 1, framesPerSecond: 30)
         var edges = ScreenRecorderEdges.system
         edges.notifier = RecordingNotifier(show: { _ in }, dismiss: {})
-        let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges)
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), fallbackFolder: folder, edges: edges)
         await service.makeGIF(from: video, to: folder.appendingPathComponent("Ekran Kaydı 2026-12-23 18.05.44.gif"), note: nil)
         try PageRenderHarness.render(ScreenRecorderView(service: service), name: "recorder-last-file", into: directory,
+                                     variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
+                                                .init(name: "dark", width: 1_000, height: 900, dark: true)])
+        // Its folder is gone, so the video is kept: the card then offers a GIF of it.
+        try await TestMovie.write(to: video, width: 64, height: 64, seconds: 1, framesPerSecond: 30)
+        await service.makeGIF(from: video, to: folder.appendingPathComponent("ejected/Ekran Kaydı 2026-12-23 18.05.44.gif"), note: nil)
+        try PageRenderHarness.render(ScreenRecorderView(service: service), name: "recorder-last-video", into: directory,
                                      variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
                                                 .init(name: "dark", width: 1_000, height: 900, dark: true)])
     }

@@ -1727,6 +1727,9 @@
 "GIF hazırlanıyor… %@" = "Making the GIF… %@";
 "GIF yapmayı durdurur; kayıt video olarak saklanır." = "Stops making the GIF; the recording is kept as a video.";
 "GIF kaydedildi: %@" = "GIF saved: %@";
+"GIF Olarak Kaydet" = "Save as GIF";
+"GIF yapmayı durdurur; video olduğu gibi kalır." = "Stops making the GIF; the video stays as it is.";
+"GIF oluşturulamadı: %@" = "Couldn’t make the GIF: %@";
 "GIF oluşturma durduruldu; kayıt video olarak saklandı: %@" = "Making the GIF was stopped; the recording was kept as a video: %@";
 "GIF oluşturulamadı (%@); kayıt video olarak saklandı: %@" = "Couldn’t make the GIF (%1$@); the recording was kept as a video: %2$@";
 "Kayıt klasörüne ulaşılamadı; video burada: %@" = "The recording folder couldn’t be reached; the video is here: %@";
