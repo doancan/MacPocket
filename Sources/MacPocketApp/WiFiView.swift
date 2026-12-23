@@ -16,7 +16,7 @@ struct WiFiLink: Equatable, Sendable {
     var transmitRate: Double
     var channel: Int?
     var band: WiFiBand?
-    var widthMHz: Int
+    var widthMHz: Int?
     var standard: String?
     var security: String?
     var countryCode: String?
@@ -48,6 +48,7 @@ struct WiFiLink: Equatable, Sendable {
     /// Channel number, band and width, e.g. "36 · 5 GHz · 80 MHz".
     var channelText: String {
         guard let channel else { return "—" }
+        guard let widthMHz else { return [String(channel), band?.title].compactMap(\.self).joined(separator: " · ") }
         return String(localized: "\(channel) · \(band?.title ?? "") · \(widthMHz) MHz")
     }
 
@@ -80,7 +81,7 @@ enum WiFiReader {
         return WiFiLink(interfaceName: interface.interfaceName, powerOn: interface.powerOn(), ssid: interface.ssid(),
                         bssid: interface.bssid(), rssi: interface.rssiValue(), noise: interface.noiseMeasurement(),
                         transmitRate: interface.transmitRate(), channel: channel?.channelNumber,
-                        band: channel.flatMap { band($0.channelBand) }, widthMHz: channel.map { width($0.channelWidth) } ?? 20,
+                        band: channel.flatMap { band($0.channelBand) }, widthMHz: channel.flatMap { width($0.channelWidth) },
                         standard: standard(interface.activePHYMode()), security: security(interface.security()),
                         countryCode: interface.countryCode(), hardwareAddress: interface.hardwareAddress())
     }
@@ -119,12 +120,14 @@ enum WiFiReader {
         }
     }
 
-    static func width(_ width: CWChannelWidth) -> Int {
+    /// Nil for a width macOS reports as unknown, or one newer than the names here.
+    static func width(_ width: CWChannelWidth) -> Int? {
         switch width {
+        case .width20MHz: 20
         case .width40MHz: 40
         case .width80MHz: 80
         case .width160MHz: 160
-        default: 20
+        default: nil
         }
     }
 
@@ -581,7 +584,7 @@ struct WiFiNetworkRow: View {
                 .textSelection(.enabled)
                 .frame(width: WiFiColumns.bssid, alignment: .leading)
             Text(verbatim: "\(observation.channel)").frame(width: WiFiColumns.channel, alignment: .trailing)
-            Text(verbatim: "\(observation.widthMHz) MHz").foregroundStyle(.secondary).frame(width: WiFiColumns.width, alignment: .trailing)
+            Text(verbatim: observation.widthMHz.map { "\($0) MHz" } ?? "—").foregroundStyle(.secondary).frame(width: WiFiColumns.width, alignment: .trailing)
             Text(verbatim: network.security ?? "—").foregroundStyle(network.security == nil ? .tertiary : .secondary)
                 .lineLimit(1).frame(width: WiFiColumns.security, alignment: .leading)
             HStack(spacing: PocketSpacing.s) {
