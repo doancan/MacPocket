@@ -102,6 +102,11 @@ final class SettingsLocalStateTests: XCTestCase {
         XCTAssertEqual(String(decoding: exported, as: UTF8.self), #"""
         {
           "format" : "MacPocket.settings",
+          "keyPrefixes" : [
+            "MacPocket.",
+            "switcher.",
+            "manager."
+          ],
           "values" : {
             "MacPocket.appearance" : "dark",
             "MacPocket.date" : {

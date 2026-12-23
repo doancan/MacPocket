@@ -127,13 +127,17 @@ public struct SettingsTransferPolicy: Sendable {
     }
 }
 
-/// Serialises MacPocket's own preferences (keys starting with `MacPocket.` or `switcher.`) to JSON and back.
+/// Serialises MacPocket's own preferences (keys starting with one of `keyPrefixes`) to JSON and back.
 /// Data and Date values are wrapped so the file stays plain JSON. Every path takes the app's policy, so none can
 /// carry this Mac's own state or skip a value's validation.
 public enum SettingsTransfer {
     public static let format = "MacPocket.settings"
     public static let version = 1
-    public static let keyPrefixes = ["MacPocket.", "switcher."]
+    /// `manager.` is Task Manager's columns and view choices.
+    public static let keyPrefixes = ["MacPocket.", "switcher.", "manager."]
+    /// What every file replaces. Files written up to 1.6.1 cover only these; a file's own list can add to them, never
+    /// take one away.
+    private static let alwaysReplacedKeyPrefixes = ["MacPocket.", "switcher."]
     public static let maximumFileBytes = 8 * 1024 * 1024
 
     public static func isTransferable(_ key: String, policy: SettingsTransferPolicy) -> Bool {
@@ -147,13 +151,19 @@ public enum SettingsTransfer {
 
     public static func exportData(from values: [String: Any], policy: SettingsTransferPolicy) throws -> Data {
         let encoded = values.compactMapValues(encode).filter { isTransferable($0.key, policy: policy) }
-        let document: [String: Any] = ["format": format, "version": version, "values": encoded]
+        let document: [String: Any] = ["format": format, "version": version, "keyPrefixes": keyPrefixes, "values": encoded]
         let data = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
         guard data.count <= maximumFileBytes else { throw SettingsTransferError.tooLarge }
         return data
     }
 
     public static func importValues(from data: Data, policy: SettingsTransferPolicy) throws -> [String: Any] {
+        try importedFile(from: data, policy: policy).values
+    }
+
+    /// The values of a file and the key prefixes it covers. A covered key missing from the file returns to its
+    /// default; a key of a prefix the file does not cover is left alone.
+    private static func importedFile(from data: Data, policy: SettingsTransferPolicy) throws -> (values: [String: Any], prefixes: [String]) {
         guard data.count <= maximumFileBytes else { throw SettingsTransferError.tooLarge }
         guard let object = try? JSONSerialization.jsonObject(with: data) else { throw SettingsTransferError.unreadable }
         guard let document = object as? [String: Any], document["format"] as? String == format,
@@ -168,7 +178,8 @@ public enum SettingsTransfer {
             guard let result = decode(value),policy.validators[key]?(result) ?? true else { throw SettingsTransferError.invalidValue(key) }
             decoded[key] = result
         }
-        return decoded
+        let covered = alwaysReplacedKeyPrefixes + (document["keyPrefixes"] as? [String] ?? [])
+        return (decoded, keyPrefixes.filter(covered.contains))
     }
 
     /// Read at most the admitted size, even when a selected file is much larger or changes size.
@@ -187,15 +198,17 @@ public enum SettingsTransfer {
 
     /// Parse and validate every selected value before any preference changes.
     public static func importAndApply(_ data: Data,to defaults: UserDefaults,domain: String,policy: SettingsTransferPolicy) throws {
-        let values = try importValues(from: data, policy: policy)
-        apply(values,to: defaults,domain: domain,policy: policy)
+        let file = try importedFile(from: data, policy: policy)
+        apply(file.values,replacing: file.prefixes,to: defaults,domain: domain,policy: policy)
     }
 
     /// One domain replacement avoids exposing a reset-then-write intermediate state to observers.
-    /// Unrelated defaults, including the language and other applications' keys, are preserved.
-    public static func apply(_ values: [String: Any], to defaults: UserDefaults, domain: String, policy: SettingsTransferPolicy) {
+    /// Unrelated defaults, including the language and other applications' keys, are preserved, and so are the keys
+    /// of a prefix that is not in `prefixes`.
+    public static func apply(_ values: [String: Any], replacing prefixes: [String] = keyPrefixes, to defaults: UserDefaults,
+                             domain: String, policy: SettingsTransferPolicy) {
         var next = defaults.persistentDomain(forName: domain) ?? [:]
-        next = next.filter { !isTransferable($0.key, policy: policy) }
+        next = next.filter { entry in !isTransferable(entry.key, policy: policy) || !prefixes.contains { entry.key.hasPrefix($0) } }
         next.merge(filtered(values, policy: policy)) { _,new in new }
         // Imported disabled shortcuts must survive first module startup instead of being enabled
         // again by the old first-run migration when the archive omitted this internal marker.
