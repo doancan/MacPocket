@@ -6724,6 +6724,8 @@
 "git zamanında yanıt vermedi." = "git didn’t respond in time.";
 "İlgi isteyenler" = "Needs Attention";
 "Uzak depo yok" = "No remote";
+"Dalsız commit" = "Commits on no branch";
+"HEAD bir dala bağlı değil ve hiçbir dalda olmayan commit’ler içeriyor; bunlar yalnız bu Mac’te." = "HEAD is detached and has commits that are on no branch; they exist only on this Mac.";
 "Bu deponun hiçbir uzak deposu yok; içindeki her şey yalnız bu Mac’te." = "This repository has no remote; everything in it exists only on this Mac.";
 "Depo ayarları program çalıştırıyor (%@)." = "The repository’s settings run programs (%@).";
 "Depo başka bir kullanıcıya ait." = "The repository belongs to another user.";
