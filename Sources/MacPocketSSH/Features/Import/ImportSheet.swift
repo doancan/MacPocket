@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 /// Review step of an import: what will be added, what is already there, and what needs attention. Nothing is
@@ -40,7 +41,7 @@ struct ImportSheet: View {
                 Section(String(localized: "SSH.import.warnings", defaultValue: "Dikkat")) {
                     ForEach(Array(plan.warnings.enumerated()), id: \.offset) { _, warning in
                         Label(Self.text(for: warning), systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.orange.readableText)
                             .font(.callout)
                     }
                 }
@@ -245,13 +246,13 @@ struct SystemLinkSheet: View {
                 } else {
                     Section(String(localized: "SSH.systemLink.config", defaultValue: "~/.ssh/config")) {
                         Label(String(localized: "SSH.systemLink.config.done", defaultValue: "Zaten bu dosyayı okuyor."), systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Color.green.readableText)
                     }
                 }
                 Section(String(localized: "SSH.systemLink.knownHosts", defaultValue: "~/.ssh/known_hosts")) {
                     if plan.knownHostsToAdd.isEmpty {
                         Label(String(localized: "SSH.systemLink.knownHosts.done", defaultValue: "Eksik kayıt yok."), systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Color.green.readableText)
                     } else {
                         let count = String(plan.knownHostsToAdd.count)
                         Text(String(localized: "SSH.systemLink.knownHosts.add %@", defaultValue: "\(count) kayıt eklenecek. Mevcut kayıtlar silinmez."))

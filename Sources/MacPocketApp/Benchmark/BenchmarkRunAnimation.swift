@@ -1,5 +1,6 @@
 import MacPocketBenchmark
 import MacPocketCore
+import MacPocketShared
 import MacPocketUI
 import SwiftUI
 
@@ -19,7 +20,7 @@ struct MiniBadge: View {
             Text(text).lineLimit(1)
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(tint.readableOnTintedFill)
+        .foregroundStyle(tint.readableText)
         .padding(.horizontal, PocketSpacing.s)
         .padding(.vertical, PocketSpacing.xxs + 1)
         .background(tint.opacity(0.12), in: Capsule())

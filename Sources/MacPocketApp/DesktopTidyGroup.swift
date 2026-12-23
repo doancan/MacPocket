@@ -129,7 +129,7 @@ struct DesktopTidyGroup: View {
                                         : String(localized: "Masaüstünde \(count) eski çekim taşınmayı bekliyor."))
                     case .unreadable(let reason):
                         Label(String(localized: "Masaüstü okunamadı: \(reason)"), systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(PocketTone.warning.readableTextColor)
                     }
                 }
                 .font(.callout).foregroundStyle(.secondary)

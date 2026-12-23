@@ -85,7 +85,7 @@ struct MonitorVolumeCard: View {
                 .font(.callout).foregroundStyle(.secondary)
         case .unsupported(let name):
             Label("Şu anki ses çıkışı: \(name). Bu monitör sesi DDC ile değiştirmeye izin vermiyor.", systemImage: PocketTone.warning.symbol)
-                .font(.callout).foregroundStyle(PocketTone.warning.color)
+                .font(.callout).foregroundStyle(PocketTone.warning.readableTextColor)
         case .none:
             Label(service.detecting ? "Ses çıkışı algılanıyor…" : "Ses çıkışı bulunamadı.", systemImage: "speaker.slash")
                 .font(.callout).foregroundStyle(.secondary)

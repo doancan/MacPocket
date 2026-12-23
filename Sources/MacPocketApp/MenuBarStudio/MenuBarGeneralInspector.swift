@@ -360,7 +360,7 @@ private struct GroupedSymbolRow: View {
                 }
                 .controlSize(.small)
                 if !typed.isEmpty && !canApply {
-                    Text("Bu adla bir SF Symbol bulunamadı.").font(.caption).foregroundStyle(.orange)
+                    Text("Bu adla bir SF Symbol bulunamadı.").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
             }
         }

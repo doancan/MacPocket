@@ -61,7 +61,7 @@ struct WeatherLocationPicker: View {
                     Button("Ara") { search() }.disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if searching { ProgressView("Konumlar aranıyor…").controlSize(.small) }
-                if let searchError { Text(searchError).font(.caption).foregroundStyle(.orange) }
+                if let searchError { Text(searchError).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor) }
                 ForEach(results) { location in
                     Button {
                         service.select(location)

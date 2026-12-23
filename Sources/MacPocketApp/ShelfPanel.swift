@@ -368,7 +368,7 @@ struct ShelfSettingsView: View {
                         }
                         .settingsSearchAnchor(Self.shortcutItem)
                         if service.shortcut != nil, !service.shortcutRegistered {
-                            Text("Kısayol kaydedilemedi. Başka bir tuş birleşimi seç.").foregroundStyle(.orange)
+                            Text("Kısayol kaydedilemedi. Başka bir tuş birleşimi seç.").foregroundStyle(PocketTone.warning.readableTextColor)
                         }
                         Toggle(Self.shake.title, isOn: $service.shakeToOpen)
                             .settingsSearchAnchor(Self.shake)

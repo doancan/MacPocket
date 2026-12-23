@@ -395,7 +395,7 @@ private struct USBDeviceRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: device.speedTitle ?? "—")
                     .frame(width: 120, alignment: .trailing)
-                    .foregroundStyle(device.isSlowStorage ? .orange : .primary)
+                    .foregroundStyle(device.isSlowStorage ? PocketTone.warning.readableTextColor : .primary)
                 Text(verbatim: device.powerMilliamps.map { String(localized: "\($0) mA") } ?? "—")
                     .frame(width: 70, alignment: .trailing)
                     .foregroundStyle(.secondary)

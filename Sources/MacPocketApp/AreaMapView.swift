@@ -342,7 +342,7 @@ struct AreaMapView: View {
             }
             if !model.groupsWithoutSurvivor.isEmpty {
                 Label("Her yinelenen grupta en az bir kopya kalmalı.", systemImage: PocketTone.warning.symbol)
-                    .font(.subheadline).foregroundStyle(PocketTone.warning.color)
+                    .font(.subheadline).foregroundStyle(PocketTone.warning.readableTextColor)
             }
         }
         .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)

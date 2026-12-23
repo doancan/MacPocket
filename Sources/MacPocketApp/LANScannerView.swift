@@ -493,7 +493,7 @@ struct LANScannerView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 320, alignment: .leading)
             TextField("10.0.20.0/24", text: $rangeText).pocketRoundedTextField().monospaced()
             TextField("Ad (isteğe bağlı), örneğin Misafir ağı", text: $rangeName).pocketRoundedTextField()
-            if let rangeError { Text(rangeError).font(.caption).foregroundStyle(.orange) }
+            if let rangeError { Text(rangeError).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor) }
             HStack {
                 Spacer()
                 Button("Vazgeç") { addingRange = false }.keyboardShortcut(.cancelAction)
@@ -549,7 +549,7 @@ struct LANScannerView: View {
                     HStack(spacing: PocketSpacing.s) {
                         ForEach(LANDeviceKind.allCases.filter { kinds[$0] != nil }, id: \.self) { kind in
                             Label("\(kind.title) \(kinds[kind] ?? 0)", systemImage: kind.symbol)
-                                .font(.caption.weight(.medium)).foregroundStyle(kind.tint.readableOnTintedFill)
+                                .font(.caption.weight(.medium)).foregroundStyle(kind.tint.readableText)
                                 .lineLimit(1).fixedSize()
                                 .padding(.horizontal, PocketSpacing.s).padding(.vertical, 4)
                                 .background(kind.tint.opacity(0.12), in: Capsule())
@@ -900,7 +900,7 @@ private struct LANDeviceInspector: View {
                 actions
                 if let wakeSent {
                     Text(wakeSent ? "Uyandırma paketi gönderildi." : "Paket gönderilemedi.").font(.caption)
-                        .foregroundStyle(wakeSent ? PocketTheme.disk : .orange)
+                        .foregroundStyle((wakeSent ? PocketTone.success : .warning).readableTextColor)
                 }
                 pingCard
                 portsCard
@@ -974,7 +974,7 @@ private struct LANDeviceInspector: View {
     private func stat(_ title: LocalizedStringKey, _ value: String?, warn: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: value ?? "—").monospacedDigit().foregroundStyle(warn ? .orange : .primary)
+            Text(verbatim: value ?? "—").monospacedDigit().foregroundStyle(warn ? PocketTone.warning.readableTextColor : .primary)
         }
     }
 
@@ -1002,7 +1002,7 @@ private struct LANDeviceInspector: View {
                             Text(verbatim: "“\(title)”").font(.caption).foregroundStyle(.secondary).padding(.leading, 60).lineLimit(1)
                         }
                         if let risk = port.risk {
-                            Label(risk, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                            Label(risk, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                                 .padding(.leading, 60).fixedSize(horizontal: false, vertical: true)
                         }
                     }

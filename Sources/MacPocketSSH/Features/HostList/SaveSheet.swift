@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 /// Review → save, or resolve a conflict. `finish(true)` means the document was reloaded from disk.
@@ -73,7 +74,7 @@ struct SaveSheet: View {
     private func validation(_ outcome: ValidationOutcome) -> some View {
         let valid = outcome == .valid
         Label(Messages.text(for: outcome), systemImage: valid ? "checkmark.seal.fill" : "xmark.octagon.fill")
-            .foregroundStyle(valid ? .green : .red)
+            .foregroundStyle(valid ? Color.green.readableText : Color.red.readableText)
             .font(valid ? .body : .system(.body, design: .monospaced))
             .textSelection(.enabled)
     }

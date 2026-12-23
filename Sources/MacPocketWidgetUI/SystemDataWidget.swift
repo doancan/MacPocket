@@ -82,7 +82,7 @@ public struct SystemDataWidgetView: View {
             Text(verbatim: sizeText(summary.systemDataBytes)).font(.system(.title, design: .rounded).weight(.semibold)).minimumScaleFactor(0.6).lineLimit(1)
             Spacer(minLength: 0)
             safeBar(summary)
-            Text("\(sizeText(summary.safeBytes)) güvenle boşaltılabilir").font(.caption2).foregroundStyle(.green).lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(sizeText(summary.safeBytes)) güvenle boşaltılabilir").font(.caption2).foregroundStyle(Color.green.readableText).lineLimit(1).minimumScaleFactor(0.7)
             Text("\(sizeText(summary.freeBytes)) boş").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             // The small size has no room for a label; the date alone says how old the numbers are.
             Text(summary.date, format: .dateTime.day().month().hour().minute()).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
@@ -95,8 +95,8 @@ public struct SystemDataWidgetView: View {
             Label("Sistem Verisi", systemImage: "scope").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             HStack(alignment: .top, spacing: 16) {
                 metric("Sistem Verisi", sizeText(summary.systemDataBytes), .primary)
-                metric("Güvenle boşaltılabilir", sizeText(summary.safeBytes), .green)
-                metric("Boş alan", sizeText(summary.freeBytes), .blue)
+                metric("Güvenle boşaltılabilir", sizeText(summary.safeBytes), Color.green.readableText)
+                metric("Boş alan", sizeText(summary.freeBytes), Color.blue.readableText)
             }
             Spacer(minLength: 0)
             safeBar(summary)

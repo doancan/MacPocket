@@ -830,7 +830,7 @@ struct OnboardingPermissionRow: View {
         switch state {
         case .granted:
             Label("Verildi", systemImage: "checkmark.circle.fill")
-                .font(.callout.weight(.semibold)).foregroundStyle(PocketTheme.disk)
+                .font(.callout.weight(.semibold)).foregroundStyle(PocketTone.success.readableTextColor)
                 .transition(.scale.combined(with: .opacity))
         case .unavailable:
             PocketStatusBadge(text: "Bu derlemede yok", tone: .neutral)
@@ -851,7 +851,7 @@ struct OnboardingPermissionRow: View {
         } else {
             "Sistem Ayarları’nda listede MacPocket’ı aç ya da kartı sürükleyip bırak."
         }
-        Label(text, systemImage: "hand.point.right").font(.caption).foregroundStyle(.orange)
+        Label(text, systemImage: "hand.point.right").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -1012,17 +1012,17 @@ private struct OnboardingHelperCard: View {
                 Text("Fan kontrolü ve otomatik MAC taraması gibi yönetici yetkisi gereken işler için. Bir kez kurulur ve onaylanır.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if case .unavailable(let reason) = fans.availability {
-                    Text(reason).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    Text(reason).font(.caption).foregroundStyle(PocketTone.warning.readableTextColor).fixedSize(horizontal: false, vertical: true)
                 } else if fans.availability == .needsApproval {
                     Label("Sistem Ayarları › Giriş Öğeleri’nde MacPocket’ın arka plan öğesini aç.", systemImage: "hand.point.right")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
             }
             Spacer(minLength: PocketSpacing.m)
             Group {
                 switch fans.availability {
                 case .ready:
-                    Label("Kuruldu", systemImage: "checkmark.circle.fill").font(.callout.weight(.semibold)).foregroundStyle(PocketTheme.disk)
+                    Label("Kuruldu", systemImage: "checkmark.circle.fill").font(.callout.weight(.semibold)).foregroundStyle(PocketTone.success.readableTextColor)
                 case .needsApproval:
                     Button("Onayla") { fans.openApproval() }.buttonStyle(.pocketPrimary)
                 case .notInstalled:

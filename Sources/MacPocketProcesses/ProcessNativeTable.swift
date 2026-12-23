@@ -350,7 +350,7 @@ struct ProcessNativeTable: NSViewRepresentable {
                 let delta = parent.growth[entry.pid]
                 label.stringValue = delta.map(ProcessGrowth.text) ?? "—"
                 // Growth beyond 50 MB is worth a look.
-                label.textColor = (delta ?? 0) > 50_000_000 ? .systemOrange : .secondaryLabelColor
+                cell.valueTone = (delta ?? 0) > 50_000_000 ? .warning : .neutral
             case "threads": label.stringValue = entry.threadCount.map { String($0) } ?? "—"
             case "folder":
                 let folder = ProcessFolder.workingDirectory(of: entry)
@@ -424,6 +424,20 @@ struct ProcessNativeTable: NSViewRepresentable {
 final class ProcessCellView: NSTableCellView {
     var barFraction: Double = 0 { didSet { if barFraction != oldValue { needsDisplay = true } } }
     var barColor: NSColor = .systemBlue { didSet { needsDisplay = true } }
+    /// Set by a column whose value can stand out; nil leaves the label's own color.
+    var valueTone: PocketTone? { didSet { colorValue() } }
+    /// AppKit changes it with the row's selection, without asking for the cell again.
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { colorValue() } }
+
+    private func colorValue() {
+        guard let valueTone else { return }
+        textField?.textColor = Self.valueColor(valueTone, selected: backgroundStyle == .emphasized)
+    }
+
+    static func valueColor(_ tone: PocketTone, selected: Bool) -> NSColor {
+        guard tone != .neutral else { return .secondaryLabelColor }
+        return selected ? .alternateSelectedControlTextColor : NSColor(tone.readableTextColor)
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)

@@ -1,4 +1,5 @@
 import SSHConfigKit
+import MacPocketShared
 import SwiftUI
 
 /// The import sheet's second step: what was restored, and how each piece checked out (key pairs, `ssh -G` per
@@ -48,7 +49,7 @@ struct RestoreReportView: View {
                 }
             }
             if let message = model.keys.errorMessage {
-                Text(verbatim: message).font(.footnote).foregroundStyle(.red)
+                Text(verbatim: message).font(.footnote).foregroundStyle(Color.red.readableText)
             }
         } header: {
             Text(String(localized: "SSH.restore.keys", defaultValue: "Anahtarlar"))
@@ -121,7 +122,7 @@ struct RestoreReportView: View {
                 ForEach(model.permissionIssues) { issue in
                     Label(Messages.text(for: issue, displayPath: model.settings.displayPath(for: issue.url)),
                           systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.orange.readableText)
                 }
                 if model.permissionIssues.contains(where: \.isFixable) {
                     Button(String(localized: "SSH.banner.permissions.fix", defaultValue: "İzinleri Düzelt")) { model.fixPermissions() }

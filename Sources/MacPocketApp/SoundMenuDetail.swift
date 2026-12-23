@@ -136,7 +136,7 @@ private struct SoundAppRow: View {
                 Text(verbatim: app.name).lineLimit(1)
                 Spacer(minLength: PocketSpacing.s)
                 Text(verbatim: pocketPercent(entry.volume * 100)).monospacedDigit()
-                    .foregroundStyle(entry.volume > 1 ? .orange : .secondary)
+                    .foregroundStyle(entry.volume > 1 ? PocketTone.warning.readableTextColor : .secondary)
             }
             HStack(spacing: PocketSpacing.s) {
                 Button { service.toggleMute(for: app.id) } label: {

@@ -151,9 +151,9 @@ struct ApplicationsView: View {
         } label: {
             // A run that reported a failure is not shown as a success, whatever it managed to remove.
             if model.failure == nil {
-                Label("Son işlem tamamlandı", systemImage: PocketTone.success.symbol).foregroundStyle(PocketTone.success.color)
+                Label("Son işlem tamamlandı", systemImage: PocketTone.success.symbol).foregroundStyle(PocketTone.success.readableTextColor)
             } else {
-                Label("Son işlem hatalarla bitti", systemImage: PocketTone.warning.symbol).foregroundStyle(PocketTone.warning.color)
+                Label("Son işlem hatalarla bitti", systemImage: PocketTone.warning.symbol).foregroundStyle(PocketTone.warning.readableTextColor)
             }
         }
         .font(.callout)

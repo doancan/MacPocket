@@ -22,11 +22,11 @@ struct SwitcherExceptionsEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             if let loadError {
-                Label(loadError, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(loadError, systemImage: "exclamationmark.triangle").foregroundStyle(PocketTone.warning.readableTextColor)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Okunamayan kural kaydını sıfırla…") { confirmsReset = true }
             }
-            if saveError { Text("İstisna kaydedilemedi. Kural sayısını ve uygulama hedefini kontrol et.").foregroundStyle(.red) }
+            if saveError { Text("İstisna kaydedilemedi. Kural sayısını ve uygulama hedefini kontrol et.").foregroundStyle(PocketTone.critical.readableTextColor) }
             if rules.isEmpty {
                 Text("Henüz istisna yok. Bir uygulamanın pencerelerini gizleyebilir veya öndeyken kısayolları ona bırakabilirsin.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -161,10 +161,10 @@ struct SwitcherExceptionRuleForm: View {
             }
             .formStyle(.grouped).scrollContentBackground(.hidden)
             if submitted, let message = candidate.validationMessage {
-                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(PocketTone.critical.readableTextColor)
                     .fixedSize(horizontal: false, vertical: true)
             } else if saveFailed {
-                Text("İstisna kaydedilemedi. Kural sayısını ve uygulama hedefini kontrol et.").foregroundStyle(.red)
+                Text("İstisna kaydedilemedi. Kural sayısını ve uygulama hedefini kontrol et.").foregroundStyle(PocketTone.critical.readableTextColor)
             }
             HStack {
                 Button("Vazgeç") { dismiss() }.keyboardShortcut(.cancelAction)
