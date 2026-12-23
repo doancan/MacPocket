@@ -94,7 +94,9 @@ final class DisplayBrightnessService: ObservableObject {
         }
     }
     private var refreshAgain = false
-    private var maximums: [CGDirectDisplayID: (brightness: UInt16, contrast: UInt16)] = [:]
+    private var maximums: [CGDirectDisplayID: Maximums] = [:]
+    /// Where each monitor that answered over DDC stands, by display key: its last answer, or a later change made here.
+    private var answered: [String: Detection] = [:]
     private let writer = MonitorWriter()
     /// Each display's calibrated gamma table, captured before MacPocket first dims it.
     private var originalGamma: [CGDirectDisplayID: GammaTable] = [:]
@@ -308,33 +310,57 @@ final class DisplayBrightnessService: ObservableObject {
                 channels[id] = nil
             }
             // Probe off the main thread: a DDC read blocks for ~50 ms per attempt.
-            typealias Reading = (current: UInt16, maximum: UInt16)
             var probe: (brightness: Reading?, contrast: Reading?) = (nil, nil)
             if let channel, preference != .software {
                 probe = (await channel.fetch(.brightness), await channel.fetch(.contrast, attempts: 2))
             }
             guard moduleRunning, generation == detectionGeneration else { return }
-            let hardware = probe.brightness != nil
-            let active: Method = preference == .software ? .software : preference == .hardware && channel != nil ? .hardware
-                : hardware ? .hardware : .software
-            var level = settings.levels[key] ?? 1
-            var contrast: Double?
-            if let brightness = probe.brightness {
-                maximums[id] = (brightness.maximum, probe.contrast?.maximum ?? 100)
-                level = Double(brightness.current) / Double(brightness.maximum)
-                contrast = probe.contrast.map { Double($0.current) / Double($0.maximum) }
-            } else if active == .hardware {
-                maximums[id] = (100, 100) // write-only monitor: the usual 0…100 scale
-            }
+            let found = Self.detection(preference: preference, hasChannel: channel != nil, brightness: probe.brightness, contrast: probe.contrast,
+                                       answeredBefore: preference == .software ? nil : answered[key], storedLevel: settings.levels[key])
+            if found.answered { answered[key] = found }
+            if found.active == .hardware { maximums[id] = found.maximums }
+            let active = found.active, level = found.level
             // Untouched displays keep their ColorSync calibration: gamma is only changed once dimmed or
             // warmed.
             if active == .software { applySoftware(id, level: level) } else { softwareScale[id] = nil }
             // Switched away from software dimming: drop its scale (warmth, if any, stays applied).
             applyGamma(id)
             result.append(ManagedDisplay(id: id, key: key, name: Self.name(of: id), active: active, level: level,
-                                         contrast: contrast, hardwareAvailable: hardware))
+                                         contrast: found.contrast, hardwareAvailable: found.answered))
         }
         displays = result
+    }
+
+    /// How a display is driven and where it stands, as one detection sees it.
+    struct Detection: Equatable {
+        var active: Method
+        var level: Double
+        var contrast: Double?
+        /// The monitor answered over DDC, now or earlier in this run.
+        var answered: Bool
+        var maximums: Maximums
+    }
+
+    struct Maximums: Equatable {
+        var brightness: UInt16 = 100
+        var contrast: UInt16 = 100
+    }
+
+    typealias Reading = (current: UInt16, maximum: UInt16)
+
+    /// `answeredBefore` is where a monitor that answered an earlier detection stands. One that is still waking can miss every
+    /// attempt; dimming it in software then would come on top of its own lowered brightness, so it stays as it was.
+    static func detection(preference: Method, hasChannel: Bool, brightness: Reading?, contrast: Reading?, answeredBefore: Detection?,
+                          storedLevel: Double?) -> Detection {
+        if let brightness {
+            return Detection(active: .hardware, level: Double(brightness.current) / Double(brightness.maximum),
+                             contrast: contrast.map { Double($0.current) / Double($0.maximum) }, answered: true,
+                             maximums: Maximums(brightness: brightness.maximum, contrast: contrast?.maximum ?? 100))
+        }
+        if hasChannel, let answeredBefore { return answeredBefore }
+        // A chosen hardware method without an answer: a write-only monitor, on the usual 0…100 scale.
+        return Detection(active: preference == .hardware && hasChannel ? .hardware : .software, level: storedLevel ?? 1, contrast: nil,
+                         answered: false, maximums: Maximums())
     }
 
     private static func onlineExternalDisplays() -> [CGDirectDisplayID] {
@@ -371,13 +397,16 @@ final class DisplayBrightnessService: ObservableObject {
         settings.levels[displays[index].key] = clamped
         switch displays[index].active {
         case .software, .automatic: applySoftware(id, level: clamped)
-        case .hardware: scheduleHardware(id, code: .brightness, fraction: clamped)
+        case .hardware:
+            answered[displays[index].key]?.level = clamped
+            scheduleHardware(id, code: .brightness, fraction: clamped)
         }
     }
 
     func setContrast(_ value: Double, for id: CGDirectDisplayID) {
         guard let index = displays.firstIndex(where: { $0.id == id }), displays[index].active == .hardware else { return }
         displays[index].contrast = min(1, max(0, value))
+        answered[displays[index].key]?.contrast = displays[index].contrast
         scheduleHardware(id, code: .contrast, fraction: value)
     }
 
@@ -410,6 +439,7 @@ final class DisplayBrightnessService: ObservableObject {
         settings.levels[key] = level
         if let index = displays.firstIndex(where: { $0.id == id }) { displays[index].level = level }
         if let channel = channels[id]?.channel, displays.first(where: { $0.id == id })?.active == .hardware {
+            answered[key]?.level = level
             channel.enqueueSet(.brightness, value: UInt16((level * Double(maximums[id]?.brightness ?? 100)).rounded()))
             if waitForDisplay { channel.waitForQueuedWrites() }
         } else if originalGamma[id] != nil {
