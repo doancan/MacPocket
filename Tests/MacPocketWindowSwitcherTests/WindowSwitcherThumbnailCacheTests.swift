@@ -9,10 +9,10 @@ private actor RecordingCapture: WindowPreviewCapturing {
     private(set) var requests: [String] = []
     private var failing = Set<String>()
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-    private let imagesPredateTheSession: Bool
+    private var imagesPredateTheSession: Bool
 
-    /// `imagesPredateTheSession` stamps every image long before any session, so a snapshot session always refreshes
-    /// it once more; otherwise images carry their real capture time.
+    /// `imagesPredateTheSession` stamps images long before any session, so the next snapshot session refreshes them,
+    /// until `useRealCaptureTimes` is called; otherwise images carry their real capture time.
     init(imagesPredateTheSession: Bool = false) throws {
         self.imagesPredateTheSession = imagesPredateTheSession
         let context = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
@@ -35,6 +35,7 @@ private actor RecordingCapture: WindowPreviewCapturing {
     }
 
     func forgetRequests() { requests = [] }
+    func useRealCaptureTimes() { imagesPredateTheSession = false }
     func fail(_ id: String) { failing.insert(id) }
 }
 
@@ -74,12 +75,14 @@ final class WindowSwitcherThumbnailCacheTests: XCTestCase {
         await worker.value
 
         await capture.forgetRequests()
+        // An image taken in this session is not older than it, or the new card would be due again.
+        await capture.useRealCaptureTimes()
         show(["w0", "w1", "w2"], in: model)
         worker = Task { await model.runThumbnails(maxPixels: size, live: false) }
         await capture.waitForRequests(3)
         let requests = await capture.requests
         XCTAssertEqual(requests.first, "w2", "the card without an image comes first")
-        XCTAssertEqual(Set(requests), ["w0", "w1", "w2"], "cached cards are refreshed once in a snapshot session")
+        XCTAssertEqual(requests.sorted(), ["w0", "w1", "w2"], "cached cards are refreshed once in a snapshot session")
         model.clearThumbnails()
         await worker.value
     }
