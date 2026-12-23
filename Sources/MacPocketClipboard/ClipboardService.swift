@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Combine
+import ImageIO
 import MacPocketCore
 
 /// Watches the general pasteboard and keeps the clipboard history.
@@ -62,6 +63,8 @@ package final class ClipboardService: ObservableObject {
     /// Set while a settings view records a new shortcut, so pressing it doesn't open the panel.
     package var recordingShortcut = false { didSet { registerShortcut() } }
     @Published package private(set) var shortcutRegistered = false
+    /// The text of an image is being read; one is read at a time.
+    @Published private(set) var isReadingText = false
 
     private let host: ClipboardHost
     private let defaults: UserDefaults
@@ -70,6 +73,8 @@ package final class ClipboardService: ObservableObject {
     private let pasteboard: NSPasteboard
     private let archiveWriter: ClipboardArchiveWriter
     private let readPasteAccess: @MainActor () -> ClipboardPasteAccess
+    private let readText: @Sendable (CGImage) throws -> String
+    private let openURL: @MainActor (URL) -> Bool
     private var historyNeedsSave = false
     private var storageRevision: UInt64 = 0
     private var saveRequest: UInt64 = 0
@@ -127,12 +132,16 @@ package final class ClipboardService: ObservableObject {
 
     package init(host: ClipboardHost, defaults: UserDefaults = .standard, archive: ClipboardArchive? = nil,
                  pasteboard: NSPasteboard = .general, archiveWriter: ClipboardArchiveWriter? = nil,
-                 pasteAccess: (@MainActor () -> ClipboardPasteAccess)? = nil) {
+                 pasteAccess: (@MainActor () -> ClipboardPasteAccess)? = nil,
+                 readText: @escaping @Sendable (CGImage) throws -> String = ScreenTextReader.text(in:),
+                 openURL: @escaping @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         self.host = host
         self.defaults = defaults
         self.archive = archive ?? .standard
         self.archiveWriter = archiveWriter ?? ClipboardArchiveWriter(archive: self.archive)
         self.pasteboard = pasteboard
+        self.readText = readText
+        self.openURL = openURL
         readPasteAccess = pasteAccess ?? { ClipboardPasteAccess(systemBehavior: pasteboard.accessBehavior) }
         let stored = ClipboardSettings.load(from: defaults)
         settings = stored
@@ -534,6 +543,39 @@ package final class ClipboardService: ObservableObject {
         scheduleSave()
         scheduleClear(for: pasteboard.changeCount)
         return true
+    }
+
+    /// Opens a copied web link in the default browser.
+    func openLink(_ item: ClipboardItem) {
+        guard moduleRunning, let url = item.webLink else { return }
+        if !openURL(url) { report(String(localized: "\(url.absoluteString) açılamadı.")) }
+    }
+
+    /// Reads the text in a copied image on this Mac, away from the main thread, and puts it on the pasteboard, where it
+    /// is recorded like any other copy. nil when there is nothing to say: another image is being read, or the result came
+    /// too late (the item or the module is gone, or something newer was copied meanwhile and must not be replaced).
+    func copyText(of item: ClipboardItem) async -> ClipboardTextCopyOutcome? {
+        guard moduleRunning, !isReadingText, item.hasReadableImage, case let .image(reference) = item.content else { return nil }
+        isReadingText = true
+        defer { isReadingText = false }
+        let inMemory = memoryImages[reference.fileName], url = archive.imageURL(reference.fileName)
+        let readText = readText, changeCount = pasteboard.changeCount
+        let outcome = await Task.detached(priority: .userInitiated) { () -> ClipboardTextCopyOutcome in
+            guard let data = inMemory ?? (try? Data(contentsOf: url)), let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return .imageMissing }
+            do {
+                let text = try readText(image).trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? .noText : .copied(text)
+            } catch {
+                return .failed(error.localizedDescription)
+            }
+        }.value
+        guard moduleRunning, pasteboard.changeCount == changeCount, history.items.contains(where: { $0.id == item.id }) else { return nil }
+        if case let .copied(text) = outcome {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+        }
+        return outcome
     }
 
     /// Copies the item and, when allowed, pastes it into the app in front by sending ⌘V. `target` is the app

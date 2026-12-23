@@ -1212,6 +1212,7 @@
 "%@ uygulamasını listeden çıkar" = "Remove %@ from the list";
 "%lld dk sonra" = "After %lld min";
 "Bağlantılar" = "Links";
+"Bağlantıyı Aç" = "Open Link";
 "Bir şey kopyaladığında burada görünür." = "Things you copy appear here.";
 "Bu bağlantıda izleme parametreleri var" = "This link contains tracking parameters";
 "Bu uygulamalardan kopyalananlar geçmişe girmez. Gizli olarak işaretlenen içerik (parolalar, tek kullanımlık kodlar) hangi uygulamadan gelirse gelsin kaydedilmez." = "Copies from these apps never enter the history. Content marked as concealed (passwords, one-time codes) is never saved, whichever app it comes from.";
@@ -1289,6 +1290,7 @@
 "İzleme parametrelerini temizle" = "Remove Tracking Parameters";
 "İzleme parametresi içeriyor" = "Contains tracking parameters";
 "↩ yapıştır · ⌥↩ düz metin · ⌘Y önizle · ⌘1–9 hızlı seç · ⌘P sabitle · ⌘⌫ sil · esc kapat" = "↩ paste · ⌥↩ plain text · ⌘Y preview · ⌘1–9 quick pick · ⌘P pin · ⌘⌫ delete · esc close";
+"↑↓ önceki / sonraki · ↩ yapıştır · ⌘O bağlantıyı aç · ⌘Y veya esc listeye dön" = "↑↓ previous / next · ↩ paste · ⌘O open link · ⌘Y or esc back to the list";
 "↑↓ önceki / sonraki · ↩ yapıştır · ⌘Y veya esc listeye dön" = "↑↓ previous / next · ↩ paste · ⌘Y or esc back to the list";
 "⌘, ⌃ veya ⌥ içermeli" = "Must include ⌘, ⌃ or ⌥";
 "%@ yerleşimini bu pencerede dene" = "Try %@ on this window";
@@ -7937,6 +7939,7 @@
 "Masaüstünde aynı adda bir dosya var" = "a file with the same name is on the Desktop";
 "Açınca Masaüstü’ndeki eski çekimler sayılır." = "Old captures on the Desktop are counted once this is on.";
 "Anahtar ve belirteçler önizlemede de gizli kalır; yapıştırınca tam hâli gider." = "Keys and tokens stay masked in the preview too; pasting sends the full value.";
+"Görselde metin bulunamadı" = "No text found in the image";
 "Görsel okunamadı." = "Couldn’t read the image.";
 "İlk %lld karakter gösteriliyor; yapıştırınca tamamı gider." = "Showing the first %lld characters; pasting sends all of it.";
 "km/sa" = "km/h";

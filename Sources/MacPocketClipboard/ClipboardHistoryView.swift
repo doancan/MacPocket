@@ -166,6 +166,12 @@ private struct ClipboardHistoryBrowser: View {
         if item.content.kind != .image {
             Button("Düz metin olarak kopyala") { service.copy(item, plain: true) }
         }
+        if item.webLink != nil {
+            Button("Bağlantıyı Aç") { service.openLink(item) }
+        }
+        if item.hasReadableImage {
+            Button("Metni Kopyala") { copyText(of: item) }.disabled(service.isReadingText)
+        }
         if item.secret == nil {
             Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
         }
@@ -177,6 +183,13 @@ private struct ClipboardHistoryBrowser: View {
         }
         Divider()
         Button("Sil", role: .destructive) { service.remove(item) }
+    }
+
+    private func copyText(of item: ClipboardItem) {
+        Task {
+            guard let notice = await service.copyText(of: item)?.notice else { return }
+            PocketToast.show(notice.message, symbol: notice.symbol)
+        }
     }
 }
 

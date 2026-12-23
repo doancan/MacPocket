@@ -6,7 +6,7 @@ import MacPocketCore
 @testable import MacPocketApp
 import MacPocketTestSupport
 
-/// Images of the clipboard panel's full preview (⌘Y) for a long text, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
+/// Images of the clipboard panel's full preview (⌘Y) for a long text and a link, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor final class ClipboardPreviewRenderTests: XCTestCase {
     func testPanelPreviewRenders() throws {
         let directory = try PageRenderHarness.outputDirectory(for: self)
@@ -33,5 +33,10 @@ import MacPocketTestSupport
         let variants = [PageRenderHarness.Variant(name: "light", width: size.width, height: size.height, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: size.width, height: size.height, dark: true)]
         try PageRenderHarness.render(ClipboardPanelView(state: state) { _, _ in }, name: "clipboard-panel-preview", into: directory, variants: variants)
+        board.clearContents()
+        board.setString("https://www.example.com/haberler/2026/istanbul", forType: .string)
+        service.poll()
+        state.selectedIndex = 0
+        try PageRenderHarness.render(ClipboardPanelView(state: state) { _, _ in }, name: "clipboard-panel-preview-link", into: directory, variants: variants)
     }
 }
