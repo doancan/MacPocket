@@ -86,6 +86,31 @@ final class BoundedProcessStreamTests: XCTestCase {
         XCTAssertEqual(result.output, "Error: nope\n")
     }
 
+    /// Text without a line break is passed on in pieces; a piece never ends inside a letter.
+    func testALetterAtTheEndOfAPieceStaysWhole() {
+        for letter in ["ı", "€", "🙂"] {
+            for cut in 1..<letter.utf8.count {
+                let seen = StreamedText()
+                let splitter = LineSplitter(limit: 1_048_576, onText: seen.append)
+                let start = String(repeating: "x", count: LineSplitter.maximumPendingBytes - cut)
+                let bytes = Data((start + letter + "y").utf8)
+                splitter.receive(bytes.prefix(LineSplitter.maximumPendingBytes))
+                XCTAssertEqual(seen.all, start, "the text before the letter is not held back")
+                splitter.receive(bytes.dropFirst(LineSplitter.maximumPendingBytes))
+                splitter.flush()
+                XCTAssertEqual(seen.all, start + letter + "y")
+            }
+        }
+    }
+
+    /// Bytes that are no text are passed on too, not held for ever.
+    func testBytesThatAreNoTextAreNotHeldBack() {
+        let seen = StreamedText()
+        let splitter = LineSplitter(limit: 1_048_576, onText: seen.append)
+        splitter.receive(Data(repeating: 0xBF, count: LineSplitter.maximumPendingBytes))
+        XCTAssertEqual(seen.all.count, LineSplitter.maximumPendingBytes)
+    }
+
     private func waitFor(_ condition: @escaping () -> Bool, seconds: TimeInterval = 5) async throws {
         let deadline = Date().addingTimeInterval(seconds)
         while !condition() {
