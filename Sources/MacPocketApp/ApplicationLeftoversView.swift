@@ -28,12 +28,12 @@ final class ApplicationLeftoversModel: ObservableObject {
 
     typealias Remove = @Sendable ([FileTrashRequest], RemovalMode) async -> [FileTrashResult]
     private let installedIDs: @Sendable () async throws -> Set<String>
-    private let scanner: @Sendable (Set<String>) async throws -> [ApplicationLeftover]
+    private let scanner: @Sendable (Set<String>) async throws -> ApplicationLeftoverScan
     private let isRegistered: @MainActor (String) -> Bool
     private let remove: Remove
 
     init(installedIDs: @escaping @Sendable () async throws -> Set<String> = { Set(try await ApplicationInventory().scan().map(\.bundleID)) },
-         scanner: @escaping @Sendable (Set<String>) async throws -> [ApplicationLeftover] = { try await ApplicationLeftoverScanner().scan(installedIDs: $0) },
+         scanner: @escaping @Sendable (Set<String>) async throws -> ApplicationLeftoverScan = { try await ApplicationLeftoverScanner().scan(installedIDs: $0) },
          isRegistered: @escaping @MainActor (String) -> Bool = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil },
          remove: @escaping Remove = { await FileTrashService().remove($0, mode: $1) }) {
         self.installedIDs = installedIDs
@@ -87,21 +87,34 @@ final class ApplicationLeftoversModel: ObservableObject {
                     failure = String(localized: "Uygulama envanteri okunamadı; güvenlik için kalıntı listesi oluşturulmadı.")
                     return
                 }
-                let candidates = try await scanner(installed)
-                rows = candidates.filter { !isRegistered($0.bundleID) }
+                let scan = try await scanner(installed)
+                rows = scan.candidates.filter { !isRegistered($0.bundleID) }
                 scanned = true
                 sizes = [:]
                 measure()
                 let shared = rows.filter(\.sharedVendor).count
-                message = shared > 0
+                let found = shared > 0
                     ? String(localized: "\(rows.count) aday bulundu. \(shared) öğenin üreticisine ait başka bir uygulama kurulu.")
                     : String(localized: "\(rows.count) aday bulundu.")
+                message = ([found] + Self.gaps(in: scan)).joined(separator: " ")
             } catch is CancellationError {
                 message = String(localized: "Tarama iptal edildi.")
             } catch {
                 failure = error.localizedDescription
             }
         }
+    }
+
+    /// What the scan did not look at: leftovers there are missing from the list.
+    private static func gaps(in scan: ApplicationLeftoverScan) -> [String] {
+        var gaps: [String] = []
+        if !scan.unreadableFolders.isEmpty {
+            gaps.append(String(localized: "Okunamayan klasörler: \(scan.unreadableFolders.joined(separator: ", "))."))
+        }
+        if !scan.truncatedFolders.isEmpty {
+            gaps.append(String(localized: "Yalnız bir kısmı okunan kalabalık klasörler: \(scan.truncatedFolders.joined(separator: ", "))."))
+        }
+        return gaps
     }
 
     func cancel() { operation?.cancel() }

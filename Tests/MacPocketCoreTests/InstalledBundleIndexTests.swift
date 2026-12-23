@@ -51,7 +51,7 @@ final class InstalledBundleIndexTests: XCTestCase {
                 else { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
             }
         }
-        let rows = try await ApplicationLeftoverScanner().scan(installedIDs: ["com.example.app"], home: home)
+        let rows = try await ApplicationLeftoverScanner().scan(installedIDs: ["com.example.app"], home: home).candidates
         XCTAssertEqual(rows.count, candidates.count * 7)
         XCTAssertEqual(Set(rows.map(\.bundleID)), Set(candidates))
         for row in rows {
