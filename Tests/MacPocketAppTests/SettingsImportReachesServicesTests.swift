@@ -494,6 +494,16 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertEqual(model.selected, [])
         XCTAssertNil(store.defaults.object(forKey: "MacPocket.lan.watch"), "the default is not stored as a choice")
     }
+
+    func testTheMusicLaunchGuardFollowsAReset() {
+        let store = temporaryDefaultsStore()
+        store.defaults.set(true, forKey: MusicLaunchGuardService.enabledKey)
+        let service = MusicLaunchGuardService(defaults: store.defaults)
+        XCTAssertTrue(service.enabled)
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertFalse(service.enabled, "Music is no longer quit after a reset")
+        XCTAssertNil(store.defaults.object(forKey: MusicLaunchGuardService.enabledKey))
+    }
     func testDiskCleanerKeepsTheImportedHiddenRowsAfterTheNextHide() {
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
         defaults.set(["pkg.homebrew"], forKey: SystemDataViewModel.hiddenKey)
