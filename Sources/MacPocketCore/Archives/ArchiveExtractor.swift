@@ -88,7 +88,7 @@ public struct ArchiveExtractor: Sendable {
     private func list(_ source: ArchiveReader) async throws -> ArchiveListing {
         let command = source.command(["-t", "-v", "--numeric-owner"])
         let result = try await run(command.path, command.arguments, Self.listTimeout, Self.environment)
-        guard result.status == 0 else { throw ArchiveReader.error(result) }
+        if let failure = ArchiveReader.failure(result) { throw failure }
         return try ArchiveListing(output: result.output)
     }
 
@@ -119,11 +119,11 @@ public struct ArchiveExtractor: Sendable {
             return try await group.next() ?? nil
         }
         guard let result else { throw ArchiveExtractionError.damaged }
-        guard result.status == 0 else {
+        if let failure = ArchiveReader.failure(result) {
             if ArchiveReader.ranOutOfSpace(result.errorOutput) {
                 throw ArchiveExtractionError.notEnoughSpace(needed: listing.diskBytes + Self.reservedBytes)
             }
-            throw ArchiveReader.error(result)
+            throw failure
         }
         try measure()
     }

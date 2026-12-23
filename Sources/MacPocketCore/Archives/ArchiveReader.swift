@@ -66,8 +66,15 @@ struct ArchiveReader {
     private static let unreadablePart = "cat: /"
     private static let failureStatus: Int32 = 1
 
+    /// Nil when the reader did its work. It also ends well when `cat` could not read any part: an empty stream is an
+    /// archive with nothing in it.
+    static func failure(_ result: BoundedProcess.Result) -> ArchiveExtractionError? {
+        let missesPart = result.errorOutput.split(separator: "\n").contains { $0.hasPrefix(unreadablePart) }
+        return result.status == 0 && !missesPart ? nil : error(result)
+    }
+
     /// Every message follows a colon, after the name of the program or of the file it is about.
-    static func error(_ result: BoundedProcess.Result) -> ArchiveExtractionError {
+    private static func error(_ result: BoundedProcess.Result) -> ArchiveExtractionError {
         let output = result.errorOutput
         let lines = output.split(separator: "\n")
         if let problem = lines.first(where: { line in
