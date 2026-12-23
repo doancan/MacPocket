@@ -62,7 +62,9 @@ Checks the title and the changelog (`scripts/check/pr-rules.sh`; see
 [Changelog in pull requests](releasing.md#changelog-in-pull-requests)). It also refuses AI attribution in the title, the
 description or any commit of the pull request (`Claude-Session:` and AI `Co-authored-by:` trailers at the start of a line,
 "Generated with Claude" footers and links to Claude Code sessions), because squash merging carries those into `main`. It runs again when the title or the
-labels change, which is why it is separate from CI: editing a title must not restart a build.
+labels change, which is why it is separate from CI: editing a title must not restart a build. Opening a pull request
+with a label starts it twice; both runs finish and read the title and labels as they are at that moment. One must not
+cancel the other: the newest run is the one the required check looks at, and a cancelled one blocks the merge.
 
 ## Dependency updates
 
