@@ -180,6 +180,22 @@ import Testing
         try await expectRefusal(.unexpected(reason), extractor: extractor) { try $0.copy("rar5-stored.rar") }
     }
 
+    /// A disk ejected on the way takes every part with it: bsdtar then reads an empty stream, and calls that a success.
+    @Test(arguments: ["-t", "-x"]) func partsThatAllDisappearAreNotCalledDamage(step: String) async throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let parts = ["rar5-parts.part01.rar", "rar5-parts.part02.rar"]
+        let archive = try parts.map { try work.copy($0) }[0]
+        let extractor = ArchiveExtractor(run: { path, arguments, timeout, environment in
+            if arguments.contains(step) { for part in parts { try FileManager.default.removeItem(at: work.source.appendingPathComponent(part)) } }
+            return try await ArchiveReader.run(path, arguments, timeout, environment)
+        })
+        await #expect(throws: ArchiveExtractionError.unexpected("cat: \(archive.path): No such file or directory.")) {
+            try await extractor.extract(archive, into: work.destination)
+        }
+        #expect(try work.results().isEmpty)
+    }
+
     @Test func anUnknownErrorIsNotCalledDamage() async throws {
         let error = POSIXError(.EAGAIN)
         let extractor = ArchiveExtractor(run: { _, _, _, _ in throw error })
