@@ -113,7 +113,7 @@ struct ToolbarStatusView: View {
                 .buttonStyle(.borderless)
                 .menuIndicator(.visible)
                 .fixedSize()
-                .help(String(localized: "SSH.toolbar.unsaved.help", defaultValue: "Değişiklikler henüz dosyaya yazılmadı. Tıklayınca farkı gösterir; okla atabilirsiniz."))
+                .help(String(localized: "SSH.toolbar.unsaved.help", defaultValue: "Değişiklikler henüz dosyaya yazılmadı. Tıklayınca farkı gösterir; okla atabilirsin."))
             }
         }
         .padding(.horizontal, 8)

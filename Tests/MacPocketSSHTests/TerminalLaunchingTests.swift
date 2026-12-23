@@ -169,7 +169,7 @@ struct TerminalLaunchingTests {
         #expect(QuickConnectModel(app: app).entries.map(\.alias) == ["a"])
         #expect(await app.connect(alias: "prod") == .failed(.notSaved))
         #expect(launcher.requests.isEmpty)
-        #expect(app.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin."))
+        #expect(app.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet."))
     }
 
     @Test func savedHostEditedWithoutSavingConnectsWithTheSavedAlias() async throws {
@@ -334,7 +334,7 @@ struct TerminalLaunchingTests {
         let app = makeTestModel(tmp, config: "Host Web\n  HostName 10.0.0.1\n")
         await app.test(alias: "web")   // ssh matches exactly: not a saved alias
         #expect(app.connectionTests.results.isEmpty)
-        #expect(app.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin."))
+        #expect(app.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet."))
         app.errorMessage = nil
         await app.test(alias: "Web")
         #expect(app.connectionTests.results["Web"] != nil)

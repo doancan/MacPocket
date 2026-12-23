@@ -392,7 +392,7 @@ final class AppModel {
         guard !launchInFlight else { return nil }
         guard let alias = savedAlias(requested) else {
             AppLog.info(.connect, LaunchError.notSaved)
-            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin.")
+            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet.")
             return .failed(.notSaved)
         }
         let builder = commandBuilder
@@ -415,7 +415,7 @@ final class AppModel {
     /// tested.
     func test(alias requested: String) async {
         guard let alias = savedAlias(requested) else {
-            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin.")
+            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet.")
             return
         }
         await connectionTests.test(alias, using: commandBuilder)

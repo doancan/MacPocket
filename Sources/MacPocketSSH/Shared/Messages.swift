@@ -13,7 +13,7 @@ enum Messages {
         case .invalidDirectiveKey(let key): String(localized: "SSH.issue.invalidDirectiveKey %@", defaultValue: "“\(key)” geçerli bir seçenek adı değil.")
         case .forbiddenDirectiveKey(let key): String(localized: "SSH.issue.forbiddenDirectiveKey %@", defaultValue: "“\(key)” burada seçenek olarak eklenemez.")
         case .emptyDirectiveValue(let key): String(localized: "SSH.issue.emptyDirectiveValue %@", defaultValue: "“\(key)” için bir değer gerekli.")
-        case .valueStartsComment(let key): String(localized: "SSH.issue.valueStartsComment %@", defaultValue: "“\(key)” değerinde bir sözcüğün başında “#” var; ssh gerisini yorum olarak okur. O kısmı çift tırnak içine alın.")
+        case .valueStartsComment(let key): String(localized: "SSH.issue.valueStartsComment %@", defaultValue: "“\(key)” değerinde bir sözcüğün başında “#” var; ssh gerisini yorum olarak okur. O kısmı çift tırnak içine al.")
         case .duplicateAliasCaseOnly(let alias): String(localized: "SSH.issue.lint.duplicateCaseOnly %@", defaultValue: "“\(alias)” başka bir Host bloğundan yalnızca büyük/küçük harfle ayrılıyor; ssh bunları farklı hostlar sayar.")
         case .identityFileMissing(let path): String(localized: "SSH.issue.identityFileMissing %@", defaultValue: "Anahtar dosyası bulunamadı: \(path)")
         case .duplicateFieldKey(let key): String(localized: "SSH.issue.duplicateFieldKey %@", defaultValue: "\(key) birden fazla kez geçiyor. ssh dosyadaki ilk değeri kullanır; bu, yukarıdaki alandaki değer olmayabilir.")
@@ -72,7 +72,7 @@ enum Messages {
     static func text(for error: KnownHostsStoreError) -> String {
         switch error {
         case .notEditable: String(localized: "SSH.knownHosts.notEditable", defaultValue: "Bu known_hosts dosyası değiştirilemez.")
-        case .staleSelection: String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seçin.")
+        case .staleSelection: String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seç.")
         case .conflict, .writeFailed(.conflict): String(localized: "SSH.knownHosts.conflict", defaultValue: "known_hosts dosyası başka bir program tarafından değiştirildi. Yeniden yüklendi ve hiçbir şey silinmedi.")
         case .writeFailed(.backupFailed(let detail)): String(localized: "SSH.store.backupFailed %@", defaultValue: "Yedek oluşturulamadığı için hiçbir şey yazılmadı: \(detail)")
         case .writeFailed(.writeFailed(let detail)): String(localized: "SSH.store.writeFailed %@", defaultValue: "Dosya yazılamadı: \(detail)")
@@ -119,7 +119,7 @@ enum Messages {
     static func text(for error: KeyManagerError) -> String {
         switch error {
         case .fileExists(let path): String(localized: "SSH.keys.error.fileExists %@", defaultValue: "\(path) konumunda zaten bir dosya var. Hiçbir şeyin üzerine yazılmadı.")
-        case .passphraseTooShort: String(localized: "SSH.keys.error.passphraseTooShort", defaultValue: "Parola kullanmayın ya da en az 5 karakter kullanın.")
+        case .passphraseTooShort: String(localized: "SSH.keys.error.passphraseTooShort", defaultValue: "Parola kullanma ya da en az 5 karakter kullan.")
         case .invalidPassphrase: String(localized: "SSH.keys.error.invalidPassphrase", defaultValue: "Parola satır sonu içeremez.")
         case .wrongPassphrase: String(localized: "SSH.keys.error.wrongPassphrase", defaultValue: "Parola doğru değil.")
         case .passphraseRequired: String(localized: "SSH.keys.error.passphraseRequired", defaultValue: "Bu anahtar şifreli; parola gerekiyor.")
@@ -137,7 +137,7 @@ enum Messages {
             let target = String(fixed, radix: 8)
             return String(localized: "SSH.permissions.tooOpen %@ %@ %@", defaultValue: "\(displayPath): \(current) → \(target)")
         case .wrongOwner:
-            return String(localized: "SSH.permissions.wrongOwner %@", defaultValue: "\(displayPath) başka bir kullanıcıya ait; ssh kullanmayabilir. Yönetici olarak chown ile düzeltin.")
+            return String(localized: "SSH.permissions.wrongOwner %@", defaultValue: "\(displayPath) başka bir kullanıcıya ait; ssh kullanmayabilir. Yönetici olarak chown ile düzelt.")
         }
     }
 
@@ -160,13 +160,13 @@ enum Messages {
         if let error = error as? SSHExportError {
             switch error {
             case .sourceMissing(let path): return String(localized: "SSH.export.error.missing %@", defaultValue: "Yedeklenecek klasör yok: \(path)")
-            case .destinationInsideSource: return String(localized: "SSH.export.error.inside", defaultValue: "Yedek, ~/.ssh klasörünün içine kaydedilemez. Başka bir konum seçin.")
+            case .destinationInsideSource: return String(localized: "SSH.export.error.inside", defaultValue: "Yedek, ~/.ssh klasörünün içine kaydedilemez. Başka bir konum seç.")
             }
         }
         if let error = error as? KeyAssignmentError {
             switch error {
             case .hostNotFound(let alias): return String(localized: "SSH.keys.error.hostNotFound %@", defaultValue: "“\(alias)” host'u dosyada bulunamadı.")
-            case .pendingFormEdits: return String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygulayın ya da vazgeçin.")
+            case .pendingFormEdits: return String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygula ya da vazgeç.")
             }
         }
         let detail = error.localizedDescription

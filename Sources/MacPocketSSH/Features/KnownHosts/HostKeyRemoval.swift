@@ -26,7 +26,7 @@ struct HostKeyRemoval: Equatable, Identifiable {
     /// Secondary notes shown in the sheet.
     var notes: [String] {
         var notes: [String] = []
-        if checkHostIP { notes.append(String(localized: "SSH.hostKeyRemoval.checkHostIPNote", defaultValue: "CheckHostIP açık: host'un IP adresine ait kayıtlar dahil değil. IP adresini Known Hosts'ta arayın.")) }
+        if checkHostIP { notes.append(String(localized: "SSH.hostKeyRemoval.checkHostIPNote", defaultValue: "CheckHostIP açık: host'un IP adresine ait kayıtlar dahil değil. IP adresini Known Hosts'ta ara.")) }
         if let file = otherKnownHostsFile { notes.append(String(localized: "SSH.hostKeyRemoval.otherFileNote %@", defaultValue: "ssh bu uygulamanın yönettiği known_hosts dosyasını değil, \(file) dosyasını okuyor.")) }
         return notes
     }
@@ -48,7 +48,7 @@ extension AppModel {
     /// and marker lines never) → confirmation.
     func requestHostKeyRemoval(alias requested: String) async {
         guard let alias = savedAlias(requested) else {
-            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin.")
+            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet.")
             return
         }
         let request = HostKeyRemoval(alias: alias, phase: .resolving)
