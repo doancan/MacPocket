@@ -149,4 +149,24 @@ struct BackupManagerTests {
         try manager.migrate(from: "config", to: "config")
         #expect(try manager.list(kind: "config").count == 3)
     }
+
+    /// An old backup that cannot be deleted (locked in Finder, for example) must not stop the person from saving.
+    @Test func aLockedOldBackupDoesNotStopASave() throws {
+        let tmp = try TempDir()
+        let source = try tmp.file("config", "0")
+        let clock = TestClock(start)
+        let manager = BackupManager(rootDirectory: tmp.url.appending(path: "Backups"), keep: 2, now: { clock.now })
+        let locked = try manager.backup(fileAt: source, kind: "config")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: locked.path) }
+
+        for text in ["1", "2", "3"] {
+            clock.advance(60)
+            try SafeFileWriter(backups: manager).write(text, to: source, expected: nil, ignoreConflict: true, backupKind: "config")
+        }
+
+        #expect(try String(contentsOf: source, encoding: .utf8) == "3")
+        let kept = try manager.list(kind: "config")
+        #expect(try kept.map(manager.contents) == ["2", "1", "0"], "the locked one stays, the others are still pruned")
+    }
 }
