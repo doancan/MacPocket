@@ -18,7 +18,7 @@ private final class WeatherHTTPFixture: URLProtocol, @unchecked Sendable {
 
 final class WeatherProviderTests: XCTestCase {
     private let location = WeatherLocation(name: "İstanbul", latitude: 41.0082345, longitude: 28.9784567, timeZone: "Europe/Istanbul")
-    private let now = Date(timeIntervalSince1970: 1_794_182_400) // 2026-11-09 08:00 UTC
+    private let now = Date(timeIntervalSince1970: 1_794_182_400) // 2026-11-09 00:00 UTC
     private func decode(_ json: String, _ source: WeatherSource, extra: String? = nil) throws -> WeatherSnapshot {
         try WeatherProviderClient.decode([Data(json.utf8)] + (extra.map { [Data($0.utf8)] } ?? []), source: source, location: location, at: now)
     }
@@ -92,6 +92,17 @@ final class WeatherProviderTests: XCTestCase {
         XCTAssertEqual(weatherAPI.symbol, "cloud.moon.fill")
         let day = try decode(#"{"current":{"temperature_2m":12,"weather_code":2,"is_day":1}}"#, .openMeteo)
         XCTAssertEqual(day.symbol, "cloud.sun.fill")
+    }
+    /// Tomorrow.io says nothing about day and night. İstanbul's sun sets at 14:47 UTC on that day and rises at 04:44.
+    func testTomorrowShowsTheMoonAfterSunset() throws {
+        let hours = ["2026-11-09T07:00:00Z", "2026-11-09T14:00:00Z", "2026-11-09T15:00:00Z", "2026-11-10T03:00:00Z", "2026-11-10T05:00:00Z"]
+            .map { #"{"time":"\#($0)","values":{"temperature":10,"weatherCode":1000}}"# }.joined(separator: ",")
+        let json = #"{"timelines":{"hourly":[\#(hours)],"daily":[]}}"#
+        let night = try decode(json, .tomorrow)
+        XCTAssertEqual(night.hourly.map(\.symbol), ["sun.max.fill", "sun.max.fill", "moon.stars.fill", "moon.stars.fill", "sun.max.fill"])
+        XCTAssertEqual(night.symbol, "moon.stars.fill")
+        let day = try WeatherProviderClient.decode([Data(json.utf8)], source: .tomorrow, location: location, at: now.addingTimeInterval(12 * 3_600))
+        XCTAssertEqual(day.symbol, "sun.max.fill")
     }
     /// WeatherAPI's `date_epoch` is midnight in UTC, which is still the day before in the Americas.
     func testWeatherAPIDaysStartAtThePlacesOwnMidnight() throws {
