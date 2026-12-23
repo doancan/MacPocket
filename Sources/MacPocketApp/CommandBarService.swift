@@ -16,6 +16,8 @@ final class CommandBarService: ObservableObject {
         enum Target {
             case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String, owner: pid_t)
             case clipboard(UUID), parameter(ParameterCommand), calculation(CalculatorAnswer), ssh(SSHSection), sshQuickConnect
+            /// A setting by its Settings search id, with the modules its row belongs to.
+            case setting(String, owners: Set<PocketModule>)
 
             /// The modules the result belongs to; results of modules that are off are not offered.
             var owners: Set<PocketModule> {
@@ -23,6 +25,7 @@ final class CommandBarService: ObservableObject {
                 case .tool(let id): CatalogTarget.owners(ofCatalogID: id)
                 case .ssh, .sshQuickConnect: [.ssh]
                 case .clipboard: [.clipboard]
+                case .setting(_, let owners): owners
                 case .practical, .quick, .application, .window, .parameter, .calculation: []
                 }
             }
@@ -247,11 +250,22 @@ final class CommandBarService: ObservableObject {
         rows.append(Entry(search: .init(id: "ssh:quick-connect", title: String(localized: "SSH Hızlı Bağlan"),
                                         keywords: "ssh connect terminal", kind: .action),
                           symbol: "terminal", target: .sshQuickConnect))
+        rows += PocketSettingsIndex.shared.entries.map { entry in
+            Entry(search: entry.search, symbol: entry.page.symbol, target: .setting(entry.id, owners: entry.item.owners))
+        }
         return ModuleVisibility.visible(rows, available: PocketModuleRuntime.shared.available, owners: \.target.owners)
     }
 
+    /// Settings are found by name: an empty query lists tools and apps, and only the settings that were pinned or
+    /// opened before.
+    static func offered(_ entries: [Entry], query: String, kind: CommandSearchEntry.Kind?, remembered: Set<String>) -> [Entry] {
+        guard kind != .setting, query.allSatisfy(\.isWhitespace) else { return entries }
+        return entries.filter { $0.search.kind != .setting || remembered.contains($0.id) }
+    }
+
     private func updateResults(reset: Bool) {
-        let ordered = CommandSearch.results(entries.map(\.search), query: query, kind: kind, recent: recent, pinned: pinned)
+        let searched = Self.offered(entries, query: query, kind: kind, remembered: pinned.union(recent))
+        let ordered = CommandSearch.results(searched.map(\.search), query: query, kind: kind, recent: recent, pinned: pinned)
         let map = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         results = ordered.compactMap { map[$0.id] }
         // A validated parameter command or a calculation is an exact answer to the input, even though its title
@@ -317,6 +331,9 @@ final class CommandBarService: ObservableObject {
         case .ssh(let section): SSHRuntime.shared.open(section)
         case .sshQuickConnect: SSHRuntime.shared.showQuickConnect()
         case .tool(let id): openTool(id)
+        case .setting(let id, _):
+            PocketSettingsNavigation.shared.show(setting: id)
+            PocketModuleRuntime.shared.openSettingsWindow()
         case .practical(let tool):
             PracticalWorkspace.shared.selected = tool
             model?.navigation.open(.practical)

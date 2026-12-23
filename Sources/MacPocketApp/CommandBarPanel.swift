@@ -241,6 +241,7 @@ extension CommandSearchEntry.Kind {
         case .application: String(localized: "Uygulamalar")
         case .window: String(localized: "Pencereler")
         case .clipboard: String(localized: "Pano")
+        case .setting: String(localized: "Ayarlar")
         }
     }
 }

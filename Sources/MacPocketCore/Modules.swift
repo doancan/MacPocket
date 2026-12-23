@@ -18,35 +18,38 @@ public enum PocketModule: String, CaseIterable, Identifiable, Sendable {
         defaults.object(forKey: availabilityKey) as? Bool ?? true
     }
 
-    public var localizedTitle: String {
+    public var localizedTitle: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch self {
-        case .windowSwitcher: String(localized: "Pencere Geçişi")
-        case .windowLayout: String(localized: "Pencere Yerleşimi")
-        case .clipboard: String(localized: "Pano Geçmişi")
-        case .quitGuard: String(localized: "Kapatma Koruması")
-        case .displays: String(localized: "Ekran ve Gece Modu")
-        case .freezer: String(localized: "Uygulama Dondurucu")
-        case .screenGrab: String(localized: "Ekrandan Al")
-        case .screenshot: String(localized: "Ekran Görüntüsü")
-        case .bluetoothBattery: String(localized: "Bluetooth Pilleri")
-        case .mouseScroll: String(localized: "Fare Kaydırma ve İmleç")
-        case .trackpad: String(localized: "Trackpad")
-        case .mouseButtons: String(localized: "Fare Tuşları")
-        case .audioOutput: String(localized: "Ses Çıkışı")
-        case .mixer: String(localized: "Ses Mikseri")
-        case .recorder: String(localized: "Ekran Kaydı")
-        case .commandBar: String(localized: "Komut Çubuğu")
-        case .shelf: String(localized: "Dosya Rafı")
-        case .dockPreview: String(localized: "Dock Önizlemeleri")
-        case .menuBarOrganizer: String(localized: "Menü Çubuğu Düzenleyici")
-        case .textSnippets: String(localized: "Metin Kısayolları")
-        case .aiUsage: String(localized: "AI Kullanımı")
-        case .weather: String(localized: "Hava Durumu")
-        case .ssh: String(localized: "SSH Yöneticisi")
-        case .developer: String(localized: "Geliştirici")
-        case .benchmark: String(localized: "Performans")
-        case .networkTools: String(localized: "Ağ Yönetimi")
-        case .forgottenProcesses: String(localized: "Unutulan süreçler")
+        case .windowSwitcher: "Pencere Geçişi"
+        case .windowLayout: "Pencere Yerleşimi"
+        case .clipboard: "Pano Geçmişi"
+        case .quitGuard: "Kapatma Koruması"
+        case .displays: "Ekran ve Gece Modu"
+        case .freezer: "Uygulama Dondurucu"
+        case .screenGrab: "Ekrandan Al"
+        case .screenshot: "Ekran Görüntüsü"
+        case .bluetoothBattery: "Bluetooth Pilleri"
+        case .mouseScroll: "Fare Kaydırma ve İmleç"
+        case .trackpad: "Trackpad"
+        case .mouseButtons: "Fare Tuşları"
+        case .audioOutput: "Ses Çıkışı"
+        case .mixer: "Ses Mikseri"
+        case .recorder: "Ekran Kaydı"
+        case .commandBar: "Komut Çubuğu"
+        case .shelf: "Dosya Rafı"
+        case .dockPreview: "Dock Önizlemeleri"
+        case .menuBarOrganizer: "Menü Çubuğu Düzenleyici"
+        case .textSnippets: "Metin Kısayolları"
+        case .aiUsage: "AI Kullanımı"
+        case .weather: "Hava Durumu"
+        case .ssh: "SSH Yöneticisi"
+        case .developer: "Geliştirici"
+        case .benchmark: "Performans"
+        case .networkTools: "Ağ Yönetimi"
+        case .forgottenProcesses: "Unutulan süreçler"
         }
     }
 }

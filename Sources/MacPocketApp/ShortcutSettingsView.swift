@@ -12,14 +12,21 @@ struct PocketShortcutSettings: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     @State private var systemShortcuts: [SystemShortcuts.Shortcut] = []
 
+    private static let global = SettingsSearchItem("shortcuts.global", section: "Kısayollar", title: "Her yerde çalışan kısayollar",
+                                                   keywords: "global shortcuts hotkeys keyboard klavye kısayol tuş çakışma conflict")
+    private static let window = SettingsSearchItem("shortcuts.window", section: "Kısayollar", title: "MacPocket penceresindeki kısayollar",
+                                                   keywords: "menu shortcuts window keyboard klavye kısayol menü komut command")
+    static let searchItems = [global, window]
+
     var body: some View {
         let groups = PocketShortcutOverview.groups(entries: globalEntries, system: systemShortcuts)
         Form {
-            Section("Her yerde çalışan kısayollar") {
+            Section(Self.global.title) {
                 Text(groups.isEmpty
                      ? "Şu an açık bir genel kısayol yok. Bir aracın sayfasında kısayol atayınca burada listelenir."
                      : "Bu kısayollar MacPocket arka plandayken de çalışır. Birini değiştirmek için Göster ile atandığı yere git.")
                     .foregroundStyle(.secondary)
+                    .settingsSearchAnchor(Self.global)
             }
             ForEach(groups) { group in
                 Section {
@@ -36,11 +43,13 @@ struct PocketShortcutSettings: View {
                 }
             }
             Section {
-                ForEach(menuRows, id: \.title) { item in
+                ForEach(Array(menuRows.enumerated()), id: \.element.title) { index, item in
                     LabeledContent(item.title) { keys(item.keys) }
+                        // The section has no row of its own; its first row is where a search for it lands.
+                        .settingsSearchAnchor(index == 0 ? Self.window : nil)
                 }
             } header: {
-                Text("MacPocket penceresinde")
+                Text(Self.window.title)
             } footer: {
                 Text("Pencere kısayolları yalnızca MacPocket öndeyken çalışır ve değiştirilemez.")
             }

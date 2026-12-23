@@ -6,16 +6,19 @@ public enum PocketModuleCategory: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
-    public var localizedTitle: String {
+    public var localizedTitle: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch self {
-        case .monitoring: String(localized: "İzleme")
-        case .windowsAndDock: String(localized: "Pencereler ve Dock")
-        case .input: String(localized: "Giriş Aygıtları")
-        case .clipboardAndFiles: String(localized: "Pano ve Dosyalar")
-        case .displayAndAudio: String(localized: "Ekran ve Ses")
-        case .capture: String(localized: "Ekran Yakalama")
-        case .network: String(localized: "Ağ")
-        case .developer: String(localized: "Geliştirici")
+        case .monitoring: "İzleme"
+        case .windowsAndDock: "Pencereler ve Dock"
+        case .input: "Giriş Aygıtları"
+        case .clipboardAndFiles: "Pano ve Dosyalar"
+        case .displayAndAudio: "Ekran ve Ses"
+        case .capture: "Ekran Yakalama"
+        case .network: "Ağ"
+        case .developer: "Geliştirici"
         case .ai: "AI"
         }
     }

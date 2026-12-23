@@ -7,11 +7,17 @@ import SwiftUI
 /// be undone in one step.
 struct PocketModuleSettings: View {
     @ObservedObject private var runtime = PocketModuleRuntime.shared
-    @ObservedObject private var navigation = PocketSettingsNavigation.shared
     @State private var search = ""
     @State private var applied: AppliedPreset?
-    @State private var highlighted: PocketModule?
-    @PocketReduceMotion private var reduceMotion
+
+    private static let preset = SettingsSearchItem("modules.preset", section: "Modüller", title: "Hazır ayar",
+                                                   keywords: "preset profile profil modül module")
+    /// A module's row as a search finds it: by its name, its category and what it does.
+    static func item(_ module: PocketModule) -> SettingsSearchItem {
+        SettingsSearchItem("module." + module.rawValue, section: module.category.titleResource, title: module.titleResource,
+                           keywords: module.localizedSummary + " " + String(localized: "Modüller") + " module modül")
+    }
+    static var searchItems: [SettingsSearchItem] { [preset] + PocketModule.allCases.map(item) }
 
     /// The last preset applied and the set before it, for the one-step undo.
     private struct AppliedPreset {
@@ -33,7 +39,8 @@ struct PocketModuleSettings: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
+        // A filtered list may hide the row a search or a link leads to.
+        PocketSettingsPage(page: .modules, willShow: { _ in search = "" }) {
             Form {
                 overview
                 ForEach(PocketModuleCategory.allCases) { category in
@@ -42,9 +49,8 @@ struct PocketModuleSettings: View {
                         Section {
                             ForEach(modules) { module in
                                 PocketModuleRow(module: module, isOn: Binding(get: { runtime.available.contains(module) },
-                                                                              set: { runtime.setAvailable(module, $0) }),
-                                                highlighted: highlighted == module)
-                                .id(module)
+                                                                              set: { runtime.setAvailable(module, $0) }))
+                                .settingsSearchAnchor(Self.item(module))
                             }
                         } header: {
                             HStack {
@@ -70,11 +76,6 @@ struct PocketModuleSettings: View {
             .onChange(of: runtime.available) { _, available in
                 if let applied, applied.result != available { self.applied = nil }
             }
-            .onChange(of: navigation.highlightedModule, initial: true) { _, module in
-                guard let module else { return }
-                navigation.highlightedModule = nil
-                show(module, proxy: proxy)
-            }
         }
     }
 
@@ -92,12 +93,13 @@ struct PocketModuleSettings: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            Picker("Hazır ayar", selection: Binding(get: { currentPreset }, set: { $0.map(apply) })) {
+            Picker(Self.preset.title, selection: Binding(get: { currentPreset }, set: { $0.map(apply) })) {
                 ForEach(PocketModulePreset.allCases) { Text($0.localizedTitle).tag(Optional($0)) }
                 if currentPreset == nil { Text("Özel").tag(PocketModulePreset?.none) }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("modules.preset")
+            .settingsSearchAnchor(Self.preset)
             Text(currentPreset?.localizedSummary ?? String(localized: "Senin seçtiğin modüller; bir hazır ayar seçersen ona geçer."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -123,7 +125,7 @@ struct PocketModuleSettings: View {
                     .labelsHidden()
                     .accessibilityLabel("Modül ara")
             }
-        } header: { Text("Modüller") }
+        } header: { Text(Self.preset.section) }
     }
 
     private func appliedSummary(_ applied: AppliedPreset) -> some View {
@@ -166,23 +168,6 @@ struct PocketModuleSettings: View {
         runtime.apply(applied.previous)
         self.applied = nil
     }
-
-    /// Scrolls to a module a link led to and marks it for a moment.
-    private func show(_ module: PocketModule, proxy: ScrollViewProxy) {
-        search = ""
-        highlighted = module
-        // The mark is only a color; VoiceOver hears why Settings opened.
-        AccessibilityNotification.Announcement(String(localized: "\(module.localizedTitle) modülü kapalı; buradan açabilirsin.")).post()
-        Task { @MainActor in
-            // The rows of a cleared search lay out first.
-            try? await Task.sleep(for: .milliseconds(150))
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(module, anchor: .center) }
-            try? await Task.sleep(for: .seconds(3))
-            if highlighted == module {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { highlighted = nil }
-            }
-        }
-    }
 }
 
 /// One module: icon, name, what it does, what it needs, and its switch. The whole row is the switch's label, so
@@ -190,7 +175,6 @@ struct PocketModuleSettings: View {
 private struct PocketModuleRow: View {
     let module: PocketModule
     @Binding var isOn: Bool
-    let highlighted: Bool
 
     var body: some View {
         Toggle(isOn: $isOn) {
@@ -222,7 +206,6 @@ private struct PocketModuleRow: View {
         .accessibilityLabel(Text(verbatim: module.localizedTitle))
         .accessibilityHint(Text(verbatim: accessibilityDetail))
         .accessibilityIdentifier("module.\(module.rawValue)")
-        .listRowBackground(highlighted ? Color.accentColor.opacity(0.14) : nil)
     }
 
     /// The summary and the badges as one sentence list for VoiceOver.

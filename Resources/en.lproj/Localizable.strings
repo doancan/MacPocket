@@ -7739,7 +7739,6 @@
 "Klavye Kısayolları" = "Keyboard Shortcuts";
 "Komut Çubuğu’nu aç" = "Open Command Bar";
 "Kısayolları atandıkları yerde değiştir" = "Change shortcuts where they are set";
-"MacPocket penceresinde" = "In the MacPocket window";
 "Masaüstüne Geç" = "Switch to Desktop";
 "Masaüstünü Göster" = "Show Desktop";
 "Mikrofonu sessize al veya aç" = "Mute or unmute the microphone";
@@ -8011,3 +8010,6 @@
 "Bu kısayolu şu uygulama da kullanıyor: %@" = "%@ also uses this shortcut.";
 "macOS’un kendi ekran görüntüsü kısayolu da bu tuşları kullanıyor." = "macOS’s own screenshot shortcut also uses these keys.";
 "macOS bu kısayolu kaydetmedi; başka bir uygulama kullanıyor olabilir." = "macOS did not accept this shortcut; another app may be using it.";
+"Ayarlarda ara" = "Search Settings";
+"“%@” ile eşleşen ayar yok." = "No settings match “%@”.";
+"MacPocket penceresindeki kısayollar" = "Shortcuts in the MacPocket window";

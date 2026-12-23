@@ -16,6 +16,16 @@ package struct ForgottenSettingsSections: View {
     static let minuteChoices = [10, 15, 30, 60, 120]
     static let graceChoices = [30, 60, 120, 300]
 
+    /// The rows Settings search finds; each row below takes its label from its item.
+    package static let searchItems = [watchItem, batteryItem, graceItem]
+    private static let watchItem = SettingsSearchItem("forgotten.watch", section: "Unutulan süreçler", title: "Unutulan süreçleri izle",
+                                                      keywords: "forgotten idle runaway cpu boşta", owners: [.forgottenProcesses])
+    private static let batteryItem = SettingsSearchItem("forgotten.battery", section: "Unutulan süreçler",
+                                                        title: "Pille çalışırken süreyi yarıya indir", keywords: "battery pil",
+                                                        owners: [.forgottenProcesses])
+    private static let graceItem = SettingsSearchItem("forgotten.grace", section: "Ne yapılsın", title: "Otomatik durdurmadan önce bekle",
+                                                      keywords: "auto stop grace otomatik durdur", owners: [.forgottenProcesses])
+
     package init(service: ForgottenGuardService, host: ProcessesHost) {
         self.service = service
         self.host = host
@@ -23,7 +33,8 @@ package struct ForgottenSettingsSections: View {
 
     package var body: some View {
         Section {
-            Toggle("Unutulan süreçleri izle", isOn: $service.settings.enabled)
+            Toggle(Self.watchItem.title, isOn: $service.settings.enabled)
+                .settingsSearchAnchor(Self.watchItem)
             Text("Kimse bakmazken uzun süre işlemci kullanan işleri fark eder: günlerdir açık bir simülatör, bir testin bıraktığı başsız tarayıcı ya da terminali kapatılmış bir sunucu. Varsayılan olarak yalnızca bildirir.")
                 .font(.callout).foregroundStyle(.secondary)
             Group {
@@ -43,12 +54,13 @@ package struct ForgottenSettingsSections: View {
                 }
                 Text("Eşik bir çekirdeğin yüzdesidir; birbirine ait süreçlerin toplamı sayılır.")
                     .font(.callout).foregroundStyle(.secondary)
-                Toggle("Pille çalışırken süreyi yarıya indir", isOn: $service.settings.stricterOnBattery)
+                Toggle(Self.batteryItem.title, isOn: $service.settings.stricterOnBattery)
+                    .settingsSearchAnchor(Self.batteryItem)
                 pauseRow
                 notificationRow
             }
             .disabled(!service.settings.enabled)
-        } header: { Text("Unutulan süreçler") }
+        } header: { Text(Self.watchItem.section) }
 
         Section {
             ForEach(ForgottenCategory.allCases, id: \.self) { category in
@@ -59,15 +71,16 @@ package struct ForgottenSettingsSections: View {
                 }
                 .pocketMenuPicker()
             }
-            Picker("Otomatik durdurmadan önce bekle", selection: $service.settings.autoGraceSeconds) {
+            Picker(Self.graceItem.title, selection: $service.settings.autoGraceSeconds) {
                 ForEach(Self.choices(Self.graceChoices, including: service.settings.autoGraceSeconds), id: \.self) {
                     Text("\($0) sn").tag($0)
                 }
             }
             .pocketMenuPicker()
+            .settingsSearchAnchor(Self.graceItem)
             Text("Otomatik durdurma yalnızca sahipsiz işlere uygulanır: açık bir terminalde, düzenleyicide ya da başka bir uygulamanın altında çalışan hiçbir şey kendiliğinden durdurulmaz. Önce bir bildirim gelir; Çalışmaya devam etsin ile vazgeçebilirsin. Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz.")
                 .font(.callout).foregroundStyle(.secondary)
-        } header: { Text("Ne yapılsın") }
+        } header: { Text(Self.graceItem.section) }
         .disabled(!service.settings.enabled)
 
         Section {

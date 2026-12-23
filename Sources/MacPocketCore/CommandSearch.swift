@@ -1,7 +1,7 @@
 import Foundation
 
 public struct CommandSearchEntry: Identifiable, Equatable, Sendable {
-    public enum Kind: String, CaseIterable, Sendable { case tool, action, application, window, clipboard }
+    public enum Kind: String, CaseIterable, Sendable { case tool, action, application, window, clipboard, setting }
     public let id: String
     public let title: String
     public let subtitle: String
