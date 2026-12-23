@@ -19,6 +19,7 @@ final class WindowArrangementService: ObservableObject {
 
     private let defaults: UserDefaults
     private let system: WindowArrangementSystem
+    private let sleep: @Sendable (Duration) async throws -> Void
     private var automatic = false
     private var excluded: Set<String> = []
     private var snapshotTimer: Timer?
@@ -31,6 +32,9 @@ final class WindowArrangementService: ObservableObject {
     /// The setup before the current burst of display changes, and whether the burst includes a wake from sleep.
     private var setupBeforeChange: String?
     private var wokeFromSleep = false
+    /// A restore of this burst has moved windows: another change needs one too, even when the displays end up as they
+    /// were before the burst.
+    private var restoreUnsettled = false
 
     private static let snapshotInterval: TimeInterval = 30
     /// macOS sends several changes while a display connects; the windows are moved once they stop.
@@ -40,9 +44,11 @@ final class WindowArrangementService: ObservableObject {
     /// Time for apps to finish moving their windows before the next snapshot.
     private static let resumeDelay: Duration = .seconds(5)
 
-    init(defaults: UserDefaults = .standard, system: WindowArrangementSystem = .live) {
+    init(defaults: UserDefaults = .standard, system: WindowArrangementSystem = .live,
+         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.defaults = defaults
         self.system = system
+        self.sleep = sleep
         store = WindowArrangementStore.load(from: defaults)
         currentSetup = WindowArrangementSetup.key(system.displays())
     }
@@ -90,6 +96,7 @@ final class WindowArrangementService: ObservableObject {
         settling = nil
         setupBeforeChange = nil
         wokeFromSleep = false
+        restoreUnsettled = false
         observers.forEach {
             NotificationCenter.default.removeObserver($0)
             NSWorkspace.shared.notificationCenter.removeObserver($0)
@@ -144,13 +151,13 @@ final class WindowArrangementService: ObservableObject {
         lastResult = String(localized: "Yerine kondu: \(Self.windows(moved)).")
     }
 
-    private func displaysChanged(wokeFromSleep woke: Bool) {
+    func displaysChanged(wokeFromSleep woke: Bool) {
         generation &+= 1
         if settling == nil { setupBeforeChange = currentSetup }
         wokeFromSleep = wokeFromSleep || woke
         settling?.cancel()
-        settling = Task { [weak self] in
-            try? await Task.sleep(for: Self.settleDelay)
+        settling = Task { [weak self, sleep] in
+            try? await sleep(Self.settleDelay)
             guard !Task.isCancelled, let self else { return }
             let before = self.setupBeforeChange ?? self.currentSetup
             self.refreshSetup()
@@ -158,24 +165,26 @@ final class WindowArrangementService: ObservableObject {
             // periodic snapshot cannot overwrite this setup's arrangement with macOS's moved windows.
             var decision = self.decisionAfterSettling(before: before)
             while decision == .waitForIdle {
-                try? await Task.sleep(for: Self.busyPollDelay)
+                try? await sleep(Self.busyPollDelay)
                 guard !Task.isCancelled else { return }
                 decision = self.decisionAfterSettling(before: before)
             }
             if decision == .restoreThenResume, let saved = self.saved, self.system.accessibilityTrusted() {
+                self.restoreUnsettled = true
                 if let moved = await self.restore(saved), moved > 0 { self.lastResult = String(localized: "Ekranlar değişti; yerine kondu: \(Self.windows(moved)).") }
-                try? await Task.sleep(for: Self.resumeDelay)
+                try? await sleep(Self.resumeDelay)
             }
             guard !Task.isCancelled else { return }
             self.setupBeforeChange = nil
             self.wokeFromSleep = false
+            self.restoreUnsettled = false
             self.settling = nil
         }
     }
 
     private func decisionAfterSettling(before: String) -> WindowArrangementTiming.AfterSettling {
         WindowArrangementTiming.afterSettling(hasSavedArrangement: saved != nil, setupBefore: before, setupNow: currentSetup,
-                                              wokeFromSleep: wokeFromSleep, busy: busy)
+                                              wokeFromSleep: wokeFromSleep || restoreUnsettled, busy: busy)
     }
 
     /// The number of windows moved; nil when the restore was stopped before it finished.
@@ -276,6 +285,7 @@ struct WindowArrangementSystem: Sendable {
 
 #if DEBUG
 extension WindowArrangementService {
+    func waitUntilSettled() async { await settling?.value }
     var moduleDiagnosticResources: [String: Int] {
         ["snapshotTimer": snapshotTimer?.isValid == true ? 1 : 0, "observers": observers.count, "settling": settling == nil ? 0 : 1]
     }
