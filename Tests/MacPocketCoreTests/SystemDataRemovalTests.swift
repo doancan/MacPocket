@@ -321,6 +321,28 @@ import Testing
         #expect(outcome?.status == .failed)
         #expect(outcome?.error?.contains(FileServiceError.unreadable.localizedDescription) == true, "\(outcome?.error ?? "nil")")
     }
+
+    /// What a project folder keeps cannot be seen while the folder is unreadable. Deleting it would give the owner
+    /// access back and take the notes along.
+    @Test func aProjectFolderThatCannotBeListedIsKeptWithItsNotes() async throws {
+        let root = try fixture()
+        let locked = root.appending(path: "projects/app")
+        try write("projects/app/memory/notes.md", in: root, age: 10)
+        try write("projects/app/old.jsonl", in: root, age: 10)
+        let notes = locked.appending(path: "memory/notes.md").path
+        let old = Date().addingTimeInterval(-10 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: old, .posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let sessions = item("sessions", paths: [root.appending(path: "projects").path], action: .removeContentsKeepingNested("memory"))
+        let outcome = await remover().remove([sessions], mode: .deletePermanently, administratorPrompt: nil).first
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        #expect(FileManager.default.fileExists(atPath: notes))
+        #expect(outcome?.status == .failed)
+        #expect(outcome?.error?.contains(locked.path) == true, "\(outcome?.error ?? "nil")")
+    }
 }
 
 /// Minimal lock-protected box so a `@Sendable` closure can record what it saw.
