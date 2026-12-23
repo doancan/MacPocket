@@ -20,6 +20,8 @@ public enum HIDPP {
     public static let bluetoothUsagePage = 0xFF43
     /// Usage page of the HID++ collection of a receiver or a device on its cable.
     public static let usbUsagePage = 0xFF00
+    /// HID++ 1.0 notification a receiver sends when a paired device connects or disconnects.
+    static let receiverConnectionSubID: UInt8 = 0x41
     /// Software IDs, so each reader recognises its own answers among the others on the same device.
     public static let batterySoftwareID: UInt8 = 0x1
     public static let controlsSoftwareID: UInt8 = 0xB
@@ -137,6 +139,7 @@ public struct HIDPPFeature: Equatable, Sendable {
     public static let deviceName: UInt16 = 0x0005
     public static let wirelessStatus: UInt16 = 0x1D4B
     public static let reprogControls: UInt16 = 0x1B04
+    public static let thumbWheel: UInt16 = 0x2150
 
     /// Names of the features worth recognising in the device information; the rest show as their number.
     public static let knownNames: [UInt16: String] = [
