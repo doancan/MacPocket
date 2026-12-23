@@ -27,6 +27,9 @@ import SystemExtensions
     private let defaults: UserDefaults
     private var policyObserver: AnyCancellable?
     private static let policyKey = "MacPocket.internetControl.policy"
+    /// The filter runs with other rules than the ones shown, for example after a settings reset emptied the list.
+    var filterKeepsOlderRules: Bool { enabled && !policyApplied }
+
     var packaged: Bool {
         FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Library/SystemExtensions/\(Self.extensionID).systemextension").path)
     }
@@ -70,11 +73,8 @@ import SystemExtensions
         guard packaged else { message = String(localized: "Filtre uzantısı bu pakette yok. Network Extension imzalama profiliyle filtreli paket hazırlanmalı."); return }
         do {
             try await manager.loadFromPreferences()
-            enabled = manager.isEnabled
-            configurationKnown = true
-            if let data = manager.providerConfiguration?.vendorConfiguration?[AppNetworkPolicyHolder.configurationKey] as? Data {
-                policyApplied = (try? AppNetworkPolicy.decode(data)) == policy
-            }
+            show(filterEnabled: manager.isEnabled,
+                 rules: manager.providerConfiguration?.vendorConfiguration?[AppNetworkPolicyHolder.configurationKey] as? Data)
             let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: Self.extensionID, queue: .main)
             request.delegate = self
             pendingRequest = request
@@ -82,6 +82,13 @@ import SystemExtensions
         }
         catch { message = error.localizedDescription }
     }
+    /// The filter's state as macOS keeps it; `rules` is what it was last given.
+    func show(filterEnabled: Bool, rules: Data?) {
+        enabled = filterEnabled
+        configurationKnown = true
+        if let rules { policyApplied = (try? AppNetworkPolicy.decode(rules)) == policy }
+    }
+
     func addApplication() {
         guard policyReadable, !busy else { return }
         let panel = NSOpenPanel()
