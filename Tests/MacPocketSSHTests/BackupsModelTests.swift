@@ -34,30 +34,32 @@ struct BackupsModelTests {
         try await saveEdit(app, port: "1")
         let backups = BackupsModel(model: app)
         let backup = try #require(backups.backups.first)
-        let first = backups.hunks(for: backup)
-        _ = backups.hunks(for: backup)
+        let first = try backups.hunks(for: backup)
+        _ = try backups.hunks(for: backup)
         #expect(backups.hunksComputationCount == 1)
-        #expect(backups.hunks(for: backup) == first)
+        #expect(try backups.hunks(for: backup) == first)
         // A draft edit changes the current text: the diff is recomputed.
         try app.store.apply { doc in
             var draft = HostDraft(doc.hosts[0])
             draft.directives = [DraftDirective(key: "Port", value: "9")]
             try doc.updateHost(at: doc.hosts[0].headerLine, to: draft)
         }
-        _ = backups.hunks(for: backup)
+        _ = try backups.hunks(for: backup)
         #expect(backups.hunksComputationCount == 2)
     }
 
-    @Test func unreadableBackupIsNotCached() async throws {
+    /// A diff against nothing would show the whole file as removed.
+    @Test func aBackupThatCannotBeReadHasNoDiffUntilItIsReadable() async throws {
         let tmp = try TempDir()
         let app = makeTestModel(tmp, config: "Host a\n")
         try await saveEdit(app, port: "1")
         let backups = BackupsModel(model: app)
         let backup = try #require(backups.backups.first)
+        let contents = try Data(contentsOf: backup.url)
         try FileManager.default.removeItem(at: backup.url)
-        _ = backups.hunks(for: backup)
-        _ = backups.hunks(for: backup)
-        #expect(backups.hunksComputationCount == 2)
+        #expect(throws: (any Error).self) { try backups.hunks(for: backup) }
+        try contents.write(to: backup.url)
+        #expect(try !backups.hunks(for: backup).isEmpty)
     }
 
     @Test func refreshClearsTheHunksCache() async throws {
@@ -66,9 +68,9 @@ struct BackupsModelTests {
         try await saveEdit(app, port: "1")
         let backups = BackupsModel(model: app)
         let backup = try #require(backups.backups.first)
-        _ = backups.hunks(for: backup)
+        _ = try backups.hunks(for: backup)
         backups.refresh()
-        _ = backups.hunks(for: backup)
+        _ = try backups.hunks(for: backup)
         #expect(backups.hunksComputationCount == 2)
     }
 
@@ -79,10 +81,10 @@ struct BackupsModelTests {
         try await saveEdit(app, port: "2")
         let backups = BackupsModel(model: app)
         #expect(backups.backups.count == 2)
-        _ = backups.hunks(for: backups.backups[0])
-        _ = backups.hunks(for: backups.backups[1])
+        _ = try backups.hunks(for: backups.backups[0])
+        _ = try backups.hunks(for: backups.backups[1])
         #expect(backups.hunksComputationCount == 2)
-        _ = backups.hunks(for: backups.backups[1])
+        _ = try backups.hunks(for: backups.backups[1])
         #expect(backups.hunksComputationCount == 2)
     }
 
@@ -92,7 +94,7 @@ struct BackupsModelTests {
         try await saveEdit(app, port: "1")
         let backups = BackupsModel(model: app)
         let backup = try #require(backups.backups.first)
-        let hunks = backups.hunks(for: backup)
+        let hunks = try backups.hunks(for: backup)
         #expect(hunks.flatMap(\.lines).contains { $0.kind == .removed && $0.text == "    Port 1" })
     }
 
@@ -158,7 +160,7 @@ struct BackupsModelTests {
         #expect(backups.backups.count == 1)
 
         let backup = try #require(backups.backups.first)
-        #expect(!backups.hunks(for: backup).isEmpty)
+        #expect(try !backups.hunks(for: backup).isEmpty)
         try backups.restore(backup, seen: backups.knownHostsSnapshot())
         #expect(try tmp.read(".ssh/known_hosts") == "a.example.com ssh-ed25519 \(ed)\nb.example.com ssh-ed25519 \(ed)\n")
         backups.refresh()
