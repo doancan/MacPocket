@@ -423,8 +423,47 @@ import Testing
         var damaged = bytes
         damaged[size - 10] ^= 0xFF
         try damaged.write(to: c)
-        #expect(SystemDataShrinker.contentsMatch(a.path, b.path, size: Int64(size)))
-        #expect(!SystemDataShrinker.contentsMatch(a.path, c.path, size: Int64(size)), "tail damage is caught")
+        #expect(try SystemDataShrinker.contentsMatch(a.path, b.path, size: Int64(size)))
+        #expect(try !SystemDataShrinker.contentsMatch(a.path, c.path, size: Int64(size)), "tail damage is caught")
+    }
+
+    private func candidate(_ paths: [String]) throws -> SystemDataShrinker.Candidate {
+        var info = stat()
+        try #require(lstat(paths[0], &info) == 0)
+        return .init(paths: paths, inode: UInt64(info.st_ino), size: Int64(info.st_size), blocksBytes: Int64(info.st_blocks) * 512,
+                     modified: Int64(info.st_mtimespec.tv_sec))
+    }
+
+    @Test func theComparisonStopsWhenItsTaskIsCancelled() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appending(path: "a.bin"), second = root.appending(path: "b.bin")
+        let content = text(1)
+        for file in [first, second] { try content.write(to: file) }
+        let comparison = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try SystemDataShrinker.contentsMatch(first.path, second.path, size: Int64(content.count))
+        }
+        await #expect(throws: CancellationError.self) { try await comparison.value }
+    }
+
+    /// Stopping once the copy is made: the original stays, without an error.
+    @Test func cancellingAfterTheCopyIsMadeKeepsTheOriginal() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: "a.bin").path
+        try text(8).write(to: URL(fileURLWithPath: file))
+        let original = inode(file)
+        let service = shrinker(run: { executable, arguments in
+            let result = await SystemDataShrinker.liveRunner(executable, arguments)
+            withUnsafeCurrentTask { $0?.cancel() }
+            return result
+        })
+        let candidate = try candidate([file])
+        let outcome = await Task { await service.compress(candidate) }.value
+        guard case .skipped = outcome else { Issue.record("not skipped: \(outcome)"); return }
+        #expect(inode(file) == original && !isCompressed(file))
+        #expect(leftovers(root).isEmpty)
     }
 
     /// Replacing only some names of a file would split it in two and free nothing.
@@ -464,12 +503,12 @@ import Testing
             try handle.truncate(atOffset: UInt64(size))
             try handle.close()
         }
-        #expect(SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
+        #expect(try SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
         let handle = try FileHandle(forWritingTo: copy)
         try handle.seek(toOffset: 40_000_000)
         try handle.write(contentsOf: Data([1]))
         try handle.close()
-        #expect(!SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
+        #expect(try !SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
     }
 
     @Test func contentThatCannotBeReadIsNotAMatch() throws {
@@ -479,7 +518,7 @@ import Testing
         // Both reads past the end come back empty, which once made two unread parts look equal.
         let short = folder.appending(path: "short")
         try Data(count: 10).write(to: short)
-        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: 100_000))
+        #expect(try !SystemDataShrinker.contentsMatch(short.path, short.path, size: 100_000))
     }
 }
 
