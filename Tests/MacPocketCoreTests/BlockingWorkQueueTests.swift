@@ -1,7 +1,25 @@
+import Synchronization
 import XCTest
 @testable import MacPocketCore
 
 final class BlockingWorkQueueTests: XCTestCase {
+    /// A write to a monitor starts on the main actor, and a quit then queues the value to put back: the write must
+    /// already hold its place in the queue, or it lands last and the monitor stays dimmed.
+    @MainActor
+    func testWorkTakesItsPlaceInTheQueueBeforeTheCallerIsSuspended() async {
+        let queue = DispatchQueue(label: "test.order")
+        for _ in 0..<500 {
+            let order = Mutex<[Int]>([])
+            var started = false
+            let write = Task { started = true; await BlockingWork.run(on: queue) { order.withLock { $0.append(1) } } }
+            while !started { await Task.yield() }
+            queue.async { order.withLock { $0.append(2) } }
+            await write.value
+            queue.sync {}
+            guard order.withLock({ $0 }) == [1, 2] else { return XCTFail("the later work ran first") }
+        }
+    }
+
     func testWorkRunsOnTheGivenQueueNotTheCaller() async {
         let queue = DispatchQueue(label: "test.blocking.queue")
         let key = DispatchSpecificKey<Bool>()

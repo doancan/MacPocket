@@ -235,9 +235,10 @@ public final class DDCChannel: @unchecked Sendable {
         queue.sync { writeValue(code, value: value, attempts: attempts) }
     }
 
-    /// `set` for async callers; see `fetch(_:attempts:)`.
+    /// `set` for async callers; see `fetch(_:attempts:)`. Takes its place in the queue before the caller is suspended,
+    /// so a value put back at quit is written after it.
     @discardableResult
-    public func send(_ code: VCPCode, value: UInt16, attempts: Int = 2) async -> Bool {
+    nonisolated(nonsending) public func send(_ code: VCPCode, value: UInt16, attempts: Int = 2) async -> Bool {
         await BlockingWork.run(on: queue) { self.writeValue(code, value: value, attempts: attempts) }
     }
 
