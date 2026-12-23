@@ -95,6 +95,10 @@ final class NightModeService: ObservableObject {
         // A snapshot left by a crash is the user's own Night Shift state: put it back before anything else.
         nightShift.recoverIfNeeded()
         brightness.solarManualChange = { [weak self] key, level in self?.manualLevelChanged(key: key, level: level) }
+        location.isStillNeeded = { [weak self] in
+            guard let self else { return false }
+            return brightness.schedule.enabled && brightness.schedule.source == .solar && brightness.schedule.night?.location == nil
+        }
         location.onLocation = { [weak self] coordinate, name in
             self?.updateNight {
                 $0.location = coordinate

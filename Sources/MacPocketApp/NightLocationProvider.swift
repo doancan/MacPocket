@@ -13,13 +13,20 @@ final class NightLocationProvider: NSObject, ObservableObject, CLLocationManager
     @Published private(set) var authorization: CLAuthorizationStatus
     var onLocation: (Coordinate, String?) -> Void = { _, _ in }
 
-    private let manager = CLLocationManager()
+    /// Whether a location is still missing, so a failed request is worth repeating.
+    var isStillNeeded: () -> Bool = { false }
+
+    private let manager: CLLocationManager
+    private let retryDelay: Duration
     private let defaults: UserDefaults
     private var isRequesting = false
     private var isRequestPending = false
+    private var retry: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, manager: CLLocationManager = CLLocationManager(), retryDelay: Duration = .seconds(300)) {
         self.defaults = defaults
+        self.manager = manager
+        self.retryDelay = retryDelay
         authorization = manager.authorizationStatus
         super.init()
         manager.delegate = self
@@ -48,6 +55,7 @@ final class NightLocationProvider: NSObject, ObservableObject, CLLocationManager
     func cancel() {
         isRequesting = false
         isRequestPending = false
+        retry?.cancel()
         manager.stopUpdatingLocation()
     }
 
@@ -57,6 +65,19 @@ final class NightLocationProvider: NSObject, ObservableObject, CLLocationManager
         else { return }
         isRequesting = true
         manager.requestLocation()
+    }
+
+    /// Offline or without a fix yet: asked again after a while, as nothing else does. A denied request waits for the person.
+    private func requestFailed(denied: Bool) {
+        guard isRequesting else { return }
+        isRequesting = false
+        guard !denied, isStillNeeded() else { return }
+        retry?.cancel()
+        retry = Task { [weak self, retryDelay] in
+            do { try await Task.sleep(for: retryDelay) } catch { return }
+            guard let self, isStillNeeded() else { return }
+            request()
+        }
     }
 
     private func handle(location: CLLocation) {
@@ -90,6 +111,7 @@ final class NightLocationProvider: NSObject, ObservableObject, CLLocationManager
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in self.isRequesting = false }
+        let denied = (error as? CLError)?.code == .denied
+        Task { @MainActor in self.requestFailed(denied: denied) }
     }
 }
