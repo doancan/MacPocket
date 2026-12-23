@@ -85,6 +85,14 @@ final class WeatherProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.source, .ecmwf)
         XCTAssertEqual(snapshot.attributions.map(\.title), ["Open-Meteo", "ECMWF"])
     }
+    func testAPartlyCloudyNightShowsTheMoon() throws {
+        let openMeteo = try decode(#"{"current":{"temperature_2m":12,"weather_code":2,"is_day":0}}"#, .openMeteo)
+        XCTAssertEqual(openMeteo.symbol, "cloud.moon.fill")
+        let weatherAPI = try decode(#"{"current":{"temp_c":10,"condition":{"code":1003},"is_day":0}}"#, .weatherAPI)
+        XCTAssertEqual(weatherAPI.symbol, "cloud.moon.fill")
+        let day = try decode(#"{"current":{"temperature_2m":12,"weather_code":2,"is_day":1}}"#, .openMeteo)
+        XCTAssertEqual(day.symbol, "cloud.sun.fill")
+    }
     /// WeatherAPI's `date_epoch` is midnight in UTC, which is still the day before in the Americas.
     func testWeatherAPIDaysStartAtThePlacesOwnMidnight() throws {
         // The second place skips the hour after midnight on that day: its day starts at 01:00.

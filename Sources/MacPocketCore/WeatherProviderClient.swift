@@ -157,7 +157,7 @@ private struct WeatherProviderDecoder {
         guard let token, !token.isEmpty else { return nil }
         var value = token.lowercased()
         if value.hasPrefix("fair") { value = value.contains("night") ? "partlycloudy-night" : "partlycloudy" }
-        if night && value.contains("clear") { value += "-night" }
+        if night && (value.contains("clear") || value.contains("partly")) { value += "-night" }
         return .init(icon: value, name: nil)
     }
     private func wmo(_ value: Any?, night: Bool = false) -> WeatherIcon? {
