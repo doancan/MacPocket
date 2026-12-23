@@ -1,18 +1,19 @@
 import Foundation
 
 /// Core Graphics button numbers. Primary/secondary clicks can never be assigned. 100/101 are side-wheel
-/// directions.
+/// directions; from `logitechBase` up, Logitech controls only HID++ reports.
 public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendable, CaseIterable {
     public let rawValue: Int
     public var id: Int { rawValue }
     public var key: String { String(rawValue) }
     public init?(rawValue: Int) {
-        guard (2...31).contains(rawValue) || rawValue == 100 || rawValue == 101 else { return nil }
+        guard (2...31).contains(rawValue) || rawValue == 100 || rawValue == 101
+                || (Self.logitechBase + 1...Self.logitechBase + 0xFFFF).contains(rawValue) else { return nil }
         self.rawValue = rawValue
     }
     public static let allCases = ((2...31).map { $0 } + [100, 101]).compactMap(Self.init(rawValue:))
     public static let common = [2, 3, 4, 100, 101].compactMap(Self.init(rawValue:))
-    public var isWheel: Bool { rawValue >= 100 }
+    public var isWheel: Bool { rawValue == 100 || rawValue == 101 }
     public var localizedTitle: String {
         switch rawValue {
         case 2: String(localized: "Orta tuş")
@@ -20,7 +21,7 @@ public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendab
         case 4: String(localized: "Yan tuş 2")
         case 100: String(localized: "Yan teker sola")
         case 101: String(localized: "Yan teker sağa")
-        default: String(localized: "Fare tuşu \(rawValue + 1)")
+        default: logitechControl.map(LogitechControlName.title(for:)) ?? String(localized: "Fare tuşu \(rawValue + 1)")
         }
     }
 
@@ -206,6 +207,14 @@ public struct MouseButtonSettings: Codable, Equatable, Sendable, AppProfileSetti
     public func binding(for input: MouseButtonInput, application: String?) -> MouseButtonBinding {
         guard enabled, application.map({ !excludedBundleIDs.contains($0) }) ?? true else { return .init(.native) }
         return application.flatMap { profiles[$0]?[input.key] } ?? bindings[input.key] ?? .init(.native)
+    }
+    /// Whether any assignment needs a Logitech device's HID++ side: one of its own controls, or both directions of the
+    /// side wheel (`LogitechDiverts.thumbWheel`).
+    public var usesLogitechControls: Bool {
+        ([bindings] + profiles.values).contains { assigned in
+            let inputs = Set(assigned.filter { $0.value.isExecutable }.keys.compactMap { Int($0).flatMap(MouseButtonInput.init(rawValue:)) })
+            return inputs.contains { $0.logitechControl != nil } || inputs.filter(\.isWheel).count == 2
+        }
     }
     public func explicitBinding(for input: MouseButtonInput, application: String?) -> MouseButtonBinding? {
         if let application { return profiles[application]?[input.key] }

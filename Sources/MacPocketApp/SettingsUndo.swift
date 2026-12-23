@@ -65,5 +65,6 @@ import MacPocketCore
 /// One history per settings page.
 @MainActor enum SettingsUndo {
     static let trackpad = SettingsSnapshotUndo(\TrackpadGestureService.settings)
-    static let mouseButtons = SettingsSnapshotUndo(\MouseButtonService.settings)
+    static let mouseButtons = SettingsSnapshotUndo(\MouseAppProfiles.forButtons)
+    static let mouseScrolling = SettingsSnapshotUndo(\MouseAppProfiles.forScrolling)
 }

@@ -15,12 +15,13 @@ import SwiftUI
         // Wheel ticks are timed by the clock the router reads, so the audit sets it for each tick.
         let clock = AuditClock()
         let service = MouseButtonService(defaults: defaults, usesHardware: false, executor: recorder, now: { clock.now })
+        let profiles = MouseAppProfiles(buttons: service, scrolling: MouseScrollService(defaults: defaults, isTrusted: { false }))
         defer { service.stopForModule(); store.remove() }
         NSApp.activate(ignoringOtherApps: true)
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 960, height: 760), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.contentView = nil; window.close() }
-        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(service: service)))
+        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(profiles: profiles)))
         window.makeKeyAndOrderFront(nil)
         service.start()
         try? await Task.sleep(for: .milliseconds(200))
@@ -150,7 +151,7 @@ import SwiftUI
         let profileApp = Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket.ModuleAudit"
         service.settings.profiles[profileApp] = ["3": .init(.shortcut, shortcut: .init(keyCode: 8, modifiers: .command)), "7": .init(.native)]
         service.settings.excludedBundleIDs = [profileApp]
-        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(service: service, initialApplication: profileApp)))
+        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(profiles: profiles, application: .constant(profileApp))))
         window.setContentSize(NSSize(width: 760, height: 760))
         await settle()
         _ = snapshot(window, to: destination.appendingPathExtension("mouse-profile.png"))

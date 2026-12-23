@@ -49,6 +49,9 @@ final class MouseScrollService: ObservableObject {
     private var frameTimer: Timer?
     nonisolated static let marker: Int64 = 0x4D50_5343
     private var glideTarget: pid_t?
+    /// Of the app in front, which may have its own.
+    private var glideDuration = MouseScrollSettings().smoothDurationMilliseconds
+    private let frontmost: @MainActor () -> String?
     private let senders: PointerSenderDirectory
     /// The session event field behind `NSEvent.isDirectionInvertedFromDevice`: 1 when macOS turned the event
     /// around for natural scrolling. Undocumented; ADR 0023 says how it was found.
@@ -57,7 +60,9 @@ final class MouseScrollService: ObservableObject {
 
     init(defaults: UserDefaults = .standard, isTrusted: @escaping @MainActor () -> Bool = { AccessibilityTrustMonitor.shared.isTrusted() },
          tapInstaller: ((MouseScrollService) -> Bool)? = nil, senders: PointerSenderDirectory = .shared,
-         systemNatural: @escaping @MainActor () -> Bool = { SystemScrollDirection.isNatural(in: .standard) }) {
+         systemNatural: @escaping @MainActor () -> Bool = { SystemScrollDirection.isNatural(in: .standard) },
+         frontmost: @escaping @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }) {
+        self.frontmost = frontmost
         self.defaults = defaults
         self.isTrusted = isTrusted
         self.tapInstaller = tapInstaller
@@ -79,7 +84,9 @@ final class MouseScrollService: ObservableObject {
     }
 
     private func publishSnapshot() {
-        handler?.publish(.init(settings: settings, frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+        let snapshot = MouseScrollTapHandler.Snapshot(settings: settings, frontmost: frontmost())
+        glideDuration = snapshot.settings.smoothDurationMilliseconds
+        handler?.publish(snapshot)
     }
 
     private let readSystemNatural: @MainActor () -> Bool
@@ -145,7 +152,7 @@ final class MouseScrollService: ObservableObject {
             if failure != nil { failure = nil }
         }
         if trusted != nowTrusted { trusted = nowTrusted }
-        let enabled = moduleRunning && (settings.enabled || settings.choosesDirection)
+        let enabled = moduleRunning && (settings.enabled || settings.choosesDirectionAnywhere)
         let wanted = enabled && nowTrusted
         if wanted && !installed && !creationFailed {
             if (tapInstaller ?? { $0.installTap() })(self) {
@@ -200,8 +207,7 @@ final class MouseScrollService: ObservableObject {
             let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if glideTarget != pid { stopGlide() }
             glideTarget = pid
-            let duration = min(400, max(80, settings.smoothDurationMilliseconds))
-            let frames = Int((Double(duration) / 1000 * Self.frameRate).rounded())
+            let frames = Int((Double(glideDuration) / 1000 * Self.frameRate).rounded())
             scroller.add(vertical: vertical, horizontal: horizontal, frames: frames)
             startGlide()
         }

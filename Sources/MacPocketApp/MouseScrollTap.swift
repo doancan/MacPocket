@@ -10,11 +10,16 @@ final class MouseScrollTapHandler: TrackpadTapHandling, @unchecked Sendable {
 
     /// What the main actor knows, copied for the tap thread.
     struct Snapshot: Equatable, Sendable {
-        var settings = MouseScrollSettings()
-        /// Bundle identifier of the frontmost app.
-        var frontmost: String?
+        /// The settings that act in the frontmost app, its own ones applied.
+        let settings: MouseScrollSettings
+        /// The frontmost app is switched off: its scrolling is left alone.
+        let excluded: Bool
 
-        var excluded: Bool { frontmost.map(settings.excludedBundleIDs.contains) ?? false }
+        /// Resolved here, when an app comes forward or a setting changes, so an event costs no lookup.
+        init(settings: MouseScrollSettings = .init(), frontmost: String? = nil) {
+            self.settings = settings.effective(in: frontmost)
+            excluded = frontmost.map { !settings.appEnabled(in: $0) } ?? false
+        }
     }
 
     static let events = TrackpadEventTap.mask([CGEventType.scrollWheel.rawValue])
