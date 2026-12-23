@@ -298,15 +298,39 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         }
         defaults.set(data, forKey: Self.key)
     }
-    private static func decoded(_ data: Data?) -> Self? {
+    fileprivate static func decoded(_ data: Data?) -> Self? {
         guard let data, data.count <= storedLimit else { return nil }
         return try? JSONDecoder().decode(Self.self, from: data)
     }
 }
 
-/// The copy of unreadable settings belongs to this Mac, so settings export leaves it out and Reset and import keep it.
 package enum AIUsageSettingsTransfer {
+    /// The copy of unreadable settings belongs to this Mac, so settings export leaves it out and Reset and import
+    /// keep it.
     package static let localStateKeys: Set<String> = [AIUsageSettings.unreadableKey]
+
+    /// Runs a reset or import the person asked for, then deletes the API keys of the accounts it removed: nothing
+    /// else knows their references afterwards. Only for those two; a key cannot be brought back, so settings that
+    /// changed in any other way never delete one.
+    package static func replacingSettings(in defaults: UserDefaults, secrets: any AIUsageSecrets, _ replace: () throws -> Void) rethrows {
+        let before = keyReferences(in: defaults)
+        try replace()
+        for reference in before where isGone(reference, from: defaults) { secrets.delete(reference) }
+    }
+
+    private static func keyReferences(in defaults: UserDefaults) -> [UUID] {
+        AIUsageSettings.load(from: defaults).accounts.compactMap { account in
+            if case .zaiKey(let reference, _) = account.source { reference } else { nil }
+        }
+    }
+
+    /// Settings that cannot be read may still name the account, and so may one account in them this build cannot read:
+    /// the reference has to be missing from the stored text itself.
+    private static func isGone(_ reference: UUID, from defaults: UserDefaults) -> Bool {
+        guard let stored = defaults.object(forKey: AIUsageSettings.key) else { return true }
+        guard let data = stored as? Data, AIUsageSettings.decoded(data) != nil else { return false }
+        return !String(decoding: data, as: UTF8.self).uppercased().contains(reference.uuidString)
+    }
 }
 
 public enum AIUsageText {

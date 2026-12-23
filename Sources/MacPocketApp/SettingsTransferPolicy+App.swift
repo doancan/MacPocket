@@ -1,3 +1,4 @@
+import Foundation
 import MacPocketAIUsage
 import MacPocketCore
 import MacPocketHomebrew
@@ -24,4 +25,21 @@ extension SettingsTransferPolicy {
         ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys)
             .union(AIUsageSettingsTransfer.localStateKeys),
         validators: WindowSwitcherSettingsTransfer.validators)
+}
+
+/// What Settings › Reset and Import do. They cannot be undone, so the API keys of removed accounts go with them.
+extension SettingsTransfer {
+    @MainActor static func resetApp(_ defaults: UserDefaults = .standard, domain: String = PocketDefaults.domain,
+                                    secrets: any AIUsageSecrets = AIUsageKeyStore()) {
+        AIUsageSettingsTransfer.replacingSettings(in: defaults, secrets: secrets) {
+            reset(defaults, domain: domain, policy: .app)
+        }
+    }
+
+    @MainActor static func importApp(_ data: Data, to defaults: UserDefaults = .standard, domain: String = PocketDefaults.domain,
+                                     secrets: any AIUsageSecrets = AIUsageKeyStore()) throws {
+        try AIUsageSettingsTransfer.replacingSettings(in: defaults, secrets: secrets) {
+            try importAndApply(data, to: defaults, domain: domain, policy: .app)
+        }
+    }
 }
