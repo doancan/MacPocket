@@ -342,7 +342,6 @@ final class SystemDataViewModel {
         }
     }
 
-    var largestGroupBytes: Int64 { groups.map(\.bytes).max() ?? 0 }
     var selectedItems: [SystemDataItem] { items.filter { selection.contains($0.id) } }
     var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.sizeBytes } }
     var selectedOffScreenCount: Int {

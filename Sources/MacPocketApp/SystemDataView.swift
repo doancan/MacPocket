@@ -294,6 +294,9 @@ private struct SystemDataItemsTab: View {
 
     var body: some View {
         let selection = model.selection
+        // Filtering, grouping and sorting every item happens once per update, however many groups are shown.
+        let groups = model.groups
+        let largestBytes = groups.map(\.bytes).max() ?? 0
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(spacing: PocketSpacing.m) {
                 PocketSearchField("Ada, açıklamaya veya gruba göre ara", text: Bindable(model).filter, focus: searchFocus)
@@ -319,10 +322,10 @@ private struct SystemDataItemsTab: View {
                 Button("Güvenlileri Seç") { model.toggleSafe() }.disabled(model.items.isEmpty)
             }
             if let note = model.freeUpNote { PocketMessage(note, tone: .accent) }
-            ForEach(model.groups, id: \.group) { entry in
-                GroupSection(model: model, group: entry.group, items: entry.items, bytes: entry.bytes, selection: selection)
+            ForEach(groups, id: \.group) { entry in
+                GroupSection(model: model, group: entry.group, items: entry.items, bytes: entry.bytes, largestBytes: largestBytes, selection: selection)
             }
-            if model.groups.isEmpty, model.report != nil {
+            if groups.isEmpty, model.report != nil {
                 PocketEmptyState(title: "Eşleşen kalem yok", systemImage: "magnifyingglass",
                                  detail: "Aramayı değiştir veya gizlenen kalemleri geri getir.")
             }
@@ -338,6 +341,8 @@ private struct GroupSection: View {
     let group: SystemDataGroup
     let items: [SystemDataItem]
     let bytes: Int64
+    /// The largest group's size, a full bar.
+    let largestBytes: Int64
     let selection: Set<String>
     @PocketReduceMotion private var reduceMotion
 
@@ -360,7 +365,7 @@ private struct GroupSection: View {
                         PocketStatusBadge(text: "Yakın zamanda büyüdü \(signedByteText(alert.growthBytes))", systemImage: "arrow.up.right", tone: .warning)
                     }
                     Spacer()
-                    GroupBar(items: items, scale: model.largestGroupBytes)
+                    GroupBar(items: items, scale: largestBytes)
                     Text(verbatim: byteText(bytes)).font(.headline).monospacedDigit().frame(minWidth: 72, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
