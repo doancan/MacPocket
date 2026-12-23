@@ -90,8 +90,13 @@ public enum ParameterCommand: Equatable, Sendable {
                                          ("uyanik tut ", false), ("keep awake ", false), ("awake ", false)]
         for (prefix, brightness) in prefixes where query.hasPrefix(prefix) {
             var argument = String(query.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
-            let suffixes = brightness ? ["%"] : ["dakika", "minutes", "minute", "min", "dk"]
-            for suffix in suffixes where argument.hasSuffix(suffix) { argument.removeLast(suffix.count); break }
+            if brightness, argument.hasPrefix("%") {
+                // Turkish writes the percent sign before the number.
+                argument.removeFirst()
+            } else {
+                let suffixes = brightness ? ["%"] : ["dakika", "minutes", "minute", "min", "dk"]
+                for suffix in suffixes where argument.hasSuffix(suffix) { argument.removeLast(suffix.count); break }
+            }
             argument = argument.trimmingCharacters(in: .whitespaces)
             guard !argument.isEmpty, argument.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int(argument) else { return nil }
             if brightness { return (0...100).contains(value) ? .brightness(value) : nil }

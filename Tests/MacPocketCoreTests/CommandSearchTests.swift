@@ -56,10 +56,13 @@ final class CommandSearchTests: XCTestCase {
     func testOnlyCompleteBoundedParameterCommandsExecute() {
         XCTAssertEqual(ParameterCommand.parse("Parlaklık 40%"), .brightness(40))
         XCTAssertEqual(ParameterCommand.parse("brightness 100"), .brightness(100))
+        XCTAssertEqual(ParameterCommand.parse("Parlaklık %40"), .brightness(40), "Turkish writes the sign first")
+        XCTAssertEqual(ParameterCommand.parse("brightness % 40"), .brightness(40))
         XCTAssertEqual(ParameterCommand.parse("uyanık tut 30 dk"), .keepAwake(minutes: 30))
         XCTAssertEqual(ParameterCommand.parse("keep awake 1440 minutes"), .keepAwake(minutes: 1440))
         for text in ["brightness", "brightness -1", "brightness 101", "brightness 1.5", "awake 0", "awake 1441",
-                     "awake 999999999999999999999999999999", "brightness 20; rm -rf", "awake 5 now"] {
+                     "awake 999999999999999999999999999999", "brightness 20; rm -rf", "awake 5 now",
+                     "parlaklık %40%", "parlaklık %%40", "parlaklık 40%%", "parlaklık %", "parlaklık %101", "uyanık tut %5"] {
             XCTAssertNil(ParameterCommand.parse(text), text)
         }
     }
