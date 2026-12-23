@@ -339,4 +339,25 @@ final class WindowLifecycleTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(10))
         XCTAssertEqual(counter.value, 1)
     }
+
+    /// Menus, tooltips and status items of every app create windows all day. One that no watcher cares about must
+    /// not re-check the process of every watched window.
+    func testAnUnrelatedNewWindowDoesNotRecheckTheWatchedProcesses() async {
+        let backend = LifecycleBackendFixture(), checks = NotificationCounter()
+        let service = WindowLifecycleService(backend: backend, isProcessCurrent: { _ in checks.value += 1; return true }), owner = UUID()
+        service.start(owner)
+        defer { service.stop(owner) }
+        let watched = WindowLifecycleIdentity(windowID: 101, processID: getpid() + 10_000, launchedAt: .distantPast)
+        let baseline = service.snapshot(admitting: [watched])
+        checks.value = 0
+        // No window has this number, so it resolves to no application.
+        backend.emit(811, id: .max)
+        try? await Task.sleep(for: .milliseconds(10))
+        XCTAssertEqual(checks.value, 0)
+
+        backend.emit(804, id: 101)
+        try? await Task.sleep(for: .milliseconds(10))
+        XCTAssertEqual(backend.requests.last, [], "a watched window that closed is still taken off the list")
+        XCTAssertTrue(service.snapshot().invalidates(101, since: baseline))
+    }
 }
