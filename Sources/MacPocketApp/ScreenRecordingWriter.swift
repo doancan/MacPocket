@@ -52,9 +52,10 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     /// may still be on the way.
     private static let longestSoundGap = CMTime(value: 5, timescale: 1)
     private static let silenceDelay = CMTime(value: 1, timescale: 1)
-    /// A longer gap before a sound sample is filled with silence: the encoder can close it instead, and everything
-    /// after it would play too early.
-    private static let largestOpenGap = CMTime(value: 1, timescale: 20)
+    /// The encoder puts sound samples one after the other, whatever small gaps or overlaps their times have, and those
+    /// add up. Once the sound in the file is this far behind the capture's clock silence makes up for it, and once it is
+    /// this far ahead a sample is left out.
+    private static let largestSoundDrift = CMTime(value: 1, timescale: 20)
 
     // Touched only on `queue`.
     private var timeline = RecordingPauseTimeline()
@@ -64,11 +65,9 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private var lastSampleEnd: CMTime?
     /// The last written frame, at its file time. ScreenCaptureKit sends no frames while the screen doesn't change.
     private var lastFrame: CMSampleBuffer?
-    /// Where each sound track's last written sample ends, in file time.
+    /// Where the sound written into each track ends, in file time, silence included.
     private var soundEnds: [Track: CMTime] = [:]
     private let systemAudioFormat = ScreenRecordingSoundFormat(), microphoneFormat = ScreenRecordingSoundFormat()
-    /// Where the silence written into a sound track ends, in file time.
-    private var silenceEnds: [Track: CMTime] = [:]
     /// When the last frame that came from the capture is shown; `lastFrame` may be a later repeat of it.
     private var capturedFrameTime: CMTime?
     private var failure: (any Error)?
@@ -135,8 +134,8 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             if let lastFrame, let capturedFrameTime, time > capturedFrameTime, time <= lastFrame.presentationTimeStamp { return }
         case .systemAudio, .microphone:
             guard let sessionStart, time >= sessionStart else { return }
-            // Silence was already written over this moment; going back in time would end the file.
-            if let silenceEnd = silenceEnds[track], time < silenceEnd { return }
+            // Silence was already written over this moment, or the sound's clock is faster than the capture's.
+            if realTime, let end = soundEnds[track], end - time > Self.largestSoundDrift { return }
             if realTime, let lastFrame, time - lastFrame.presentationTimeStamp > Self.longestStill {
                 repeatLastFrame(at: time - Self.repeatedFrameDelay)
             }
@@ -145,14 +144,16 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         guard writer.status != .failed else { return fail(writer.error) }
         if realTime {
             fillSilentTracks(until: time)
-            if let end = soundEnds[track], time - end > Self.largestOpenGap { writeSilence(into: track, from: end, until: time) }
+            if let end = soundEnds[track], time - end > Self.largestSoundDrift { writeSilence(into: track, from: end, until: time) }
         }
         guard failure == nil, let input = input(for: track) else { return }
         guard input.isReadyForMoreMediaData else {
             droppedSamples += 1
             return
         }
-        let offset = sample.presentationTimeStamp - time
+        // Sound goes right after what its track already has.
+        let start = realTime ? soundEnds[track] ?? time : time
+        let offset = sample.presentationTimeStamp - start
         let retimed: CMSampleBuffer
         do {
             let moved = offset == .zero ? sample : try Self.retimed(sample, earlierBy: offset)
@@ -167,7 +168,7 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             capturedFrameTime = time
         }
         let end = time + (sample.duration.isNumeric ? sample.duration : .zero)
-        if track != .video { soundEnds[track] = end }
+        if track != .video { soundEnds[track] = start + (retimed.duration.isNumeric ? retimed.duration : .zero) }
         lastSampleEnd = lastSampleEnd.map { max($0, end) } ?? end
     }
 
@@ -281,10 +282,10 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         while time < end, input.isReadyForMoreMediaData {
             do {
                 let silence = try Self.silence(at: time, atMost: end - time)
-                if let matching = try matching(silence, on: track), !input.append(matching) { return fail(writer.error) }
-                time = time + silence.duration
+                let matching = try matching(silence, on: track)
+                if let matching, !input.append(matching) { return fail(writer.error) }
+                time = time + (matching ?? silence).duration
                 soundEnds[track] = time
-                silenceEnds[track] = time
             } catch {
                 return fail(error)
             }

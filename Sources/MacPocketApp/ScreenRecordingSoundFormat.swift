@@ -8,12 +8,9 @@ import CoreMedia
 /// time or is lost, so it is converted first. Sound with more than two channels, from an audio interface say, is mixed
 /// to stereo from its first sample on. Used only on the writer's queue.
 final class ScreenRecordingSoundFormat {
-    private static let largestDrift = CMTime(value: 1, timescale: 20)
     private var trackFormat: AVAudioFormat?
     private var converter: AVAudioConverter?
     private var channelReader: AVAudioConverter?
-    /// Where the last converted sample ends: a converter returns a few frames more or less than it was given.
-    private var convertedEnd: CMTime?
 
     /// `sample` as the track takes it: itself, or converted. Nil when conversion left no sound for now.
     func matching(_ original: CMSampleBuffer) throws -> CMSampleBuffer? {
@@ -22,24 +19,17 @@ final class ScreenRecordingSoundFormat {
         let format = AVAudioFormat(cmAudioFormatDescription: description)
         guard let trackFormat, format != trackFormat else {
             trackFormat = format
-            (converter, convertedEnd) = (nil, nil)
+            converter = nil
             return sample
         }
         if converter?.inputFormat != format {
             guard let new = AVAudioConverter(from: format, to: trackFormat) else { throw CocoaError(.featureUnsupported) }
             // Without this a mono track takes only the left channel.
             new.downmix = true
-            (converter, convertedEnd) = (new, nil)
+            converter = new
         }
-        guard let converter else { return nil }
-        let time = sample.presentationTimeStamp
-        // The converted sound got ahead of the capture's clock.
-        if let convertedEnd, convertedEnd - time > Self.largestDrift { return nil }
-        guard let converted = try Self.convert(sample, with: converter), converted.frameLength > 0 else { return nil }
-        let start = convertedEnd.map { time - $0 > Self.largestDrift ? time : $0 } ?? time
-        let result = try Self.sampleBuffer(converted, at: start)
-        convertedEnd = start + result.duration
-        return result
+        guard let converter, let converted = try Self.convert(sample, with: converter), converted.frameLength > 0 else { return nil }
+        return try Self.sampleBuffer(converted, at: sample.presentationTimeStamp)
     }
 
     /// `sample` itself, or with every one of its many channels in both the left and the right one. Nothing says which
