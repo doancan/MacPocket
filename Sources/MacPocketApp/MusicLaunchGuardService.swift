@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreGraphics
 import MacPocketCore
 import OSLog
@@ -20,19 +21,26 @@ final class MusicLaunchGuardService: ObservableObject {
     @Published var enabled: Bool {
         didSet {
             guard enabled != oldValue else { return }
-            defaults.set(enabled, forKey: Self.enabledKey)
+            // Only a change: following a reset must not store the default as a choice.
+            if enabled != defaults.bool(forKey: Self.enabledKey) { defaults.set(enabled, forKey: Self.enabledKey) }
             configure()
         }
     }
     private(set) var moduleRunning = false
     private let defaults: UserDefaults
+    private var settingObserver: AnyCancellable?
     private var launchObserver: NSObjectProtocol?
     /// MacPocket's own start: the quiet period counts from here, not from turning the option on.
     private let watchingSince = NSRunningApplication.current.launchDate ?? Date()
 
-    private init(defaults: UserDefaults = .standard) {
+    /// `shared` in the app; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         enabled = defaults.bool(forKey: Self.enabledKey)
+        // Follows Settings › Import and Reset, so a reset stops quitting Music at once.
+        settingObserver = DefaultsKeyObserver.shared.follow([Self.enabledKey], in: defaults, into: self, \.enabled) {
+            $0.bool(forKey: Self.enabledKey)
+        }
     }
 
     func start() {
