@@ -87,10 +87,15 @@ final class DisplayBrightnessService: ObservableObject {
 
     /// DDC channel per display, with the registry entry it was opened for (a reused display ID after swapping
     /// monitors must not keep writing to the old monitor's channel).
-    private var channels: [CGDirectDisplayID: (serviceID: UInt64, channel: DDCChannel)] = [:]
+    /// Values still waiting for a monitor that is gone are dropped.
+    private var channels: [CGDirectDisplayID: (serviceID: UInt64, channel: DDCChannel)] = [:] {
+        didSet {
+            for (id, old) in oldValue where channels[id]?.serviceID != old.serviceID { writer.cancel(old.serviceID) }
+        }
+    }
     private var refreshAgain = false
     private var maximums: [CGDirectDisplayID: (brightness: UInt16, contrast: UInt16)] = [:]
-    private var pendingWrites: [CGDirectDisplayID: Task<Void, Never>] = [:]
+    private let writer = MonitorWriter()
     /// Each display's calibrated gamma table, captured before MacPocket first dims it.
     private var originalGamma: [CGDirectDisplayID: GammaTable] = [:]
     /// Software brightness scale per display (absent = 1, e.g. DDC displays).
@@ -137,8 +142,6 @@ final class DisplayBrightnessService: ObservableObject {
         wakeCheck = nil
         scheduleTimer?.invalidate()
         scheduleTimer = nil
-        pendingWrites.values.forEach { $0.cancel() }
-        pendingWrites = [:]
         detectionGeneration = UUID()
         keyTap?.stop()
         keyTap = nil
@@ -288,6 +291,7 @@ final class DisplayBrightnessService: ObservableObject {
         let registry = DisplayRegistry.scan()
         let matches = DisplayMatcher.match(online.map { (id: $0, vendor: CGDisplayVendorNumber($0), product: CGDisplayModelNumber($0),
                                                          serial: CGDisplaySerialNumber($0)) }, registry: registry)
+        channels = channels.filter { online.contains($0.key) }
         var result: [ManagedDisplay] = []
         for id in online {
             let key = Self.key(for: id)
@@ -377,7 +381,6 @@ final class DisplayBrightnessService: ObservableObject {
         scheduleHardware(id, code: .contrast, fraction: value)
     }
 
-    /// Coalesces slider and key-repeat bursts: only the latest value is written, at most every 40 ms.
     /// Restores a level right away (quit, crash recovery): DDC is written synchronously, and the stored level
     /// is updated so the next launch doesn't re-apply a dimmed one. Crash recovery runs even when the module
     /// is unavailable, without constructing its service or listeners.
@@ -402,8 +405,7 @@ final class DisplayBrightnessService: ObservableObject {
     /// The DDC write is queued without waiting, so turning the module off never stalls the main thread; when the
     /// app is quitting (`waitForDisplay`) it waits up to a second, so the process doesn't exit before the restore lands.
     func restoreLevelNow(_ level: Double, for id: CGDirectDisplayID, waitForDisplay: Bool = false) {
-        pendingWrites[id]?.cancel()
-        pendingWrites[id] = nil
+        if let connection = channels[id] { writer.cancel(connection.serviceID, .brightness) }
         let key = displays.first { $0.id == id }?.key ?? "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))"
         settings.levels[key] = level
         if let index = displays.firstIndex(where: { $0.id == id }) { displays[index].level = level }
@@ -416,15 +418,11 @@ final class DisplayBrightnessService: ObservableObject {
     }
 
     private func scheduleHardware(_ id: CGDirectDisplayID, code: VCPCode, fraction: Double) {
-        guard let channel = channels[id]?.channel else { return }
+        guard let connection = channels[id] else { return }
         let maximum = code == .brightness ? (maximums[id]?.brightness ?? 100) : (maximums[id]?.contrast ?? 100)
         let value = UInt16((min(1, max(0, fraction)) * Double(maximum)).rounded())
-        pendingWrites[id]?.cancel()
-        pendingWrites[id] = Task.detached {
-            try? await Task.sleep(for: .milliseconds(40))
-            guard !Task.isCancelled else { return }
-            await channel.send(code, value: value)
-        }
+        let channel = connection.channel
+        writer.write(code, value: value, to: connection.serviceID) { await channel.send($0, value: $1) }
     }
 
     /// Records the software brightness scale: `level` 0...1 maps to floor...1 so the screen never goes fully
@@ -860,6 +858,6 @@ struct GammaTable {
 
 #if DEBUG
 extension DisplayBrightnessService {
-    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": scheduleTimer?.isValid == true ? 1 : 0, "tap": tapActive ? 1 : 0, "writes": pendingWrites.count, "wakeObservers": wakeObservers.count] }
+    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": scheduleTimer?.isValid == true ? 1 : 0, "tap": tapActive ? 1 : 0, "writes": writer.pendingCount, "wakeObservers": wakeObservers.count] }
 }
 #endif
