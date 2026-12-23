@@ -195,8 +195,8 @@ final class AIUsageServiceTests: XCTestCase {
         await service.refresh(manual: true)
         XCTAssertEqual(w.count, 1)
         XCTAssertEqual(p.count, 1)
-        XCTAssertTrue(service.menuBarReading.lines[0].contains("18%"))
-        XCTAssertTrue(service.menuBarReading.lines[0].contains("75%"))
+        XCTAssertTrue(service.menuBarReading.lines[0].contains(AIUsageService.percent(18)))
+        XCTAssertTrue(service.menuBarReading.lines[0].contains(AIUsageService.percent(75)))
         service.stop()
     }
     func testMenuBarReadingFollowsNewReadingsAndSettings() async {
@@ -207,11 +207,11 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertTrue(service.menuBarReading.lines[0].contains("—"), "No reading yet")
         service.setEnabled(true)
         await service.refresh()
-        XCTAssertTrue(service.menuBarReading.lines[0].contains("70%"), service.menuBarReading.lines[0])
+        XCTAssertTrue(service.menuBarReading.lines[0].contains(AIUsageService.percent(70)), service.menuBarReading.lines[0])
         var settings = service.settings
         settings.mode = .used
         service.setSettings(settings)
-        XCTAssertTrue(service.menuBarReading.lines[0].contains("30%"), "A settings change shows at once")
+        XCTAssertTrue(service.menuBarReading.lines[0].contains(AIUsageService.percent(30)), "A settings change shows at once")
         service.stop()
     }
     func testMenuBarTextTellsSameProviderAccountsApartByTheirOwnPart() async {
@@ -222,7 +222,7 @@ final class AIUsageServiceTests: XCTestCase {
         await service.refresh()
         let text = service.menuBarReading.lines[0]
         XCTAssertFalse(text.contains("Claud"), text)
-        XCTAssertTrue(text.contains("Cl:t 60%") && text.contains("Cl:t1 60%"), text)
+        XCTAssertTrue(text.contains("Cl:t \(AIUsageService.percent(60))") && text.contains("Cl:t1 \(AIUsageService.percent(60))"), text)
         XCTAssertEqual(service.menuBarLabels.count, 3)
         service.stop()
     }
@@ -315,7 +315,7 @@ final class AIUsageServiceTests: XCTestCase {
         await request.value
         XCTAssertEqual(service.snapshot(for: entry)?.headlineLimit?.percentUsed, 42)
         XCTAssertEqual(provider.count, 1)
-        XCTAssertTrue(service.menuBarReading.lines[0].contains("42%"))
+        XCTAssertTrue(service.menuBarReading.lines[0].contains(AIUsageService.percent(42)))
         entry.name = ""
         service.update(entry)
         XCTAssertEqual(service.settings.accounts.count, 1, "Editing a name must never delete an account")

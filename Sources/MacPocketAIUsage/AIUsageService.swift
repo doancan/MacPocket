@@ -418,9 +418,9 @@ public final class AIUsageService: ObservableObject {
         let labels = menuBarLabels
         let pieces: [(String, String)] = selected.map { account in
             let prefix = account.provider.shortName + (labels[account.id].map { ":" + $0 } ?? "")
-            guard let snapshot = snapshot(for: account), let limit = menuBarLimit(for: account) else { return (prefix + " —", prefix + " 100%") }
+            guard let snapshot = snapshot(for: account), let limit = menuBarLimit(for: account) else { return (prefix + " —", prefix + " " + Self.percent(100)) }
             let percent = Self.percent(settings.mode.percent(limit.percentUsed))
-            return (prefix + " " + percent + (AIUsageText.needsAttention(snapshot) ? "!" : ""), prefix + " 100%!")
+            return (prefix + " " + percent + (AIUsageText.needsAttention(snapshot) ? "!" : ""), prefix + " " + Self.percent(100) + "!")
         }
         let hidden = accounts.count - Self.menuBarAccountLimit
         let suffix = hidden > 0 ? " +\(hidden)" : ""
@@ -445,8 +445,9 @@ public final class AIUsageService: ObservableObject {
         String(localized: "AI Kullanımı") + ": " + menuBarAccounts.map(spokenQuota).joined(separator: "; ")
     }
 
+    /// "%28" or "28%": written like every other percentage of the app and of macOS in this language and region.
     public static func percent(_ value: Double) -> String {
-        min(100, max(0, value)).formatted(.number.precision(.fractionLength(0))) + "%"
+        MenuBarFormatter.percent(value, decimals: false)
     }
 
     public func diagnostics() -> String {
