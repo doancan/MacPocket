@@ -281,15 +281,8 @@ public struct LowBatteryAlerts: Equatable, Sendable {
 
 // MARK: - Logitech HID++ 2.0
 
-/// Logitech's HID++ 2.0 battery features, spoken over the device's vendor HID collection (usage page 0xFF43).
-/// Bluetooth devices answer as device index 0xFF; every request is a 20-byte "long" report with ID 0x11.
+/// Logitech's HID++ 2.0 battery features, asked through `HIDPPDevice`.
 public enum HIDPPBattery {
-    public static let longReportID: UInt8 = 0x11
-    public static let directDevice: UInt8 = 0xFF
-    /// Our software ID in the low nibble of the function byte, so replies to us can be told from the device's
-    /// own events.
-    static let softwareID: UInt8 = 0x1
-
     /// Battery features, most informative first.
     public enum Feature: UInt16, CaseIterable, Sendable {
         case unifiedBattery = 0x1004
@@ -306,76 +299,33 @@ public enum HIDPPBattery {
         public var charging: Bool
     }
 
-    private static func packet(featureIndex: UInt8, function: UInt8, parameters: [UInt8] = []) -> [UInt8] {
-        let head: [UInt8] = [longReportID, directDevice, featureIndex, (function << 4) | softwareID]
-        return Array((head + parameters).prefix(20)) + [UInt8](repeating: 0, count: max(0, 20 - head.count - parameters.count))
+    /// The level from the first battery feature the device has and answers; a refusal moves on to the next at once.
+    public static func read(from device: HIDPPDevice) -> Reading? {
+        for feature in Feature.allCases {
+            guard let index = try? device.featureIndex(of: feature.rawValue),
+                  let answer = try? device.call(featureIndex: index, function: feature.levelFunction, minimumLength: 3),
+                  let reading = reading(from: answer, feature: feature) else { continue }
+            return reading
+        }
+        return nil
     }
 
-    /// Root (index 0) GetFeature: asks which index the device gives `feature`.
-    public static func featureRequest(_ feature: Feature) -> [UInt8] {
-        packet(featureIndex: 0, function: 0, parameters: [UInt8(feature.rawValue >> 8), UInt8(feature.rawValue & 0xFF)])
-    }
-
-    public static func levelRequest(_ feature: Feature, index: UInt8) -> [UInt8] {
-        packet(featureIndex: index, function: feature.levelFunction)
-    }
-
-    /// Whether `reply` answers our request to `featureIndex`/`function` (and isn't the device's own
-    /// notification).
-    static func answers(_ reply: [UInt8], featureIndex: UInt8, function: UInt8) -> Bool {
-        reply.count >= 7 && (reply[0] == longReportID || reply[0] == 0x10) && reply[1] == directDevice
-            && reply[2] == featureIndex && reply[3] == (function << 4) | softwareID
-    }
-
-    /// What the device said to a request: a value, or that it can't give one (feature unsupported, error frame).
-    public enum Answer<Value: Equatable & Sendable>: Equatable, Sendable {
-        case value(Value)
-        case refused
-    }
-
-    /// An HID++ 2.0 error frame for our request to `featureIndex`/`function`: [ID, device, 0xFF, index, function, code].
-    static func isError(_ reply: [UInt8], featureIndex: UInt8, function: UInt8) -> Bool {
-        reply.count >= 6 && (reply[0] == longReportID || reply[0] == 0x10) && reply[1] == directDevice && reply[2] == 0xFF
-            && reply[3] == featureIndex && reply[4] == (function << 4) | softwareID
-    }
-
-    /// The answer to a GetFeature request; nil when `reply` answers something else.
-    public static func featureAnswer(from reply: [UInt8]) -> Answer<UInt8>? {
-        if isError(reply, featureIndex: 0, function: 0) { return .refused }
-        guard answers(reply, featureIndex: 0, function: 0) else { return nil }
-        return reply[4] == 0 ? .refused : .value(reply[4])
-    }
-
-    /// The answer to a level request of `feature` at `index`; nil when `reply` answers something else.
-    public static func levelAnswer(from reply: [UInt8], feature: Feature, index: UInt8) -> Answer<Reading>? {
-        if isError(reply, featureIndex: index, function: feature.levelFunction) { return .refused }
-        guard answers(reply, featureIndex: index, function: feature.levelFunction) else { return nil }
-        return reading(from: reply, feature: feature, index: index).map { .value($0) } ?? .refused
-    }
-
-    /// The feature's index from a GetFeature reply; nil when unsupported (index 0) or not our reply.
-    public static func featureIndex(from reply: [UInt8]) -> UInt8? {
-        guard answers(reply, featureIndex: 0, function: 0), reply[4] != 0 else { return nil }
-        return reply[4]
-    }
-
-    /// The battery from a level reply of `feature` at `index`.
-    public static func reading(from reply: [UInt8], feature: Feature, index: UInt8) -> Reading? {
-        guard answers(reply, featureIndex: index, function: feature.levelFunction) else { return nil }
+    /// The battery from the parameters of a level answer (at least three bytes).
+    static func reading(from answer: [UInt8], feature: Feature) -> Reading? {
         switch feature {
         case .unifiedBattery:
             // [state of charge %, level flags, charging status (1 charging, 2 slow, 3 full, 4 error)]
-            guard reply[4] <= 100 else { return nil }
-            return Reading(percent: Int(reply[4]), charging: (1...3).contains(reply[6]))
+            guard answer[0] <= 100 else { return nil }
+            return Reading(percent: Int(answer[0]), charging: (1...3).contains(answer[2]))
         case .batteryStatus:
             // [discharge level %, next level %, status (0 discharging, 1–4 charging/full)]
-            guard reply[4] <= 100 else { return nil }
-            return Reading(percent: Int(reply[4]), charging: (1...4).contains(reply[6]))
+            guard answer[0] <= 100 else { return nil }
+            return Reading(percent: Int(answer[0]), charging: (1...4).contains(answer[2]))
         case .batteryVoltage:
             // [voltage mV hi, lo, flags (bit 7: external power)]
-            let millivolts = Int(reply[4]) << 8 | Int(reply[5])
+            let millivolts = Int(answer[0]) << 8 | Int(answer[1])
             guard millivolts > 0 else { return nil }
-            return Reading(percent: percent(millivolts: millivolts), charging: reply[6] & 0x80 != 0)
+            return Reading(percent: percent(millivolts: millivolts), charging: answer[2] & 0x80 != 0)
         }
     }
 

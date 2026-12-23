@@ -52,7 +52,18 @@ struct PointerDevice: Identifiable, Equatable, Sendable {
 /// `PointerPropertyAccess` over IOHIDServiceClient, limited to mouse services: the mouse tool never touches a
 /// trackpad.
 @MainActor final class MousePointerHIDAccess: PointerPropertyAccess {
-    private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+    private var madeClient = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+    private var madeAtGrant = BluetoothPermission.shared.grants
+
+    /// As `PointerDeviceMonitor.reconnect`: a Bluetooth mouse may appear only to a client made after the grant, so
+    /// a grant since the client was made replaces it, before anything reads through it.
+    private var client: IOHIDEventSystemClient {
+        if madeAtGrant != BluetoothPermission.shared.grants {
+            madeClient = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+            madeAtGrant = BluetoothPermission.shared.grants
+        }
+        return madeClient
+    }
 
     func pointerServices() -> [PointerService] {
         PointerHID.devices(client: client).filter { $0.kind == .mouse }
@@ -78,10 +89,15 @@ struct PointerDevice: Identifiable, Equatable, Sendable {
 @MainActor final class PointerDeviceMonitor: ObservableObject {
     static let shared = PointerDeviceMonitor()
     @Published private(set) var devices: [PointerDevice] = []
-    private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+    private var client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
     private let observation = TrackpadHardwareObservation(matching: ["IOHIDEventService"])
     private var interested: Set<ObjectIdentifier> = []
     private var changeHandlers: [ObjectIdentifier: @MainActor () -> Void] = [:]
+
+    private init() {
+        // A Bluetooth mouse may appear only once MacPocket may use Bluetooth.
+        BluetoothPermission.shared.onGrant { [weak self] in self?.reconnect() }
+    }
 
     var mice: [PointerDevice] { devices.filter { $0.kind == .mouse } }
     var trackpads: [PointerDevice] { devices.filter { $0.kind == .trackpad } }
@@ -102,6 +118,12 @@ struct PointerDevice: Identifiable, Equatable, Sendable {
         interested.remove(key)
         changeHandlers[key] = nil
         if interested.isEmpty { observation.stop() }
+    }
+
+    /// After a permission grant: a new client, as the old one may keep the list it was allowed to see when made.
+    func reconnect() {
+        client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+        refresh(notify: true)
     }
 
     func refresh(notify: Bool) {

@@ -280,41 +280,53 @@ final class BluetoothBatteryTests: XCTestCase {
 }
 
 final class HIDPPBatteryTests: XCTestCase {
-    func testRequestsAreTwentyByteLongReportsToTheDirectDevice() {
-        let request = HIDPPBattery.featureRequest(.batteryStatus)
-        XCTAssertEqual(request.count, 20)
-        XCTAssertEqual(Array(request.prefix(6)), [0x11, 0xFF, 0x00, 0x01, 0x10, 0x00])
-        XCTAssertEqual(Array(HIDPPBattery.levelRequest(.unifiedBattery, index: 8).prefix(4)), [0x11, 0xFF, 0x08, 0x11])
-        XCTAssertEqual(Array(HIDPPBattery.levelRequest(.batteryStatus, index: 6).prefix(4)), [0x11, 0xFF, 0x06, 0x01])
+    private func device(_ link: ScriptedHIDPPLink) -> HIDPPDevice {
+        HIDPPDevice(link: link, deviceIndex: HIDPP.directDevice, softwareID: HIDPP.batterySoftwareID)
     }
 
-    /// Replies captured from an MX Master (BLE) on this Mac: 0x1000 at index 6, level 50 %, discharging.
-    func testParsesRealMXMasterReplies() {
-        let supported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x06, 0, 0] + [UInt8](repeating: 0, count: 13)
-        let unsupported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x00, 0, 0] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.featureIndex(from: supported), 6)
-        XCTAssertNil(HIDPPBattery.featureIndex(from: unsupported))
-        let level: [UInt8] = [0x11, 0xFF, 0x06, 0x01, 0x32, 0x14, 0x00] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.reading(from: level, feature: .batteryStatus, index: 6), .init(percent: 50, charging: false))
-        XCTAssertNil(HIDPPBattery.reading(from: level, feature: .batteryStatus, index: 7), "Another feature's reply")
-        let mouseReport: [UInt8] = [0x02, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00]
-        XCTAssertNil(HIDPPBattery.featureIndex(from: mouseReport))
+    /// Replies captured from an MX Master (BLE) on this Mac: no 0x1004, 0x1000 at index 6, level 50 %, discharging.
+    func testReadsARealMXMastersBattery() {
+        let link = ScriptedHIDPPLink([
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x04]: [0x11, 0xFF, 0x00, 0x01, 0x00],
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x00]: [0x11, 0xFF, 0x00, 0x01, 0x06],
+            [0x11, 0xFF, 0x06, 0x01]: [0x11, 0xFF, 0x06, 0x01, 0x32, 0x14, 0x00],
+        ])
+        XCTAssertEqual(HIDPPBattery.read(from: device(link)), .init(percent: 50, charging: false))
+        XCTAssertTrue(link.sent.allSatisfy { $0.count == 20 }, "Bluetooth devices accept only long reports")
+        XCTAssertEqual(link.sent.count, 3)
     }
 
-    /// "Feature not supported" (index 0) and HID++ error frames are answers too, so the reader moves on at once.
-    func testUnsupportedAndErrorRepliesAnswerTheRequest() {
-        let unsupported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x00, 0, 0] + [UInt8](repeating: 0, count: 13)
-        let supported: [UInt8] = [0x11, 0xFF, 0x00, 0x01, 0x06, 0, 0] + [UInt8](repeating: 0, count: 13)
-        let rootError: [UInt8] = [0x11, 0xFF, 0xFF, 0x00, 0x01, 0x05, 0] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.featureAnswer(from: unsupported), .refused)
-        XCTAssertEqual(HIDPPBattery.featureAnswer(from: supported), .value(6))
-        XCTAssertEqual(HIDPPBattery.featureAnswer(from: rootError), .refused)
-        let levelError: [UInt8] = [0x11, 0xFF, 0xFF, 0x06, 0x01, 0x05, 0] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.levelAnswer(from: levelError, feature: .batteryStatus, index: 6), .refused)
-        XCTAssertNil(HIDPPBattery.levelAnswer(from: levelError, feature: .batteryStatus, index: 7), "Another request's error")
-        let level: [UInt8] = [0x11, 0xFF, 0x06, 0x01, 0x32, 0x14, 0x00] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.levelAnswer(from: level, feature: .batteryStatus, index: 6), .value(.init(percent: 50, charging: false)))
-        XCTAssertNil(HIDPPBattery.featureAnswer(from: [0x02, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00]))
+    /// UnifiedBattery's level is function 1, and it is asked first.
+    func testUnifiedBatteryIsPreferred() {
+        let link = ScriptedHIDPPLink([
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x04]: [0x11, 0xFF, 0x00, 0x01, 0x08],
+            [0x11, 0xFF, 0x08, 0x11]: [0x11, 0xFF, 0x08, 0x11, 87, 0x08, 0x01],
+        ])
+        XCTAssertEqual(HIDPPBattery.read(from: device(link)), .init(percent: 87, charging: true))
+        XCTAssertEqual(link.sent.count, 2)
+    }
+
+    /// An error frame is an answer: the reader moves on to the next feature.
+    func testAnErrorFrameMovesOnToTheNextFeature() {
+        let link = ScriptedHIDPPLink([
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x04]: [0x11, 0xFF, 0x00, 0x01, 0x08],
+            [0x11, 0xFF, 0x08, 0x11]: [0x11, 0xFF, 0xFF, 0x08, 0x11, 0x05],
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x00]: [0x11, 0xFF, 0xFF, 0x00, 0x01, 0x05],
+            [0x11, 0xFF, 0x00, 0x01, 0x10, 0x01]: [0x11, 0xFF, 0x00, 0x01, 0x05],
+            [0x11, 0xFF, 0x05, 0x01]: [0x11, 0xFF, 0x05, 0x01, 0x0E, 0xE3, 0x80], // 3811 mV on external power
+        ])
+        XCTAssertEqual(HIDPPBattery.read(from: device(link)), .init(percent: 50, charging: true))
+    }
+
+    func testASilentDeviceOrAnImpossibleLevelHasNoReading() {
+        XCTAssertNil(HIDPPBattery.read(from: device(ScriptedHIDPPLink([:]))))
+        XCTAssertNil(HIDPPBattery.reading(from: [101, 0, 0], feature: .batteryStatus))
+        XCTAssertNil(HIDPPBattery.reading(from: [0, 0, 0], feature: .batteryVoltage))
+    }
+
+    func testVoltageCurveEnds() {
+        XCTAssertEqual(HIDPPBattery.percent(millivolts: 4300), 100)
+        XCTAssertEqual(HIDPPBattery.percent(millivolts: 3400), 0)
     }
 
     func testWorkThatOutlivesItsDeadlineIsGivenUpOn() async {
@@ -324,14 +336,5 @@ final class HIDPPBatteryTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 1.5)
         let quick: Int? = await ThreadDeadline.run(seconds: 2, name: "test") { 7 }
         XCTAssertEqual(quick, 7)
-    }
-
-    func testUnifiedBatteryAndVoltage() {
-        let unified: [UInt8] = [0x11, 0xFF, 0x08, 0x11, 87, 0x08, 0x01] + [UInt8](repeating: 0, count: 13)
-        XCTAssertEqual(HIDPPBattery.reading(from: unified, feature: .unifiedBattery, index: 8), .init(percent: 87, charging: true))
-        let voltage: [UInt8] = [0x11, 0xFF, 0x05, 0x01, 0x0E, 0xE3, 0x00] + [UInt8](repeating: 0, count: 13) // 3811 mV
-        XCTAssertEqual(HIDPPBattery.reading(from: voltage, feature: .batteryVoltage, index: 5)?.percent, 50)
-        XCTAssertEqual(HIDPPBattery.percent(millivolts: 4300), 100)
-        XCTAssertEqual(HIDPPBattery.percent(millivolts: 3400), 0)
     }
 }

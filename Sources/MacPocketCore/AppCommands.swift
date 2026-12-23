@@ -4,6 +4,7 @@ import Foundation
 /// widely shared key. Mouse buttons and trackpad gestures resolve these per app at the moment they fire.
 public enum AppCommand: String, CaseIterable, Sendable {
     case previousTab, nextTab, leftSidebar, rightSidebar
+    case back, forward
 }
 
 /// How an app is driven for a command when its menus carry no title the catalog knows.
@@ -13,9 +14,15 @@ public enum AppCommandPreset: Equatable, Sendable {
     case menu([String])
 }
 
+/// What Back and Forward send to an app without a menu item for them. A mouse button stands in for the mouse's own
+/// back and forward buttons; a trackpad gesture has none and sends ⌘[ and ⌘].
+public enum NavigationFallback: Equatable, Sendable { case mouseButton, keys }
+
 public enum AppCommandResolution<Item> {
     case keys(KeyCombo)
     case menuItem(Item)
+    /// A mouse button press at the pointer (Core Graphics button number).
+    case mouseButton(Int)
     case nothing
 }
 
@@ -24,6 +31,8 @@ public enum AppCommandCatalog {
     private static let bKey: UInt16 = 11
     private static let leftArrowKey: UInt16 = 123
     private static let rightArrowKey: UInt16 = 124
+    private static let leftBracketKey: UInt16 = 33
+    private static let rightBracketKey: UInt16 = 30
 
     /// Standard AppKit and app menu titles, English and Turkish. Matching is exact after `normalizedTitle`, so a
     /// longer title that merely contains one of these never counts.
@@ -43,6 +52,22 @@ public enum AppCommandCatalog {
             // NSSplitViewController inspector items (iWork and others) and Xcode's View > Inspectors.
             ["Show Inspector", "Hide Inspector", "Show Inspectors", "Hide Inspectors",
              "Denetçiyi Göster", "Denetçiyi Gizle"]
+        case .back:
+            // Menu dumps Code 1.147.0 and Codeyard 0.13.2 (Go › Back), ChatGPT 26.1201.41126 (View › Back). The
+            // History (Safari, Chrome), Go (Finder) and Navigate (Xcode › Go Back) items are not in the dumps.
+            ["Back", "Go Back", "Geri", "Geri Git"]
+        case .forward:
+            ["Forward", "Go Forward", "İleri", "İleri Git"]
+        }
+    }
+
+    /// The top-level menus a command's item may sit in; nil for anywhere. "Back" and "Forward" are common titles
+    /// for other things (Mail's Message › Forward writes a forwarded email), so they count only in the navigation
+    /// menus: History, Go, Navigate and View (the Codex app keeps them there), English and Turkish.
+    public static func menuScope(for command: AppCommand) -> [String]? {
+        switch command {
+        case .back, .forward: ["History", "Go", "Navigate", "View", "Geçmiş", "Git", "Gezin", "Görüntü", "Görüntüle"]
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
         }
     }
 
@@ -88,15 +113,43 @@ public enum AppCommandCatalog {
         switch command {
         case .nextTab: KeyCombo(keyCode: tabKey, modifiers: .control)
         case .previousTab: KeyCombo(keyCode: tabKey, modifiers: [.control, .shift])
-        case .leftSidebar, .rightSidebar: nil
+        case .leftSidebar, .rightSidebar, .back, .forward: nil
         }
     }
 
-    /// Preset, then an enabled menu item with a known title, then the fallback key, then nothing. `findMenuItem`
-    /// returns only an enabled item and runs only when no key preset decides first. A disabled item does not stop
+    /// ⌘[ and ⌘], the back and forward keys of Safari, Finder and most browsers, whatever the language of their menus.
+    private static func navigationKeys(for command: AppCommand) -> KeyCombo? {
+        switch command {
+        case .back: KeyCombo(keyCode: leftBracketKey, modifiers: .command)
+        case .forward: KeyCombo(keyCode: rightBracketKey, modifiers: .command)
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
+        }
+    }
+
+    /// The character a posted fallback key carries: on a Turkish layout the bracket keys would type ğ and ü.
+    public static func keyCharacter(for command: AppCommand) -> String? {
+        switch command {
+        case .back: "["
+        case .forward: "]"
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
+        }
+    }
+
+    /// The mouse button apps without a menu item still understand: the back (button 4, number 3) and forward
+    /// (button 5, number 4) buttons, as a mouse that has them would send.
+    public static func fallbackMouseButton(for command: AppCommand) -> Int? {
+        switch command {
+        case .back: 3
+        case .forward: 4
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
+        }
+    }
+
+    /// Preset, then an enabled menu item with a known title, then the fallback key or mouse button, then nothing.
+    /// `navigationFallback` chooses between the two for Back and Forward. `findMenuItem` returns only an enabled item and runs only when no key preset decides first. A disabled item does not stop
     /// resolution: AppKit adds a disabled "Show Next Tab" to windows without native tabs, while the app's own tabs
     /// may still answer ⌃⇥.
-    public static func resolve<Item>(_ command: AppCommand, bundleID: String?,
+    public static func resolve<Item>(_ command: AppCommand, bundleID: String?, navigationFallback: NavigationFallback = .mouseButton,
                                       findMenuItem: ([String]) -> Item?) -> AppCommandResolution<Item> {
         var titles = menuTitles(for: command)
         switch bundleID.flatMap({ presets[$0]?[command] }) {
@@ -105,7 +158,9 @@ public enum AppCommandCatalog {
         case nil: break
         }
         if let item = findMenuItem(titles) { return .menuItem(item) }
-        return fallbackKeys(for: command).map { .keys($0) } ?? .nothing
+        if let combo = fallbackKeys(for: command) { return .keys(combo) }
+        if navigationFallback == .keys, let combo = navigationKeys(for: command) { return .keys(combo) }
+        return fallbackMouseButton(for: command).map { .mouseButton($0) } ?? .nothing
     }
 
     /// Case, diacritics, surrounding and repeated white space, and a trailing "…" or "..." are ignored. A fixed

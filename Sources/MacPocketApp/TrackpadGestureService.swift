@@ -201,7 +201,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         self.secondsSinceLeftClick = secondsSinceLeftClick
         self.frontmostApplication = frontmostApplication
         self.stream = stream
-        self.executor = executor ?? SystemInputActions.shared
+        self.executor = executor ?? SystemInputActions.trackpad
         self.usesHardware = usesHardware
         settings = TrackpadGestureSettings.load(from: defaults)
         pause = TrackpadGesturePause.load(from: defaults, now: now())

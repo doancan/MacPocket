@@ -11,6 +11,7 @@ import MacPocketSSH
 final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     private var defaultsObserver: AnyCancellable?
     private var switcherCommandListener: SwitcherCLIListener?
+    private let archiveService = ArchiveServiceProvider { ArchiveExtractionService.shared.extract($0) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -21,6 +22,11 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         if StatusPopoverRuntimeAudit.requested { StatusPopoverRuntimeAudit.launch(); return }
         if SystemDataRuntimeAudit.requested { SystemDataRuntimeAudit.launch(); return }
         #endif
+        if PocketLaunch.isBackgroundLaunch(NSAppleEventManager.shared().currentAppleEvent) {
+            PocketLaunch.startedInBackground = true
+            PocketLaunch.observeMenuCommands()
+        }
+        archiveService.register()
         _ = PocketRelaunch.languageAtLaunch
         // Decided now, against this launch's state (setup wizard pending, relaunch marker), not whenever a view
         // first reads it.
@@ -32,6 +38,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         DeveloperStorageService.shared.start()
         FanControlService.resumeSavedProfile()
         LongCommandNotifier.shared.start()
+        // Profile lists mark the profile that acts in the app used last; MacPocket is frontmost while they show.
+        LastUsedApplication.shared.start()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
         switcherCommandListener = try? SwitcherCLIListener(portName: SwitcherCLITransport.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket")) { request in
@@ -41,7 +49,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         defaultsObserver = DefaultsKeyObserver.shared.observe([PocketPreferenceKey.showInDock, MenuBarPreferences.visibleKey]) {
             PocketDock.apply()
         }
-        if PocketLaunch.showsWindow { NSApp.activate(ignoringOtherApps: true) }
+        if PocketLaunch.showsWindow, !PocketLaunch.startedInBackground { NSApp.activate(ignoringOtherApps: true) }
         #if DEBUG
         // Exercise the ordinary scan from the signed app, whose identifier the root helper requires.
         let arguments = CommandLine.arguments
@@ -156,9 +164,15 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    /// Archives opened in Finder; MacPocket claims no other document type.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        ArchiveExtractionService.shared.extract(urls.filter(\.isFileURL))
+    }
+
     /// Dock icon click with no window open (for example after "show window at launch" was turned off).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        guard !flag, let open = PocketApplicationState.shared.model.openMainWindow else { return true }
+        PocketLaunch.windowRequested = true
+        guard PocketLaunch.reopenShowsMainWindow(sender.windows), let open = PocketApplicationState.shared.model.openMainWindow else { return true }
         open()
         return false
     }
@@ -192,20 +206,20 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
 
     private func askToQuit(during blocker: BusyActivity, _ sender: NSApplication) -> NSApplication.TerminateReply {
         switch blocker {
-        case .benchmark:
+        case .benchmark, .archiveExtraction:
             let alert = NSAlert()
-            alert.messageText = BusyActivity.benchmark.quitAlert.title
-            alert.informativeText = BusyActivity.benchmark.quitAlert.message
+            alert.messageText = blocker.quitAlert.title
+            alert.informativeText = blocker.quitAlert.message
             alert.addButton(withTitle: String(localized: "Durdur ve Çık"))
             alert.addButton(withTitle: String(localized: "Vazgeç"))
             guard alert.runModal() == .alertFirstButtonReturn else { return cancelTermination() }
-            BenchmarkModel.shared.stopAll()
-            // The disk test removes its file on the way out; CoreMark can't be interrupted and may still run when
+            if blocker == .benchmark { BenchmarkModel.shared.stopAll() } else { ArchiveExtractionService.shared.stop() }
+            // The disk test removes its file on the way out, as an extraction does; CoreMark can't be interrupted and may still run when
             // the wait ends, which only costs its result.
             replyLater(waitingAtMost: TerminationBlockers.systemQuitWait,
-                       until: { !PocketActivity.running.contains(.benchmark) }) { [self] in
+                       until: { !PocketActivity.running.contains(blocker) }) { [self] in
                 // Another operation may have been running beside the test: it is asked about as on any quit.
-                if let next = TerminationBlockers.first(of: PocketActivity.running.subtracting([.benchmark])) {
+                if let next = TerminationBlockers.first(of: PocketActivity.running.subtracting([blocker])) {
                     return askToQuit(during: next, sender)
                 }
                 return remainingQuitChecks(sender, request: .person)
@@ -241,6 +255,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     /// Stops what a logout can interrupt without asking. Recordings are finished so their files are kept.
     private func stopForSystemQuit(_ activities: Set<BusyActivity>) {
         if activities.contains(.benchmark) { BenchmarkModel.shared.stopAll() }
+        if activities.contains(.archiveExtraction) { ArchiveExtractionService.shared.stop() }
         guard activities.contains(.screenRecording) else { return }
         if PocketModuleRuntime.shared.isRunning(.recorder) {
             Task { await ScreenRecorderService.shared.finishForQuit() }

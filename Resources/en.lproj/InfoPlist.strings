@@ -1,6 +1,6 @@
 /* Info.plist privacy strings in English; the Turkish source lives in Info.plist. */
 "NSAppleEventsUsageDescription" = "MacPocket controls Finder and System Events for quick actions and your selected terminal to open SSH connections.";
-"NSBluetoothAlwaysUsageDescription" = "MacPocket connects to or disconnects a paired device when you click it in Bluetooth Batteries; it does nothing else.";
+"NSBluetoothAlwaysUsageDescription" = "MacPocket connects to or disconnects a paired device when you click it in Bluetooth Batteries and lists Bluetooth mice in the Mouse tool; it does nothing else.";
 "NSAudioCaptureUsageDescription" = "MacPocket captures the sound of the apps you adjust in the volume mixer and plays it back at the level you set; nothing is recorded or leaves this Mac.";
 "NSMicrophoneUsageDescription" = "MacPocket records your voice when you choose to add the microphone to a screen recording.";
 "NSLocationUsageDescription" = "MacPocket uses your approximate location to work out sunrise and sunset times for night mode; your location never leaves this Mac.";
@@ -8,4 +8,7 @@
 "NSLocalNetworkUsageDescription" = "MacPocket scans the local network in the Local Network tool to find the devices in your home and show their names; this information is never sent to the internet.";
 
 "NSSystemExtensionUsageDescription" = "MacPocket allows or blocks network connections according to your application rules.";
-"NSRemovableVolumesUsageDescription" = "MacPocket writes a temporary test file to the external drive you choose in Benchmark or in Developer › Storage Location to measure its speed, and deletes it when the measurement ends. Storage Location also copies the tool data you move to that drive.";
+"NSRemovableVolumesUsageDescription" = "MacPocket writes a temporary test file to the external drive you choose in Benchmark or in Developer › Storage Location to measure its speed, and deletes it when the measurement ends. Storage Location also copies the tool data you move to that drive. An archive you open in Finder on an external drive is extracted next to it.";
+"NSDesktopFolderUsageDescription" = "MacPocket extracts archives on the Desktop next to them and scans this folder in Disk Manager when you ask it to.";
+"NSDocumentsFolderUsageDescription" = "MacPocket extracts archives in Documents next to them and scans this folder in Disk Manager when you ask it to.";
+"NSDownloadsFolderUsageDescription" = "MacPocket extracts archives in Downloads next to them and scans this folder in Disk Manager when you ask it to.";

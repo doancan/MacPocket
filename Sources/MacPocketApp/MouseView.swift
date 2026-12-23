@@ -43,8 +43,11 @@ struct MouseView: View {
     @Binding var tab: MouseTab
     @ObservedObject private var devices = PointerDeviceMonitor.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
+    @ObservedObject private var bluetooth = BluetoothPermission.shared
     @State private var interest = PointerDeviceInterest()
     @State private var trusted = false
+    /// The app whose profile the Tuşlar and Kaydırma tabs edit; nil for all apps.
+    @State private var application: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -63,12 +66,18 @@ struct MouseView: View {
                     if !runtime.available.contains(tab.module) {
                         PocketModuleOffCard(module: tab.module)
                     } else {
-                        if devices.mice.isEmpty {
+                        switch MouseAbsenceNotice.notice(miceFound: !devices.mice.isEmpty, bluetoothAllowed: bluetooth.allowed) {
+                        case .none: EmptyView()
+                        case .noMouse:
                             PocketMessage("Bağlı fare yok. Ayarların kaydedilir ve bir fare bağlanınca uygulanır.", tone: .neutral)
+                        case .bluetoothPermission:
+                            PocketPermissionCard(title: "Bluetooth",
+                                                 detail: "Bluetooth fareleri görmek için Bluetooth izni gerekli. Ayarların kaydedilir ve fare görününce uygulanır.",
+                                                 granted: false, request: { bluetooth.request() }, settingsURL: BluetoothPermission.settingsURL)
                         }
                         switch tab {
-                        case .buttons: MouseButtonsView()
-                        case .scrolling: MouseScrollView()
+                        case .buttons: MouseButtonsView(application: $application)
+                        case .scrolling: MouseScrollView(application: $application)
                         case .pointer: MousePointerView()
                         }
                     }
@@ -79,11 +88,13 @@ struct MouseView: View {
         .pocketPage()
         .onAppear {
             trusted = AXIsProcessTrusted()
+            bluetooth.refresh()
             interest.begin()
         }
         .onDisappear { interest.end() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             trusted = AXIsProcessTrusted()
+            bluetooth.refresh()
         }
     }
 

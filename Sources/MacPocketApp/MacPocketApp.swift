@@ -48,6 +48,10 @@ struct MacPocketApplication: App {
         }
         // Wide enough for Overview's four-column layout (content width >= 1180 pt plus the sidebar).
         .defaultSize(width: 1480, height: 820)
+        // SwiftUI would open a window for every file Finder hands over. Without external events it also leaves the
+        // window out of an ordinary launch unless it is asked to present it.
+        .handlesExternalEvents(matching: [])
+        .defaultLaunchBehavior(.presented)
         .windowToolbarStyle(.unified)
         .commands {
             PocketCommands(model: state.model)
@@ -60,6 +64,7 @@ struct MacPocketApplication: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .handlesExternalEvents(matching: [])
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
 
@@ -68,6 +73,7 @@ struct MacPocketApplication: App {
                 .pocketAppearanceRoot()
         }
         .defaultSize(width: 560, height: 640)
+        .handlesExternalEvents(matching: [])
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
 
@@ -77,6 +83,7 @@ struct MacPocketApplication: App {
                 .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
         }
         .defaultSize(width: 680, height: 720)
+        .handlesExternalEvents(matching: [])
         // Restoring it at launch would create the AI usage services even with their module off.
         .restorationBehavior(.disabled)
 

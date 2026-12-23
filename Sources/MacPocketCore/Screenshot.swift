@@ -38,6 +38,14 @@ public enum ScreenshotSaveDestination: String, Codable, CaseIterable, Sendable {
     case none
 }
 
+/// How long a capture waits before it starts, so a menu or a hover state can be opened first.
+public enum ScreenshotDelay: Int, Codable, CaseIterable, Sendable {
+    case off = 0, seconds3 = 3, seconds5 = 5, seconds10 = 10
+
+    /// Nil when the capture starts at once.
+    public var seconds: Int? { self == .off ? nil : rawValue }
+}
+
 public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     public var format = ScreenshotFormat.png
     /// 0…1, used for JPEG and HEIC.
@@ -54,6 +62,8 @@ public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     /// Seconds before the preview card closes by itself; nil keeps it until closed.
     public var overlayAutoClose: Int?
     public var playSound = true
+    /// Wait before a capture started from a shortcut or a tile begins; off by default.
+    public var captureDelay = ScreenshotDelay.off
     /// Moves captures older than `tidyAgeDays` off the Desktop; off until the person turns it on.
     public var tidyDesktop = false
     public var tidyAgeDays = 7
@@ -94,7 +104,7 @@ extension ScreenshotSettings {
     /// or a backup from 1.5.9 and earlier), never written.
     private enum CodingKeys: String, CodingKey {
         case format, quality, folder, saveDestination, saveToFolder, copyToClipboard, quickCopy, showOverlay, closeOverlayAfterDrag
-        case overlayAutoClose, playSound, tidyDesktop, tidyAgeDays, tidyAction, tidyFolder, shortcuts
+        case overlayAutoClose, playSound, captureDelay, tidyDesktop, tidyAgeDays, tidyAction, tidyFolder, shortcuts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -113,6 +123,7 @@ extension ScreenshotSettings {
         closeOverlayAfterDrag = try values.decode(Bool.self, forKey: .closeOverlayAfterDrag)
         overlayAutoClose = try values.decodeIfPresent(Int.self, forKey: .overlayAutoClose)
         playSound = try values.decode(Bool.self, forKey: .playSound)
+        captureDelay = (try? values.decodeIfPresent(ScreenshotDelay.self, forKey: .captureDelay)) ?? .off
         tidyDesktop = try values.decode(Bool.self, forKey: .tidyDesktop)
         tidyAgeDays = try values.decode(Int.self, forKey: .tidyAgeDays)
         tidyAction = try values.decode(DesktopTidyAction.self, forKey: .tidyAction)
@@ -132,6 +143,7 @@ extension ScreenshotSettings {
         try values.encode(closeOverlayAfterDrag, forKey: .closeOverlayAfterDrag)
         try values.encodeIfPresent(overlayAutoClose, forKey: .overlayAutoClose)
         try values.encode(playSound, forKey: .playSound)
+        try values.encode(captureDelay, forKey: .captureDelay)
         try values.encode(tidyDesktop, forKey: .tidyDesktop)
         try values.encode(tidyAgeDays, forKey: .tidyAgeDays)
         try values.encode(tidyAction, forKey: .tidyAction)
@@ -220,6 +232,14 @@ public enum ScreenshotGeometry {
         let clamped = integral.intersection(CGRect(origin: .zero, size: imageSize))
         guard !clamped.isNull, clamped.width >= 1, clamped.height >= 1 else { return nil }
         return clamped
+    }
+
+    /// The part of an image a drag keeps when cropping: whole image pixels, whichever corner it started from, clamped
+    /// to the image. Nil for a slip of the pointer and for the whole image, where there is nothing to cut.
+    public static func cropRect(from start: CGPoint, to end: CGPoint, imageSize: CGSize) -> CGRect? {
+        guard let kept = pixelRect(rect(from: start, to: end), scale: 1, imageSize: imageSize),
+              kept.width > 2, kept.height > 2, kept.size != imageSize else { return nil }
+        return kept
     }
 
     /// "1280 × 720" in pixels.
@@ -327,9 +347,29 @@ public struct AnnotationColor: Codable, Equatable, Hashable, Sendable {
 /// One editor layer, in image pixels with the origin at the top left.
 public enum Annotation: Equatable, Sendable {
     case arrow(from: CGPoint, to: CGPoint, color: AnnotationColor, width: Double)
+    /// An outline; the stroke is centered on the rectangle's edges.
+    case rectangle(CGRect, color: AnnotationColor, width: Double)
     case highlight(CGRect, color: AnnotationColor)
     case pixelate(CGRect, block: Double)
     case text(String, at: CGPoint, color: AnnotationColor, size: Double)
+
+    /// The layer after the image is cropped to `area`, which becomes the new origin. A filled area is clipped, and is
+    /// nil when none of it is left. An arrow, outline or text only moves: clipping would change its shape, and the
+    /// renderer leaves out what falls outside the image.
+    public func cropped(to area: CGRect) -> Annotation? {
+        func moved(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - area.minX, y: point.y - area.minY) }
+        func clipped(_ rect: CGRect) -> CGRect? {
+            let kept = rect.standardized.intersection(area)
+            return kept.isEmpty ? nil : kept.offsetBy(dx: -area.minX, dy: -area.minY)
+        }
+        switch self {
+        case let .arrow(from, to, color, width): return .arrow(from: moved(from), to: moved(to), color: color, width: width)
+        case let .rectangle(rect, color, width): return .rectangle(rect.offsetBy(dx: -area.minX, dy: -area.minY), color: color, width: width)
+        case let .highlight(rect, color): return clipped(rect).map { .highlight($0, color: color) }
+        case let .pixelate(rect, block): return clipped(rect).map { .pixelate($0, block: block) }
+        case let .text(string, origin, color, size): return .text(string, at: moved(origin), color: color, size: size)
+        }
+    }
 
     /// The arrowhead's length and half width for a stroke width.
     public static func arrowHead(width: Double) -> (length: Double, halfWidth: Double) { (max(14, width * 4.2), max(8, width * 2.6)) }
@@ -359,6 +399,8 @@ public enum AnnotationRenderer {
                 context.restoreGState()
             case let .arrow(from, to, color, width):
                 drawArrow(from: from, to: to, color: color, width: width, in: context)
+            case let .rectangle(rect, color, width):
+                drawRectangle(rect.standardized, color: color, width: width, in: context)
             case let .text(string, origin, color, size):
                 drawText(string, at: origin, color: color, size: size, in: context)
             }
@@ -407,6 +449,16 @@ public enum AnnotationRenderer {
         context.addLine(to: CGPoint(x: base.x + uy * head.halfWidth, y: base.y - ux * head.halfWidth))
         context.closePath()
         context.fillPath()
+        context.restoreGState()
+    }
+
+    private static func drawRectangle(_ rect: CGRect, color: AnnotationColor, width: Double, in context: CGContext) {
+        context.saveGState()
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(width)
+        context.setLineJoin(.round)
+        context.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: CGColor(gray: 0, alpha: 0.35))
+        context.stroke(rect)
         context.restoreGState()
     }
 

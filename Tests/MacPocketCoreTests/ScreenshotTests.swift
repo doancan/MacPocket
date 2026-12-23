@@ -134,6 +134,51 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(dark, "Text is drawn near its top-left origin")
     }
 
+    func testCropKeepsWholePixelsInsideTheImage() {
+        let size = CGSize(width: 100, height: 80)
+        func crop(_ x: Double, _ y: Double, _ toX: Double, _ toY: Double) -> CGRect? {
+            ScreenshotGeometry.cropRect(from: CGPoint(x: x, y: y), to: CGPoint(x: toX, y: toY), imageSize: size)
+        }
+        XCTAssertEqual(crop(10, 10, 60, 40), CGRect(x: 10, y: 10, width: 50, height: 30))
+        XCTAssertEqual(crop(60, 40, 10, 10), CGRect(x: 10, y: 10, width: 50, height: 30), "dragged from the other corner")
+        XCTAssertEqual(crop(9.6, 10.2, 60.4, 39.8), CGRect(x: 10, y: 10, width: 51, height: 30))
+        XCTAssertEqual(crop(50, 40, 500, 400), CGRect(x: 50, y: 40, width: 50, height: 40), "dragged past the edge")
+        XCTAssertNil(crop(-50, -40, 500, 400), "the whole image: nothing to cut")
+        XCTAssertNil(crop(10, 10, 12, 60), "a slip of the pointer")
+        XCTAssertNil(crop(110, 10, 160, 40), "beside the image")
+    }
+
+    func testCroppingMovesLayersAndClipsFilledAreas() {
+        let area = CGRect(x: 20, y: 10, width: 50, height: 40)
+        func cropped(_ annotation: Annotation) -> Annotation? { annotation.cropped(to: area) }
+        XCTAssertEqual(cropped(.arrow(from: CGPoint(x: 0, y: 0), to: CGPoint(x: 30, y: 30), color: .red, width: 4)),
+                       .arrow(from: CGPoint(x: -20, y: -10), to: CGPoint(x: 10, y: 20), color: .red, width: 4))
+        XCTAssertEqual(cropped(.rectangle(CGRect(x: 0, y: 0, width: 40, height: 30), color: .red, width: 4)),
+                       .rectangle(CGRect(x: -20, y: -10, width: 40, height: 30), color: .red, width: 4),
+                       "an outline is not redrawn along the cut")
+        XCTAssertEqual(cropped(.text("a", at: CGPoint(x: 25, y: 15), color: .red, size: 12)), .text("a", at: CGPoint(x: 5, y: 5), color: .red, size: 12))
+        XCTAssertEqual(cropped(.highlight(CGRect(x: 40, y: 30, width: -40, height: -30), color: .yellow)),
+                       .highlight(CGRect(x: 0, y: 0, width: 20, height: 20), color: .yellow))
+        XCTAssertEqual(cropped(.pixelate(CGRect(x: 60, y: 40, width: 40, height: 40), block: 8)),
+                       .pixelate(CGRect(x: 40, y: 30, width: 10, height: 10), block: 8))
+        XCTAssertNil(cropped(.highlight(CGRect(x: 0, y: 0, width: 20, height: 80), color: .yellow)))
+        XCTAssertNil(cropped(.pixelate(CGRect(x: 80, y: 60, width: 10, height: 10), block: 8)))
+    }
+
+    func testRectangleIsAnOutlineOfTheChosenWidth() throws {
+        let base = image(width: 100, height: 80, color: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        // Dragged from the bottom right up to the top left; the stroke is centered on the edges.
+        let result = try XCTUnwrap(AnnotationRenderer.render(base, annotations: [
+            .rectangle(CGRect(x: 80, y: 40, width: -60, height: -30), color: .red, width: 6),
+        ]))
+        for (x, y, edge) in [(50, 10, "top"), (50, 39, "bottom"), (20, 25, "left"), (79, 25, "right"), (50, 12, "inner half of the stroke")] {
+            XCTAssertGreaterThan(pixel(result, x, y)[0], 200, edge)
+            XCTAssertLessThan(pixel(result, x, y)[1], 120, edge)
+        }
+        XCTAssertGreaterThan(pixel(result, 50, 25)[1], 240, "the inside stays clear")
+        XCTAssertGreaterThan(pixel(result, 50, 70)[1], 240, "the picture around it stays clear")
+    }
+
     func testPixelateAveragesBlocks() throws {
         // Left half black, right half white: a 50 px block straddling the edge turns grey.
         let context = CGContext(data: nil, width: 100, height: 20, bitsPerComponent: 8, bytesPerRow: 0,

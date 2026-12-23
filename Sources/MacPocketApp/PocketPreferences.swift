@@ -221,6 +221,42 @@ enum PocketLaunch {
     /// The main window is created by SwiftUI at launch; when hidden at launch it is closed on first
     /// appearance.
     static var handledFirstWindow = false
+    /// macOS started MacPocket to open an archive or answer its Finder menu item: no window, welcome or What's New.
+    static var startedInBackground = false
+    /// Set when the person asks for the main window, which then stays open whatever this launch hides.
+    static var windowRequested = false
+
+    /// SwiftUI's own menu command for the main window opens it without passing through `showPocketWindow`. After a
+    /// background launch any menu command therefore ends the time in which an appearing window is the launch's.
+    static func observeMenuCommands(in center: NotificationCenter = .default) {
+        menuCommandObserver = center.addObserver(forName: NSMenu.willSendActionNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated {
+                windowRequested = true
+                menuCommandObserver.map(center.removeObserver)
+                menuCommandObserver = nil
+            }
+        }
+    }
+    private static var menuCommandObserver: (any NSObjectProtocol)?
+
+    /// Whether a click on the Dock icon has to open the main window. The extraction panel, an alert and the menu bar
+    /// item are visible too, but none of them is what the person is looking for.
+    static func reopenShowsMainWindow(_ windows: [NSWindow]) -> Bool {
+        !windows.contains { $0.isVisible && $0.canBecomeMain }
+    }
+    /// Whether a main window that appears now came with the launch and has to go. The welcome and What's New wait for
+    /// the first window the person opens after a background launch.
+    static func closesLaunchWindow(startedInBackground: Bool, windowRequested: Bool, showsWindow: Bool) -> Bool {
+        !windowRequested && (startedInBackground || !showsWindow)
+    }
+
+    /// The Apple event of the launch: documents to open, or an "open application" marked as started for a service.
+    static func isBackgroundLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event, event.eventClass == AEEventClass(kCoreEventClass) else { return false }
+        if event.eventID == AEEventID(kAEOpenDocuments) { return true }
+        return event.eventID == AEEventID(kAEOpenApplication)
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == OSType(keyAELaunchedAsServiceItem)
+    }
     /// Set once termination is approved (also when macOS quits the app to apply a permission), so windows
     /// closing during shutdown aren't mistaken for the user closing them.
     static var terminating = false

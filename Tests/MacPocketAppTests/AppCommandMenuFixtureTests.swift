@@ -94,7 +94,7 @@ final class AppCommandMenuFixtureTests: XCTestCase {
         let tabKeys: [AppCommand: AppCommandPreview] = [.previousTab: previous, .nextTab: next]
         let noSidebars: [AppCommand: AppCommandPreview] = [.leftSidebar: .notFound, .rightSidebar: .notFound]
         func item(_ path: String...) -> AppCommandPreview { .menuItem(path) }
-        let expected: [String: [AppCommand: AppCommandPreview]] = [
+        var expected: [String: [AppCommand: AppCommandPreview]] = [
             claude: tabKeys.merging([.leftSidebar: item("View", "Hide Sidebar"), .rightSidebar: item("View", "Show Side Panel")]) { $1 },
             safari: [.leftSidebar: item("View", "Show Sidebar"), .rightSidebar: .notFound,
                      .previousTab: item("Window", "Show Previous Tab"), .nextTab: item("Window", "Show Next Tab")],
@@ -117,6 +117,15 @@ final class AppCommandMenuFixtureTests: XCTestCase {
             codex: [.leftSidebar: item("View", "Toggle Sidebar"), .rightSidebar: .notFound,
                     .previousTab: item("View", "Previous Tab"), .nextTab: item("View", "Next Tab")],
         ]
+        // Back and forward: the app's own item where its menus have one, else the mouse's back and forward buttons.
+        let navigation: [String: [AppCommand: AppCommandPreview]] = [
+            codeyard: [.back: item("Go", "Back"), .forward: item("Go", "Forward")],
+            vsCode: [.back: item("Go", "Back"), .forward: item("Go", "Forward")],
+            codex: [.back: item("View", "Back"), .forward: item("View", "Forward")],
+        ]
+        for bundleID in expected.keys {
+            expected[bundleID]?.merge(navigation[bundleID] ?? [.back: .mouseButton(3), .forward: .mouseButton(4)]) { $1 }
+        }
         XCTAssertEqual(Set(expected.keys), Set(Self.fixtures.keys))
         for (bundleID, commands) in expected {
             XCTAssertEqual(Set(commands.keys), Set(AppCommand.allCases), bundleID)
@@ -157,6 +166,12 @@ final class AppCommandMenuFixtureTests: XCTestCase {
             "iTerm2: Window > Tab > Select Tab > Select Next Tab = nextTab",
             "iTerm2: Window > Tab > Select Tab > Select Previous Tab = previousTab",
             "ChatGPT: View > Toggle Sidebar = leftSidebar",
+            "Codeyard: Go > Back = back",
+            "Codeyard: Go > Forward = forward",
+            "Code: Go > Back = back",
+            "Code: Go > Forward = forward",
+            "ChatGPT: View > Back = back",
+            "ChatGPT: View > Forward = forward",
         ])
     }
 

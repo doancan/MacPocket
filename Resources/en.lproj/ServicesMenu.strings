@@ -1,0 +1,2 @@
+/* Finder's context menu; the key is NSMenuItem in Info.plist. */
+"Extract Archive" = "Extract Archive";
