@@ -129,7 +129,7 @@ public enum LogitechDivert {
 }
 
 /// A set of diverted controls: what MacPocket wants, or what a device has.
-public struct LogitechDiverts: Equatable, Sendable {
+public struct LogitechDiverts: Codable, Equatable, Sendable {
     public var controls: Set<UInt16>
     public var thumbWheel: Bool
 
@@ -192,15 +192,18 @@ public struct LogitechDeviceProfile: Equatable, Sendable {
     public var reprogIndex: UInt8? { featureIndex(HIDPPFeature.reprogControls) }
     public var thumbWheelIndex: UInt8? { featureIndex(HIDPPFeature.thumbWheel) }
     public var isMouse: Bool { kind.map { $0 == .mouse } ?? controls.contains(where: \.isMouseButton) }
+    /// Whether MacPocket can do anything with the device beyond listing it.
+    public var hasAssignableInput: Bool { !assignableControls.isEmpty || (isMouse && thumbWheel != nil) }
     /// Controls that can be given an action; none on a keyboard for now.
     public var assignableControls: [LogitechControl] { isMouse ? controls.filter(\.isAssignable) : [] }
 
     /// Reads a device's name, features and controls. Throws when the device does not speak HID++ 2.0 (or an empty
     /// receiver slot did not answer). `productName` is the HID product name, used when the device has no
     /// DeviceName feature.
-    public static func read(_ device: HIDPPDevice, productName: String, productID: Int,
-                            transport: LogitechTransport) throws(HIDPPFailure) -> LogitechDeviceProfile {
-        let version = try device.protocolVersion()
+    /// `wakeTimeout` is how long the first answer may take: a sleeping device wakes on the question.
+    public static func read(_ device: HIDPPDevice, productName: String, productID: Int, transport: LogitechTransport,
+                            wakeTimeout: TimeInterval? = nil) throws(HIDPPFailure) -> LogitechDeviceProfile {
+        let version = try device.protocolVersion(timeout: wakeTimeout)
         guard version.major >= 2 else { throw .malformed }
         var features = [HIDPPFeature(id: HIDPPFeature.root, index: 0, version: 0)]
         if let setIndex = try device.featureIndex(of: HIDPPFeature.featureSet) {
@@ -278,12 +281,8 @@ public enum LogitechDeviceEvent: Equatable, Sendable {
 
     public static func parse(_ message: HIDPPMessage, profile: LogitechDeviceProfile) -> Self? {
         guard message.deviceIndex == profile.deviceIndex else { return nil }
-        // HID++ 1.0 device connection (Solaar notifications.py, DJ_PAIRING): byte 3 is the wireless protocol, not a
-        // function and software ID; bit 6 of the first parameter set means the link is down.
         if message.deviceIndex != HIDPP.directDevice, message.featureIndex == HIDPP.receiverConnectionSubID {
-            let protocolByte = message.function << 4 | message.softwareID
-            guard protocolByte != 0, let flags = message.parameters.first else { return nil }
-            return flags & 0x40 == 0 ? .reconnected : nil
+            return message.showsDevicePresent ? .reconnected : nil
         }
         guard message.isEvent else { return nil }
         if let reprog = profile.reprogIndex, message.featureIndex == reprog, message.function == 0 {

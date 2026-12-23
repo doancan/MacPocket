@@ -11,7 +11,7 @@ final class ScriptedHIDPPLink: HIDPPLink {
     init(_ answers: [[UInt8]: [UInt8]]) { self.answers = answers }
 
     func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? {
-        let report = request.longReport
+        let report = request.report
         sent.append(report)
         guard let key = answers.keys.filter({ report.starts(with: $0) }).max(by: { $0.count < $1.count }),
               let answer = answers[key], let message = HIDPPMessage(report: Self.padded(answer)) else { return nil }

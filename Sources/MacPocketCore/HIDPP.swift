@@ -36,6 +36,8 @@ public struct HIDPPMessage: Equatable, Sendable {
     public var function: UInt8
     public var softwareID: UInt8
     public var parameters: [UInt8]
+    /// Sent as a 7-byte report. Only receivers and devices on a cable accept those.
+    public var isShort = false
 
     public init(deviceIndex: UInt8, featureIndex: UInt8, function: UInt8, softwareID: UInt8, parameters: [UInt8] = []) {
         self.deviceIndex = deviceIndex
@@ -54,20 +56,33 @@ public struct HIDPPMessage: Equatable, Sendable {
                   parameters: Array(report[4..<length]))
     }
 
-    /// Every request goes out as a 20-byte long report: Bluetooth devices accept nothing shorter, receivers accept
-    /// both.
-    public var longReport: [UInt8] {
-        let head = [HIDPP.longReportID, deviceIndex, featureIndex, function << 4 | softwareID]
-        return head + parameters + [UInt8](repeating: 0, count: HIDPP.longReportLength - head.count - parameters.count)
+    /// Requests go out as 20-byte long reports, which every device accepts, unless they ask for a short one.
+    public var report: [UInt8] {
+        let length = isShort ? HIDPP.shortReportLength : HIDPP.longReportLength
+        let head = [isShort ? HIDPP.shortReportID : HIDPP.longReportID, deviceIndex, featureIndex, function << 4 | softwareID]
+        return Array((head + parameters + [UInt8](repeating: 0, count: HIDPP.longReportLength)).prefix(length))
     }
 
     public var isEvent: Bool { softwareID == 0 }
+
+    /// Whether the report shows that a device is there and awake: one of its own events, or a receiver's notice that a
+    /// paired device's link is up. An answer that came too late, an error and a lost link do not count.
+    public var showsDevicePresent: Bool {
+        // The notice's byte 3 is the wireless protocol; bit 6 of the first parameter set means the link is down
+        // (Solaar notifications.py, DJ_PAIRING).
+        if featureIndex == HIDPP.receiverConnectionSubID {
+            return (function != 0 || softwareID != 0) && parameters.first.map { $0 & 0x40 == 0 } == true
+        }
+        // From 0x40 up the byte is a HID++ 1.0 notification or an error, not the index of a feature.
+        return isEvent && featureIndex < 0x40
+    }
 
     /// What `report` says about this request: its answer, an error frame for it, or nil when it is about something
     /// else. Error frames are [ID, device, 0xFF (HID++ 2.0) or 0x8F (HID++ 1.0), request's feature index, request's
     /// function and software ID, error code].
     public func reply(in report: HIDPPMessage) -> HIDPPReply? {
-        guard report.deviceIndex == deviceIndex else { return nil }
+        // Some Bluetooth devices answer as 0 where 0xFF was asked (Solaar base.py, request).
+        guard report.deviceIndex == deviceIndex || (deviceIndex == HIDPP.directDevice && report.deviceIndex == 0) else { return nil }
         let functionByte = function << 4 | softwareID
         if report.featureIndex == HIDPPError.v2Marker || report.featureIndex == HIDPPError.v1Marker {
             let echoed = report.function << 4 | report.softwareID
@@ -168,10 +183,12 @@ public struct HIDPPDevice {
     }
 
     /// Sends one request and returns its answer's parameters.
-    public func call(featureIndex: UInt8, function: UInt8, _ parameters: [UInt8] = [], minimumLength: Int = 0) throws(HIDPPFailure) -> [UInt8] {
-        let request = HIDPPMessage(deviceIndex: deviceIndex, featureIndex: featureIndex, function: function, softwareID: softwareID,
+    public func call(featureIndex: UInt8, function: UInt8, _ parameters: [UInt8] = [], minimumLength: Int = 0, short: Bool = false,
+                     timeout: TimeInterval? = nil) throws(HIDPPFailure) -> [UInt8] {
+        var request = HIDPPMessage(deviceIndex: deviceIndex, featureIndex: featureIndex, function: function, softwareID: softwareID,
                                    parameters: parameters)
-        switch link.exchange(request, timeout: timeout) {
+        request.isShort = short
+        switch link.exchange(request, timeout: timeout ?? self.timeout) {
         case nil: throw .noAnswer
         case .error(let error): throw .refused(error)
         case .answer(let answer):
@@ -182,9 +199,9 @@ public struct HIDPPDevice {
 
     /// Root function 1 (ping): the HID++ version. A HID++ 1.0 device refuses it; an empty receiver slot refuses it
     /// or stays silent.
-    public func protocolVersion() throws(HIDPPFailure) -> (major: UInt8, minor: UInt8) {
+    public func protocolVersion(short: Bool = false, timeout: TimeInterval? = nil) throws(HIDPPFailure) -> (major: UInt8, minor: UInt8) {
         let ping: UInt8 = 0x5A
-        let answer = try call(featureIndex: 0, function: 1, [0, 0, ping], minimumLength: 3)
+        let answer = try call(featureIndex: 0, function: 1, [0, 0, ping], minimumLength: 3, short: short, timeout: timeout)
         guard answer[2] == ping else { throw .malformed }
         return (answer[0], answer[1])
     }
@@ -246,4 +263,16 @@ public enum LogitechTransport: String, Sendable {
     case bluetooth
     /// A receiver, or a device on its cable.
     case usb
+
+    /// nil for a device whose HID++ side MacPocket does not speak. The Bluetooth page alone is not enough: Logitech's
+    /// Litra lights use it over USB for a protocol of their own.
+    public init?(transportName: String, usagePages: [Int]) {
+        if transportName.lowercased().contains("bluetooth") {
+            guard usagePages.contains(HIDPP.bluetoothUsagePage) else { return nil }
+            self = .bluetooth
+        } else {
+            guard usagePages.contains(HIDPP.usbUsagePage) else { return nil }
+            self = .usb
+        }
+    }
 }

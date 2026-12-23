@@ -6,7 +6,7 @@ import MacPocketCore
 /// caller may wait for an answer on any other thread. Opening needs Input Monitoring. The device is shared, never
 /// seized: the pointer keeps working and other programs keep their access.
 final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
-    // Safe to share: `request`, `reply` and `closed` are only touched under `condition`; the rest never changes.
+    // Safe to share: `request`, `reply`, `closed` and `cancelled` are only touched under `condition`; the rest never changes.
     private let device: IOHIDDevice
     private let queue = DispatchQueue(label: "MacPocket.hidpp.reports", qos: .userInteractive)
     private let received: @Sendable (HIDPPMessage) -> Void
@@ -14,6 +14,7 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
     private var request: HIDPPMessage?
     private var reply: HIDPPReply?
     private var closed = false
+    private var cancelled = false
 
     private static let bufferLength = 64
 
@@ -34,7 +35,9 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
         context.connection = self
         let retained = Unmanaged.passRetained(context)
         IOHIDDeviceRegisterInputReportCallback(device, context.buffer, Self.bufferLength, { context, _, _, _, _, report, length in
-            guard let context, let message = HIDPPMessage(report: Array(UnsafeBufferPointer(start: report, count: length))) else { return }
+            // An open keyboard delivers its key presses here too: anything but HID++ is dropped before it is copied.
+            guard let context, length > 0, report[0] == HIDPP.shortReportID || report[0] == HIDPP.longReportID,
+                  let message = HIDPPMessage(report: Array(UnsafeBufferPointer(start: report, count: length))) else { return }
             Unmanaged<Context>.fromOpaque(context).takeUnretainedValue().connection?.deliver(message)
         }, retained.toOpaque())
         IOHIDDeviceSetDispatchQueue(device, queue)
@@ -58,14 +61,22 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
         if first { IOHIDDeviceCancel(device) }
     }
 
+    func cancelPending() {
+        condition.lock()
+        cancelled = request != nil
+        condition.broadcast()
+        condition.unlock()
+    }
+
     /// One request at a time: callers use a connection from a single thread or serial queue.
     func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? {
         condition.lock()
         guard !closed else { condition.unlock(); return nil }
         self.request = request
         reply = nil
+        cancelled = false
         condition.unlock()
-        let report = request.longReport
+        let report = request.report
         let sent = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(report[0]), report, report.count) == kIOReturnSuccess
         condition.lock()
         defer {
@@ -74,7 +85,7 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
         }
         guard sent else { return nil }
         let deadline = Date().addingTimeInterval(timeout)
-        while reply == nil, !closed {
+        while reply == nil, !closed, !cancelled {
             guard condition.wait(until: deadline) else { break }
         }
         return reply
@@ -117,9 +128,8 @@ struct LogitechHIDNode: Equatable, Sendable {
         }
         let pages = (property(kIOHIDDeviceUsagePairsKey) as? [[String: Any]] ?? [])
             .compactMap { ($0[kIOHIDDeviceUsagePageKey] as? NSNumber)?.intValue }
-        if pages.contains(HIDPP.bluetoothUsagePage) { transport = .bluetooth }
-        else if pages.contains(HIDPP.usbUsagePage) { transport = .usb }
-        else { return nil }
+        guard let transport = LogitechTransport(transportName: property(kIOHIDTransportKey) as? String ?? "", usagePages: pages) else { return nil }
+        self.transport = transport
         self.id = id
         productID = (property(kIOHIDProductIDKey) as? NSNumber)?.intValue ?? 0
         let name = (property(kIOHIDProductKey) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

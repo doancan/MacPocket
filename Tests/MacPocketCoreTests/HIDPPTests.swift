@@ -13,9 +13,9 @@ final class HIDPPTests: XCTestCase {
 
     func testARequestIsATwentyByteLongReport() {
         let request = HIDPPMessage(deviceIndex: 0xFF, featureIndex: 0, function: 0, softwareID: 0xB, parameters: [0x1B, 0x04])
-        XCTAssertEqual(request.longReport, [0x11, 0xFF, 0x00, 0x0B, 0x1B, 0x04] + [UInt8](repeating: 0, count: 14))
+        XCTAssertEqual(request.report, [0x11, 0xFF, 0x00, 0x0B, 0x1B, 0x04] + [UInt8](repeating: 0, count: 14))
         let long = HIDPPMessage(deviceIndex: 1, featureIndex: 2, function: 3, softwareID: 4, parameters: .init(repeating: 9, count: 40))
-        XCTAssertEqual(long.longReport.count, 20, "parameters beyond the report are cut")
+        XCTAssertEqual(long.report.count, 20, "parameters beyond the report are cut")
     }
 
     func testOnlyWholeHIDPPReportsAreRead() throws {
@@ -33,6 +33,37 @@ final class HIDPPTests: XCTestCase {
         XCTAssertNil(request.reply(in: try message([0x11, 0xFF, 6, 0x10, 5])), "the device's own event")
         XCTAssertNil(request.reply(in: try message([0x11, 0xFF, 7, 0x1B, 5])), "another feature")
         XCTAssertNil(request.reply(in: try message([0x11, 0x01, 6, 0x1B, 5])), "another device")
+    }
+
+    /// Some Bluetooth devices answer with device index 0 where 0xFF was asked.
+    func testABluetoothAnswerMayCarryDeviceIndexZero() throws {
+        let request = HIDPPMessage(deviceIndex: 0xFF, featureIndex: 6, function: 1, softwareID: 0xB)
+        XCTAssertEqual(request.reply(in: try message([0x11, 0x00, 6, 0x1B, 5]))?.firstByte, 5)
+        let slot = HIDPPMessage(deviceIndex: 2, featureIndex: 6, function: 1, softwareID: 0xB)
+        XCTAssertNil(slot.reply(in: try message([0x11, 0x00, 6, 0x1B, 5])))
+    }
+
+    func testOnlyADevicesOwnReportsShowItIsThere() throws {
+        XCTAssertTrue(try message([0x11, 0xFF, 4, 0x00, 1]).showsDevicePresent)
+        XCTAssertTrue(try message([0x10, 2, 0x41, 0x10, 0x22, 0x42, 0xB0]).showsDevicePresent)
+        XCTAssertFalse(try message([0x10, 2, 0x41, 0x10, 0x62, 0x42, 0xB0]).showsDevicePresent, "link lost")
+        XCTAssertFalse(try message([0x10, 2, 0x40, 0x00, 0x02]).showsDevicePresent, "unpaired")
+        XCTAssertFalse(try message([0x11, 2, 0x00, 0x1B, 4, 5, 0x5A]).showsDevicePresent, "a late answer")
+        XCTAssertFalse(try message([0x10, 2, 0x8F, 0x00, 0x1B, 8]).showsDevicePresent, "an error")
+    }
+
+    /// Logitech's Litra lights carry the Bluetooth page over USB and speak something else there.
+    func testTheTransportDecidesWhichCollectionCounts() {
+        XCTAssertEqual(LogitechTransport(transportName: "Bluetooth Low Energy", usagePages: [1, 0xFF43]), .bluetooth)
+        XCTAssertEqual(LogitechTransport(transportName: "USB", usagePages: [0xFF00]), .usb)
+        XCTAssertNil(LogitechTransport(transportName: "USB", usagePages: [0xFF43]))
+        XCTAssertNil(LogitechTransport(transportName: "Bluetooth", usagePages: [1, 0xFF00]))
+    }
+
+    func testAShortRequestIsSevenBytes() {
+        var ping = HIDPPMessage(deviceIndex: 0xFF, featureIndex: 0, function: 1, softwareID: 0xB, parameters: [0, 0, 0x5A])
+        ping.isShort = true
+        XCTAssertEqual(ping.report, [0x10, 0xFF, 0x00, 0x1B, 0, 0, 0x5A])
     }
 
     func testErrorFramesNameTheRequestTheyRefuse() throws {
@@ -87,4 +118,8 @@ final class HIDPPTests: XCTestCase {
         XCTAssertThrowsError(try device(silent).name(deviceNameIndex: 2))
         XCTAssertEqual(silent.sent.count, 2)
     }
+}
+
+private extension HIDPPReply {
+    var firstByte: UInt8? { if case .answer(let bytes) = self { bytes.first } else { nil } }
 }
