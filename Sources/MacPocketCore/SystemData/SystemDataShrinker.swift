@@ -302,6 +302,9 @@ public actor SystemDataShrinker {
               Int64(before.st_mtimespec.tv_sec) == candidate.modified, Int(before.st_nlink) == candidate.paths.count else { return .skipped }
 
         let copied = await run("/usr/bin/ditto", Self.dittoArguments + [source, temporary])
+        // Stopping ends the tool as well; that is not a failure of the tool.
+        guard !Task.isCancelled else { return .skipped }
+
         guard copied.status == 0 else { return FileManager.default.fileExists(atPath: source) ? .toolFailed(copied.message) : .skipped }
         var after = stat()
         guard lstat(temporary, &after) == 0, after.st_flags & UInt32(UF_COMPRESSED) != 0 else { return .skipped }   // not compressible

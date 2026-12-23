@@ -1,9 +1,9 @@
 ## en
 
 ### Fixed
-- Stopping a shrink in Disk Cleaner also stops the comparison of a large file, and the original stays.
+- Shrinking a folder in Disk Cleaner can be stopped, also while a large file is compared; the file in progress keeps its original.
 
 ## tr
 
 ### Fixed
-- Disk Temizleyici’de küçültmeyi durdurmak, büyük bir dosyanın karşılaştırılmasını da durdurur; özgün dosya kalır.
+- Disk Temizleyici’de klasör küçültme, büyük bir dosya karşılaştırılırken de durdurulabilir; o sıradaki dosyanın özgünü kalır.

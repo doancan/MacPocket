@@ -506,8 +506,10 @@ private struct SystemDataRow: View {
                 .font(.body.weight(.semibold)).monospacedDigit().frame(minWidth: 72, alignment: .trailing)
             if model.shrinkingID == item.id {
                 ProgressView().controlSize(.small).help("Sıkıştırılıyor…")
+                Button { model.stopShrinking() } label: { Image(systemName: "stop.circle") }
+                    .help("Küçültmeyi durdur; işlenen dosyalar sıkıştırılmış kalır").accessibilityLabel(Text("Küçültmeyi Durdur"))
             } else if item.isShrinkable {
-                Button { Task { await model.shrink([item]) } } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
+                Button { model.startShrinking([item]) } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
                     .disabled(!model.canChangeList)
                     .help("Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez").accessibilityLabel(Text(String(localized: "SystemData.shrink", defaultValue: "Küçült")))
                     .opacity(hovering ? 1 : 0.4)
@@ -566,7 +568,7 @@ private struct SystemDataRow: View {
     @ViewBuilder private var actions: some View {
         if item.isRemovable { Button("Sil…") { model.requestRemoval(of: [item]) }.disabled(!model.canChangeList) }
         if let page = item.managedBy { Button(page.openTitle) { openCatalogTarget(.developer(page.developerTab)) } }
-        if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { Task { await model.shrink([item]) } }.disabled(!model.canChangeList) }
+        if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { model.startShrinking([item]) }.disabled(!model.canChangeList) }
         if item.isArchivable { Button("Arşivle (Tek Dosyaya Al)") { Task { await model.archive([item]) } }.disabled(!model.canChangeList) }
         if !item.paths.isEmpty { Button("Finder’da Göster") { model.reveal(item) } }
         Button("Ayrıntıları Göster") { toggleDetails() }
@@ -704,8 +706,12 @@ private struct SystemDataProjectsTab: View {
                         .foregroundStyle(idle ? PocketTone.warning.readableTextColor : Color.readableSecondary)
                 }
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
-                if project.items.contains(where: \.isShrinkable) {
-                    Button { Task { await model.shrink(project.items) } } label: { Label(String(localized: "SystemData.shrink", defaultValue: "Küçült"), systemImage: "arrow.down.right.and.arrow.up.left") }
+                if project.items.contains(where: { $0.id == model.shrinkingID }) {
+                    ProgressView().controlSize(.small).help("Sıkıştırılıyor…")
+                    Button { model.stopShrinking() } label: { Label("Durdur", systemImage: "stop.circle") }
+                        .help("Küçültmeyi durdur; işlenen dosyalar sıkıştırılmış kalır").accessibilityLabel(Text("Küçültmeyi Durdur"))
+                } else if project.items.contains(where: \.isShrinkable) {
+                    Button { model.startShrinking(project.items) } label: { Label(String(localized: "SystemData.shrink", defaultValue: "Küçült"), systemImage: "arrow.down.right.and.arrow.up.left") }
                         .disabled(!model.canChangeList)
                         .help("Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez")
                 }
