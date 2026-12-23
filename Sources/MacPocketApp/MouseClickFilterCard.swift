@@ -16,7 +16,6 @@ struct MouseClickFilterCard: View {
                                                         keywords: "left right middle sol sağ orta")
 
     @ObservedObject private var service: MouseClickFilterService
-    private static let labelWidth: CGFloat = 110
 
     init(service: MouseClickFilterService = .shared) { self.service = service }
 
@@ -53,7 +52,7 @@ struct MouseClickFilterCard: View {
     private var window: some View {
         let milliseconds = service.settings.windowMilliseconds
         return HStack {
-            Text(Self.windowItem.title).frame(width: Self.labelWidth, alignment: .leading)
+            Text(Self.windowItem.title).frame(width: MouseView.labelWidth, alignment: .leading)
             Slider(value: Binding(get: { Double(milliseconds) }, set: { service.settings.windowMilliseconds = Int($0.rounded()) }),
                    in: Double(MouseClickFilterSettings.windowRange.lowerBound)...Double(MouseClickFilterSettings.windowRange.upperBound),
                    step: 10) { Text(Self.windowItem.title) }
@@ -66,7 +65,7 @@ struct MouseClickFilterCard: View {
 
     private var buttons: some View {
         HStack(spacing: PocketSpacing.m) {
-            Text(Self.buttonsItem.title).frame(width: Self.labelWidth, alignment: .leading)
+            Text(Self.buttonsItem.title).frame(width: MouseView.labelWidth, alignment: .leading)
             ForEach(MouseFilteredButton.allCases, id: \.self) { button in
                 Toggle(button.title, isOn: Binding(get: { service.settings.buttons.contains(button) },
                                                    set: { on in
