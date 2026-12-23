@@ -3,7 +3,7 @@
 #   none     nothing reads these files
 #   checks   the package tests and script checks read some of them; the app, its tests and its text do not
 #   all      the app job reads some of them too
-#   git diff --name-only origin/main...HEAD | scripts/ci/needs-build.sh
+#   git -c core.quotePath=false diff --name-only --no-renames origin/main...HEAD | scripts/ci/needs-build.sh
 #   scripts/ci/needs-build.sh --self-test
 #
 # A path is listed under `none` or `checks` only after looking for its readers: Sources, Tests, Makefile,
@@ -31,7 +31,8 @@ part_reading() {
 
 decide() {
     local answer="" path
-    while IFS= read -r path; do
+    # `read` fails on a last line without a newline although it has read it.
+    while IFS= read -r path || [[ -n "$path" ]]; do
         [[ -n "$path" ]] || continue
         case "$(part_reading "$path")" in
             all) echo all; return ;;
@@ -78,6 +79,12 @@ self_test() {
     expect all .gitignore
     expect all "a file with spaces"
     if [[ "$(printf '' | decide)" != all ]]; then echo "self-test: an empty list must need everything" >&2; failures=$((failures + 1)); fi
+    if [[ "$(printf 'README.md\nSources/A.swift' | decide)" != all ]]; then
+        echo "self-test: a last line without a newline must count" >&2; failures=$((failures + 1))
+    fi
+    if [[ "$(printf 'README.md' | decide)" != none ]]; then
+        echo "self-test: a single line without a newline must count" >&2; failures=$((failures + 1))
+    fi
     [[ $failures -eq 0 ]] && echo "needs-build: self-test passed"
     return $((failures > 0))
 }

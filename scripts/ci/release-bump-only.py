@@ -9,8 +9,8 @@ CHANGELOG.tr.md (deleting the fragments) and regenerates the site. None of that 
 or tests, so its result for the content before the change also holds after it (scripts/ci/plan-jobs.py).
 
 Anything else in the diff, any other Info.plist key, or a fragment that is added or edited rather than deleted,
-prints `false`. So does a new `- **Area:** text` entry in CHANGELOG.md: WhatsNewTests checks that the app knows
-every area the recent releases name.
+prints `false`. So does a CHANGELOG.md whose recent releases name an area (`- **Area:** text`) they did not name
+before: WhatsNewTests checks that the app knows every one of them.
 """
 import plistlib
 import subprocess
@@ -20,15 +20,16 @@ INFO_PLIST = "Resources/Info.plist"
 VERSION_KEYS = {"CFBundleShortVersionString", "CFBundleVersion"}
 
 
-def names_an_area(line):
-    """Whether a changelog line is an entry with an area label, the only lines WhatsNewTests reads."""
-    return line.startswith("- **") and ":**" in line
+def area_entries(changelog):
+    """The entries with an area label in the releases WhatsNewTests reads: the newest five, without Unreleased."""
+    releases = [part for part in changelog.split("\n## ")[1:] if not part.startswith("Unreleased")][:5]
+    return {line for release in releases for line in release.split("\n") if line.startswith("- **") and ":**" in line}
 
 
-def is_release_bump(changes, plist_before, plist_after, added_changelog_lines=()):
+def is_release_bump(changes, plist_before, plist_after, changelog_before="", changelog_after=""):
     """`changes`: (status, path) pairs from `git diff --name-status`; plists: parsed dicts, or None if unchanged;
-    `added_changelog_lines`: what the change adds to CHANGELOG.md."""
-    if not changes or any(names_an_area(line) for line in added_changelog_lines):
+    changelogs: the text of CHANGELOG.md."""
+    if not changes or not area_entries(changelog_after) <= area_entries(changelog_before):
         return False
     for status, path in changes:
         if path in ("CHANGELOG.md", "CHANGELOG.tr.md") and status == "M":
@@ -63,9 +64,8 @@ def main(base, head):
     if any(path == INFO_PLIST for _, path in changes):
         before = plistlib.loads(git("show", f"{merge_base}:{INFO_PLIST}"))
         after = plistlib.loads(git("show", f"{head}:{INFO_PLIST}"))
-    diff = git("diff", "--no-renames", "--unified=0", merge_base, head, "--", "CHANGELOG.md").decode()
-    added = [line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")]
-    print("true" if is_release_bump(changes, before, after, added) else "false")
+    changelogs = [git("show", f"{commit}:CHANGELOG.md").decode() for commit in (merge_base, head)]
+    print("true" if is_release_bump(changes, before, after, *changelogs) else "false")
 
 
 def self_test():
@@ -92,10 +92,19 @@ def self_test():
         if is_release_bump(changes, before, after) != expected:
             print(f"self-test: expected {expected} for {changes}", file=sys.stderr)
             failures += 1
-    for expected, line in [(True, "- The menu bar shows the time."), (True, "## 1.5.1 — December 24, 2026"),
-                           (False, "- **Menu bar:** Shows the time.")]:
-        if is_release_bump(release, plist, bumped, [line]) != expected:
-            print(f"self-test: expected {expected} for the changelog line {line!r}", file=sys.stderr)
+    label = "- **Menu bar:** Shows the time.\n"
+    old = "# Changelog\n\n## Unreleased\n\n## 5\n- a\n## 4\n- a\n## 3\n- a\n## 2\n- a\n## 1\n- a\n## 0\n" + label
+    new = lambda entry: old.replace("## 5\n", "## 6\n" + entry + "## 5\n")
+    changelogs = [
+        (True, "an entry without an area", old, new("- The menu bar shows the time.\n")),
+        (True, "an area the recent releases already name", old.replace("## 5\n", "## 5\n" + label), new(label + "## 5\n" + label)),
+        (False, "a new area", old, new(label)),
+        (False, "an area that was in Unreleased", old.replace("Unreleased\n", "Unreleased\n" + label), new(label)),
+        (False, "a removed heading that brings an older release back", old, old.replace("## 5\n", "")),
+    ]
+    for expected, case, before, after in changelogs:
+        if is_release_bump(release, plist, bumped, before, after) != expected:
+            print(f"self-test: expected {expected} for a changelog with {case}", file=sys.stderr)
             failures += 1
     if failures == 0:
         print("release-bump-only: self-test passed")

@@ -29,6 +29,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import tempfile
 import time
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -41,8 +42,14 @@ COMPLETION_WAITS = 12
 COMPLETION_WAIT_SECONDS = 5
 
 
+def output_of(*arguments, **options):
+    """Exactly what a command printed: lists of paths are passed on unchanged."""
+    return subprocess.run(arguments, check=True, capture_output=True, encoding="utf-8", errors="surrogateescape",
+                          **options).stdout
+
+
 def run(*arguments, **options):
-    return subprocess.run(arguments, check=True, capture_output=True, text=True, **options).stdout.strip()
+    return output_of(*arguments, **options).strip()
 
 
 class Repository:
@@ -58,8 +65,10 @@ class Repository:
         return run("git", "rev-parse", "--verify", f"{commit}^1")
 
     def needs(self, base, head):
-        """`none`, `checks` or `all` for the changes between two commits. A renamed file counts under both names."""
-        return run(f"{SCRIPTS}/needs-build.sh", input=run("git", "diff", "--name-only", "--no-renames", base, head))
+        """`none`, `checks` or `all` for the changes between two commits. A renamed file counts under both names, and
+        names outside ASCII are not quoted (git still quotes control characters; needs-build.sh knows no such path)."""
+        paths = output_of("git", "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", base, head)
+        return run(f"{SCRIPTS}/needs-build.sh", input=paths)
 
     def merge_base(self, first, second):
         return run("git", "merge-base", first, second)
@@ -169,6 +178,85 @@ def output(plan):
         print(f"{name}={str(value).lower() if isinstance(value, bool) else value}")
 
 
+def real_commit_results(passed):
+    """Plans for real commits in a temporary repository: only the GitHub API is replaced, so the paths take the same
+    way from git through needs-build.sh and release-bump-only.py as in CI."""
+    everything, checks, nothing = ("test", True), ("skip", True), ("skip", False)
+    source, turkish = "Sources/App/Main.swift", "docs/\u00f6l\u00e7\u00fcm notu.md"
+    version = lambda number: plistlib.dumps({"CFBundleShortVersionString": number, "CFBundleVersion": number}).decode()
+    released = "# Changelog\n\n## Unreleased\n\n## 1.0 \u2014 December 1, 2026\n\n- Old.\n"
+    label = "- **Menu bar:** Shows the time.\n"
+    before = {"README.md": "a", "docs/a.md": "a", source: "a", "Package.swift": "a", "site/index.html": "a",
+              "CHANGELOG.md": released, INFO_PLIST: version("1.0")}
+    bump = {INFO_PLIST: version("1.1"), "site/index.html": "b"}
+    folded = released.replace("## 1.0", "## 1.1 \u2014 December 2, 2026\n\n{}\n## 1.0")
+    cases = [  # case, files before, what the commit writes (None deletes), branch, wanted (app, checks) for a pull request
+        ("one document", {}, {"README.md": "b"}, "x", nothing),
+        ("two documents", {}, {"README.md": "b", "docs/a.md": "b"}, "x", nothing),
+        ("a document with a Turkish name and a space", {}, {turkish: "b"}, "x", nothing),
+        ("a document and a source file", {}, {"README.md": "b", source: "b"}, "x", everything),
+        ("a document and a source file with a Turkish name", {}, {"README.md": "b", "Sources/\u00d6l\u00e7 A.swift": "b"},
+         "x", everything),
+        ("a document and Package.swift", {}, {"docs/a.md": "b", "Package.swift": "b"}, "x", everything),
+        ("a document and the site", {}, {"README.md": "b", "site/index.html": "b"}, "x", checks),
+        ("the site and a source file", {}, {"site/index.html": "b", "Tests/A.swift": "b"}, "x", everything),
+        ("a source file renamed to a document", {}, {source: None, "docs/z.md": "a"}, "x", everything),
+        ("a deleted source file", {}, {source: None}, "x", everything),
+        ("a deleted source file and a document", {}, {source: None, "README.md": "b"}, "x", everything),
+        ("no change at all", {}, {}, "x", everything),
+        ("a release bump", {}, dict(bump, **{"CHANGELOG.md": folded.format("- New.\n")}), "chore/release-1.1", nothing),
+        ("a release bump and a source file", {}, dict(bump, **{source: "b"}), "chore/release-1.1", everything),
+        ("a release bump that adds an area", {}, dict(bump, **{"CHANGELOG.md": folded.format(label)}),
+         "chore/release-1.1", everything),
+        ("a release bump that releases an area from Unreleased",
+         {"CHANGELOG.md": released.replace("## Unreleased\n", "## Unreleased\n\n" + label)},
+         dict(bump, **{"CHANGELOG.md": folded.format(label)}), "chore/release-1.1", everything),
+    ]
+
+    class OfflineRepository(Repository):
+        proven = ()
+        def runs_with_artifact(self, name): return [1] if name in self.proven else []
+        def workflow_run(self, identifier): return passed
+
+    results = []
+    previous_directory, previous_environment = os.getcwd(), dict(os.environ)
+    identity = {f"GIT_{role}_{field}": value for role in ("AUTHOR", "COMMITTER")
+                for field, value in (("NAME", "Self Test"), ("EMAIL", "self-test@example.invalid"))}
+    os.environ.update(identity, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    try:
+        for case, extra, change, branch, wanted in cases:
+            with tempfile.TemporaryDirectory() as directory:
+                os.chdir(directory)
+                run("git", "init", "-q", "-b", "main")
+                for files, message in ((dict(before, **extra), "before"), (change, "after")):
+                    for path, content in files.items():
+                        if content is None:
+                            os.remove(path)
+                            continue
+                        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+                        with open(path, "w", encoding="utf-8") as handle:
+                            handle.write(content)
+                    run("git", "add", "-A")
+                    run("git", "commit", "-q", "--allow-empty", "-m", message)
+                repository = OfflineRepository("owner/app")
+                plan = plan_pull_request(repository, "HEAD^", branch)
+                results.append((f"real commits, pull request, {case}", wanted, (plan["app"], plan["checks"])))
+                # On main, after a parent that passed everything: a release bump still gets its checks.
+                repository.proven = {f"tested-{part}-{repository.tree('HEAD^')}" for part in ("app", "checks", "one-thread")}
+                if not change:  # the same tree as its parent
+                    wanted = nothing
+                elif branch != "x" and wanted == nothing:
+                    wanted = checks
+                plan = plan_push(repository, "HEAD")
+                results.append((f"real commits, push, {case}", wanted, (plan["app"], plan["checks"])))
+                os.chdir(previous_directory)
+    finally:
+        os.chdir(previous_directory)
+        os.environ.clear()
+        os.environ.update(previous_environment)
+    return results
+
+
 def self_test():
     name = "owner/app"
     passed = {"path": WORKFLOW, "event": "pull_request", "status": "completed", "conclusion": "success",
@@ -261,6 +349,7 @@ def self_test():
                 for case, want, branch, fake in pull_requests]
     long_chain = Fake(needs={f"c{n}": "none" for n in range(1, 100)}, runs={1: proof("t0", "app", "checks", "one-thread")})
     results.append(("push, a chain that is too long", everything, plan_push(long_chain, "c99")))
+    results += real_commit_results(passed)
     log = real_log
     failures = [f"self-test: {case}: expected {want}, got {got}" for case, want, got in results if want != got]
     print("\n".join(failures) if failures else "plan-jobs: self-test passed", file=sys.stderr if failures else sys.stdout)
