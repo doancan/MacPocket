@@ -30,4 +30,15 @@ final class ScreenRecorderRenderTests: XCTestCase {
                                                     .init(name: "dark", width: 1_000, height: 900, dark: true)])
         }
     }
+
+    func testTheRecorderPageRendersTheGIFChoice() throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        PageRenderHarness.withPlainChrome(self)
+        let service = ScreenRecorderService(defaults: temporaryDefaults())
+        service.settings.output = .gif
+        service.settings.microphone = true
+        try PageRenderHarness.render(ScreenRecorderView(service: service), name: "recorder-output-gif", into: directory,
+                                     variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
+                                                .init(name: "dark", width: 1_000, height: 900, dark: true)])
+    }
 }
