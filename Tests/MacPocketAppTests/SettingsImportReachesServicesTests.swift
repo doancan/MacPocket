@@ -481,6 +481,19 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertTrue(reopened.filterKeepsOlderRules, "also when the page is opened later")
     }
 
+    func testLANScannerFollowsAnImportAndAReset() {
+        let store = temporaryDefaultsStore()
+        store.defaults.set(true, forKey: "MacPocket.lan.watch")
+        let model = LANScannerModel(defaults: store.defaults)
+        XCTAssertTrue(model.watch)
+        store.defaults.set(["10.0.20.0/24"], forKey: LANScannerModel.selectedKey)
+        XCTAssertEqual(model.selected, ["10.0.20.0/24"], "the next choice must not save the older networks")
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertFalse(model.watch, "a reset ends the new-device watch")
+        XCTAssertEqual(model.selected, [])
+        XCTAssertNil(store.defaults.object(forKey: "MacPocket.lan.watch"), "the default is not stored as a choice")
+    }
     func testDiskCleanerKeepsTheImportedHiddenRowsAfterTheNextHide() {
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
         defaults.set(["pkg.homebrew"], forKey: SystemDataViewModel.hiddenKey)
