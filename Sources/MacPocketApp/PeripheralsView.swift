@@ -338,7 +338,7 @@ private struct ThunderboltPortCard: View {
                     }
                 }
                 if port.devices.isEmpty {
-                    Text("Boş").font(.callout).foregroundStyle(.tertiary)
+                    Text("Boş").font(.callout).foregroundStyle(.secondary)
                 } else {
                     ForEach(port.devices) { device in
                         HStack(spacing: PocketSpacing.xs) {

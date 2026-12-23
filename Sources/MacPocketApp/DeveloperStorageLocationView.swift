@@ -503,7 +503,7 @@ private struct DeveloperStorageToolRow: View {
                 if let text = developerStorageSizeText(row.size) {
                     Text(verbatim: text)
                 } else {
-                    Text(row.measuring ? "Ölçülüyor…" : "Ölçülemedi").foregroundStyle(.tertiary)
+                    Text(row.measuring ? "Ölçülüyor…" : "Ölçülemedi")
                 }
             }
             .font(.callout.monospacedDigit()).foregroundStyle(.secondary)

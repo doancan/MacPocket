@@ -383,7 +383,7 @@ private struct PocketSidebarSettingsButton: View {
                 PocketSidebarIcon(symbol: "gearshape.fill", tint: Color(hex: 0x8E8E93), size: 22, style: sidebarIcons)
                 Text("Ayarlar")
                 Spacer(minLength: 0)
-                Text("⌘,").font(.subheadline).foregroundStyle(.tertiary)
+                Text("⌘,").font(.subheadline).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 8).padding(.vertical, 7)
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
