@@ -87,6 +87,26 @@ final class SystemDataOverlapTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(page.items.first).sizeBytes, Self.sizeBefore)
     }
 
+    /// Stopping ends the tool with a failure code, which is not an error to show.
+    func testStoppingAShrinkKeepsTheOriginalWithoutAnError() async throws {
+        let model = OSAllocatedUnfairLock<SystemDataViewModel?>(initialState: nil)
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        let (page, row) = try await page { _, _ in
+            await model.withLock { $0 }?.stopShrinking()
+            stopped.withLock { $0 = true }
+            return (SIGTERM, "terminated")
+        }
+        model.withLock { $0 = page }
+        page.startShrinking([row])
+        page.startShrinking([row])
+        while !stopped.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
+        while !page.canChangeList { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertNil(page.errorMessage)
+        XCTAssertNil(page.statusMessage)
+        XCTAssertEqual(page.items.first?.sizeBytes, Self.sizeBefore)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["first.o"])
+    }
+
     func testTheLargestEntriesAreReadAgainAfterAScan() async throws {
         let (page, row) = try await page()
         await page.loadBreakdown(for: row)

@@ -87,6 +87,7 @@ final class SystemDataViewModel {
     var archiveAwaitingDeletion: SystemDataArchiveRecord?
     private(set) var archivingID: String?
     private(set) var shrinkingID: String?
+    @ObservationIgnored private var shrinkTask: Task<Void, Never>?
     /// Shrink or Archive is running, from the tap on: `shrinkingID` and `archivingID` follow only once the first
     /// folder's turn comes.
     private(set) var packing = false
@@ -700,6 +701,18 @@ final class SystemDataViewModel {
 
     // MARK: Shrink
 
+    func startShrinking(_ subset: [SystemDataItem]) {
+        // A second click before the first one's task runs would take its place, and Stop would miss the running one.
+        guard canChangeList, shrinkTask == nil else { return }
+        shrinkTask = Task {
+            await shrink(subset)
+            shrinkTask = nil
+        }
+    }
+
+    /// Files already done stay compressed; the one being worked on keeps its original.
+    func stopShrinking() { shrinkTask?.cancel() }
+
     /// Stores the item's folders compressed in place. Nothing is deleted and every path keeps working.
     func shrink(_ subset: [SystemDataItem]) async {
         guard canChangeList else { return }
@@ -711,9 +724,10 @@ final class SystemDataViewModel {
         var saved: Int64 = 0, done = 0
         var firstProblem: String?
         for item in chosen {
+            guard !Task.isCancelled else { break }
             shrinkingID = item.id
             var itemSaved: Int64 = 0
-            for path in item.paths {
+            for path in item.paths where !Task.isCancelled {
                 do {
                     let result = try await shrinker.shrink(folder: path, guardRoot: item.projectPath)
                     itemSaved += result.savedBytes
