@@ -6,9 +6,13 @@ import MacPocketTestSupport
 @MainActor private final class WeatherCredentialFixture: WeatherCredentialStoring {
     var values: [WeatherSource: String] = [:]
     var reads = 0, saves = 0
-    var rejects = false
+    var rejects = false, locked = false
     func contains(_ source: WeatherSource) -> Bool { values[source] != nil }
-    func read(_ source: WeatherSource) throws -> String? { reads += 1; return values[source] }
+    func read(_ source: WeatherSource) throws -> String? {
+        reads += 1
+        if locked { throw WeatherCredentialError.unavailable }
+        return values[source]
+    }
     func save(_ value: String?, for source: WeatherSource) throws {
         if rejects { throw WeatherCredentialError.unavailable }
         saves += 1
@@ -359,5 +363,28 @@ private actor WeatherFetchFixture {
         let count = await fetch.count()
         XCTAssertEqual(count, 2)
         service.setEnabled(false)
+    }
+
+    func testAKeyThatCannotBeReadIsTriedAgainButAMissingOneIsNot() async {
+        func timers(_ keys: WeatherCredentialFixture) async -> (planned: Int?, canRefresh: Bool, fetches: Int) {
+            let fetch = WeatherFetchFixture()
+            let service = service(defaults(), keys: keys, fetch: fetch)
+            service.select(location)
+            service.selectSource(.weatherAPI)
+            service.setEnabled(true)
+            XCTAssertNotNil(service.error)
+            let result = (service.moduleDiagnosticResources["refreshTimer"], service.canRefresh, await fetch.count())
+            service.setEnabled(false)
+            return result
+        }
+        let locked = WeatherCredentialFixture()
+        locked.values[.weatherAPI] = "owned-fixture"
+        locked.locked = true
+        let unreadable = await timers(locked)
+        XCTAssertEqual(unreadable.planned, 1, "a locked keychain ended the automatic refresh")
+        XCTAssertTrue(unreadable.canRefresh, "the person can try at once after unlocking it")
+        XCTAssertEqual(unreadable.fetches, 0)
+        let missing = await timers(WeatherCredentialFixture())
+        XCTAssertEqual(missing.planned, 0)
     }
 }
