@@ -15,7 +15,7 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
     private var networkScan: Task<Void, Never>?
     private let temperatures = HottestTemperatureReader()
     private var thermalGuard = ThermalGuard()
-    private var lastHeartbeat = Date()
+    private var appHeartbeat = HelperHeartbeat()
     private var manual = false
     private var watchdog: DispatchSourceTimer?
     private let replacement: ExecutableReplacementCheck?
@@ -47,7 +47,7 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
             exit(0)
         }
         guard manual else { return }
-        if Date().timeIntervalSince(lastHeartbeat) > MacPocketHelperConstants.heartbeatTimeout { releaseNow() }
+        if appHeartbeat.isOverdue() { releaseNow() }
         else if !thermalGuard.allowsManual(reading: temperatures.celsius()) { releaseNow() }
     }
 
@@ -106,7 +106,7 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
                 guard self.thermalGuard.allowsManual(hottestCelsius: hottest) else { throw FanControlError.writeRefused("thermal") }
                 try controller.setTarget(fan: fan, rpm: rpm)
                 self.manual = true
-                self.lastHeartbeat = Date()
+                self.appHeartbeat.beat()
                 reply(nil)
             } catch {
                 // A failed first request can leave the diagnostic unlock set with nothing supervising it.
@@ -117,7 +117,7 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
     }
 
     func heartbeat(reply: @escaping @Sendable () -> Void) {
-        queue.async { self.lastHeartbeat = Date(); reply() }
+        queue.async { self.appHeartbeat.beat(); reply() }
     }
 
     func releaseAll(reply: @escaping @Sendable () -> Void) {

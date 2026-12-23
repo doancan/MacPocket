@@ -28,4 +28,13 @@ final class ThermalGuardTests: XCTestCase {
         XCTAssertFalse(guardrail.allowsManual(reading: ThermalGuard.resumeCelsius + 1))
         XCTAssertTrue(guardrail.allowsManual(reading: ThermalGuard.resumeCelsius - 1))
     }
+
+    func testManualSpeedsEndWhenTheAppStopsAnswering() {
+        let start = ContinuousClock.now, timeout = MacPocketHelperConstants.heartbeatTimeout
+        var heartbeat = HelperHeartbeat(at: start)
+        XCTAssertFalse(heartbeat.isOverdue(at: start + .seconds(timeout)))
+        XCTAssertTrue(heartbeat.isOverdue(at: start + .seconds(timeout + 1)))
+        heartbeat.beat(at: start + .seconds(10))
+        XCTAssertFalse(heartbeat.isOverdue(at: start + .seconds(timeout + 1)))
+    }
 }
