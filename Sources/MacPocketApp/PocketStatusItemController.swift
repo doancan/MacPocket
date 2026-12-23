@@ -51,8 +51,7 @@ final class PocketStatusItemController: NSObject {
     /// Brightness and night mode are observed only once their module is in the menu bar.
     private var observesDisplays = false
     /// Redraws the clock item on the second (with seconds) or on the minute boundary.
-    private var timeTimer: Timer?
-    private var timeTimerShowsSeconds = false
+    private var timeTimer: WallClockTimer?
     /// Items that show only while active or on an alert (`MenuBarItemVisibility`).
     private var autoHide = MenuBarAutoHide()
 
@@ -362,23 +361,14 @@ final class PocketStatusItemController: NSObject {
 
     private func updateTimeTimer(_ keys: [String]) {
         guard keys.contains(MenuBarModule.clock.rawValue) else {
-            timeTimer?.invalidate()
+            timeTimer?.stop()
             timeTimer = nil
             return
         }
         let seconds = store.preferences.settings(for: .clock).value == .clockTimeSeconds
-        guard timeTimer == nil || timeTimerShowsSeconds != seconds else { return }
-        timeTimer?.invalidate()
-        timeTimerShowsSeconds = seconds
-        let now = Date()
-        let interval: TimeInterval = seconds ? 1 : 60
-        let first = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / interval).rounded(.down) * interval + interval)
-        let timer = Timer(fire: first, interval: interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshClock() }
-        }
-        timer.tolerance = seconds ? 0.05 : 0.5
-        RunLoop.main.add(timer, forMode: .common)
-        timeTimer = timer
+        guard timeTimer?.showsSeconds != seconds else { return }
+        timeTimer?.stop()
+        timeTimer = WallClockTimer(showsSeconds: seconds) { [weak self] in self?.refreshClock() }
     }
 
     private func updateClock(_ keys: [String]) {
