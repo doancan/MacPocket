@@ -1716,6 +1716,7 @@
 "Kaydı duraklat" = "Pause the recording";
 "İşlem ilerlemediği için bırakıldı." = "It was given up because it stopped making progress.";
 "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir." = "The recording ended before its file was closed; the file may be incomplete.";
+"%@. Kayıt yarıda kesildi; son saniyeleri dışında dosyada." = "%@. The recording was cut short; all but its last seconds are in the file.";
 "Kaydı sürdür" = "Resume the recording";
 "Kayıt duraklatıldı" = "Recording paused";
 "Sistem sesi ve mikrofon tek ses kanalında birleştirilemedi; dosyada ayrı kanallarda: %@" = "System audio and the microphone couldn’t be mixed into one sound track; they are separate tracks in the file: %@";
