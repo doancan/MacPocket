@@ -104,8 +104,19 @@ final class SystemDataIntentsTests: XCTestCase {
         XCTAssertEqual(result.dialog, String(localized: "Tarama tamamlanamadı; hiçbir şey silinmedi. Biraz sonra yeniden dene."))
     }
 
+    func testTheScanBehindTheSizeIntentMeasuresTheFixture() async throws {
+        let (root, environment) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let report = await SystemDataIntentRunner.scan(environment: environment, hidden: [])
+        XCTAssertTrue(report.complete)
+        XCTAssertGreaterThanOrEqual(report.safeBytes, 10_000_000, "the Homebrew cache")
+        XCTAssertLessThan(report.safeBytes, 18_000_000, "the Review item is not counted as safe")
+    }
+
+    /// Off by default: the actual intent reads this Mac's own folders, which takes minutes and can ask for access.
     func testSizeIntentReportsTheScannedTotalOnThisMac() async throws {
-        // Read-only: a real scan of this Mac through the actual intent.
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MACPOCKET_TEST_SYSTEM_DATA_SCAN"] == "1",
+                          "Set MACPOCKET_TEST_SYSTEM_DATA_SCAN=1 to scan this Mac.")
         let outcome = try await SystemDataSizeIntent().perform()
         let bytes = try XCTUnwrap(outcome.value)
         XCTAssertGreaterThan(bytes, 0)
