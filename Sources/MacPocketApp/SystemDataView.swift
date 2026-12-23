@@ -46,7 +46,7 @@ struct SystemDataView: View {
                         HStack(alignment: .top, spacing: PocketSpacing.m) {
                             PocketMessage("Boş alan beklenen kadar artmadı: yerel Time Machine anlık görüntüleri silinen dosyaların alanını hâlâ tutuyor olabilir.", tone: .warning)
                             VStack(spacing: PocketSpacing.xs) {
-                                Button("Anlık Görüntüleri Sil…") { model.removeSnapshots() }.buttonStyle(.pocketPrimary)
+                                Button("Anlık Görüntüleri Sil…") { model.removeSnapshots() }.buttonStyle(.pocketPrimary).disabled(!model.canChangeList)
                                 Button("Kapat") { model.dismissSnapshotNotice() }.buttonStyle(.link)
                             }
                         }
@@ -133,7 +133,7 @@ struct SystemDataHeadingActions: View {
             if model.report != nil || !model.items.isEmpty {
                 Button { model.startScan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
-                    .disabled(model.removing || model.shrinkingID != nil || model.archivingID != nil)
+                    .disabled(!model.canChangeList)
             }
         }
     }
@@ -250,11 +250,11 @@ private struct SystemDataOverview: View {
     @ViewBuilder private var oneTapButton: some View {
         if model.needsRescanBeforeCleaning {
             Button { model.startScan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
-                .buttonStyle(.pocketPrimary).disabled(model.removing)
+                .buttonStyle(.pocketPrimary).disabled(!model.canChangeList)
                 .help("Sonuçlar bir günden eski; temizlemeden önce yeniden tara.")
         } else {
             Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
-                .buttonStyle(.pocketPrimary).disabled(model.removing)
+                .buttonStyle(.pocketPrimary).disabled(!model.canChangeList)
                 .help("Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler, uygulaması açık olanlar ve uygulama önbellekleri dahil değil; onları listeden seçebilirsin.")
         }
     }
@@ -330,7 +330,7 @@ private struct SystemDataItemsTab: View {
                                  detail: "Aramayı değiştir veya gizlenen kalemleri geri getir.")
             }
             if model.hiddenCount > 0 {
-                Button("\(model.hiddenCount) gizli kalemi geri getir") { model.unhideAll() }.buttonStyle(.link)
+                Button("\(model.hiddenCount) gizli kalemi geri getir") { model.unhideAll() }.buttonStyle(.link).disabled(!model.canChangeList)
             }
         }
     }
@@ -508,6 +508,7 @@ private struct SystemDataRow: View {
                 ProgressView().controlSize(.small).help("Sıkıştırılıyor…")
             } else if item.isShrinkable {
                 Button { Task { await model.shrink([item]) } } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
+                    .disabled(!model.canChangeList)
                     .help("Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez").accessibilityLabel(Text(String(localized: "SystemData.shrink", defaultValue: "Küçült")))
                     .opacity(hovering ? 1 : 0.4)
             }
@@ -515,11 +516,13 @@ private struct SystemDataRow: View {
                 ProgressView().controlSize(.small).help("Arşivleniyor…")
             } else if item.isArchivable {
                 Button { Task { await model.archive([item]) } } label: { Image(systemName: "archivebox") }
+                    .disabled(!model.canChangeList)
                     .help("Sil yerine sıkıştırılmış arşive al").accessibilityLabel(Text("Arşivle"))
                     .opacity(hovering ? 1 : 0.4)
             }
             if item.isRemovable {
                 Button { model.requestRemoval(of: [item]) } label: { Image(systemName: "trash") }
+                    .disabled(!model.canChangeList)
                     .help("Sil…").accessibilityLabel(Text("Sil")).tint(.red)
             }
         }
@@ -560,10 +563,10 @@ private struct SystemDataRow: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if item.isRemovable { Button("Sil…") { model.requestRemoval(of: [item]) } }
+        if item.isRemovable { Button("Sil…") { model.requestRemoval(of: [item]) }.disabled(!model.canChangeList) }
         if let page = item.managedBy { Button(page.openTitle) { openCatalogTarget(.developer(page.developerTab)) } }
-        if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { Task { await model.shrink([item]) } } }
-        if item.isArchivable { Button("Arşivle (Tek Dosyaya Al)") { Task { await model.archive([item]) } } }
+        if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { Task { await model.shrink([item]) } }.disabled(!model.canChangeList) }
+        if item.isArchivable { Button("Arşivle (Tek Dosyaya Al)") { Task { await model.archive([item]) } }.disabled(!model.canChangeList) }
         if !item.paths.isEmpty { Button("Finder’da Göster") { model.reveal(item) } }
         Button("Ayrıntıları Göster") { toggleDetails() }
         Button("Sonraki Taramalarda Gizle") { model.hide(item) }
@@ -702,12 +705,12 @@ private struct SystemDataProjectsTab: View {
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
                 if project.items.contains(where: \.isShrinkable) {
                     Button { Task { await model.shrink(project.items) } } label: { Label(String(localized: "SystemData.shrink", defaultValue: "Küçült"), systemImage: "arrow.down.right.and.arrow.up.left") }
-                        .disabled(model.shrinkingID != nil || model.archivingID != nil)
+                        .disabled(!model.canChangeList)
                         .help("Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez")
                 }
                 if project.items.contains(where: \.isArchivable) {
                     Button { Task { await model.archive(project.items) } } label: { Label("Arşivle", systemImage: "archivebox") }
-                        .disabled(model.archivingID != nil).help("Bu projenin derleme klasörlerini sıkıştırılmış arşive al; kaynak dosyalara dokunulmaz")
+                        .disabled(!model.canChangeList).help("Bu projenin derleme klasörlerini sıkıştırılmış arşive al; kaynak dosyalara dokunulmaz")
                 }
             }
             // A single part is the card itself; listing it again would repeat the name and size.
@@ -976,7 +979,7 @@ private struct SelectionTray: View {
                 Spacer()
                 Button("Seçimi Kaldır") { model.clearSelection() }
                 Button { model.requestRemoval() } label: { Label("Seçilenleri Sil…", systemImage: "trash") }
-                    .buttonStyle(.pocketPrimary).disabled(model.removing)
+                    .buttonStyle(.pocketPrimary).disabled(!model.canChangeList)
             }
             .padding(PocketSpacing.m)
             .background(.bar)
