@@ -105,13 +105,14 @@ struct StyleGallery<ID: Hashable>: View {
     @Binding var selection: ID
     let surface: MenuBarSurface
     var minimumWidth: CGFloat = 132
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth, maximum: 200), spacing: PocketSpacing.m)],
                   alignment: .leading, spacing: PocketSpacing.m) {
             ForEach(choices) { choice in
                 StyleTile(choice: choice, selected: choice.id == selection, surface: surface) {
-                    withAnimation(.snappy(duration: 0.2)) { selection = choice.id }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { selection = choice.id }
                 }
             }
         }

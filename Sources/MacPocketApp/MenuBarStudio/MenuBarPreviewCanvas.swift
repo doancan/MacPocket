@@ -17,6 +17,7 @@ enum MenuBarPane: Hashable {
 /// and are buttons: clicking one opens its options. The light and dark renditions are independent of the
 /// window's.
 struct MenuBarPreviewCanvas: View {
+    @PocketReduceMotion private var reduceMotion
     let provider: MenuBarImageProvider
     @Binding var pane: MenuBarPane
     @AppStorage(MenuBarPreviewAppearance.storageKey) private var appearance = MenuBarPreviewAppearance.system
@@ -102,8 +103,8 @@ struct MenuBarPreviewCanvas: View {
         .overlay { RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous).strokeBorder(PocketTheme.line) }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .environment(\.colorScheme, surface.dark ? .dark : .light)
-        .animation(.snappy(duration: 0.22), value: preferences.order)
-        .animation(.snappy(duration: 0.22), value: preferences.enabled)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: preferences.order)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: preferences.enabled)
     }
 
     private func bar(_ images: [(module: MenuBarModule?, image: NSImage)], scale: CGFloat, foreground: Color, showsMenus: Bool) -> some View {
