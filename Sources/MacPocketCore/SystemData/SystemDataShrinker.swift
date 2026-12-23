@@ -355,22 +355,27 @@ public actor SystemDataShrinker {
         guard let left = FileHandle(forReadingAtPath: a), let right = FileHandle(forReadingAtPath: b) else { return false }
         defer { try? left.close(); try? right.close() }
         func read(_ handle: FileHandle, offset: UInt64, count: Int) -> Data? {
-            try? handle.seek(toOffset: offset)
-            return try? handle.read(upToCount: count)
+            guard (try? handle.seek(toOffset: offset)) != nil, let data = try? handle.read(upToCount: count), data.count == count else { return nil }
+            return data
+        }
+        /// A part that cannot be read completely on either side is not the same.
+        func same(at offset: Int64, count: Int) -> Bool {
+            guard let original = read(left, offset: UInt64(offset), count: count) else { return false }
+            return original == read(right, offset: UInt64(offset), count: count)
         }
         if size <= fullCompareLimit {
-            var offset: UInt64 = 0
-            let chunk = 4_194_304
-            while Int64(offset) < size {
-                let count = Int(min(Int64(chunk), size - Int64(offset)))
-                if read(left, offset: offset, count: count) != read(right, offset: offset, count: count) { return false }
-                offset += UInt64(count)
+            var offset: Int64 = 0
+            let chunk: Int64 = 4_194_304
+            while offset < size {
+                let count = Int(min(chunk, size - offset))
+                if !same(at: offset, count: count) { return false }
+                offset += Int64(count)
             }
             return true
         }
         let window = Int64(sampleBytes)
         for offset in [0, size / 4, size / 2, size * 3 / 4, max(0, size - window)] {
-            if read(left, offset: UInt64(max(0, offset)), count: sampleBytes) != read(right, offset: UInt64(max(0, offset)), count: sampleBytes) { return false }
+            if !same(at: offset, count: sampleBytes) { return false }
         }
         return true
     }
