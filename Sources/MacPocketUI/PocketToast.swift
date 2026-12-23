@@ -16,7 +16,11 @@ package enum PocketToast {
         }
     }
 
+    /// Names one shown message, so whoever showed it can take back that one and no other.
+    package struct ID: Equatable { fileprivate let number: Int }
+
     private static var panel: NSPanel?
+    private static var latest = ID(number: 0)
     private static var hideTask: Task<Void, Never>?
     private static let size = NSSize(width: 460, height: 64)
     /// Long enough to read the message and reach its button.
@@ -24,7 +28,9 @@ package enum PocketToast {
     private static let topInset: CGFloat = 24
     private static let minimumHeight: CGFloat = 48
 
-    package static func show(_ text: String, symbol: String, duration: Duration = .seconds(1.8), over window: NSWindow? = nil, action: Action? = nil) {
+    @discardableResult
+    package static func show(_ text: String, symbol: String, duration: Duration = .seconds(1.8), over window: NSWindow? = nil, action: Action? = nil) -> ID {
+        latest = ID(number: latest.number + 1)
         let panel = self.panel ?? {
             let created = OverlayPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             created.isOpaque = false
@@ -55,6 +61,14 @@ package enum PocketToast {
             guard !Task.isCancelled else { return }
             panel.orderOut(nil)
         }
+        return latest
+    }
+
+    /// Hides the message early; does nothing when another one has replaced it.
+    package static func dismiss(_ id: ID) {
+        guard id == latest else { return }
+        hideTask?.cancel()
+        panel?.orderOut(nil)
     }
 
     /// Centred under the window's toolbar when there is a visible window, else at the top of the screen under the pointer.

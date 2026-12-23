@@ -62,12 +62,18 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private let defaults: UserDefaults
     /// Takes a video the recordings folder can't: that folder is on a disk that was ejected, say.
     private let fallbackFolder: URL
+    private let edges: ScreenRecorderEdges
     private var settingsObserver: AnyCancellable?
+    /// Set by the recorder page while its window can be seen.
+    var pageVisible = false
+    /// Whether the person was looking at the page when the start began; the picker covers it meanwhile.
+    private var startedOnPage = false
 
-    /// `shared` in the app; tests pass their own preferences and fallback folder.
-    init(defaults: UserDefaults = .standard, fallbackFolder: URL = ScreenRecorderService.moviesFolder) {
+    /// `shared` in the app; tests pass their own preferences, fallback folder and system edges.
+    init(defaults: UserDefaults = .standard, fallbackFolder: URL = ScreenRecorderService.moviesFolder, edges: ScreenRecorderEdges = .system) {
         self.defaults = defaults
         self.fallbackFolder = fallbackFolder
+        self.edges = edges
         settings = ScreenRecordingSettings.load(from: defaults)
         super.init()
         // Settings › Import and Reset write the preferences directly; this follows them, so the next edit does not
@@ -117,28 +123,30 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         defer { transitioning = false }
         // A logout that was cancelled while a GIF was being made must not turn this recording into a video.
         quitting = false
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
-            message = String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
+        // An earlier notice would sit on the recording controls.
+        edges.notifier.dismiss()
+        startedOnPage = isPageInFront
+        guard edges.captureAccess() else {
+            reportStartFailure(String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene."))
             return
         }
         guard await microphoneAllowed() else {
-            message = String(localized: "Mikrofon izni kapalı. Mikrofon iznini aç ya da mikrofon kaydını kapat.")
+            reportStartFailure(String(localized: "Mikrofon izni kapalı. Mikrofon iznini aç ya da mikrofon kaydını kapat."))
             return
         }
         let microphone = RecordingMicrophone.resolve(chosen: settings.microphoneID, available: Self.microphones())
         do {
             // Esc in the picker starts nothing and says nothing.
-            guard let target = try await chooseTarget(), moduleRunning else { return }
+            guard let target = try await edges.pickTarget(settings.scope), moduleRunning else { return }
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let plan: RecordingCapturePlan
             switch RecordingCapturePlan.plan(for: target, displayMetrics: Self.displayMetrics) {
             case .success(let planned): plan = planned
             case .failure(.noDisplay):
-                message = String(localized: "Kaydedilecek ekran bulunamadı.")
+                reportStartFailure(String(localized: "Kaydedilecek ekran bulunamadı."))
                 return
             case .failure(.areaTooSmall):
-                message = String(localized: "Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç.")
+                reportStartFailure(String(localized: "Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç."))
                 return
             }
             let configuration = SCStreamConfiguration()
@@ -198,13 +206,27 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.gifFile = nil
             hideIndicator()
             // A cancelled pick starts nothing and needs no message.
-            if !(error is CancellationError) { message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)") }
+            if !(error is CancellationError) { reportStartFailure(String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)")) }
         }
     }
 
+    /// Whether the person is looking at the recorder page, which shows `message` itself.
+    private var isPageInFront: Bool { pageVisible && edges.appIsActive() }
+
+    /// Says why nothing is recorded once: on the page when the start came from there, else over the app in use.
+    private func reportStartFailure(_ text: String) {
+        message = text
+        if !startedOnPage { edges.notifier.show(.failure(text)) }
+    }
+
+    private func report(_ end: RecordingEndReport) {
+        message = end.message
+        if let notice = end.notice { edges.notifier.show(notice) }
+    }
+
     /// The display under the pointer, or what the person picks on the frozen screens for an area or a window.
-    private func chooseTarget() async throws -> RecordingTarget? {
-        switch settings.scope {
+    static func chooseTarget(for scope: ScreenRecordingSettings.Scope) async throws -> RecordingTarget? {
+        switch scope {
         case .display:
             let pointer = NSEvent.mouseLocation
             let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
@@ -221,7 +243,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         switch plan {
         case .display(let id):
             guard let display = content.displays.first(where: { $0.displayID == id }) ?? content.displays.first else {
-                message = String(localized: "Kaydedilecek ekran bulunamadı.")
+                reportStartFailure(String(localized: "Kaydedilecek ekran bulunamadı."))
                 return nil
             }
             let scale = Self.displayMetrics(display.displayID)?.scale ?? 2
@@ -230,7 +252,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
         case .area(let id, let geometry):
             guard let display = content.displays.first(where: { $0.displayID == id }) else {
-                message = String(localized: "Kaydedilecek ekran bulunamadı.")
+                reportStartFailure(String(localized: "Kaydedilecek ekran bulunamadı."))
                 return nil
             }
             configuration.sourceRect = geometry.sourceRect
@@ -239,7 +261,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             return SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
         case .window(let id):
             guard let window = content.windows.first(where: { $0.windowID == id }) else {
-                message = String(localized: "Seçilen pencere artık açık değil.")
+                reportStartFailure(String(localized: "Seçilen pencere artık açık değil."))
                 return nil
             }
             // The stream follows the window across the screen; a window that grows or shrinks is fitted into the
@@ -422,18 +444,11 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
         transitioning = false
         isSaving = false
-        switch outcome {
-        case .failed(let reason):
-            message = [String(localized: "Kayıt tamamlanamadı: \(reason)"), placeNote].compactMap { $0 }.joined(separator: " ")
-            if fileExists, let kept { lastFile = kept }
-        case .saved(let stopReason):
-            let notes = [Self.endNote(windowClosed: windowClosed, stopReason: stopReason), mixNote, placeNote].compactMap { $0 }
-            message = notes.isEmpty ? nil : notes.joined(separator: " ")
-            lastFile = kept
-            if let kept { PocketToast.show(String(localized: "Kayıt kaydedildi: \(kept.lastPathComponent)"), symbol: "record.circle") }
-        case .missing:
-            message = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
-        }
+        if fileExists, let kept { lastFile = kept }
+        // After a failure nothing promises that the recorded part is in the file.
+        let endNote = failure == nil ? Self.endNote(windowClosed: windowClosed, stopReason: stopReason) : nil
+        let notes = [endNote, mixNote, placeNote].compactMap { $0 }
+        report(RecordingEndReport(outcome: outcome, file: fileExists ? kept : nil, notes: notes, pageInFront: isPageInFront))
     }
 
     /// Why the recording ended when the person didn't stop it; nil when they did.
@@ -477,17 +492,21 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         switch result {
         case .success:
             try? FileManager.default.removeItem(at: video)
-            message = note
             lastFile = gif
-            PocketToast.show(String(localized: "GIF kaydedildi: \(gif.lastPathComponent)"), symbol: "record.circle")
+            self.report(RecordingEndReport(outcome: .saved(stopReason: nil), file: gif, notes: [note].compactMap { $0 }, pageInFront: isPageInFront))
         case .failure(let error):
             let kept = Self.keepVideo(video, insteadOf: gif, fallback: fallbackFolder)
             // The name is enough in the recordings folder; anywhere else the person needs the place too.
             let place = Self.isBeside(gif, kept) ? kept.lastPathComponent : Self.shownPath(kept)
             lastFile = kept
-            message = cancelled
-                ? String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(place)")
-                : String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
+            if cancelled {
+                // The person stopped it on the page, or the Mac is quitting: nothing to announce over other apps.
+                message = String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(place)")
+            } else {
+                let text = String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
+                message = text
+                if !isPageInFront { edges.notifier.show(.failure(text)) }
+            }
         }
     }
 
@@ -1006,6 +1025,7 @@ struct ScreenRecorderView: View {
             }
         }
         .pocketPage()
+        .background { MainWindowVisibility(changed: { service.pageVisible = $0 }) }
         .onAppear(perform: refreshDevicesAndAccess)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshDevicesAndAccess()

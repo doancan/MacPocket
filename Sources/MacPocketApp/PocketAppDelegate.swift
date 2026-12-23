@@ -237,7 +237,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             alert.messageText = BusyActivity.screenRecording.quitAlert.title
             alert.informativeText = BusyActivity.screenRecording.quitAlert.message
             alert.addButton(withTitle: String(localized: "Vazgeç"))
-            alert.addButton(withTitle: String(localized: "Yine de Çık"))
+            alert.addButton(withTitle: String(localized: "Bitir ve Çık"))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertSecondButtonReturn else { return cancelTermination() }
             // Finish what can be kept, as on a logout: the recorded file gets closed, and a GIF being made is
