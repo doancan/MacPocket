@@ -6,6 +6,40 @@ import Darwin
 
 @main
 struct MacPocketProbe {
+    /// Samples as the app does while a list of CPU users is visible: the header first, then the list against it.
+    private static func cpuAccounting(samples: Int, interval: Double) async throws {
+        let system = SystemMonitor(), monitor = ProcessMonitor()
+        let cores = Double(max(1, ProcessInfo.processInfo.activeProcessorCount))
+        for index in 0...max(1, samples) {
+            let header = try await system.snapshot().cpuTotalPercent
+            let costBefore = usedMilliseconds()
+            let snapshot = try await monitor.snapshotAccountingForCPU(systemCPUPercent: header)
+            let cost = usedMilliseconds() - costBefore
+            if index > 0, let header, let remainder = snapshot.unattributedCPUPercent {
+                let rows = (snapshot.processes + snapshot.otherUserProcesses).sorted { $0.cpuPercent > $1.cpuPercent }
+                let total = rows.reduce(0) { $0 + $1.cpuPercent } / cores
+                let shortLived = rows.reduce(0) { $0 + ($1.shortLivedCPUPercent ?? 0) } / cores
+                let otherUsers = snapshot.otherUserProcesses.reduce(0) { $0 + $1.cpuPercent } / cores
+                print(String(format: "header %5.1f | own %5.1f | other users %4.1f | short-lived %5.1f | remainder %4.1f | rows + remainder - header %+.2f | cost %.1f ms",
+                             header, total - shortLived - otherUsers, otherUsers, shortLived, remainder, total + remainder - header, cost))
+                for row in rows.prefix(6) {
+                    let share = row.shortLivedCPUPercent.map { String(format: " (short-lived %.1f%%)", $0 / cores) } ?? ""
+                    print(String(format: "    %5.1f%%  ", row.cpuPercent / cores) + "\(row.name) [\(row.pid)]\(share) \((row.shortLivedNames ?? []).joined(separator: ", "))")
+                }
+            }
+            if index < samples { try await Task.sleep(for: .seconds(interval)) }
+        }
+    }
+
+    /// CPU time of this process and of the tools it ran.
+    private static func usedMilliseconds() -> Double {
+        [RUSAGE_SELF, RUSAGE_CHILDREN].reduce(0) { total, scope in
+            var usage = rusage()
+            getrusage(scope, &usage)
+            return total + Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000 + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000
+        }
+    }
+
     static func main() async {
         do {
             let arguments = Array(CommandLine.arguments.dropFirst())
@@ -29,6 +63,10 @@ struct MacPocketProbe {
                 try await Task.sleep(for: .milliseconds(700))
                 let snapshot = try await monitor.snapshot()
                 try output(snapshot)
+            case "cpu":
+                // `cpu [samples] [seconds]`: how the process list accounts for the Mac's CPU, and what a sample costs.
+                try await cpuAccounting(samples: arguments.count > 1 ? Int(arguments[1]) ?? 5 : 5,
+                                        interval: arguments.count > 2 ? Double(arguments[2]) ?? 2 : 2)
             case "diagnostic":
                 guard (2...3).contains(arguments.count),
                       let diagnostic = SystemDiagnostic(rawValue: arguments[1]) else {
