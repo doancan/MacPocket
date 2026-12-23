@@ -84,9 +84,9 @@ struct ProcessNativeTable: NSViewRepresentable {
         coordinator.updating = true
         defer { coordinator.updating = false }
         let columns: [(String, String, CGFloat)] = [
-            ("name", String(localized: "Süreç"), 220), ("pid", "PID", 52),
+            ("name", String(localized: "Süreç"), 206), ("pid", "PID", 52),
         ] + (showUser ? [("user", String(localized: "Kullanıcı"), 80)] : []) + [
-            ("kind", String(localized: "Tür"), 76), ("cpu", String(localized: "CPU %"), 86),
+            ("kind", String(localized: "Tür"), 90), ("cpu", String(localized: "CPU %"), 86),
             ("memory", String(localized: "Bellek"), 104),
         ] + (showGrowth ? [("growth", String(localized: "Büyüme"), 80)] : []) + (showThreads ? [("threads", String(localized: "İş parç."), 56)] : [])
             + (showFolder ? [("folder", String(localized: "Klasör"), 160)] : [])
