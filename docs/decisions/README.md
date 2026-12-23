@@ -48,6 +48,7 @@ old one and update the old record's status.
 | [0037](0037-logitech-buttons-over-hidpp.md) | Logitech buttons over HID++ | Accepted |
 | [0038](0038-extracting-rar-archives-from-finder.md) | Extracting RAR archives from Finder | Accepted |
 | [0039](0039-the-mac-status-widget-reads-a-snapshot.md) | The Mac Status widget reads a snapshot the app writes | Accepted |
+| [0040](0040-accounting-for-the-macs-cpu-use.md) | Accounting for the Mac's CPU use | Accepted |
 
 ## Template
 

@@ -29,6 +29,7 @@ public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
     public let state: String
     /// Percentage of one logical core over this monitor's sampling interval.
     /// A multithreaded process can exceed 100%. Check cpuSampleAvailable first.
+    /// It includes `shortLivedCPUPercent`.
     public let cpuPercent: Double
     public let cpuSampleAvailable: Bool
     /// Resident size (RSS): leaves out compressed and swapped pages and counts shared pages in every process.
@@ -43,6 +44,11 @@ public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
     /// Physical footprint, the memory the kernel charges to the process (compressed and swapped pages included,
     /// shared framework pages not), as macOS reports app memory. Nil when it could not be read.
     public var footprintBytes: UInt64? = nil
+    /// The part of `cpuPercent` used by processes this one started and waited for that exited before any sample could
+    /// list them. Only `snapshotAccountingForCPU` finds it; nil when there is none.
+    public var shortLivedCPUPercent: Double? = nil
+    /// Some of those programs, the busiest first; empty when none was seen before it exited.
+    public var shortLivedNames: [String]? = nil
 
     /// The memory shown and sorted by: the footprint, or the resident size when the footprint is unreadable.
     public var memoryBytes: UInt64 { footprintBytes ?? residentBytes }
@@ -54,24 +60,36 @@ extension ProcessEntry {
     /// One row standing for several processes of an application: it keeps the lead process's identity (so
     /// terminating it goes through the usual identity re-check) and carries the totals of the group.
     public func standingForGroup(name: String, cpuPercent: Double, residentBytes: UInt64, footprintBytes: UInt64?,
-                                 threadCount: Int32?, cpuSampleAvailable: Bool, memorySampleAvailable: Bool) -> ProcessEntry {
+                                 threadCount: Int32?, cpuSampleAvailable: Bool, memorySampleAvailable: Bool,
+                                 shortLivedCPUPercent: Double? = nil, shortLivedNames: [String]? = nil) -> ProcessEntry {
         ProcessEntry(pid: pid, name: name, user: user, state: state, cpuPercent: cpuPercent,
                      cpuSampleAvailable: cpuSampleAvailable, residentBytes: residentBytes,
                      memorySampleAvailable: memorySampleAvailable, threadCount: threadCount, parentPID: parentPID,
-                     command: command, identity: identity, canTerminate: canTerminate, footprintBytes: footprintBytes)
+                     command: command, identity: identity, canTerminate: canTerminate, footprintBytes: footprintBytes,
+                     shortLivedCPUPercent: shortLivedCPUPercent, shortLivedNames: shortLivedNames)
+    }
+
+    /// The same process with its CPU replaced.
+    func withCPU(percent: Double, available: Bool, shortLived: Double? = nil, shortLivedNames: [String]? = nil) -> ProcessEntry {
+        ProcessEntry(pid: pid, name: name, user: user, state: state, cpuPercent: percent, cpuSampleAvailable: available,
+                     residentBytes: residentBytes, memorySampleAvailable: memorySampleAvailable, threadCount: threadCount,
+                     parentPID: parentPID, command: command, identity: identity, canTerminate: canTerminate,
+                     footprintBytes: footprintBytes, shortLivedCPUPercent: shortLived, shortLivedNames: shortLivedNames)
     }
 }
 
 public struct ProcessSnapshot: Codable, Sendable {
     public let capturedAt: Date
-    public let processes: [ProcessEntry]
+    public internal(set) var processes: [ProcessEntry]
     public let listedProcessCount: Int
     /// Entries may become unreadable because they exited or access was denied.
-    public let unreadableProcessCount: Int
-    /// Processes of other users (root and the `_` service accounts), listed only on request: their CPU, memory and
-    /// threads cannot be read and they cannot be ended. Kept apart from `processes`, which every other reader
-    /// takes to be the user's own.
+    public internal(set) var unreadableProcessCount: Int
+    /// Processes of other users (root and the `_` service accounts), listed only by `snapshotAccountingForCPU`: their
+    /// memory and threads cannot be read and they cannot be ended. Kept apart from `processes`, which every other
+    /// reader takes to be the user's own.
     public var otherUserProcesses: [ProcessEntry] = []
+    /// The share of the Mac's CPU (0-100) that no listed process accounts for; see `ProcessCPUResidual`.
+    public var unattributedCPUPercent: Double? = nil
 }
 
 /// What a process is to the person: an application they run, their own background process, or the system's
@@ -167,6 +185,24 @@ public actor ProcessMonitor {
     private var userNames: [UInt32: String] = [:]
     private let protectedPIDs: Set<Int32>
 
+    /// What the next `snapshotAccountingForCPU` measures from.
+    private struct AccountingBaseline {
+        /// When the process table was read, on the sampling clock.
+        let readAt: UInt64
+        /// The start time of every process in it: one that is missing here started later.
+        let started: [Int32: timeval]
+        var records: [Int32: ProcessCPURecord]
+        var owed: [Int32: Double]
+        var names: [Int32: [String]]
+        /// Whether that sample had a baseline itself. The first one knows no system process's use yet, so its remainder
+        /// would blame the kernel for it.
+        let measured: Bool
+    }
+    private var accounting: AccountingBaseline?
+    /// The other users' rows of the last accounted sample, repeated by one that comes too soon after it.
+    private var lastOtherUsers: [Int32: ProcessEntry] = [:]
+    private let cpuTimeReader: ProcessCPUTimeReader
+
     private let maximumSampleGap: Double
     /// Mach ticks, the unit of the task CPU counters; tests drive it.
     private let clock: @Sendable () -> UInt64
@@ -177,7 +213,8 @@ public actor ProcessMonitor {
     ///   cadence than the process list (the forgotten-processes guard) needs a longer one; tests shorten it.
     public init(maximumSampleGap: Double) { self.init(maximumSampleGap: maximumSampleGap, clock: mach_absolute_time) }
 
-    init(maximumSampleGap: Double, clock: @escaping @Sendable () -> UInt64) {
+    init(maximumSampleGap: Double, clock: @escaping @Sendable () -> UInt64, cpuTimeReader: ProcessCPUTimeReader = ProcessCPUTimeReader()) {
+        self.cpuTimeReader = cpuTimeReader
         self.maximumSampleGap = maximumSampleGap
         self.clock = clock
         var ancestors: Set<Int32> = [0, 1, getpid()]
@@ -189,14 +226,151 @@ public actor ProcessMonitor {
         protectedPIDs = ancestors
     }
 
-    /// - Parameter includingOtherUsers: also list other users' processes from the kernel's process table, in
-    ///   `otherUserProcesses`. Only the full process list asks for them.
-    public func snapshot(includingOtherUsers: Bool = false) throws -> ProcessSnapshot {
+    /// The user's own processes, each with the CPU it used itself since the last snapshot.
+    public func snapshot() throws -> ProcessSnapshot {
+        // The next accounted sample must not measure from before this one: its interval would be longer than the header's.
+        accounting = nil
+        return try sample(pids: try Self.listPIDs(), usage: [:]).snapshot
+    }
+
+    /// Every process, with the Mac's CPU use accounted for: processes that started since the last sample count from
+    /// their start, other users' processes are measured through `ps`, and what short-lived processes used is added to the
+    /// process that started them. For the surfaces that show who uses the CPU, while they are visible.
+    /// - Parameter systemCPUPercent: the Mac's total over the same interval, 0-100; without it nothing is attributed.
+    public func snapshotAccountingForCPU(systemCPUPercent: Double?) async throws -> ProcessSnapshot {
+        let started = clock()
+        let repeats = accounting.map { Self.isTooSoon(previousClock: $0.readAt, currentClock: started, timebase: timebase) } ?? false
+        let otherUserSeconds = repeats ? nil : await cpuTimeReader.read()
+        // `ps` reads the processes one after the other: halfway through on average.
+        let otherUsersReadAt = started + (clock() &- started) / 2
+
+        // In this order a child waited for in the middle is never both listed and part of its parent's child time.
         let pids = try Self.listPIDs()
+        let usage = Dictionary(uniqueKeysWithValues: pids.compactMap { pid in Self.usage(pid: pid).map { (pid, $0) } })
+        let readAt = clock()
+        let table = Self.processTable()
+        guard !table.isEmpty else {
+            // Nothing says which processes are new or gone.
+            accounting = nil
+            return try sample(pids: pids, usage: usage).snapshot
+        }
+        let (own, readings) = try sample(pids: table.keys.filter { $0 > 0 }.sorted(), usage: usage)
+        var snapshot = own.listing(otherUsers: otherUserEntries(table))
+        if let last = accounting, Self.isTooSoon(previousClock: last.readAt, currentClock: readAt, timebase: timebase) {
+            // The baseline stays and the last percentages are repeated, as `sample` did for the user's own processes.
+            snapshot.otherUserProcesses = snapshot.otherUserProcesses.map { entry in
+                guard let known = lastOtherUsers[entry.pid], known.identity == entry.identity else { return entry }
+                return entry.withCPU(percent: known.cpuPercent, available: known.cpuSampleAvailable)
+            }
+        } else {
+            let baseline = accounting.flatMap {
+                Self.isStale(previousClock: $0.readAt, currentClock: readAt, maximumSeconds: maximumSampleGap, timebase: timebase) ? nil : $0
+            }
+            let records = records(of: snapshot, readings: readings, otherUserSeconds: otherUserSeconds, otherUsersReadAt: otherUsersReadAt,
+                                  table: table, baseline: baseline)
+            var settlement = ShortLivedCPU.Settlement(records: records)
+            if let baseline {
+                settlement = account(for: &snapshot, records: records, table: table, since: baseline, readAt: readAt,
+                                          systemCPUPercent: systemCPUPercent)
+                observed = Dictionary(uniqueKeysWithValues: snapshot.processes.map { ($0.pid, $0) })
+            }
+            accounting = AccountingBaseline(readAt: readAt, started: table.mapValues(\.kp_proc.p_starttime), records: settlement.records,
+                                            owed: settlement.owed, names: settlement.namesByParent,
+                                            measured: baseline != nil)
+            lastOtherUsers = Dictionary(uniqueKeysWithValues: snapshot.otherUserProcesses.map { ($0.pid, $0) })
+        }
+        guard accounting?.measured == true else { return snapshot }
+        snapshot.unattributedCPUPercent = ProcessCPUResidual.wholeMacPercent(
+            systemTotal: systemCPUPercent, processes: snapshot.processes + snapshot.otherUserProcesses, logicalCPUCount: Self.coreCount)
+        return snapshot
+    }
+
+    /// The counters of every process in the table that could be read.
+    private func records(of snapshot: ProcessSnapshot, readings: [Int32: CPUReading], otherUserSeconds: [Int32: Double]?,
+                         otherUsersReadAt: UInt64, table: [Int32: kinfo_proc], baseline: AccountingBaseline?) -> [Int32: ProcessCPURecord] {
+        var records: [Int32: ProcessCPURecord] = [:]
+        for entry in snapshot.processes {
+            guard let reading = readings[entry.pid] else { continue }
+            records[entry.pid] = record(entry, cpuSeconds: seconds(reading.cpuTicks), reapedSeconds: seconds(reading.reapedTicks),
+                                        sampledAt: reading.sampledAt)
+        }
+        for entry in snapshot.otherUserProcesses {
+            guard let cpuSeconds = otherUserSeconds?[entry.pid] else { continue }
+            // A PID that changed hands since the last sample may have done so after `ps` read it.
+            if let start = baseline?.started[entry.pid], !Self.isStart(start, entry.identity.startSeconds, entry.identity.startMicroseconds) {
+                continue
+            }
+            records[entry.pid] = record(entry, cpuSeconds: cpuSeconds, reapedSeconds: nil, sampledAt: otherUsersReadAt)
+        }
+        // Still in the table but not readable now: it exited and its parent has not waited for it, or `ps` failed.
+        for (pid, old) in baseline?.records ?? [:] where records[pid] == nil {
+            guard let info = table[pid], Self.isStart(info.kp_proc.p_starttime, old.startSeconds, old.startMicroseconds) else { continue }
+            records[pid] = old
+        }
+        return records
+    }
+
+    /// Fills in the CPU of `snapshot`'s rows, measured since `baseline`. Returns what the next sample measures from.
+    private func account(for snapshot: inout ProcessSnapshot, records: [Int32: ProcessCPURecord], table: [Int32: kinfo_proc],
+                         since baseline: AccountingBaseline, readAt: UInt64,
+                         systemCPUPercent: Double?) -> ShortLivedCPU.Settlement {
+        let startedSince = Set(table.filter { pid, info in
+            let start = info.kp_proc.p_starttime
+            return baseline.started[pid].map { $0.tv_sec != start.tv_sec || $0.tv_usec != start.tv_usec } ?? true
+        }.keys)
+        let intervalStart = seconds(baseline.readAt), interval = seconds(readAt) - intervalStart
+        func measured(_ entry: ProcessEntry) -> ProcessEntry {
+            let percent = records[entry.pid].flatMap { record in
+                ShortLivedCPU.perCorePercent(of: record, since: baseline.records[entry.pid].flatMap { $0.isSameProcess(as: record) ? $0 : nil },
+                                             startedSince: startedSince.contains(entry.pid), intervalStart: intervalStart)
+            }
+            return entry.withCPU(percent: percent ?? 0, available: percent != nil)
+        }
+        var own = snapshot.processes.map(measured)
+        let others = snapshot.otherUserProcesses.map(measured)
+        let settlement = ShortLivedCPU.settle(previous: baseline.records, current: records, startedSince: startedSince, owed: baseline.owed,
+                                              names: baseline.names,
+                                              capacitySeconds: interval * Double(Self.coreCount))
+        if let systemCPUPercent {
+            let gap = systemCPUPercent * Double(Self.coreCount) - (own + others).reduce(0) { $0 + $1.cpuPercent }
+            let shares = ShortLivedCPU.share(settlement.secondsByParent.mapValues { $0 / interval * 100 }, within: gap)
+            own = own.map { entry in
+                guard let share = shares[entry.pid] else { return entry }
+                return entry.withCPU(percent: entry.cpuPercent + share, available: true, shortLived: share,
+                                     shortLivedNames: settlement.namesByParent[entry.pid])
+            }
+        }
+        snapshot.processes = own
+        snapshot.otherUserProcesses = others
+        return settlement
+    }
+
+    private static let coreCount = max(1, ProcessInfo.processInfo.activeProcessorCount)
+
+    private func seconds(_ ticks: UInt64) -> Double {
+        Double(ticks) * Double(timebase.numer) / Double(max(1, timebase.denom)) / 1_000_000_000
+    }
+
+    private func record(_ entry: ProcessEntry, cpuSeconds: Double, reapedSeconds: Double?, sampledAt: UInt64) -> ProcessCPURecord {
+        ProcessCPURecord(name: entry.name, parentPID: entry.parentPID, startSeconds: entry.identity.startSeconds,
+                         startMicroseconds: entry.identity.startMicroseconds, cpuSeconds: cpuSeconds, reapedSeconds: reapedSeconds ?? 0,
+                         reapedIsMeasured: reapedSeconds != nil, sampledAt: seconds(sampledAt))
+    }
+
+    /// The counters `snapshotAccountingForCPU` works with, in Mach ticks.
+    private struct CPUReading {
+        let cpuTicks: UInt64
+        let reapedTicks: UInt64
+        let sampledAt: UInt64
+    }
+
+    /// - Parameter usage: what was already read for a PID; a missing one is read here.
+    private func sample(pids: [Int32], usage: [Int32: ProcessUsage]) throws -> (snapshot: ProcessSnapshot, readings: [Int32: CPUReading]) {
         var entries: [ProcessEntry] = []
         var freshCPU: [Int32: CPUObservation] = [:]
         var freshExecutables: [Int32: CachedExecutable] = [:]
-        var unreadablePIDs: [Int32] = []
+        var unreadableCount = 0
+        var readings: [Int32: CPUReading] = [:]
         entries.reserveCapacity(pids.count)
 
         for pid in pids where pid > 0 {
@@ -205,7 +379,7 @@ public actor ProcessMonitor {
             let bytes = proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &task, taskSize)
             let hasTask = bytes == taskSize
             guard let bsd = hasTask ? task.pbsd : Self.readBSD(pid: pid) else {
-                unreadablePIDs.append(pid)
+                unreadableCount += 1
                 continue
             }
             let sampledAt = clock()
@@ -225,9 +399,12 @@ public actor ProcessMonitor {
 
             var cpuPercent = 0.0
             var cpuAvailable = false
+            var shortLived: (percent: Double, names: [String]?)?
+            let processUsage = hasTask ? usage[pid] ?? Self.usage(pid: pid) : nil
             if hasTask {
                 let sum = task.ptinfo.pti_total_user.addingReportingOverflow(task.ptinfo.pti_total_system)
                 if !sum.overflow {
+                    readings[pid] = CPUReading(cpuTicks: sum.partialValue, reapedTicks: processUsage?.reapedTicks ?? 0, sampledAt: sampledAt)
                     let previous = previousCPU[pid].flatMap { $0.identity == identity ? $0 : nil }
                     if let previous, Self.isTooSoon(previousClock: previous.sampledAtTicks, currentClock: sampledAt,
                                                     timebase: timebase) {
@@ -235,6 +412,7 @@ public actor ProcessMonitor {
                         let last = observed[pid].flatMap { $0.identity == identity ? $0 : nil }
                         cpuPercent = last?.cpuPercent ?? 0
                         cpuAvailable = last?.cpuSampleAvailable ?? false
+                        shortLived = last?.shortLivedCPUPercent.map { ($0, last?.shortLivedNames) }
                         freshCPU[pid] = previous
                     } else {
                         if let previous,
@@ -271,37 +449,32 @@ public actor ProcessMonitor {
                 threadCount: hasTask ? task.ptinfo.pti_threadnum : nil,
                 parentPID: Int32(bitPattern: bsd.pbi_ppid),
                 command: executable, identity: identity, canTerminate: eligible,
-                footprintBytes: hasTask ? Self.physicalFootprint(pid: pid) : nil
+                footprintBytes: processUsage?.footprintBytes,
+                shortLivedCPUPercent: shortLived?.percent, shortLivedNames: shortLived?.names
             ))
         }
 
-        let others = includingOtherUsers && !unreadablePIDs.isEmpty
-            ? otherUserEntries(unreadablePIDs, executables: &freshExecutables) : []
         previousCPU = freshCPU
         // Only live processes are kept, so a reused pid never inherits a dead process's path.
         executables = freshExecutables
         observed = Dictionary(uniqueKeysWithValues: entries.map { ($0.pid, $0) })
-        var snapshot = ProcessSnapshot(
+        let snapshot = ProcessSnapshot(
             capturedAt: Date(), processes: entries.sorted { $0.pid < $1.pid },
-            listedProcessCount: pids.count, unreadableProcessCount: unreadablePIDs.count - others.count
+            listedProcessCount: pids.count, unreadableProcessCount: unreadableCount
         )
-        snapshot.otherUserProcesses = others
-        return snapshot
+        return (snapshot, readings)
     }
 
-    /// Rows for the processes of other users among `pids`, from one read of the kernel's process table
-    /// (`KERN_PROC_ALL`, readable without privileges): name, owner, parent and start time. Their executable path is
-    /// readable for most of them and kept like the user's own.
-    private func otherUserEntries(_ pids: [Int32], executables: inout [Int32: CachedExecutable]) -> [ProcessEntry] {
-        let table = Self.processTable()
+    /// Rows for the processes of other users, from the kernel's process table (`KERN_PROC_ALL`, readable
+    /// without privileges): name, owner, parent and start time. Their executable path is readable for most of them.
+    /// One the caller could read itself (a helper running as another user the kernel lets it inspect) is already listed.
+    private func otherUserEntries(_ table: [Int32: kinfo_proc]) -> [ProcessEntry] {
         let userID = getuid()
-        return pids.compactMap { pid -> ProcessEntry? in
-            guard let info = table[pid], info.kp_eproc.e_ucred.cr_uid != userID, info.kp_proc.p_stat != CChar(SZOMB) else { return nil }
+        return table.sorted { $0.key < $1.key }.compactMap { pid, info -> ProcessEntry? in
+            guard pid > 0, observed[pid] == nil, info.kp_eproc.e_ucred.cr_uid != userID, info.kp_proc.p_stat != CChar(SZOMB) else { return nil }
             let start = info.kp_proc.p_starttime
             let startSeconds = UInt64(max(0, start.tv_sec)), startMicroseconds = UInt64(max(0, start.tv_usec))
             let path = Self.executablePath(pid: pid)
-            executables[pid] = CachedExecutable(startSeconds: startSeconds, startMicroseconds: startMicroseconds, path: path,
-                                                sessionCritical: true)
             let owner = info.kp_eproc.e_ucred.cr_uid
             let identity = ProcessIdentity(pid: pid, startSeconds: startSeconds, startMicroseconds: startMicroseconds,
                                            effectiveUserID: owner, realUserID: info.kp_eproc.e_pcred.p_ruid, executablePath: path)
@@ -313,6 +486,10 @@ public actor ProcessMonitor {
                 cpuPercent: 0, cpuSampleAvailable: false, residentBytes: 0, memorySampleAvailable: false, threadCount: nil,
                 parentPID: info.kp_eproc.e_ppid, command: path, identity: identity, canTerminate: false)
         }
+    }
+
+    private static func isStart(_ start: timeval, _ seconds: UInt64, _ microseconds: UInt64) -> Bool {
+        UInt64(max(0, start.tv_sec)) == seconds && UInt64(max(0, start.tv_usec)) == microseconds
     }
 
     /// Every process in the kernel's table, by PID. Empty when the table cannot be read.
@@ -492,13 +669,23 @@ public actor ProcessMonitor {
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
     }
 
-    /// `ri_phys_footprint`; readable for the same processes as their task info (the user's own).
-    static func physicalFootprint(pid: Int32) -> UInt64? {
+    struct ProcessUsage {
+        /// `ri_phys_footprint`
+        let footprintBytes: UInt64
+        /// CPU time of the children the process has waited for, and of theirs, in Mach ticks.
+        let reapedTicks: UInt64
+    }
+
+    static func physicalFootprint(pid: Int32) -> UInt64? { usage(pid: pid)?.footprintBytes }
+
+    /// Readable for the same processes as their task info (the user's own).
+    static func usage(pid: Int32) -> ProcessUsage? {
         var usage = rusage_info_v4()
         let result = withUnsafeMutablePointer(to: &usage) { pointer in
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
         }
-        return result == 0 ? usage.ri_phys_footprint : nil
+        guard result == 0 else { return nil }
+        return ProcessUsage(footprintBytes: usage.ri_phys_footprint, reapedTicks: usage.ri_child_user_time &+ usage.ri_child_system_time)
     }
 
     package static func executablePath(pid: Int32) -> String {
@@ -572,30 +759,30 @@ public actor ProcessMonitor {
     }
 }
 
-/// The part of the whole-Mac CPU total that the process list does not account for: root-owned processes
-/// (`kernel_task`, `WindowServer`) that an unprivileged app cannot read, and short-lived processes that exited
-/// between two samples. Shown as one row so the list adds up to the header instead of leaving people to wonder
-/// where the rest went.
-public enum ProcessCPUResidual {
-    /// Below this the difference is rounding and window offsets, not worth a row.
-    public static let minimumPoints = 1.0
+extension ProcessSnapshot {
+    /// The same sample with the other users' processes listed instead of counted as unreadable.
+    func listing(otherUsers: [ProcessEntry]) -> ProcessSnapshot {
+        var snapshot = self
+        snapshot.unreadableProcessCount = max(0, unreadableProcessCount - otherUsers.count)
+        snapshot.otherUserProcesses = otherUsers
+        return snapshot
+    }
+}
 
+/// The part of the whole-Mac CPU total that the process list does not account for: `kernel_task`, which nothing but the
+/// kernel can measure, and short-lived processes whose parent cannot be read. Shown as one row so the list adds up
+/// to the header instead of leaving people to wonder where the rest went.
+public enum ProcessCPUResidual {
     /// - Parameters:
     ///   - systemTotal: the header's whole-Mac CPU, 0-100.
     ///   - processes: the list; each `cpuPercent` is per core.
-    /// - Returns: the residual in whole-Mac percent, or nil when there is nothing meaningful to show.
+    /// - Returns: the residual in whole-Mac percent, never negative (rounding and window offsets can make the rows exceed
+    ///   the total by a little), or nil when there is nothing to compare.
     public static func wholeMacPercent(systemTotal: Double?, processes: [ProcessEntry], logicalCPUCount: Int) -> Double? {
         guard let systemTotal else { return nil }
         // A process without a baseline reports 0 without being idle; with no usable sample the list says nothing.
         let sampled = processes.filter(\.cpuSampleAvailable)
         guard !sampled.isEmpty else { return nil }
-        let listed = sampled.reduce(0) { $0 + $1.cpuPercent } / Double(max(1, logicalCPUCount))
-        let residual = systemTotal - listed
-        return residual >= minimumPoints ? residual : nil
+        return max(0, systemTotal - sampled.reduce(0) { $0 + $1.cpuPercent } / Double(max(1, logicalCPUCount)))
     }
-}
-
-extension ProcessCPUScale {
-    /// Per-core values are not shares of the header, so the residual only exists in the whole-Mac scale.
-    public var showsResidualRow: Bool { self == .wholeMac }
 }

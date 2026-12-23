@@ -171,6 +171,28 @@ private actor SamplingReaders {
         XCTAssertEqual(count, 0)
     }
 
+    /// Accounting for the CPU runs `ps` on every sample: only the Task Manager and the menu bar's CPU list may ask for it.
+    func testOnlyAListOfCPUUsersAsksForTheCPUToBeAccountedFor() async throws {
+        let (model, _) = fixture()
+        XCTAssertFalse(model.cpuUsersWanted, "nothing is visible")
+        model.menuBarProcessesWanted = true
+        XCTAssertFalse(model.cpuUsersWanted, "the memory and disk lists show no CPU")
+        model.menuBarCPUUsersWanted = true
+        XCTAssertTrue(model.cpuUsersWanted)
+        model.otherUserProcesses = [try entry()]
+        model.unattributedCPUPercent = 3
+        model.menuBarProcessesWanted = false
+        XCTAssertFalse(model.cpuUsersWanted, "closing the popover ends it")
+        XCTAssertTrue(model.otherUserProcesses.isEmpty)
+        XCTAssertNil(model.unattributedCPUPercent, "an old remainder must not show next to a new total")
+        model.navigation.open(PerformanceTab.processes)
+        XCTAssertFalse(model.cpuUsersWanted, "the window is hidden")
+        model.setMainWindowVisible(true)
+        XCTAssertTrue(model.cpuUsersWanted)
+        model.navigation.open(PerformanceTab.cpu)
+        XCTAssertFalse(model.cpuUsersWanted)
+    }
+
     func testOnlyTheProcessesTabAsksForProcessSampling() {
         let (model, _) = fixture()
         model.setMainWindowVisible(true)

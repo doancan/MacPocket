@@ -2430,10 +2430,10 @@
 			<string>%2$lld processes</string>
 		</dict>
 	</dict>
-	<key>%lld sürecin kullanımı okunuyor; diğer hesapların %lld sürecinin kullanımını macOS vermiyor.</key>
+	<key>%lld sürecin kullanımı okunuyor; diğer hesapların %lld sürecinin yalnız CPU kullanımı okunabiliyor.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Usage is read for %#@own@; macOS withholds it for %#@other@ of other accounts.</string>
+		<string>Usage is read for %#@own@; only CPU use can be read for %#@other@ of other accounts.</string>
 		<key>own</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

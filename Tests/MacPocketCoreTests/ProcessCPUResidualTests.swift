@@ -1,8 +1,8 @@
 import XCTest
 @testable import MacPocketCore
 
-/// The process list cannot add up to the header by itself: root processes (kernel_task, WindowServer) cannot be
-/// read, and short-lived ones exit between two samples. The difference is shown as one row so the list reconciles.
+/// The process list cannot add up to the header by itself: kernel_task cannot be
+/// read, and some short-lived processes cannot be traced to the one that started them. The difference is shown as one row so the list reconciles.
 final class ProcessCPUResidualTests: XCTestCase {
     private func process(_ pid: Int32, perCore: Double, sampled: Bool = true) throws -> ProcessEntry {
         try JSONDecoder().decode(ProcessEntry.self, from: Data("""
@@ -19,16 +19,10 @@ final class ProcessCPUResidualTests: XCTestCase {
         XCTAssertEqual(residual, 99.7 - 1481.0 / 16, accuracy: 0.0001)
     }
 
-    func testAListThatAddsUpToMoreThanTheTotalNeverShowsANegativeRow() throws {
+    func testAListThatAddsUpToMoreThanTheTotalLeavesNothing() throws {
         let listed = try [process(1, perCore: 1700)]
-        XCTAssertNil(ProcessCPUResidual.wholeMacPercent(systemTotal: 99, processes: listed, logicalCPUCount: 16),
-                     "rounding and window offsets can make the sum exceed the total; the row disappears instead of going negative")
-    }
-
-    func testASmallDifferenceIsNotWorthARow() throws {
-        let listed = try [process(1, perCore: 800)]
-        XCTAssertNil(ProcessCPUResidual.wholeMacPercent(systemTotal: 50.4, processes: listed, logicalCPUCount: 16), "0.4 points")
-        XCTAssertNotNil(ProcessCPUResidual.wholeMacPercent(systemTotal: 51.2, processes: listed, logicalCPUCount: 16), "1.2 points")
+        XCTAssertEqual(ProcessCPUResidual.wholeMacPercent(systemTotal: 99, processes: listed, logicalCPUCount: 16), 0,
+                       "rounding and window offsets can make the sum exceed the total; the remainder never goes negative")
     }
 
     func testProcessesWithoutASampleDoNotCountAsZeroCPU() throws {
@@ -46,10 +40,5 @@ final class ProcessCPUResidualTests: XCTestCase {
     func testAZeroCoreCountDoesNotDivideByZero() throws {
         let listed = try [process(1, perCore: 40)]
         XCTAssertEqual(try XCTUnwrap(ProcessCPUResidual.wholeMacPercent(systemTotal: 90, processes: listed, logicalCPUCount: 0)), 50, accuracy: 0.0001)
-    }
-
-    func testTheRowIsOnlyForTheWholeMacScale() {
-        XCTAssertTrue(ProcessCPUScale.wholeMac.showsResidualRow)
-        XCTAssertFalse(ProcessCPUScale.perCore.showsResidualRow, "per-core values never add up to the header")
     }
 }

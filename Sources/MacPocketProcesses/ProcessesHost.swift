@@ -24,6 +24,8 @@ package protocol ProcessListSource: AnyObject {
     var system: SystemSnapshot? { get }
     var processes: [ProcessEntry] { get }
     var otherUserProcesses: [ProcessEntry] { get }
+    /// The share of the Mac's CPU (0-100) no listed process accounts for; nil until it was measured.
+    var unattributedCPUPercent: Double? { get }
     var appPIDs: Set<Int32> { get }
     var paused: Bool { get }
     var error: String? { get }
