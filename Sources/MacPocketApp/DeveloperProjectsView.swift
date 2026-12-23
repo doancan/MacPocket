@@ -207,7 +207,20 @@ private struct ProjectRow: View {
     private var name: String { (result.path as NSString).lastPathComponent }
     private var displayPath: String { (result.path as NSString).abbreviatingWithTildeInPath }
 
+    /// The badges stand beside the name; where they do not fit on one line there, they go under it.
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(badgesBelow: false)
+            row(badgesBelow: true)
+        }
+        .padding(.vertical, PocketSpacing.s)
+        .contentShape(Rectangle())
+        .contextMenu { menuItems }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: name))
+    }
+
+    private func row(badgesBelow: Bool) -> some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: "folder.fill")
                 .font(.title2)
@@ -223,19 +236,15 @@ private struct ProjectRow: View {
                     Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     if case .read(let status) = result, let identity = status.identity { IdentityLabel(identity: identity) }
                 }
+                if badgesBelow { badges }
             }
             .layoutPriority(1)
             Spacer(minLength: PocketSpacing.m)
-            badges
+            if !badgesBelow { badges }
             Text(trailingDetail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                 .frame(minWidth: 90, alignment: .trailing)
             openMenu
         }
-        .padding(.vertical, PocketSpacing.s)
-        .contentShape(Rectangle())
-        .contextMenu { menuItems }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: name))
     }
 
     @ViewBuilder private var badges: some View {
