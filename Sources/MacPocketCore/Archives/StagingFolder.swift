@@ -29,9 +29,7 @@ final class StagingFolder {
         }
         contents = url.appendingPathComponent("contents", isDirectory: true)
         trials = url.appendingPathComponent("names", isDirectory: true)
-        // Created and locked in one step, so that no other MacPocket finds it unlocked. Where locks do not work the
-        // file is left out, and the folder is never taken for abandoned.
-        owner = open(url.appendingPathComponent(Self.ownerFileName).path, O_CREAT | O_EXCL | O_RDWR | O_EXLOCK | O_NONBLOCK | O_CLOEXEC, 0o600)
+        owner = Self.markOwned(url)
         do {
             for folder in [contents, trials] { try files.createDirectory(at: folder, withIntermediateDirectories: false) }
         } catch {
@@ -43,6 +41,16 @@ final class StagingFolder {
     deinit { if owner >= 0 { close(owner) } }
 
     func remove() { Self.remove(url) }
+
+    /// Puts the locked file into `folder` and returns its descriptor. macOS creates a file first and locks it after, so
+    /// it gets the name another MacPocket looks for only once it is locked. Where locks do not work the name is left
+    /// out (-1), and the folder is never taken for abandoned.
+    static func markOwned(_ folder: URL) -> Int32 {
+        let unnamed = folder.appendingPathComponent(ownerFileName + ".new").path
+        let lock = open(unnamed, O_CREAT | O_EXCL | O_RDWR | O_EXLOCK | O_NONBLOCK | O_CLOEXEC, 0o600)
+        if lock >= 0 { _ = rename(unnamed, folder.appendingPathComponent(ownerFileName).path) }
+        return lock
+    }
 
     /// Removes the folders in `parent` whose MacPocket is gone.
     static func removeAbandoned(in parent: URL) {

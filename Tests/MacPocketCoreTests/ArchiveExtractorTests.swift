@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MacPocketCore
 
@@ -322,6 +323,27 @@ import Testing
         StagingFolder.removeAbandoned(in: work.root)
         #expect(!files.fileExists(atPath: abandoned.path))
         for kept in [running, foreign, named] { #expect(files.fileExists(atPath: kept.path)) }
+    }
+
+    /// Two MacPockets extract at the same time: one looks for abandoned folders while the other makes its own.
+    @Test func aFolderIsNotTakenForAbandonedWhileItIsMade() throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let made = Mutex(false)
+        defer { made.withLock { $0 = true } }
+        // Threads of their own: the search runs until the folders are made, which would keep Swift's tasks waiting.
+        for _ in 0..<3 {
+            Thread { while !made.withLock({ $0 }) { StagingFolder.removeAbandoned(in: work.root) } }.start()
+        }
+        var lost = 0
+        for index in 0..<1_000 {
+            let folder = work.root.appendingPathComponent("NSIRD_MacPocket_\(index)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let owner = StagingFolder.markOwned(folder)
+            defer { close(owner) }
+            if (try? FileManager.default.removeItem(at: folder)) == nil { lost += 1 }
+        }
+        #expect(lost == 0)
     }
 
     @Test func aFolderInUseIsLockedUntilItIsRemoved() throws {
