@@ -10,15 +10,18 @@ import MacPocketCore
 final class ScreenRecordingWriter: @unchecked Sendable {
     enum Track: Sendable { case video, systemAudio, microphone }
 
-    enum Failure: Error, LocalizedError {
+    enum Failure: Error, LocalizedError, Equatable {
         case nothingRecorded
         /// AVFoundation stopped answering while the file was being closed.
         case notClosed
+        /// Writing failed for `reason`, but what was written before it plays and is kept.
+        case cutShort(reason: String)
 
         var errorDescription: String? {
             switch self {
             case .nothingRecorded: String(localized: "Kayıtta görüntü yok.")
             case .notClosed: String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
+            case .cutShort(let reason): String(localized: "\(reason). Kayıt yarıda kesildi; son saniyeleri dışında dosyada.")
             }
         }
     }
@@ -31,8 +34,19 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private let microphone: AVAssetWriterInput?
     private let failed: @Sendable (String) -> Void
     private let frameLength: CMTime
+    /// Only in a live capture does sound that is ahead of the picture mean that the picture stands still.
+    private let realTime: Bool
     /// How long closing the file may go without writing a byte before it is given up.
     static let stallLimit = Duration.seconds(20)
+
+    /// The file is written in pieces of this length that each play on their own, so a full disk, a crash or a power
+    /// cut costs the last piece and not the recording. Closing the file makes it one ordinary movie.
+    private static let pieceLength = CMTime(value: 10, timescale: 1)
+    /// A piece is only written once every track has gone past it, and a capture sends no frame while the picture stands
+    /// still. After this long the last frame is written again, so the sound is not held back.
+    private static let longestStill = CMTime(value: 5, timescale: 1)
+    /// How far behind the sound a repeated frame goes: the next real frame may arrive a little after the sound.
+    private static let repeatedFrameDelay = CMTime(value: 1, timescale: 1)
 
     // Touched only on `queue`.
     private var timeline = RecordingPauseTimeline()
@@ -42,6 +56,8 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private var lastSampleEnd: CMTime?
     /// The last written frame, at its file time. ScreenCaptureKit sends no frames while the screen doesn't change.
     private var lastFrame: CMSampleBuffer?
+    /// When the last frame that came from the capture is shown; `lastFrame` may be a later repeat of it.
+    private var capturedFrameTime: CMTime?
     private var failure: (any Error)?
     private var result: Result<Void, any Error>?
     private var waitingForResult: [@Sendable (Result<Void, any Error>) -> Void] = []
@@ -55,8 +71,10 @@ final class ScreenRecordingWriter: @unchecked Sendable {
          systemAudio: Bool, microphone: Bool, realTime: Bool = true, failed: @escaping @Sendable (String) -> Void) throws {
         self.url = url
         self.failed = failed
+        self.realTime = realTime
         frameLength = CMTime(value: 1, timescale: CMTimeScale(max(1, framesPerSecond)))
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        writer.movieFragmentInterval = Self.pieceLength
         video = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
             AVVideoWidthKey: width,
@@ -100,9 +118,16 @@ final class ScreenRecordingWriter: @unchecked Sendable {
                 writer.startSession(atSourceTime: time)
                 sessionStart = time
             }
+            // The same picture was already written again after this moment; going back in time would end the file.
+            if let lastFrame, let capturedFrameTime, time > capturedFrameTime, time <= lastFrame.presentationTimeStamp { return }
         case .systemAudio, .microphone:
             guard let sessionStart, time >= sessionStart else { return }
+            if realTime, let lastFrame, time - lastFrame.presentationTimeStamp > Self.longestStill {
+                repeatLastFrame(at: time - Self.repeatedFrameDelay)
+            }
         }
+        // A writer that failed by itself takes no more samples, which would look like an encoder falling behind.
+        guard writer.status != .failed else { return fail(writer.error) }
         guard let input = input(for: track) else { return }
         guard input.isReadyForMoreMediaData else {
             droppedSamples += 1
@@ -116,7 +141,10 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             return fail(error)
         }
         guard input.append(retimed) else { return fail(writer.error) }
-        if track == .video { lastFrame = retimed }
+        if track == .video {
+            lastFrame = retimed
+            capturedFrameTime = time
+        }
         let end = time + (sample.duration.isNumeric ? sample.duration : .zero)
         lastSampleEnd = lastSampleEnd.map { max($0, end) } ?? end
     }
@@ -139,14 +167,17 @@ final class ScreenRecordingWriter: @unchecked Sendable {
 
     /// Closes the file. `stoppedAt` is on the capture clock; nil ends the file after the last sample, for a stream
     /// that macOS stopped. Every later call gets the same result. Always returns: an encoder or a disk that stops
-    /// answering ends in `Failure.notClosed`, and the file is left as it is.
+    /// answering ends in `Failure.notClosed`, and the file is left as it is. When writing failed, what already plays is
+    /// kept (`Failure.cutShort`) and anything else is removed.
     func finish(stoppedAt: CMTime?, pause: (@Sendable () async throws -> Void)? = nil) async -> Result<Void, any Error> {
         do {
             return try await withStallLimit(Self.stallLimit, pause: pause,
                                             progress: { [url] in FileManager.default.writtenSize(of: url) }) {
-                await withCheckedContinuation { continuation in
+                let result = await withCheckedContinuation { continuation in
                     self.queue.async { self.finish(stoppedAt: stoppedAt) { continuation.resume(returning: $0) } }
                 }
+                guard case .failure(let error) = result, !(error is Failure) else { return result }
+                return .failure(await self.keepPlayablePart(after: error))
             }
         } catch {
             return .failure(Failure.notClosed)
@@ -159,10 +190,9 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         guard waitingForResult.count == 1 else { return }
         // The writer can also fail by itself, after the last sample it took.
         if let failure = failure ?? (writer.status == .failed ? writer.error ?? CocoaError(.fileWriteUnknown) : nil) {
-            writer.cancelWriting()
-            // A file the writer gave up on has no index and won't play; nothing of it can be kept.
-            try? FileManager.default.removeItem(at: url)
-            return complete(.failure(failure))
+            guard writer.status == .writing else { return complete(.failure(failure)) }
+            // A sample was refused before the writer saw it: the file can still be closed.
+            return writer.finishWriting { [self] in queue.async { self.complete(.failure(failure)) } }
         }
         guard let sessionStart else {
             // No frame ever came: the writer never started and there is no file.
@@ -181,13 +211,33 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         }
     }
 
+    /// Keeps the file writing left behind if it plays, and removes it if it doesn't.
+    private func keepPlayablePart(after error: any Error) async -> any Error {
+        guard await Self.plays(url) else {
+            try? FileManager.default.removeItem(at: url)
+            return error
+        }
+        // The sentence it goes into adds its own full stop.
+        return Failure.cutShort(reason: error.localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: ". ")))
+    }
+
+    private static func plays(_ file: URL) async -> Bool {
+        let asset = AVURLAsset(url: file)
+        guard let picture = try? await asset.loadTracks(withMediaType: .video).first,
+              let length = try? await picture.load(.timeRange).duration, length > .zero else { return false }
+        return (try? await asset.load(.isPlayable)) ?? false
+    }
+
     /// Shows the last frame again just before `end`: a track ends with its last sample, so the time the screen stood
     /// still before the stop would be missing from the file.
     private func holdLastFrame(until end: CMTime) {
-        let time = end - frameLength
-        guard let lastFrame, time > lastFrame.presentationTimeStamp, video.isReadyForMoreMediaData,
-              let held = try? Self.retimed(lastFrame, earlierBy: lastFrame.presentationTimeStamp - time) else { return }
-        video.append(held)
+        repeatLastFrame(at: end - frameLength)
+    }
+
+    private func repeatLastFrame(at time: CMTime) {
+        guard let frame = lastFrame, time > frame.presentationTimeStamp, video.isReadyForMoreMediaData,
+              let held = try? Self.retimed(frame, earlierBy: frame.presentationTimeStamp - time), video.append(held) else { return }
+        lastFrame = held
     }
 
     private func complete(_ result: Result<Void, any Error>) {
