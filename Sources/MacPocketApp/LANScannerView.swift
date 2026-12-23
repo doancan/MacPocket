@@ -372,7 +372,11 @@ struct LANScannerView: View {
     @State private var rangeName = ""
     @State private var rangeError: String?
     @State private var mapNetwork: String?
+    @State private var fitsDetailsBesidePage = true
     @PocketReduceMotion private var reduceMotion
+    private nonisolated static let detailsWidth: CGFloat = 370
+    /// The narrowest page whose tiles, filters and rows still fit.
+    private nonisolated static let minimumPageWidth: CGFloat = 620
 
     init(model: LANScannerModel = .shared, readsNetwork: Bool = true, layout: LANLayout = .list, selection: LANDevice.ID? = nil) {
         self.model = model
@@ -386,20 +390,25 @@ struct LANScannerView: View {
     var body: some View {
         // The details panel sits beside the page instead of using `.inspector`: the inspector rebuilds the
         // window's customizable toolbar during layout, which AppKit rejects with an exception.
-        HStack(spacing: 0) {
-            page
+        // In a narrow window it covers the page's edge instead: beside it, the page would be squeezed to a few letters a line.
+        ZStack(alignment: .trailing) {
+            page.padding(.trailing, selected != nil && fitsDetailsBesidePage ? Self.detailsWidth : 0)
             if let device = selected, let network = model.network(of: device) {
-                Divider()
                 LANDeviceInspector(device: device, network: network, model: model, readsNetwork: readsNetwork,
                                    rename: { newName = model.known.name(for: device.mac) ?? device.displayName ?? ""; renaming = device },
                                    close: { selection = nil })
                     .id(device.id)
-                    .frame(width: 370)
-                    .background { PocketTheme.panel.opacity(0.6) }
+                    .frame(width: Self.detailsWidth)
+                    .background {
+                        Rectangle().fill(PocketTheme.panel.opacity(fitsDetailsBesidePage ? 0.6 : 1))
+                            .shadow(color: .black.opacity(fitsDetailsBesidePage ? 0 : 0.18), radius: 12)
+                    }
+                    .overlay(alignment: .leading) { HStack { Divider() } }
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.88), value: selection)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= Self.detailsWidth + Self.minimumPageWidth } action: { fitsDetailsBesidePage = $0 }
         .task {
             guard readsNetwork else { return }
             await model.refreshNetworks()
