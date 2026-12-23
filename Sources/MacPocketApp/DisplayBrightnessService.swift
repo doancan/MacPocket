@@ -98,6 +98,8 @@ final class DisplayBrightnessService: ObservableObject {
     /// Where each monitor that answered over DDC stands, by display key: its last answer, or a later change made here.
     private var answered: [String: Detection] = [:]
     private let writer = MonitorWriter()
+    /// Hardware levels a monitor has not taken yet, by display key. Until then it still reports the one before.
+    private var unsentLevels: [String: Double] = [:]
     /// Each display's calibrated gamma table, captured before MacPocket first dims it.
     private var originalGamma: [CGDirectDisplayID: GammaTable] = [:]
     /// Software brightness scale per display (absent = 1, e.g. DDC displays).
@@ -150,6 +152,7 @@ final class DisplayBrightnessService: ObservableObject {
         tapActive = false
         restoreSoftwareDimming()
         channels = [:]
+        unsentLevels = [:]
         displays = []
     }
 
@@ -316,9 +319,11 @@ final class DisplayBrightnessService: ObservableObject {
             }
             guard moduleRunning, generation == detectionGeneration else { return }
             let found = Self.detection(preference: preference, hasChannel: channel != nil, brightness: probe.brightness, contrast: probe.contrast,
-                                       answeredBefore: preference == .software ? nil : answered[key], storedLevel: settings.levels[key])
+                                       answeredBefore: preference == .software ? nil : answered[key], unsentLevel: unsentLevels[key],
+                                       storedLevel: settings.levels[key])
             if found.answered { answered[key] = found }
-            if found.active == .hardware { maximums[id] = found.maximums }
+            if found.active == .hardware { maximums[id] = found.maximums } else { unsentLevels[key] = nil }
+            if probe.brightness != nil, let unsent = unsentLevels[key] { scheduleHardware(id, code: .brightness, fraction: unsent) }
             let active = found.active, level = found.level
             // Untouched displays keep their ColorSync calibration: gamma is only changed once dimmed or
             // warmed.
@@ -350,10 +355,11 @@ final class DisplayBrightnessService: ObservableObject {
 
     /// `answeredBefore` is where a monitor that answered an earlier detection stands. One that is still waking can miss every
     /// attempt; dimming it in software then would come on top of its own lowered brightness, so it stays as it was.
+    /// `unsentLevel` is a level on its way to the monitor, which therefore still reports the one before.
     static func detection(preference: Method, hasChannel: Bool, brightness: Reading?, contrast: Reading?, answeredBefore: Detection?,
-                          storedLevel: Double?) -> Detection {
+                          unsentLevel: Double? = nil, storedLevel: Double?) -> Detection {
         if let brightness {
-            return Detection(active: .hardware, level: Double(brightness.current) / Double(brightness.maximum),
+            return Detection(active: .hardware, level: unsentLevel ?? Double(brightness.current) / Double(brightness.maximum),
                              contrast: contrast.map { Double($0.current) / Double($0.maximum) }, answered: true,
                              maximums: Maximums(brightness: brightness.maximum, contrast: contrast?.maximum ?? 100))
         }
@@ -437,6 +443,7 @@ final class DisplayBrightnessService: ObservableObject {
         if let connection = channels[id] { writer.cancel(connection.serviceID, .brightness) }
         let key = displays.first { $0.id == id }?.key ?? "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))"
         settings.levels[key] = level
+        unsentLevels[key] = nil
         if let index = displays.firstIndex(where: { $0.id == id }) { displays[index].level = level }
         if let channel = channels[id]?.channel, displays.first(where: { $0.id == id })?.active == .hardware {
             answered[key]?.level = level
@@ -451,8 +458,13 @@ final class DisplayBrightnessService: ObservableObject {
         guard let connection = channels[id] else { return }
         let maximum = code == .brightness ? (maximums[id]?.brightness ?? 100) : (maximums[id]?.contrast ?? 100)
         let value = UInt16((min(1, max(0, fraction)) * Double(maximum)).rounded())
-        let channel = connection.channel
-        writer.write(code, value: value, to: connection.serviceID) { await channel.send($0, value: $1) }
+        let channel = connection.channel, key = Self.key(for: id)
+        if code == .brightness { unsentLevels[key] = fraction }
+        writer.write(code, value: value, to: connection.serviceID) { [weak self] code, value in
+            let taken = await channel.send(code, value: value)
+            if taken, code == .brightness, self?.unsentLevels[key] == fraction { self?.unsentLevels[key] = nil }
+            return taken
+        }
     }
 
     /// Records the software brightness scale: `level` 0...1 maps to floor...1 so the screen never goes fully
