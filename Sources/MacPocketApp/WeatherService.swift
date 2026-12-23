@@ -183,8 +183,14 @@ final class WeatherService {
         let apiKey: String?
         do { apiKey = source.requiresAPIKey ? try credentials.read(source) : nil
             if source.requiresAPIKey { _ = try WeatherSourceError.validatedKey(apiKey) }
-        } catch { self.error = error.localizedDescription
-        return }
+        } catch {
+            self.error = error.localizedDescription
+            // A locked keychain opens again without telling anyone; a key that is missing waits for the person.
+            if error is WeatherCredentialError {
+                scheduleRefresh(at: date.addingTimeInterval(WeatherRetry.delay(after: error, failures: 1, source: source)))
+            }
+            return
+        }
         let token = generation
         loading = true
         error = nil
