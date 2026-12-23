@@ -2275,6 +2275,8 @@
 "Çubuk, o kanalı kullanan ya da ona taşan ağların ne kadar güçlü duyulduğunu gösterir; üstteki sayı yayın yapan cihaz sayısıdır (bir cihazın birden çok ağı bir kez sayılır). Vurgulu çubuk senin kanalın; aynı modemin yayınladığı ek ağlar (misafir ağı gibi) hesaba katılmaz, ayrı cihazlar katılır. Yalnız çakışmayan ve radar beklemesi (DFS) olmayan kanallar gösterilir." = "Each bar shows how loudly networks using or spilling into that channel are heard; the number above is how many devices broadcast there (several networks from one device count once). The highlighted bar is your channel; extra networks your own router broadcasts (such as a guest network) are left out; separate devices count. Only non-overlapping channels without radar (DFS) waits are shown.";
 "Önceki hali" = "Previous version";
 "Önceki hali geri yüklendi." = "The previous version was restored.";
+"Önceki hali geri yüklensin mi?" = "Restore the previous version?";
+"Kaydedilmemiş değişikliklerin silinir." = "Your unsaved changes will be lost.";
 "Ülke kodu" = "Country code";
 "Üreticinin öngördüğü yazma ömrü doldu." = "The manufacturer’s rated write endurance is used up.";
 "Üreticinin öngördüğü yazma ömrünün %%%lld kadarı kullanıldı." = "%lld%% of the manufacturer’s rated write endurance is used.";

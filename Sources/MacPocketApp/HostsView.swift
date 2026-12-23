@@ -28,9 +28,18 @@ final class HostsModel: ObservableObject {
     @Published private(set) var changedOnDisk = false
     /// Asks whether to load the file's new contents or save over them.
     @Published var conflictPresented = false
+    /// Asks whether to give up the unsaved edits for the backup.
+    @Published var restoreConfirmationPresented = false
     private let path: String
+    private let backupText: () -> String?
+    private let writeFile: (String, String) async throws -> Void
 
-    init(path: String = HostsFile.path) { self.path = path }
+    init(path: String = HostsFile.path, backupText: @escaping () -> String? = { HostsWriter.backupText },
+         writeFile: @escaping (String, String) async throws -> Void = { try await HostsWriter.write($0, replacing: $1) }) {
+        self.path = path
+        self.backupText = backupText
+        self.writeFile = writeFile
+    }
 
     var isDirty: Bool { draft.text != saved.text }
 
@@ -71,8 +80,13 @@ final class HostsModel: ObservableObject {
         await write(draft.text, replacing: current, success: String(localized: "Kaydedildi; DNS önbelleği temizlendi."))
     }
 
+    /// Restores at once when nothing would be lost, otherwise asks.
+    func requestRestore() async {
+        if isDirty { restoreConfirmationPresented = true } else { await restoreBackup() }
+    }
+
     func restoreBackup() async {
-        guard let text = HostsWriter.backupText else { error = HostsWriteError.noBackup.localizedDescription; return }
+        guard let text = backupText() else { error = HostsWriteError.noBackup.localizedDescription; return }
         guard let current = currentText() else { return }
         await write(text, replacing: current, success: String(localized: "Önceki hali geri yüklendi."))
     }
@@ -90,7 +104,7 @@ final class HostsModel: ObservableObject {
         saving = true
         defer { saving = false }
         do {
-            try await HostsWriter.write(text, replacing: base)
+            try await writeFile(text, base)
             draft = saved
             load()
             notice = success
@@ -134,7 +148,7 @@ struct HostsView: View {
                               icon: "list.bullet.rectangle.portrait") {
                 HStack {
                     if model.hasBackup {
-                        Button { Task { await model.restoreBackup() } } label: {
+                        Button { Task { await model.requestRestore() } } label: {
                             Label("Önceki hali", systemImage: "clock.arrow.circlepath")
                         }
                         .help("MacPocket’in son kaydetmeden önce aldığı yedeği geri yükle")
@@ -176,6 +190,12 @@ struct HostsView: View {
         }
         .pocketPage()
         .onAppear { model.load() }
+        .alert("Önceki hali geri yüklensin mi?", isPresented: $model.restoreConfirmationPresented) {
+            Button("Geri Yükle", role: .destructive) { Task { await model.restoreBackup() } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Kaydedilmemiş değişikliklerin silinir.")
+        }
         .alert("Hosts dosyası değişti", isPresented: $model.conflictPresented) {
             Button("Dosyadaki hali yükle") { model.reloadFromDisk() }
             Button("Yine de kaydet", role: .destructive) { Task { await model.saveOverChanges() } }
