@@ -87,6 +87,22 @@ final class SystemDataOverlapTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(page.items.first).sizeBytes, Self.sizeBefore)
     }
 
+    func testTheLargestEntriesAreReadAgainAfterAScan() async throws {
+        let (page, row) = try await page()
+        await page.loadBreakdown(for: row)
+        XCTAssertNotNil(page.breakdowns[row.id])
+        page.startScan()
+        XCTAssertNil(page.breakdowns[row.id])
+        page.cancelScan()
+    }
+
+    func testTheLargestEntriesAreReadAgainAfterAShrink() async throws {
+        let (page, row) = try await page()
+        await page.loadBreakdown(for: row)
+        await page.shrink([row])
+        XCTAssertNil(page.breakdowns[row.id])
+    }
+
     // MARK: Fixture
 
     /// A page showing one folder from a saved scan; everything it can reach is inside the temporary folder.

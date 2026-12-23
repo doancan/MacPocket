@@ -559,7 +559,8 @@ private struct SystemDataRow: View {
             }
         }
         .padding(.leading, 28)
-        .task { await model.loadBreakdown(for: item) }
+        // Read again when a shrink or a scan cleared what was read.
+        .task(id: model.breakdowns[item.id] == nil) { await model.loadBreakdown(for: item) }
     }
 
     @ViewBuilder private var actions: some View {
