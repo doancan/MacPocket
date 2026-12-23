@@ -107,5 +107,9 @@ final class AwakeAutomationTests: XCTestCase {
         XCTAssertEqual(policy.evaluate(settings, input: context, manualSession: false).remainingSeconds, 7200)
         settings.maximumMinutes = 0
         XCTAssertEqual(settings.durationSeconds, 7200)
+        XCTAssertEqual(settings.effectiveMinutes, 120, "what the picker shows for a value the session does not use")
+        settings.maximumMinutes = 180
+        XCTAssertEqual(settings.effectiveMinutes, 180)
+        XCTAssertEqual(settings.durationSeconds, 10_800)
     }
 }

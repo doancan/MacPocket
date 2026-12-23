@@ -68,7 +68,7 @@ struct AwakeDurationButtons: View {
 
     private var time: Binding<Date> {
         Binding(get: {
-            Calendar.current.date(byAdding: .minute, value: minuteOfDay, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+            AwakeUntil.date(forMinuteOfDay: minuteOfDay, now: Date())
         }, set: { date in
             let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
             minuteOfDay = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)

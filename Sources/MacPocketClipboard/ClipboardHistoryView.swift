@@ -237,9 +237,11 @@ struct ClipboardSettingsForm: View {
                 }
                     .pocketMenuPicker()
                 Toggle("Görselleri de sakla", isOn: $service.settings.keepImages)
-                Toggle("Geçmişi diske kaydet", isOn: $service.settings.saveToDisk)
+                Toggle("Geçmişi diske kaydet", isOn: Binding(get: { service.settings.saveToDisk }, set: { service.setSaveToDisk($0) }))
                 Text(service.settings.saveToDisk
                      ? "Geçmiş yalnız senin erişebildiğin bir klasörde (Application Support/MacPocket/Clipboard) tutulur. Sabitlenen öğeler süre ve sınırdan etkilenmez."
+                     : service.savedHistoryKept
+                     ? "Geçmiş yalnız bellekte tutulur ve MacPocket kapanınca silinir. Diskteki kayıtlı geçmiş silinmedi; bu seçeneği yeniden açınca o kullanılır."
                      : "Geçmiş yalnız bellekte tutulur ve MacPocket kapanınca silinir; diskteki kopya silindi.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

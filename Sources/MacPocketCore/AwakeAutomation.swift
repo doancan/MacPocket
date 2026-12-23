@@ -36,7 +36,9 @@ public struct AwakeAutomationSettings: DefaultedSettings, Equatable, Sendable {
         stored(in: defaults, key: key)
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
-    public var durationSeconds: Double { Double(maximumMinutes > 0 && maximumMinutes <= 10_080 ? maximumMinutes : 120) * 60 }
+    /// The limit a session runs with: the stored minutes (one to a week), or two hours for any other value.
+    public var effectiveMinutes: Int { (1...10_080).contains(maximumMinutes) ? maximumMinutes : 120 }
+    public var durationSeconds: Double { Double(effectiveMinutes) * 60 }
     public var validApplicationIDs: Set<String> { Set(applicationIDs.filter(ApplicationUpdateURL.validBundleID).sorted().prefix(128)) }
 }
 public struct AwakeAutomationInput: Sendable {

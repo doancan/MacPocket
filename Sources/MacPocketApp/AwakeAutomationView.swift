@@ -7,6 +7,33 @@ import UniformTypeIdentifiers
 struct AwakeAutomationView: View {
     @ObservedObject var service: AwakeAutomationService
     @State private var selectionError: String?
+
+    /// The limits the picker offers, shortest first.
+    static let presetLimitMinutes = [30, 60, 120, 240, 480, 10_080]
+
+    private static func presetTitle(_ minutes: Int) -> LocalizedStringKey {
+        switch minutes {
+        case 30: "30 dakika"
+        case 60: "1 saat"
+        case 120: "2 saat"
+        case 240: "4 saat"
+        case 480: "8 saat"
+        default: "7 gün (en uzun)"
+        }
+    }
+
+    /// A label for a limit the presets do not cover (an imported setting; the core accepts one minute to a week),
+    /// so the picker shows the stored value instead of an empty menu. Nil for a preset.
+    static func customLimitLabel(minutes: Int, locale: Locale = pocketLocale) -> String? {
+        guard !presetLimitMinutes.contains(minutes) else { return nil }
+        return Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide).locale(locale))
+    }
+
+    /// Shows the limit a session runs with, which is not the stored number when that is out of range.
+    private var limit: Binding<Int> {
+        Binding(get: { service.settings.effectiveMinutes }, set: { service.settings.maximumMinutes = $0 })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             Toggle("Koşullu uyanık tutma", isOn: $service.settings.enabled)
@@ -46,14 +73,15 @@ struct AwakeAutomationView: View {
                         Text("Uygulama koşulunu kullanmak için en az bir uygulama seç.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Picker("Otomasyonun süre sınırı", selection: $service.settings.maximumMinutes) {
-                    Text("30 dakika").tag(30)
-                    Text("1 saat").tag(60)
-                    Text("2 saat").tag(120)
-                    Text("4 saat").tag(240)
-                    Text("8 saat").tag(480)
-                    Divider()
-                    Text("7 gün (en uzun)").tag(10_080)
+                Picker("Otomasyonun süre sınırı", selection: limit) {
+                    if let label = Self.customLimitLabel(minutes: service.settings.effectiveMinutes) {
+                        Text(verbatim: label).tag(service.settings.effectiveMinutes)
+                        Divider()
+                    }
+                    ForEach(Self.presetLimitMinutes, id: \.self) { minutes in
+                        if minutes == Self.presetLimitMinutes.last { Divider() }
+                        Text(Self.presetTitle(minutes)).tag(minutes)
+                    }
                 }.accessibilityLabel("Otomasyonun süre sınırı")
                     .pocketMenuPicker()
                 Toggle("Otomasyonda ekranı da açık tut", isOn: $service.settings.keepDisplayAwake)

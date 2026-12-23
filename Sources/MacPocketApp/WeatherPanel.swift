@@ -258,7 +258,7 @@ struct WeatherDetail: View {
                     .accessibilityLabel("Veri Kaynağı").accessibilityValue(service.activeSource.localizedTitle).help("Veri Kaynağı")
                 HStack(spacing: PocketSpacing.s) {
                     if let snapshot = service.snapshot {
-                        Text(snapshot.fetchedAt, style: .time).font(.caption2).foregroundStyle(.secondary)
+                        Text(WeatherDateText.time(snapshot.fetchedAt.timeIntervalSince1970, in: .current)).font(.caption2).foregroundStyle(.secondary)
                             .help("Son başarılı güncelleme")
                         ForEach(Array(snapshot.attributions.enumerated()), id: \.offset) { _, attribution in
                             if let url = attribution.url { Link(attribution.title, destination: url).font(.caption2).buttonStyle(.borderless) }

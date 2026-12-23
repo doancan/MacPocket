@@ -434,6 +434,24 @@ package struct ClipboardHistory: Codable, Equatable, Sendable {
         return orphanedImages(after: [items.remove(at: index)])
     }
 
+    /// Puts the items of `newer` that this history does not hold on top of it, oldest first. One whose content is
+    /// already here refreshes that item like a new copy of it would. For a history kept in memory while the saved one
+    /// stayed on disk.
+    mutating func merge(newerItemsOf newer: ClipboardHistory) {
+        let known = Set(items.map(\.id))
+        for candidate in newer.items.filter({ !known.contains($0.id) }).sorted(by: { $0.copiedAt < $1.copiedAt }) {
+            guard let index = items.firstIndex(where: { $0.content == candidate.content }) else {
+                items.insert(candidate, at: 0)
+                continue
+            }
+            var existing = items.remove(at: index)
+            existing.copiedAt = max(existing.copiedAt, candidate.copiedAt)
+            existing.pinned = existing.pinned || candidate.pinned
+            existing.useCount += 1
+            items.insert(existing, at: 0)
+        }
+    }
+
     /// Clears the history; pinned items stay unless `includingPinned`.
     mutating func clear(includingPinned: Bool) -> [String] {
         let removed = items.filter { includingPinned || !$0.pinned }
