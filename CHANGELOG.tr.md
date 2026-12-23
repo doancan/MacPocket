@@ -7,6 +7,41 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.6.1 — December 23, 2026
+
+### Features
+- Üç farklı boyuttaki yeni Mac Durumu widget’ı, seçtiğin ölçümleri halka, çubuk, eğilim ya da sayı olarak gösterir.
+- Ekran görüntüleri ve kayıtlar düzenleyiciden, geçmişten ve son kayıttan paylaşılabilir.
+- Pano Geçmişi, sağ tık menüsünden kopyalanan bağlantıyı tarayıcıda açar, kopyalanan görseldeki metni kopyalar; panelde ⌘O bağlantıyı açar.
+- Komut Çubuğu ekran kaydını başlatır, durdurur, duraklatır ve sürdürür; Uyanık Tut’u durdurur.
+- Son ekran kaydını Ekran Kaydı sayfasından GIF olarak kaydet; video yerinde kalır.
+- Ses Mikseri’ndeki Tümünü Sıfırla, şu an ses kullanmayanlar dahil, değiştirdiğin tüm uygulamaları sıfırlar.
+
+### Improved
+- Ekran kaydı ya da GIF bitince çıkan mesajda Finder’da Göster düğmesi var; sayfadan kayıt klasörü de açılıyor.
+
+### Fixed
+- Disk Temizleyici’de bir proje arşivini silmeden önce artık sorulur ve silindiği bildirilir.
+- Pano Geçmişi’nde eşleşme bulamayan arama ya da tür artık geçmişin boş olduğunu söylemez; Aramayı Temizle tüm öğeleri yeniden gösterir.
+- Pano geçmişi, İngilizcede kopyalanan web adreslerini artık Connection yerine Link olarak adlandırır.
+- Pano Geçmişi panelinde bir öğeyi silince ya da sabitleyince seçim ilk satıra atlamaz; art arda ⌘⌫ sıradaki öğeyi siler, başka bir öğeyi değil.
+- Komut Çubuğu, yüzde işareti sayının önünde olduğunda da parlaklığı ayarlar: “parlaklık %50”.
+- Hosts Dosyası’nda kaydedilmemiş değişiklik varken önceki hali geri yüklemeden önce artık sorulur.
+- Yerel Ağ, penceresi küçültülmüşken veya arkada kalmışken seçili cihaza ping göndermeyi durdurur.
+- Monitörün parlaklığı, kontrastı ve ses düzeyi artık yalnız durunca değil, sürgüyü sürüklerken de değişir.
+- Sessize alınmış bir monitörün ses düzeyini sürüklemek sesini yeniden açar.
+- Başlayamayan ya da sorunla biten bir kayıt, kısayolla başlatıldığında da nedenini kullandığın uygulamanın üzerinde söyler.
+- Kayıt sırasında çıkarken o ana kadar kaydettiğin kısmın saklanacağı söylenir.
+- GIF kaydı bittiğinde kayıt klasörü yoksa video Filmler klasöründe saklanır ve MacPocket yerini söyler.
+- GIF oluşturulamadığında mesaj hata kodu yerine nedeni sözcüklerle söyler.
+- Disk dolduğunda ya da uygulama çöktüğünde yarıda kesilen ekran kaydı yine açılır; genellikle yalnız son saniyeleri eksik olur.
+- VoiceOver, düzenleyicinin renk, kalınlık ve seçili aracını ve önizlemenin tüm işlemlerini okuyor; görüntü boyutu okunaklı.
+- Ekran görüntüsü düzenleyicisini kapatırken veya MacPocket’ten çıkarken kaydedilmemiş düzenlemeler kaybolmuyor, önce soruluyor.
+- Alınamayan veya kaydedilemeyen ekran görüntüsü ekranda bildiriliyor; İzin ver düğmesi Sistem Ayarları’nı açıyor.
+- Uyku veya ekran değişikliği kaydı böldüğünde çekim korunuyor; Düzenle, başka bir çekim sürerken önizlemeyi kapatmıyor.
+- Tüm ayarları sıfırlarken silinecek hesaplar, kurallar ve kayıtlı girdiler artık tek tek belirtilir.
+- Ayarları içe aktarmak mevcut ayarların yerine geçmeden önce onay ister.
+
 ## 1.6.0 — December 23, 2026
 
 ### Features

@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.6.0<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.6.1<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-1">1.6.1</a></li>
           <li><a href="#v1-6-0">1.6.0</a></li>
           <li><a href="#v1-5-9">1.5.9</a></li>
           <li><a href="#v1-5-8">1.5.8</a></li>
@@ -160,8 +161,47 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-1">
+          <h2>1.6.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-23">December 23, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li>A new Mac Status widget in three sizes shows the readings you choose, as rings, bars, trends or numbers.</li>
+            <li>Screenshots and recordings can be shared from the editor, the history and the last recording.</li>
+            <li>Clipboard History opens a copied link in the browser and copies the text in a copied image, from the item’s context menu; ⌘O opens the link in the panel.</li>
+            <li>The Command Bar starts, stops, pauses and resumes a screen recording and stops Keep Awake.</li>
+            <li>Save your last screen recording as a GIF from the Screen Recording page; the video stays where it is.</li>
+            <li>Volume Mixer’s Reset All clears every app you changed, including the ones not using sound now.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li>The message after a screen recording or GIF has a Show in Finder button, and the page opens the recording folder.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li>Deleting a project archive in Disk Cleaner now asks first and says when the archive is gone.</li>
+            <li>A clipboard history search or type with no match no longer says the history is empty, and Clear Search shows every item again.</li>
+            <li>The clipboard history calls a copied web address Link instead of Connection in English.</li>
+            <li>In the clipboard history panel, deleting or pinning an item no longer jumps to the first row, so a quick second ⌘⌫ deletes the next item, not another one.</li>
+            <li>The Command Bar sets the brightness when the percent sign comes before the number too, as in “brightness %50”.</li>
+            <li>Restoring the previous hosts file now asks first when you have unsaved changes.</li>
+            <li>Local Network stops pinging the selected device while its window is minimized or covered.</li>
+            <li>A monitor’s brightness, contrast and volume now change while you drag the slider, not only after you pause.</li>
+            <li>Dragging the volume of a muted monitor turns its sound back on.</li>
+            <li>A recording that can’t start, or ends with a problem, says why over the app you are in, also when started with the shortcut.</li>
+            <li>Quitting during a recording tells you that what you recorded so far is saved.</li>
+            <li>If the recording folder is gone when a GIF recording ends, its video is kept in Movies and MacPocket says where.</li>
+            <li>When a GIF can’t be made, the message says the reason in words instead of an error code.</li>
+            <li>A screen recording cut short by a full disk or a crash still opens, usually missing only its last seconds.</li>
+            <li>VoiceOver names the screenshot editor’s colors, widths and selected tool and reaches every preview action; the picture size is readable.</li>
+            <li>Closing the screenshot editor or quitting MacPocket with unsaved edits asks first instead of losing them.</li>
+            <li>A screenshot that can’t be taken or saved shows a notice on screen, and Grant Access opens System Settings.</li>
+            <li>A screenshot is kept when sleep or a display change interrupts saving, and Edit no longer closes its preview during another capture.</li>
+            <li>Resetting all settings now names the accounts, rules and saved entries it deletes.</li>
+            <li>Importing settings asks before it replaces your current ones.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-6-0">
-          <h2>1.6.0 <span class="badge-latest">Latest</span> <time datetime="2026-12-23">December 23, 2026</time></h2>
+          <h2>1.6.0 <time datetime="2026-12-23">December 23, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li>Double-click a RAR archive in Finder, or right-click it and choose Extract Archive, and its files appear next to it without opening MacPocket.</li>
@@ -1889,7 +1929,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.6.0<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.6.1<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">

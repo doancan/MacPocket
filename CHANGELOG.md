@@ -5,6 +5,41 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.6.1 — December 23, 2026
+
+### Features
+- A new Mac Status widget in three sizes shows the readings you choose, as rings, bars, trends or numbers.
+- Screenshots and recordings can be shared from the editor, the history and the last recording.
+- Clipboard History opens a copied link in the browser and copies the text in a copied image, from the item’s context menu; ⌘O opens the link in the panel.
+- The Command Bar starts, stops, pauses and resumes a screen recording and stops Keep Awake.
+- Save your last screen recording as a GIF from the Screen Recording page; the video stays where it is.
+- Volume Mixer’s Reset All clears every app you changed, including the ones not using sound now.
+
+### Improved
+- The message after a screen recording or GIF has a Show in Finder button, and the page opens the recording folder.
+
+### Fixed
+- Deleting a project archive in Disk Cleaner now asks first and says when the archive is gone.
+- A clipboard history search or type with no match no longer says the history is empty, and Clear Search shows every item again.
+- The clipboard history calls a copied web address Link instead of Connection in English.
+- In the clipboard history panel, deleting or pinning an item no longer jumps to the first row, so a quick second ⌘⌫ deletes the next item, not another one.
+- The Command Bar sets the brightness when the percent sign comes before the number too, as in “brightness %50”.
+- Restoring the previous hosts file now asks first when you have unsaved changes.
+- Local Network stops pinging the selected device while its window is minimized or covered.
+- A monitor’s brightness, contrast and volume now change while you drag the slider, not only after you pause.
+- Dragging the volume of a muted monitor turns its sound back on.
+- A recording that can’t start, or ends with a problem, says why over the app you are in, also when started with the shortcut.
+- Quitting during a recording tells you that what you recorded so far is saved.
+- If the recording folder is gone when a GIF recording ends, its video is kept in Movies and MacPocket says where.
+- When a GIF can’t be made, the message says the reason in words instead of an error code.
+- A screen recording cut short by a full disk or a crash still opens, usually missing only its last seconds.
+- VoiceOver names the screenshot editor’s colors, widths and selected tool and reaches every preview action; the picture size is readable.
+- Closing the screenshot editor or quitting MacPocket with unsaved edits asks first instead of losing them.
+- A screenshot that can’t be taken or saved shows a notice on screen, and Grant Access opens System Settings.
+- A screenshot is kept when sleep or a display change interrupts saving, and Edit no longer closes its preview during another capture.
+- Resetting all settings now names the accounts, rules and saved entries it deletes.
+- Importing settings asks before it replaces your current ones.
+
 ## 1.6.0 — December 23, 2026
 
 ### Features

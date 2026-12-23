@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.6.0<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.6.1<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-1">1.6.1</a></li>
           <li><a href="#v1-6-0">1.6.0</a></li>
           <li><a href="#v1-5-9">1.5.9</a></li>
           <li><a href="#v1-5-8">1.5.8</a></li>
@@ -160,8 +161,47 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-1">
+          <h2>1.6.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-23">23 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Üç farklı boyuttaki yeni Mac Durumu widget’ı, seçtiğin ölçümleri halka, çubuk, eğilim ya da sayı olarak gösterir.</li>
+            <li>Ekran görüntüleri ve kayıtlar düzenleyiciden, geçmişten ve son kayıttan paylaşılabilir.</li>
+            <li>Pano Geçmişi, sağ tık menüsünden kopyalanan bağlantıyı tarayıcıda açar, kopyalanan görseldeki metni kopyalar; panelde ⌘O bağlantıyı açar.</li>
+            <li>Komut Çubuğu ekran kaydını başlatır, durdurur, duraklatır ve sürdürür; Uyanık Tut’u durdurur.</li>
+            <li>Son ekran kaydını Ekran Kaydı sayfasından GIF olarak kaydet; video yerinde kalır.</li>
+            <li>Ses Mikseri’ndeki Tümünü Sıfırla, şu an ses kullanmayanlar dahil, değiştirdiğin tüm uygulamaları sıfırlar.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li>Ekran kaydı ya da GIF bitince çıkan mesajda Finder’da Göster düğmesi var; sayfadan kayıt klasörü de açılıyor.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Disk Temizleyici’de bir proje arşivini silmeden önce artık sorulur ve silindiği bildirilir.</li>
+            <li>Pano Geçmişi’nde eşleşme bulamayan arama ya da tür artık geçmişin boş olduğunu söylemez; Aramayı Temizle tüm öğeleri yeniden gösterir.</li>
+            <li>Pano geçmişi, İngilizcede kopyalanan web adreslerini artık Connection yerine Link olarak adlandırır.</li>
+            <li>Pano Geçmişi panelinde bir öğeyi silince ya da sabitleyince seçim ilk satıra atlamaz; art arda ⌘⌫ sıradaki öğeyi siler, başka bir öğeyi değil.</li>
+            <li>Komut Çubuğu, yüzde işareti sayının önünde olduğunda da parlaklığı ayarlar: “parlaklık %50”.</li>
+            <li>Hosts Dosyası’nda kaydedilmemiş değişiklik varken önceki hali geri yüklemeden önce artık sorulur.</li>
+            <li>Yerel Ağ, penceresi küçültülmüşken veya arkada kalmışken seçili cihaza ping göndermeyi durdurur.</li>
+            <li>Monitörün parlaklığı, kontrastı ve ses düzeyi artık yalnız durunca değil, sürgüyü sürüklerken de değişir.</li>
+            <li>Sessize alınmış bir monitörün ses düzeyini sürüklemek sesini yeniden açar.</li>
+            <li>Başlayamayan ya da sorunla biten bir kayıt, kısayolla başlatıldığında da nedenini kullandığın uygulamanın üzerinde söyler.</li>
+            <li>Kayıt sırasında çıkarken o ana kadar kaydettiğin kısmın saklanacağı söylenir.</li>
+            <li>GIF kaydı bittiğinde kayıt klasörü yoksa video Filmler klasöründe saklanır ve MacPocket yerini söyler.</li>
+            <li>GIF oluşturulamadığında mesaj hata kodu yerine nedeni sözcüklerle söyler.</li>
+            <li>Disk dolduğunda ya da uygulama çöktüğünde yarıda kesilen ekran kaydı yine açılır; genellikle yalnız son saniyeleri eksik olur.</li>
+            <li>VoiceOver, düzenleyicinin renk, kalınlık ve seçili aracını ve önizlemenin tüm işlemlerini okuyor; görüntü boyutu okunaklı.</li>
+            <li>Ekran görüntüsü düzenleyicisini kapatırken veya MacPocket’ten çıkarken kaydedilmemiş düzenlemeler kaybolmuyor, önce soruluyor.</li>
+            <li>Alınamayan veya kaydedilemeyen ekran görüntüsü ekranda bildiriliyor; İzin ver düğmesi Sistem Ayarları’nı açıyor.</li>
+            <li>Uyku veya ekran değişikliği kaydı böldüğünde çekim korunuyor; Düzenle, başka bir çekim sürerken önizlemeyi kapatmıyor.</li>
+            <li>Tüm ayarları sıfırlarken silinecek hesaplar, kurallar ve kayıtlı girdiler artık tek tek belirtilir.</li>
+            <li>Ayarları içe aktarmak mevcut ayarların yerine geçmeden önce onay ister.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-6-0">
-          <h2>1.6.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-23">23 Aralık 2026</time></h2>
+          <h2>1.6.0 <time datetime="2026-12-23">23 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li>Finder’da bir RAR arşivine çift tıkla ya da sağ tıklayıp Arşivi Çıkar’ı seç; dosyalar MacPocket açılmadan arşivin yanına çıkar.</li>
@@ -1889,7 +1929,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.0<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.1<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
