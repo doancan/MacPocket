@@ -504,6 +504,19 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertFalse(service.enabled, "Music is no longer quit after a reset")
         XCTAssertNil(store.defaults.object(forKey: MusicLaunchGuardService.enabledKey))
     }
+
+    func testMaintenanceKeepsTheImportedSelectionAfterTheNextEdit() throws {
+        let model = MaintenanceModel(defaults: defaults)
+        let ready = model.tasks.filter { $0.support == .ready }.map(\.id)
+        let imported = Set(ready.prefix(2)), added = try XCTUnwrap(model.tasks.first { $0.id == ready.last })
+        XCTAssertFalse(imported.contains(added.id))
+        defaults.set(imported.map(\.rawValue), forKey: "MacPocket.maintenance.selection")
+        XCTAssertEqual(model.selected, imported)
+        model.toggle(added)
+        XCTAssertEqual(Set(defaults.stringArray(forKey: "MacPocket.maintenance.selection") ?? []),
+                       Set((imported.union([added.id])).map(\.rawValue)), "the edit must not save the older selection")
+    }
+
     func testDiskCleanerKeepsTheImportedHiddenRowsAfterTheNextHide() {
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
         defaults.set(["pkg.homebrew"], forKey: SystemDataViewModel.hiddenKey)
