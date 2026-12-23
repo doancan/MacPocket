@@ -112,7 +112,7 @@ struct MenuBarPreviewCanvas: View {
             Image(systemName: "applelogo").font(.system(size: 13 * scale, weight: .semibold)).padding(.horizontal, 8 * scale)
             if showsMenus {
                 Text(verbatim: "MacPocket").font(.system(size: 12.5 * scale, weight: .bold))
-                ForEach(["Dosya", "Görünüm"], id: \.self) { name in
+                ForEach(["Dosya", "Görüntü"], id: \.self) { name in
                     Text(LocalizedStringKey(name)).font(.system(size: 12.5 * scale)).opacity(0.88).padding(.leading, 9 * scale)
                 }
             }
