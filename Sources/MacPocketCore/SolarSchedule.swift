@@ -65,12 +65,17 @@ public enum SolarCalculator {
         // Minutes after 00:00 UTC of the civil date.
         let sunriseMinutes = 720 - 4 * (coordinate.longitude + hourAngle) - equationOfTime
         let sunsetMinutes = 720 - 4 * (coordinate.longitude - hourAngle) - equationOfTime
-        return .normal(sunrise: midnight.addingTimeInterval(sunriseMinutes * 60),
-                       sunset: midnight.addingTimeInterval(sunsetMinutes * 60))
+        // Near the date line the date can be a day away from the longitude (Samoa, UTC+13 at 172° W): take the sun
+        // that is highest nearest to local noon.
+        let localNoon = local.startOfDay(for: date).addingTimeInterval(43_200)
+        let solarNoon = midnight.addingTimeInterval((sunriseMinutes + sunsetMinutes) / 2 * 60)
+        let days = (localNoon.timeIntervalSince(solarNoon) / 86_400).rounded()
+        return .normal(sunrise: midnight.addingTimeInterval(sunriseMinutes * 60 + days * 86_400),
+                       sunset: midnight.addingTimeInterval(sunsetMinutes * 60 + days * 86_400))
     }
 
     /// Whether the sun is down at `date`. The days around it count too: in a northern summer the sun of the day before
-    /// can set after midnight, and near the date line a date and its sun can be a day apart.
+    /// can set after midnight.
     public static func isNight(at date: Date, at coordinate: Coordinate, timeZone: TimeZone) -> Bool {
         if day(containing: date, at: coordinate, timeZone: timeZone) == .alwaysDay { return false }
         return ![-1, 0, 1].contains { offset in
