@@ -332,8 +332,7 @@ final class CommandBarService: ObservableObject {
         case .sshQuickConnect: SSHRuntime.shared.showQuickConnect()
         case .tool(let id): openTool(id)
         case .setting(let id, _):
-            model?.show(setting: id)
-            if PocketSettingsIndex.shared.entry(id: id)?.settingsPage != nil { PocketModuleRuntime.shared.openSettingsWindow() }
+            Self.show(setting: id, in: model) { PocketModuleRuntime.shared.openSettingsWindow() }
         case .practical(let tool):
             PracticalWorkspace.shared.selected = tool
             model?.navigation.open(.practical)
@@ -366,6 +365,13 @@ final class CommandBarService: ObservableObject {
             NSPasteboard.general.setString(answer.copyValue, forType: .string)
             PocketToast.show(String(localized: "Panoya kopyalandı: \(answer.copyValue)"), symbol: "doc.on.doc")
         }
+    }
+
+    /// Only a setting on a tool page needs the model, for the main window; the Settings window's own do without it.
+    static func show(setting id: String, in model: PocketModel?, openSettingsWindow: () -> Void) {
+        guard PocketSettingsIndex.shared.entry(id: id)?.settingsPage != nil else { model?.show(setting: id); return }
+        PocketSettingsNavigation.shared.show(setting: id)
+        openSettingsWindow()
     }
 
     private func openTool(_ id: String) {

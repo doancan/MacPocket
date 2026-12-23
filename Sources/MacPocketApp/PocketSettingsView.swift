@@ -54,11 +54,18 @@ struct PocketSettingsView: View {
         let id: String
         let announcement: String
         private let request = UUID()
+        private let requested: ContinuousClock.Instant
+        /// How long a window may take to open and show the row. Without a limit, a request whose window never opened
+        /// would mark its row whenever the person opens that window next.
+        private static let lifetime = Duration.seconds(10)
 
-        init(id: String, announcement: String) {
+        init(id: String, announcement: String, requested: ContinuousClock.Instant = .now) {
             self.id = id
             self.announcement = announcement
+            self.requested = requested
         }
+
+        func isExpired(at now: ContinuousClock.Instant = .now) -> Bool { now - requested > Self.lifetime }
     }
 
     /// Settings › Modules, with `module` marked: where a link to a module that is off leads.

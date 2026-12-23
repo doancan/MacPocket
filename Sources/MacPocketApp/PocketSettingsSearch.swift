@@ -301,9 +301,11 @@ struct SettingsSearchReveal<Content: View>: View {
                 .environment(\.settingsSearchTarget, request?.target)
                 .environment(\.settingsSearchRows, rows)
                 .onChange(of: Trigger(highlight: navigation.highlight, isActive: isActive), initial: true) { _, trigger in
-                    guard trigger.isActive, let highlight = trigger.highlight,
+                    guard trigger.isActive else { return clear() }
+                    guard let highlight = trigger.highlight,
                           let entry = PocketSettingsIndex.shared.entry(id: highlight.id), accepts(entry) else { return }
                     navigation.highlight = nil
+                    guard !highlight.isExpired() else { return }
                     willShow(highlight.id)
                     marked = nil
                     request = Request(target: SettingsSearchTarget(id: highlight.id), highlight: highlight)
@@ -314,17 +316,24 @@ struct SettingsSearchReveal<Content: View>: View {
                     do {
                         try await reveal(request.target.id, with: proxy)
                     } catch {
-                        // Another request took over; it clears the mark.
+                        // Another request took over and clears the mark, or the page went away (`onDisappear`).
                         return
                     }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) { marked = nil }
                     self.request = nil
                 }
+                // A request left behind would run again when the window opens next.
+                .onDisappear(perform: clear)
         }
     }
 
+    private func clear() {
+        marked = nil
+        request = nil
+    }
+
     /// Marks the row, or the nearest shown one while the row is missing. A page that is still loading gets its rows
-    /// later, so the row is looked for a little longer.
+    /// later, so the row, and until it is there a nearer one, is looked for a little longer.
     private func reveal(_ id: String, with proxy: ScrollViewProxy) async throws {
         func mark(_ row: String) {
             marked = row
@@ -332,6 +341,7 @@ struct SettingsSearchReveal<Content: View>: View {
         }
         // The page's rows, or those of a cleared filter, lay out first.
         try await Task.sleep(for: .milliseconds(150))
+        var standIn: String?
         for attempt in 0..<30 {
             if rows.ids.contains(id) {
                 mark(id)
@@ -340,12 +350,17 @@ struct SettingsSearchReveal<Content: View>: View {
             }
             // A list that builds only the rows in view builds this one when it is scrolled to.
             proxy.scrollTo(id, anchor: .center)
-            if attempt == 4, let nearest = PocketSettingsIndex.shared.nearestRow(to: id, shown: rows.ids) {
+            if attempt >= 4, let nearest = PocketSettingsIndex.shared.nearestRow(to: id, shown: rows.ids), nearest != standIn {
                 mark(nearest)
-                AccessibilityNotification.Announcement(String(localized: "Bu ayar şu anda gösterilmiyor; en yakın bölüm işaretlendi.")).post()
+                if standIn == nil {
+                    AccessibilityNotification.Announcement(String(localized: "Bu ayar şu anda gösterilmiyor; en yakın bölüm işaretlendi.")).post()
+                }
+                standIn = nearest
             }
             try await Task.sleep(for: .milliseconds(100))
         }
+        // One found on the last tries stays long enough to be seen.
+        if standIn != nil { try await Task.sleep(for: .seconds(1)) }
     }
 }
 

@@ -40,9 +40,9 @@ package extension EnvironmentValues {
 }
 
 package extension SettingsSearchItem {
-    /// The title for a view that takes a localizable key. It is already in the app's language and is no key of
-    /// the string table, so it shows as it is.
-    var titleKey: LocalizedStringKey { LocalizedStringKey(title) }
+    /// The title for a view that takes a localizable key. It is already in the app's language, so it is passed as the
+    /// argument of the bare key "%@": as a key itself it could be translated a second time.
+    var titleKey: LocalizedStringKey { "\(title)" }
 
     /// The page's heading, marked when no row near the searched setting is shown.
     static let pageAnchorID = "page.heading"

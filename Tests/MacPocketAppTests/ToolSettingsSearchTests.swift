@@ -1,5 +1,6 @@
 import Combine
 import MacPocketUI
+import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
@@ -152,12 +153,47 @@ final class ToolSettingsSearchTests: XCTestCase {
         XCTAssertNil(index.nearestRow(to: "no.such.setting", shown: shown))
     }
 
-    func testBuildingTheIndexIsFastEnoughForTheFirstSearch() {
-        // The items are created when first read; this measures them once more with everything already loaded.
-        let clock = ContinuousClock()
-        let duration = clock.measure { _ = PocketSettingsIndex(translation: PocketSettingsIndex.englishTranslation) }
-        print("Settings search index: \(index.entries.count) entries, built in \(duration)")
-        XCTAssertGreaterThan(index.entries.count, 200)
+    func testTheCommandBarOpensASettingsPageWithoutTheAppsModel() {
+        let navigation = PocketSettingsNavigation.shared
+        let previous = navigation.section
+        defer { navigation.section = previous; navigation.highlight = nil }
+        var windows = 0
+        CommandBarService.show(setting: "appearance.liquidGlass", in: nil) { windows += 1 }
+        XCTAssertEqual(navigation.section, .appearance)
+        XCTAssertEqual(navigation.highlight?.id, "appearance.liquidGlass")
+        XCTAssertEqual(windows, 1)
+        navigation.highlight = nil
+        CommandBarService.show(setting: "recorder.clicks", in: nil) { windows += 1 }
+        XCTAssertNil(navigation.highlight, "no main window to open: nothing waits for the next one")
+        let model = PocketModel(startMonitoring: false)
+        CommandBarService.show(setting: "recorder.clicks", in: model) { windows += 1 }
+        XCTAssertEqual(model.navigation.tool, .recorder)
+        XCTAssertEqual(windows, 1, "a tool setting does not open the Settings window")
+    }
+
+    func testARequestWhoseWindowDidNotOpenExpires() {
+        let start = ContinuousClock.now
+        let request = PocketSettingsNavigation.Highlight(id: "recorder.clicks", announcement: "", requested: start)
+        XCTAssertFalse(request.isExpired(at: start + .seconds(5)))
+        XCTAssertTrue(request.isExpired(at: start + .seconds(11)))
+    }
+
+    func testATitleIsNotTranslatedASecondTime() throws {
+        let item = SettingsSearchItem(id: "a", section: "", title: "Biçim")
+        XCTAssertNotEqual(item.titleKey, LocalizedStringKey(item.title), "the title would be looked up as a key")
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources")
+        for language in ["en", "tr"] {
+            for file in ["Localizable.strings", "Localizable.stringsdict"] {
+                let table = try XCTUnwrap(NSDictionary(contentsOf: resources.appendingPathComponent("\(language).lproj/\(file)")))
+                XCTAssertNil(table["%@"], "\(language) \(file) would change every title")
+            }
+        }
+    }
+
+    func testTheIndexHoldsTheSettingsOfTheToolPagesToo() {
+        XCTAssertGreaterThan(index.entries.filter { $0.toolPage != nil }.count, 200)
+        XCTAssertTrue(index.entries.contains { $0.settingsPage != nil })
     }
 }
 
