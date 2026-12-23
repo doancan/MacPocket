@@ -108,8 +108,8 @@ private struct BlockWalker {
             // CRC32, then the size of everything after the size field.
             guard var block = try header(at: offset, length: { cursor in
                 var cursor = cursor
-                guard cursor.skip(4), let size = cursor.variable(), size > 0 else { return nil }
-                return size.addingReportingOverflow(UInt64(cursor.position)).partialValue
+                guard cursor.skip(4), let size = cursor.variable(), size > 0, size <= Self.longestHeader else { return nil }
+                return size + UInt64(cursor.position)
             }) else { volume.isTruncated = true; return volume }
             _ = block.skip(4)
             _ = block.variable()
@@ -159,13 +159,14 @@ private struct BlockWalker {
             volume.storedFiles.append(contents)
         }
         var extra = ByteCursor(Array(block.bytes.suffix(extraSize)))
+        // Each record ends after its size field, so the position only grows.
         while let size = extra.variable(), size > 0 {
-            let recordEnd = UInt64(extra.position).addingReportingOverflow(size).partialValue
-            guard recordEnd <= UInt64(extra.bytes.count), let type = extra.variable() else { return }
+            guard size <= UInt64(extra.bytes.count - extra.position), case let recordEnd = extra.position + Int(size),
+                  let type = extra.variable() else { throw ArchiveExtractionError.damaged }
             if type == 0x1 { volume.isEncrypted = true }
             // Redirections: junctions (3) and references to an identical file (5) come out as empty files.
             if type == 0x5, let kind = extra.variable(), kind == 3 || kind == 5 { volume.isUnsupported = true }
-            extra.position = Int(recordEnd)
+            extra.position = recordEnd
         }
     }
 

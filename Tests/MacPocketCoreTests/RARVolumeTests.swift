@@ -49,6 +49,39 @@ import Testing
         #expect(try !RARVolume.read(ArchiveFixture.url("rar4-no-end-block.rar")).isTruncated, "old archives have no end block")
     }
 
+    /// The record's size wraps around to the start of the extra area, which once made the reader go in circles.
+    @Test(.timeLimit(.minutes(1))) func aRecordSizeThatWrapsIsDamage() {
+        let archive = RAR5Writer.archive(extra: RAR5Writer.number(UInt64.max - 9) + Data([2]))
+        #expect(throws: ArchiveExtractionError.damaged) { try RARVolume.read([UInt8](archive)) }
+    }
+
+    /// Whatever is cut off or changed, reading ends with an answer or an extraction error.
+    @Test(.timeLimit(.minutes(1))) func changedArchivesAlwaysEnd() throws {
+        let names = try FileManager.default.contentsOfDirectory(atPath: ArchiveFixture.folder.path).filter { $0.hasSuffix(".rar") }.sorted()
+        #expect(names.count > 10)
+        for name in names {
+            let original = [UInt8](try Data(contentsOf: ArchiveFixture.url(name)))
+            // Headers sit at the ends of the larger fixtures; packed data is never read here.
+            let positions = original.indices.filter { $0 < 400 || $0 >= original.count - 64 }
+            for position in positions {
+                try readExpectingAnEnd(Array(original.prefix(position)))
+                for value in [0x00, 0x7F, 0x80, 0xFF, original[position] ^ 0x01] as [UInt8] {
+                    var changed = original
+                    changed[position] = value
+                    try readExpectingAnEnd(changed)
+                }
+                // Longest variable-length numbers, for sizes near the integer limits.
+                var overflowing = original
+                for offset in position..<min(position + 9, original.count) { overflowing[offset] = 0xFF }
+                try readExpectingAnEnd(overflowing)
+            }
+        }
+    }
+
+    private func readExpectingAnEnd(_ bytes: [UInt8]) throws {
+        do { _ = try RARVolume.read(bytes) } catch is ArchiveExtractionError {}
+    }
+
     @Test func otherFilesAreNotRAR() {
         for bytes in [[], [UInt8]("PK\u{3}\u{4}".utf8), [UInt8](repeating: 0, count: 600)] {
             #expect(throws: ArchiveExtractionError.notRAR) { try RARVolume.read(bytes) }
@@ -93,6 +126,33 @@ import Testing
         #expect(throws: ArchiveExtractionError.missingVolume("rar4-parts.part1.rar")) {
             try RARVolumeSet.resolve(work.source.appendingPathComponent("rar4-parts.part2.rar"))
         }
+    }
+
+    /// Some tools count part1 … part9, part10 without leading zeros.
+    @Test func partNumbersMayGrowAndPadDifferently() throws {
+        for (first, opened) in [("film.part1.rar", "film.part10.rar"), ("film.part01.rar", "film.part10.rar"), ("film.part001.rar", "film.part10.rar")] {
+            let work = try ArchiveWorkspace()
+            defer { work.remove() }
+            let digits = first.filter(\.isNumber).count
+            let parts = RAR5Writer.parts(name: "film.mkv", pieces: (0..<10).map { Data([UInt8($0)]) })
+            var names: [String] = []
+            for (index, part) in parts.enumerated() {
+                let number = String(index + 1)
+                let name = index == 9 ? opened : "film.part" + String(repeating: "0", count: max(0, digits - number.count)) + number + ".rar"
+                names.append(name)
+                try part.write(to: work.source.appendingPathComponent(name))
+            }
+            for name in [first, opened] {
+                #expect(try RARVolumeSet.resolve(work.source.appendingPathComponent(name)).map(\.url.lastPathComponent) == names)
+            }
+            let urls = names.sorted().map(work.source.appendingPathComponent)
+            #expect(RARVolumeSet.onePerArchive(urls) == [urls[0]], "all parts together are one archive")
+        }
+    }
+
+    @Test func onlyPartsOfTheSameArchiveAreLeftOut() {
+        let urls = ["a.rar", "a.part1.rar", "a.part2.rar", "a.part01.rar", "a.rar", "b.rar"].map { URL(fileURLWithPath: "/x/" + $0) }
+        #expect(RARVolumeSet.onePerArchive(urls).map(\.lastPathComponent) == ["a.rar", "a.part1.rar", "a.part01.rar", "b.rar"])
     }
 
     @Test func aPartUnderAnotherPartsNameIsNotUsed() throws {

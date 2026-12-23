@@ -22,20 +22,22 @@ public enum RARVolumeSet {
         let folder = archive.deletingLastPathComponent()
         var parts: [Part] = []
         for index in 0..<mostVolumes {
-            let url = index == name.index ? archive : folder.appendingPathComponent(name.fileName(at: index), isDirectory: false)
+            let url: URL
             let volume: RARVolume
             if index == name.index {
-                volume = opened
+                (url, volume) = (archive, opened)
             } else {
-                guard (try? url.checkResourceIsReachable()) == true else {
-                    throw ArchiveExtractionError.missingVolume(url.lastPathComponent)
+                let candidates = name.fileNames(at: index).map { folder.appendingPathComponent($0, isDirectory: false) }
+                guard let found = candidates.first(where: { (try? $0.checkResourceIsReachable()) == true }) else {
+                    throw ArchiveExtractionError.missingVolume(name.fileName(at: index))
                 }
-                volume = try RARVolume.read(url)
+                url = found
+                volume = try RARVolume.read(found)
             }
             try check(volume)
             // A renamed or foreign part: the one that belongs here is missing.
             guard volume.isVolume, volume.generation == opened.generation, volume.index ?? index == index else {
-                throw ArchiveExtractionError.missingVolume(name.fileName(at: index))
+                throw ArchiveExtractionError.missingVolume(url.lastPathComponent)
             }
             parts.append(Part(url: url, volume: volume))
             if !volume.continuesInNext { return parts }
@@ -53,10 +55,16 @@ public enum RARVolumeSet {
 extension RARVolumeSet {
     /// The first of the given files for each archive they belong to, in their order.
     public static func onePerArchive(_ urls: [URL]) -> [URL] {
-        var seen: Set<String> = []
+        var seenFiles: Set<String> = []
+        var parts: [String: Set<Int>] = [:]
         return urls.filter { url in
-            let first = RARVolumeName(fileName: url.lastPathComponent).fileName(at: 0)
-            return seen.insert(url.deletingLastPathComponent().appendingPathComponent(first).standardizedFileURL.path).inserted
+            guard seenFiles.insert(url.standardizedFileURL.path).inserted else { return false }
+            let name = RARVolumeName(fileName: url.lastPathComponent)
+            let archive = url.deletingLastPathComponent().appendingPathComponent(name.archiveName).standardizedFileURL.path
+            // `a.part1.rar` and `a.part01.rar` are both a first part, so of two archives.
+            let isFurtherPart = parts[archive].map { !$0.contains(name.index) } ?? false
+            parts[archive, default: []].insert(name.index)
+            return !isFurtherPart
         }
     }
 }

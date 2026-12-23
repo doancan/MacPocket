@@ -8071,3 +8071,4 @@
 "Arşiv çıkarılınca yeniden başlatabilirsin" = "You can restart when the archive is extracted";
 "Arşiv çıkarılıyor" = "An archive is being extracted";
 "Çıkarsan işlem durdurulur ve yarım kalan dosyalar silinir. Arşivin kendisi değişmez." = "If you quit, extraction stops and unfinished files are deleted. The archive itself doesn’t change.";
+"Arşivdeki “%@” ve “%@” adları bu diskte aynı sayılıyor; biri diğerinin yerine geçerdi. Hiçbir şey çıkarılmadı. Göndereninden adlardan birini değiştirmesini iste." = "“%@” and “%@” in the archive count as the same name on this disk, so one would replace the other. Nothing was extracted. Ask the sender to rename one of them.";

@@ -13,6 +13,8 @@ public enum ArchiveExtractionError: Error, Equatable, Sendable {
     /// A valid archive that uses something the system's reader cannot read.
     case unsupported
     case unsafeContents
+    /// Two items whose names the destination's volume does not tell apart: one would replace the other.
+    case clashingNames(String, String)
     case suspiciousSize
     case notEnoughSpace(needed: Int64)
     case destinationNotWritable
@@ -34,6 +36,8 @@ extension ArchiveExtractionError: LocalizedError {
         case .unsupported:
             String(localized: "Arşiv, macOS’in RAR okuyucusunun desteklemediği bir özellikle hazırlanmış. Başka bir arşiv uygulaması kullan ya da göndereninden ZIP olarak iste.")
         case .unsafeContents: String(localized: "Arşiv, kendi klasörünün dışına dosya yazmaya çalışıyor. Mac’ini korumak için hiçbir şey çıkarılmadı.")
+        case let .clashingNames(first, second):
+            String(localized: "Arşivdeki “\(first)” ve “\(second)” adları bu diskte aynı sayılıyor; biri diğerinin yerine geçerdi. Hiçbir şey çıkarılmadı. Göndereninden adlardan birini değiştirmesini iste.")
         case .suspiciousSize: String(localized: "Arşiv, boyutuna göre aşırı büyük bir içerik açıyor ve diski doldurmak için hazırlanmış olabilir. Mac’ini korumak için hiçbir şey çıkarılmadı.")
         case let .notEnoughSpace(needed):
             String(localized: "Diskte yeterli boş alan yok. Arşivi çıkarmak için \(needed.formatted(.byteCount(style: .file))) boş alan gerekiyor.")

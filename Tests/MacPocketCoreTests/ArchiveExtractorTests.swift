@@ -120,6 +120,62 @@ import Testing
         }
     }
 
+    /// The temporary folder is on a volume that ignores case, as almost every Mac's is, and every Mac volume ignores
+    /// the Unicode form.
+    @Test(arguments: [("Readme.txt", "README.txt"), ("\u{E7}.txt", "c\u{327}.txt"), ("Klasör/a.txt", "KLASÖR/A.txt"), ("a.txt", "a.txt")])
+    func namesTheVolumeDoesNotTellApartAreRefused(first: String, second: String) async throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let archive = try work.write([first, second].map { .init(name: $0, contents: Data($0.utf8)) })
+        let ignoresCase = try work.destination.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == false
+        guard ignoresCase || first == second else { return }
+        await #expect(throws: ArchiveExtractionError.clashingNames(first, second)) { try await extractor.extract(archive, into: work.destination) }
+        #expect(try work.results().isEmpty)
+    }
+
+    @Test func namesThatOnlyLookAlikeAreKept() async throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let names = ["ı.txt", "i.txt", "o.txt", "ö.txt", "\u{301}accent first.txt", "Data/a.txt", "data/b.txt", "x link to y.txt", "back\\slash.txt"]
+        let archive = try work.write(names.map { .init(name: $0, contents: Data($0.utf8)) })
+        let folder = try await extractor.extract(archive, into: work.destination)
+        for name in names {
+            #expect(try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) == name)
+        }
+    }
+
+    /// A reader that leaves something out, or cuts it short, and still reports success.
+    @Test(arguments: [nil, "hello"]) func whatCameOutIsComparedWithTheList(written: String?) async throws {
+        let extractor = ArchiveExtractor(run: { path, arguments, timeout, environment in
+            guard arguments.contains("-x"), let folder = arguments.firstIndex(of: "-C").map({ arguments[$0 + 1] }) else {
+                return try await ArchiveReader.run(path, arguments, timeout, environment)
+            }
+            FileManager.default.createFile(atPath: folder + (written == nil ? "/other.txt" : "/helloworld.txt"), contents: Data((written ?? "").utf8))
+            return .init(status: 0, output: "", errorOutput: "")
+        })
+        try await expectRefusal(.damaged, extractor: extractor) { try $0.copy("rar5-stored.rar") }
+    }
+
+    /// Hard links share their contents on disk, so they add nothing to the written size.
+    @Test func hardLinksAreCountedOnce() async throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let contents = Data(count: Int(ArchiveExtractor.sizeTolerance) + 1_000_000)
+        let archive = try work.write([.init(name: "a", contents: contents), .init(name: "b", redirection: (kind: 4, target: "a")),
+                                      .init(name: "c", redirection: (kind: 4, target: "a"))])
+        _ = try await extractor.extract(archive, into: work.destination)
+        #expect(try work.results().count == 4)
+    }
+
+    /// The reader's messages start with the name of the file they are about.
+    @Test(arguments: [("encrypted unsupported notes.txt: Checksum error: CRC32: Inappropriate file type or format", ArchiveExtractionError.damaged),
+                      ("bsdtar: Declared dictionary size is not supported.", .unsupported),
+                      ("a.txt: Parsing filters is unsupported.: Inappropriate file type or format", .unsupported)])
+    func aFileNameDoesNotDecideTheReason(message: String, expected: ArchiveExtractionError) async throws {
+        let extractor = ArchiveExtractor(run: { _, _, _, _ in .init(status: 1, output: "", errorOutput: message) })
+        try await expectRefusal(expected, extractor: extractor) { try $0.copy("rar5-stored.rar") }
+    }
+
     @Test func aSuspiciousSizeIsRefused() async throws {
         try await expectRefusal(.suspiciousSize) {
             try $0.write([.init(name: "zeros", contents: Data("x".utf8), claimedSize: 60_000_000_000)])
@@ -138,7 +194,7 @@ import Testing
         let written = AsyncStream<Void>.makeStream()
         let extractor = ArchiveExtractor(run: { path, arguments, timeout, environment in
             guard arguments.contains("-x"), let folder = arguments.firstIndex(of: "-C").map({ arguments[$0 + 1] }) else {
-                return try await BoundedProcess.run(path, arguments, timeout: timeout, environment: environment)
+                return try await ArchiveReader.run(path, arguments, timeout, environment)
             }
             let file = URL(fileURLWithPath: folder).appendingPathComponent("helloworld.txt")
             FileManager.default.createFile(atPath: file.path, contents: nil)
@@ -156,7 +212,7 @@ import Testing
     @Test func cancellingLeavesNothingBehind() async throws {
         let started = AsyncStream<Void>.makeStream()
         let extractor = ArchiveExtractor(run: { path, arguments, timeout, environment in
-            let result = try await BoundedProcess.run(path, arguments, timeout: timeout, environment: environment)
+            let result = try await ArchiveReader.run(path, arguments, timeout, environment)
             guard arguments.contains("-x") else { return result }
             started.continuation.finish()
             for await _ in AsyncStream<Void>.makeStream().stream {}
@@ -220,6 +276,65 @@ import Testing
     }
 }
 
+@Suite struct ArchiveReaderLifetimeTests {
+    /// MacPocket holds the reader's standard input open; when it is gone, the reader has to end by itself.
+    @Test(.timeLimit(.minutes(1)), arguments: [1, 2]) func theReaderEndsWithTheApp(parts: Int) async throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        // Opening a pipe nobody writes to never returns.
+        let archive = work.source.appendingPathComponent("a.rar")
+        #expect(mkfifo(archive.path, 0o600) == 0)
+        let command = try ArchiveReader(volumes: Array(repeating: archive, count: parts), staging: work.root).command(["-t"])
+        let process = Process(), lifeline = Pipe()
+        process.executableURL = URL(fileURLWithPath: command.path)
+        process.arguments = command.arguments
+        process.standardInput = lifeline.fileHandleForReading
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let ended = AsyncStream<Void>.makeStream()
+        process.terminationHandler = { _ in ended.continuation.finish() }
+        try process.run()
+        #expect(process.isRunning)
+        try lifeline.fileHandleForWriting.close()
+        for await _ in ended.stream {}
+        #expect(process.terminationStatus != 0)
+    }
+}
+
+@Suite struct StagingFolderTests {
+    /// Folders whose lock is free were left by a crash; one that is locked, or not ours, stays.
+    @Test func onlyAbandonedFoldersAreRemoved() throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let files = FileManager.default
+        func folder(_ name: String, marked: Bool) throws -> URL {
+            let url = work.root.appendingPathComponent(name)
+            try files.createDirectory(at: url.appendingPathComponent("contents/locked"), withIntermediateDirectories: true)
+            if marked { try Data().write(to: url.appendingPathComponent(StagingFolder.ownerFileName)) }
+            return url
+        }
+        let abandoned = try folder("NSIRD_MacPocket_a", marked: true), running = try folder(".MacPocket-b", marked: true)
+        let foreign = try folder("NSIRD_Other_c", marked: false), named = try folder("Belgeler", marked: true)
+        chmod(abandoned.path + "/contents/locked", 0)
+        let lock = open(running.appendingPathComponent(StagingFolder.ownerFileName).path, O_RDWR | O_EXLOCK)
+        defer { close(lock) }
+
+        StagingFolder.removeAbandoned(in: work.root)
+        #expect(!files.fileExists(atPath: abandoned.path))
+        for kept in [running, foreign, named] { #expect(files.fileExists(atPath: kept.path)) }
+    }
+
+    @Test func aFolderInUseIsLockedUntilItIsRemoved() throws {
+        let work = try ArchiveWorkspace()
+        defer { work.remove() }
+        let staging = try StagingFolder(for: work.destination)
+        StagingFolder.removeAbandoned(in: staging.url.deletingLastPathComponent())
+        #expect(FileManager.default.fileExists(atPath: staging.contents.path))
+        staging.remove()
+        #expect(!FileManager.default.fileExists(atPath: staging.url.path))
+    }
+}
+
 private final class Recorder: @unchecked Sendable {
     // Guarded by `lock`.
     private let lock = NSLock()
@@ -237,7 +352,7 @@ private final class Recorder: @unchecked Sendable {
         lrwxr-xr-x  0 0      0           0 Apr 17  2019 link -> /anywhere
 
         """)
-        #expect(listing.itemCount == 4 && listing.contentBytes == 5_000)
+        #expect(listing.items.map(\.kind) == [.folder, .file, .file, .link] && listing.contentBytes == 5_000)
         #expect(listing.diskBytes == 6 * 4_096)
     }
 
@@ -251,6 +366,16 @@ private final class Recorder: @unchecked Sendable {
     @Test(arguments: ["", "something else"])
     func anUnreadableListIsNotAnEmptyArchive(output: String) {
         #expect(throws: ArchiveExtractionError.damaged) { try ArchiveListing(output: output) }
+    }
+
+    /// A combining mark joins the character before it, which hides a slash from comparisons by character.
+    @Test func combiningMarksHideNothing() throws {
+        let line = "-rw-r--r--  0 0      0           1 Apr 17  2019 "
+        #expect(throws: ArchiveExtractionError.unsafeContents) { try ArchiveListing(output: line + "../\u{301}out") }
+        #expect(throws: ArchiveExtractionError.unsafeContents) { try ArchiveListing(output: line + "/\u{301}out") }
+        #expect(try ArchiveListing(output: line + "\u{301}name").items.count == 1)
+        #expect(!ArchivePathSafety.linkStaysInside(target: "../\u{301}x", depth: 0))
+        #expect(!ArchivePathSafety.linkStaysInside(target: "/\u{301}x", depth: 3))
     }
 
     @Test func linkTargets() {

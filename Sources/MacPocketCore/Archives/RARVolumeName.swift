@@ -10,6 +10,12 @@ public struct RARVolumeName: Equatable, Sendable {
     public let index: Int
     private let style: Style
 
+    /// The same for every part of an archive, however its number is padded.
+    var archiveName: String {
+        if case let .part(marker, _, suffix) = style { base + marker + "1" + suffix } else { fileName(at: 0) }
+    }
+
+    private static let mostDigits = 5
     private static let letters = Array("rstuvwxyz")
 
     public init(fileName: String) {
@@ -30,17 +36,26 @@ public struct RARVolumeName: Equatable, Sendable {
         }
     }
 
-    public func fileName(at index: Int) -> String {
+    public func fileName(at index: Int) -> String { fileNames(at: index)[0] }
+
+    /// The names a part can have, the likeliest first: `part10` follows both `part9` and `part09`.
+    public func fileNames(at index: Int) -> [String] {
         switch style {
         case let .part(marker, digits, suffix):
             let number = String(index + 1)
-            return base + marker + String(repeating: "0", count: max(0, digits - number.count)) + number + suffix
+            let widths = [digits, number.count] + Array(number.count...Self.mostDigits)
+            var names: [String] = []
+            for width in widths {
+                let name = base + marker + String(repeating: "0", count: max(0, width - number.count)) + number + suffix
+                if !names.contains(name) { names.append(name) }
+            }
+            return names
         case let .extensions(suffix):
-            guard index > 0 else { return base + suffix }
+            guard index > 0 else { return [base + suffix] }
             // .r00 to .r99, then .s00 and so on.
             let letter = String(Self.letters[min((index - 1) / 100, Self.letters.count - 1)])
             let number = (index - 1) % 100
-            return base + "." + (suffix == ".RAR" ? letter.uppercased() : letter) + (number < 10 ? "0" : "") + String(number)
+            return [base + "." + (suffix == ".RAR" ? letter.uppercased() : letter) + (number < 10 ? "0" : "") + String(number)]
         }
     }
 }

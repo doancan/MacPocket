@@ -1,4 +1,5 @@
 import Foundation
+import zlib
 
 /// Writes small RAR5 archives with stored (uncompressed) contents, for names and flags no fixture has.
 struct RAR5Writer {
@@ -6,7 +7,7 @@ struct RAR5Writer {
         var name: String
         var contents = Data()
         var isFolder = false
-        /// Redirection type (1 symbolic link, 5 reference to an identical file) and target.
+        /// Redirection type (1 symbolic link, 4 hard link, 5 reference to an identical file) and target.
         var redirection: (kind: UInt64, target: String)?
         var isEncrypted = false
         var compression: UInt64 = 0
@@ -58,6 +59,13 @@ struct RAR5Writer {
         return littleEndian(checksum(sized)) + sized + contents
     }
 
+    /// An archive whose only file has these bytes as its extra area, valid or not.
+    static func archive(extra: Data) -> Data {
+        let fields = number(4) + number(1) + number(0o100644) + littleEndian(checksum(Data("a".utf8))) + number(0) + number(1) + text("a.txt")
+        return Data([0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]) + block(type: 1, fields: number(0))
+            + block(type: 2, fields: fields, extra: extra, contents: Data("a".utf8), hasData: true) + block(type: 5, fields: number(0))
+    }
+
     private static func record(type: UInt64, _ body: Data) -> Data {
         let content = number(type) + body
         return number(UInt64(content.count)) + content
@@ -65,7 +73,7 @@ struct RAR5Writer {
 
     private static func text(_ value: String) -> Data { number(UInt64(value.utf8.count)) + Data(value.utf8) }
 
-    private static func number(_ value: UInt64) -> Data {
+    static func number(_ value: UInt64) -> Data {
         var rest = value, bytes = Data()
         repeat {
             bytes.append(UInt8(rest & 0x7F) | (rest > 0x7F ? 0x80 : 0))
@@ -77,8 +85,6 @@ struct RAR5Writer {
     private static func littleEndian(_ value: UInt32) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
 
     private static func checksum(_ data: Data) -> UInt32 {
-        ~data.reduce(~UInt32(0)) { value, byte in
-            (0..<8).reduce(value ^ UInt32(byte)) { current, _ in current & 1 == 1 ? current >> 1 ^ 0xEDB8_8320 : current >> 1 }
-        }
+        data.withUnsafeBytes { UInt32(crc32(0, $0.bindMemory(to: UInt8.self).baseAddress, uInt($0.count))) }
     }
 }
