@@ -69,4 +69,50 @@ final class HostsModelTests: XCTestCase {
             XCTAssertTrue(model.isDirty)
         }
     }
+
+    /// Restoring replaces the file and the draft, so unsaved edits are only given up after the person says so.
+    func testRestoreWithUnsavedEditsAsksFirstAndWritesNothing() async throws {
+        let writes = Writes(file: hosts)
+        let model = HostsModel(path: hosts.path, backupText: { "127.0.0.1\tlocalhost\n10.9.9.9\told.local\n" },
+                               writeFile: writes.write)
+        model.load()
+        XCTAssertTrue(model.add(address: "10.0.0.1", hostnames: "nas.local", comment: "", group: nil))
+
+        await model.requestRestore()
+        XCTAssertTrue(model.restoreConfirmationPresented)
+        XCTAssertTrue(writes.texts.isEmpty)
+        XCTAssertTrue(model.draft.text.contains("nas.local"))
+
+        await model.restoreBackup()
+        XCTAssertEqual(writes.texts.count, 1)
+        XCTAssertFalse(model.isDirty)
+        XCTAssertTrue(model.draft.text.contains("old.local"))
+    }
+
+    func testRestoreWithoutUnsavedEditsRestoresAtOnce() async throws {
+        let writes = Writes(file: hosts)
+        let model = HostsModel(path: hosts.path, backupText: { "127.0.0.1\tlocalhost\n10.9.9.9\told.local\n" },
+                               writeFile: writes.write)
+        model.load()
+
+        await model.requestRestore()
+        XCTAssertFalse(model.restoreConfirmationPresented)
+        XCTAssertEqual(writes.texts.count, 1)
+        XCTAssertTrue(model.draft.text.contains("old.local"))
+    }
+
+    /// Stands in for the administrator write: records the text and puts it in the test's own file.
+    private final class Writes: @unchecked Sendable {
+        private let file: URL
+        private let lock = NSLock()
+        private var written: [String] = []
+        var texts: [String] { lock.withLock { written } }
+
+        init(file: URL) { self.file = file }
+
+        func write(_ text: String, replacing base: String) async throws {
+            lock.withLock { written.append(text) }
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        }
+    }
 }
