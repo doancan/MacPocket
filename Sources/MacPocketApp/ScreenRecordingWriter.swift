@@ -1,0 +1,252 @@
+import AVFoundation
+import CoreMedia
+import MacPocketCore
+
+/// Writes a screen recording from captured sample buffers into a movie file, leaving out the time it was paused.
+///
+/// Everything happens on `queue`, which is also the queue ScreenCaptureKit delivers samples on, so samples, pauses
+/// and the finish are handled in the order they happen. The writer knows nothing about ScreenCaptureKit: its stream
+/// output (`ScreenRecordingStreamOutput`) hands it samples, and tests hand it synthetic ones.
+final class ScreenRecordingWriter: @unchecked Sendable {
+    enum Track: Sendable { case video, systemAudio, microphone }
+
+    enum Failure: Error, LocalizedError {
+        case nothingRecorded
+        /// AVFoundation stopped answering while the file was being closed.
+        case notClosed
+
+        var errorDescription: String? {
+            switch self {
+            case .nothingRecorded: String(localized: "Kayıtta görüntü yok.")
+            case .notClosed: String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
+            }
+        }
+    }
+
+    let queue = DispatchQueue(label: "MacPocket.screenRecording.writer", qos: .userInitiated)
+    let url: URL
+    private let writer: AVAssetWriter
+    private let video: AVAssetWriterInput
+    private let systemAudio: AVAssetWriterInput?
+    private let microphone: AVAssetWriterInput?
+    private let failed: @Sendable (String) -> Void
+    private let frameLength: CMTime
+    /// How long closing the file may go without writing a byte before it is given up.
+    static let stallLimit = Duration.seconds(20)
+
+    // Touched only on `queue`.
+    private var timeline = RecordingPauseTimeline()
+    /// The file time of the first frame; nil until a frame arrives. Sound before it has no picture to go with.
+    private var sessionStart: CMTime?
+    /// Where the last written sample ends in file time, for a stop that names no time.
+    private var lastSampleEnd: CMTime?
+    /// The last written frame, at its file time. ScreenCaptureKit sends no frames while the screen doesn't change.
+    private var lastFrame: CMSampleBuffer?
+    private var failure: (any Error)?
+    private var result: Result<Void, any Error>?
+    private var waitingForResult: [@Sendable (Result<Void, any Error>) -> Void] = []
+    /// Samples the encoder wasn't ready for; real-time capture drops them instead of falling behind.
+    private(set) var droppedSamples = 0
+
+    /// `failed` is called once, on `queue`, when writing fails during the recording. A capture delivers samples in
+    /// real time and a sample the encoder can't take yet is dropped; tests write faster than real time, pass
+    /// `realTime: false` and hand samples over with `feed`.
+    init(url: URL, codec: ScreenRecordingSettings.Codec, width: Int, height: Int, framesPerSecond: Int,
+         systemAudio: Bool, microphone: Bool, realTime: Bool = true, failed: @escaping @Sendable (String) -> Void) throws {
+        self.url = url
+        self.failed = failed
+        frameLength = CMTime(value: 1, timescale: CMTimeScale(max(1, framesPerSecond)))
+        writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: codec.averageBitRate(width: width, height: height, framesPerSecond: framesPerSecond),
+                AVVideoExpectedSourceFrameRateKey: framesPerSecond,
+                // Frames are encoded as they come, without holding them back to reorder: a live capture can't wait.
+                AVVideoAllowFrameReorderingKey: false,
+            ],
+        ])
+        self.systemAudio = systemAudio ? Self.audioInput() : nil
+        self.microphone = microphone ? Self.audioInput() : nil
+        for input in [video, self.systemAudio, self.microphone].compactMap({ $0 }) {
+            input.expectsMediaDataInRealTime = realTime
+            guard writer.canAdd(input) else { throw CocoaError(.fileWriteUnknown) }
+            writer.add(input)
+        }
+    }
+
+    /// AAC at 48 kHz, two channels: what the recording output used for system sound and the microphone.
+    private static func audioInput() -> AVAssetWriterInput {
+        AVAssetWriterInput(mediaType: .audio, outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 48_000,
+            AVNumberOfChannelsKey: 2,
+            AVEncoderBitRateKey: 128_000,
+        ])
+    }
+
+    /// Call on `queue`.
+    func append(_ sample: CMSampleBuffer, to track: Track) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        // A sample can still arrive after the stop, when the stream takes long to end; the tracks are closed by then.
+        guard result == nil, waitingForResult.isEmpty, failure == nil, sample.isValid,
+              let time = timeline.outputTime(start: sample.presentationTimeStamp, duration: sample.duration) else { return }
+        switch track {
+        case .video:
+            if sessionStart == nil {
+                guard writer.startWriting() else { return fail(writer.error) }
+                writer.startSession(atSourceTime: time)
+                sessionStart = time
+            }
+        case .systemAudio, .microphone:
+            guard let sessionStart, time >= sessionStart else { return }
+        }
+        guard let input = input(for: track) else { return }
+        guard input.isReadyForMoreMediaData else {
+            droppedSamples += 1
+            return
+        }
+        let offset = sample.presentationTimeStamp - time
+        let retimed: CMSampleBuffer
+        do {
+            retimed = offset == .zero ? sample : try Self.retimed(sample, earlierBy: offset)
+        } catch {
+            return fail(error)
+        }
+        guard input.append(retimed) else { return fail(writer.error) }
+        if track == .video { lastFrame = retimed }
+        let end = time + (sample.duration.isNumeric ? sample.duration : .zero)
+        lastSampleEnd = lastSampleEnd.map { max($0, end) } ?? end
+    }
+
+    /// Whether writing already failed, for a capture that has just started.
+    func hasFailed() async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: self.failure != nil) }
+        }
+    }
+
+    /// `time` is on the capture clock, the host time clock that stamps the samples.
+    func pause(at time: CMTime) {
+        queue.async { self.timeline.pause(at: time) }
+    }
+
+    func resume(at time: CMTime) {
+        queue.async { self.timeline.resume(at: time) }
+    }
+
+    /// Closes the file. `stoppedAt` is on the capture clock; nil ends the file after the last sample, for a stream
+    /// that macOS stopped. Every later call gets the same result. Always returns: an encoder or a disk that stops
+    /// answering ends in `Failure.notClosed`, and the file is left as it is.
+    func finish(stoppedAt: CMTime?, pause: (@Sendable () async throws -> Void)? = nil) async -> Result<Void, any Error> {
+        do {
+            return try await withStallLimit(Self.stallLimit, pause: pause,
+                                            progress: { [url] in FileManager.default.writtenSize(of: url) }) {
+                await withCheckedContinuation { continuation in
+                    self.queue.async { self.finish(stoppedAt: stoppedAt) { continuation.resume(returning: $0) } }
+                }
+            }
+        } catch {
+            return .failure(Failure.notClosed)
+        }
+    }
+
+    private func finish(stoppedAt: CMTime?, then reply: @escaping @Sendable (Result<Void, any Error>) -> Void) {
+        if let result { return reply(result) }
+        waitingForResult.append(reply)
+        guard waitingForResult.count == 1 else { return }
+        // The writer can also fail by itself, after the last sample it took.
+        if let failure = failure ?? (writer.status == .failed ? writer.error ?? CocoaError(.fileWriteUnknown) : nil) {
+            writer.cancelWriting()
+            // A file the writer gave up on has no index and won't play; nothing of it can be kept.
+            try? FileManager.default.removeItem(at: url)
+            return complete(.failure(failure))
+        }
+        guard let sessionStart else {
+            // No frame ever came: the writer never started and there is no file.
+            return complete(.failure(Failure.nothingRecorded))
+        }
+        let requestedEnd = stoppedAt.map { timeline.outputEnd(stoppedAt: $0) } ?? lastSampleEnd ?? sessionStart
+        // A file needs some length; a stop in the same instant as the first frame shows that frame briefly.
+        let end = max(requestedEnd, sessionStart + CMTime(value: 1, timescale: 60))
+        holdLastFrame(until: end)
+        writer.endSession(atSourceTime: end)
+        for input in [video, systemAudio, microphone].compactMap({ $0 }) { input.markAsFinished() }
+        writer.finishWriting { [self] in
+            queue.async {
+                self.complete(self.writer.status == .completed ? .success(()) : .failure(self.writer.error ?? CocoaError(.fileWriteUnknown)))
+            }
+        }
+    }
+
+    /// Shows the last frame again just before `end`: a track ends with its last sample, so the time the screen stood
+    /// still before the stop would be missing from the file.
+    private func holdLastFrame(until end: CMTime) {
+        let time = end - frameLength
+        guard let lastFrame, time > lastFrame.presentationTimeStamp, video.isReadyForMoreMediaData,
+              let held = try? Self.retimed(lastFrame, earlierBy: lastFrame.presentationTimeStamp - time) else { return }
+        video.append(held)
+    }
+
+    private func complete(_ result: Result<Void, any Error>) {
+        self.result = result
+        let waiting = waitingForResult
+        waitingForResult = []
+        waiting.forEach { $0(result) }
+    }
+
+    private func fail(_ error: (any Error)?) {
+        guard failure == nil else { return }
+        // AVAssetWriter reports nil only when it was used wrongly; still a failure the person must hear about.
+        let error = error ?? CocoaError(.fileWriteUnknown)
+        failure = error
+        failed(error.localizedDescription)
+    }
+
+    /// Appends samples from `next` to `track` whenever its encoder can take more, on `queue`, until `next` returns
+    /// nil; then calls `done`. For writing faster than real time, as tests do: each track goes at its own pace, as
+    /// AVAssetWriter needs to interleave them.
+    func feed(_ track: Track, from next: @escaping @Sendable () -> CMSampleBuffer?, done: @escaping @Sendable () -> Void) {
+        guard let input = input(for: track) else { return done() }
+        let fed = FeedState()
+        input.requestMediaDataWhenReady(on: queue) { [self] in
+            guard !fed.ended, let input = self.input(for: track) else { return }
+            while input.isReadyForMoreMediaData {
+                guard let sample = next() else {
+                    fed.ended = true
+                    // Without this AVFoundation asks again at once, over and over, and on a busy or small machine
+                    // the other tracks never get their turn on `queue`.
+                    input.markAsFinished()
+                    return done()
+                }
+                append(sample, to: track)
+            }
+        }
+    }
+
+    /// Touched only on `queue`.
+    private final class FeedState: @unchecked Sendable {
+        var ended = false
+    }
+
+    private func input(for track: Track) -> AVAssetWriterInput? {
+        switch track {
+        case .video: video
+        case .systemAudio: systemAudio
+        case .microphone: microphone
+        }
+    }
+
+    /// The same sample, `offset` earlier: the time it was paused before it was captured.
+    static func retimed(_ sample: CMSampleBuffer, earlierBy offset: CMTime) throws -> CMSampleBuffer {
+        let shifted = try sample.sampleTimingInfos().map { timing in
+            var timing = timing
+            timing.presentationTimeStamp = timing.presentationTimeStamp - offset
+            if timing.decodeTimeStamp.isNumeric { timing.decodeTimeStamp = timing.decodeTimeStamp - offset }
+            return timing
+        }
+        return try CMSampleBuffer(copying: sample, withNewTiming: shifted)
+    }
+}

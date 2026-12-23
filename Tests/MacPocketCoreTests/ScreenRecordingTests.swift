@@ -107,6 +107,88 @@ final class RecordingScopeSettingsTests: XCTestCase {
     }
 }
 
+final class RecordingClickSettingsTests: XCTestCase {
+    func testClicksAreOffUntilTurnedOnAndTheChoiceIsKept() {
+        let defaults = temporaryDefaults()
+        XCTAssertFalse(ScreenRecordingSettings.load(from: defaults).showClicks)
+        var settings = ScreenRecordingSettings()
+        settings.showClicks = true
+        settings.save(to: defaults)
+        XCTAssertTrue(ScreenRecordingSettings.load(from: defaults).showClicks)
+    }
+
+    func testSettingsSavedBeforeTheClickOptionLeaveItOff() {
+        let defaults = temporaryDefaults()
+        let old = #"{"systemAudio":true,"microphone":false,"showCursor":true,"framesPerSecond":30,"codec":"h264"}"#
+        defaults.set(Data(old.utf8), forKey: ScreenRecordingSettings.storageKey)
+        let loaded = ScreenRecordingSettings.load(from: defaults)
+        XCTAssertFalse(loaded.showClicks)
+        XCTAssertEqual(loaded.framesPerSecond, 30)
+    }
+}
+
+final class RecordingOutputSettingsTests: XCTestCase {
+    func testRecordingsAreVideosUntilGIFIsChosenAndTheChoiceIsKept() {
+        let defaults = temporaryDefaults()
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).output, .video)
+        var settings = ScreenRecordingSettings()
+        settings.output = .gif
+        settings.save(to: defaults)
+        XCTAssertEqual(ScreenRecordingSettings.load(from: defaults).output, .gif)
+    }
+
+    func testAnUnknownOutputRecordsAVideoAndKeepsTheOtherSettings() {
+        let defaults = temporaryDefaults()
+        defaults.set(Data(#"{"output":"webm","framesPerSecond":30,"showClicks":true}"#.utf8), forKey: ScreenRecordingSettings.storageKey)
+        let loaded = ScreenRecordingSettings.load(from: defaults)
+        XCTAssertEqual(loaded.output, .video)
+        XCTAssertEqual(loaded.framesPerSecond, 30)
+        XCTAssertTrue(loaded.showClicks)
+    }
+
+    func testAGIFRecordsNoSoundEvenWhenSoundIsOn() {
+        var settings = ScreenRecordingSettings()
+        settings.systemAudio = true
+        settings.microphone = true
+        XCTAssertTrue(settings.recordsSystemAudio)
+        XCTAssertTrue(settings.recordsMicrophone)
+        settings.output = .gif
+        XCTAssertFalse(settings.recordsSystemAudio)
+        XCTAssertFalse(settings.recordsMicrophone)
+        // The sound choices stay as they were for the next video.
+        XCTAssertTrue(settings.systemAudio)
+        XCTAssertTrue(settings.microphone)
+    }
+
+    func testAGIFIsNamedLikeAVideoWithItsOwnExtension() {
+        let folder = URL(fileURLWithPath: "/tmp/Kayıtlar")
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let taken: Set<String> = ["Ekran Kaydı 2027-01-15 \(Self.clock(date)).gif"]
+        let gif = ScreenRecordingFiles.url(in: folder, at: date, prefix: "Ekran Kaydı",
+                                           fileExtension: ScreenRecordingSettings.Output.gif.fileExtension) { taken.contains($0.lastPathComponent) }
+        XCTAssertEqual(gif.lastPathComponent, "Ekran Kaydı 2027-01-15 \(Self.clock(date)) (2).gif")
+        XCTAssertEqual(ScreenRecordingFiles.unused("Ekran Kaydı", in: folder, fileExtension: "mov") { _ in false }.lastPathComponent,
+                       "Ekran Kaydı.mov")
+    }
+
+    private static func clock(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH.mm.ss"
+        return formatter.string(from: date)
+    }
+}
+
+final class RecordingBitRateTests: XCTestCase {
+    func testHEVCNeedsFewerBitsThanH264AndSmallAreasStillGetEnough() {
+        let hevc = ScreenRecordingSettings.Codec.hevc.averageBitRate(width: 2_880, height: 1_800, framesPerSecond: 60)
+        let h264 = ScreenRecordingSettings.Codec.h264.averageBitRate(width: 2_880, height: 1_800, framesPerSecond: 60)
+        XCTAssertEqual(hevc, 15_552_000)
+        XCTAssertEqual(h264, 24_883_200)
+        XCTAssertEqual(ScreenRecordingSettings.Codec.hevc.averageBitRate(width: 128, height: 128, framesPerSecond: 30), 2_000_000)
+    }
+}
+
 final class RecordingStreamGeometryTests: XCTestCase {
     private let display = CGSize(width: 1512, height: 982)
 
