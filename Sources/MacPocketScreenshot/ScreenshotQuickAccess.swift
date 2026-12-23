@@ -54,7 +54,7 @@ final class QuickAccessCard {
         model = QuickAccessModel(capture: capture, service: service)
         panel = QuickAccessPanel()
         model.close = { [weak self] in if let self { close(self) } }
-        model.hoverChanged = { [weak self] hovering in self?.scheduleAutoClose(paused: hovering) }
+        model.staysOpenChanged = { [weak self] staysOpen in self?.scheduleAutoClose(paused: staysOpen) }
         panel.contentView = NSHostingView(rootView: QuickAccessCardView(model: model))
     }
 
@@ -116,13 +116,16 @@ private final class QuickAccessPanel: OverlayPanel, ScreenshotChrome {
 final class QuickAccessModel: ObservableObject {
     @Published var capture: ScreenshotCapture
     @Published var savedFlash = false
-    @Published private(set) var working = false
+    @Published private(set) var working = false { didSet { staysOpenChanged?(staysOpen) } }
+    var hovering = false { didSet { staysOpenChanged?(staysOpen) } }
+    /// The card does not close by itself under the pointer or before its output is done and reported.
+    var staysOpen: Bool { hovering || working }
     private unowned let service: ScreenshotService
     private let textCopier: ScreenshotTextCopier
     private(set) var outputTask: Task<Void, Never>?
     private var active = true
     var close: (() -> Void)?
-    var hoverChanged: ((Bool) -> Void)?
+    var staysOpenChanged: ((Bool) -> Void)?
 
     init(capture: ScreenshotCapture, service: ScreenshotService, textCopier: ScreenshotTextCopier = .live) {
         self.capture = capture
@@ -269,8 +272,7 @@ struct QuickAccessCardView: View {
         .padding(4)
         .containerShape(.rect(cornerRadius: LiquidGlass.compactRadius))
         .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.compactRadius))
-        .onHover { hovering = $0; model.hoverChanged?($0) }
-        .onChange(of: model.working) { model.hoverChanged?(model.working || hovering) }
+        .onHover { hovering = $0; model.hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu {
             Button("Ekranda sabitle") { model.pin() }
