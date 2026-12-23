@@ -127,7 +127,8 @@ private struct WeatherProviderDecoder {
         guard let value = number(value), abs(value) <= 1_000_000 else { return nil }
         return Int(value)
     }
-    private func instant(_ value: Any?) -> Double? {
+    /// `zone` is the one a time without an offset is in; the saved place's by default.
+    private func instant(_ value: Any?, zone: String? = nil) -> Double? {
         if let value = number(value) { return (946_684_800...4_102_444_800).contains(value) ? value : nil }
         guard let text = value as? String else { return nil }
         let iso = ISO8601DateFormatter()
@@ -136,12 +137,12 @@ private struct WeatherProviderDecoder {
         if let date = iso.date(from: text) { return date.timeIntervalSince1970 }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: location.timeZone)
-        for pattern in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd"] {
-            formatter.dateFormat = pattern
-            if let date = formatter.date(from: text) { return date.timeIntervalSince1970 }
-        }
-        return nil
+        formatter.timeZone = TimeZone(identifier: zone ?? location.timeZone)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        if let date = formatter.date(from: text) { return date.timeIntervalSince1970 }
+        // Read at noon: where the clocks go forward at midnight, that midnight does not exist and is not parsed.
+        guard let noon = formatter.date(from: text + "T12:00") else { return nil }
+        return calendar(zone).startOfDay(for: noon).timeIntervalSince1970
     }
     private func calendar(_ zone: String? = nil) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -312,7 +313,7 @@ private struct WeatherProviderDecoder {
             }
             current = self.current(number(c["temp_c"]), apparent: number(c["feelslike_c"]), humidity: number(c["humidity"]), pressure: number(c["pressure_mb"]), wind: number(c["wind_kph"]).map { $0 / 3.6 }, icon: symbol(c))
             for d in objects(object(root["forecast"])["forecastday"]) {
-                guard let time = instant(d["date_epoch"] ?? d["date"]) else { continue }
+                guard let time = instant(d["date"], zone: zone) ?? instant(d["date_epoch"]) else { continue }
                 let values = object(d["day"])
                 days.append(day(time, low: number(values["mintemp_c"]), high: number(values["maxtemp_c"]), icon: symbol(values), zone: zone))
                 for h in objects(d["hour"]) {
