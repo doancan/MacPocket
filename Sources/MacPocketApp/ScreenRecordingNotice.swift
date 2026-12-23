@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketScreenshot
 import MacPocketUI
 import SwiftUI
 
@@ -7,8 +8,12 @@ import SwiftUI
 struct RecordingNotice: Equatable {
     let text: String
     let symbol: String
+    /// What the notice's button shows in Finder; without a file there is no button.
+    let file: URL?
 
-    static func failure(_ text: String) -> RecordingNotice { RecordingNotice(text: text, symbol: "exclamationmark.triangle") }
+    static func failure(_ text: String, file: URL? = nil) -> RecordingNotice {
+        RecordingNotice(text: text, symbol: "exclamationmark.triangle", file: file)
+    }
 }
 
 /// What the person is told when a recording ends: `message` stays on the recorder page, `notice` is shown over
@@ -24,14 +29,14 @@ struct RecordingEndReport: Equatable {
         case .failed(let reason):
             let text = ([String(localized: "Kayıt tamamlanamadı: \(reason)")] + notes).joined(separator: " ")
             message = text
-            notice = pageInFront ? nil : .failure(text)
+            notice = pageInFront ? nil : .failure(text, file: file)
         case .saved:
             message = note
             notice = file.map { file in
                 let saved = file.pathExtension == ScreenRecordingSettings.Output.gif.fileExtension
                     ? String(localized: "GIF kaydedildi: \(file.lastPathComponent)")
                     : String(localized: "Kayıt kaydedildi: \(file.lastPathComponent)")
-                return RecordingNotice(text: pageInFront ? saved : note ?? saved, symbol: "record.circle")
+                return RecordingNotice(text: pageInFront ? saved : note ?? saved, symbol: "record.circle", file: file)
             }
         case .missing:
             let text = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
@@ -40,6 +45,9 @@ struct RecordingEndReport: Equatable {
         }
     }
 }
+
+/// The notice's button keeps it on screen longer; a screenshot taken meanwhile leaves it out.
+extension PocketToast.Panel: ScreenshotChrome {}
 
 /// Shows recording notices, and takes back the one still on screen.
 @MainActor
@@ -51,7 +59,9 @@ struct RecordingNotifier {
         var shown: PocketToast.ID?
         return RecordingNotifier(
             show: { notice in
-                shown = PocketToast.show(notice.text, symbol: notice.symbol, duration: noticeDuration)
+                shown = PocketToast.show(notice.text, symbol: notice.symbol, duration: noticeDuration, action: notice.file.map { file in
+                    PocketToast.Action(title: String(localized: "Finder’da Göster")) { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                })
                 AccessibilityNotification.Announcement(notice.text).post()
             },
             dismiss: {
