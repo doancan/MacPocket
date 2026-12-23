@@ -41,6 +41,14 @@ enum PocketPageIntentValue: String, AppEnum {
         }
     }
 
+    /// Brings the main window forward on the page, or on Settings › Modules when its modules are off.
+    @MainActor func show(in model: PocketModel) {
+        guard model.navigation.admits(owners) else { return }
+        open(in: model.navigation)
+        model.openMainWindow?()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     @MainActor func open(in navigation: PocketNavigation) {
         switch self {
         case .overview: navigation.select(.overview)
@@ -75,11 +83,7 @@ struct OpenPocketPageIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let model = PocketApplicationState.shared.model
-        guard model.navigation.admits(page.owners) else { return .result() }
-        page.open(in: model.navigation)
-        model.openMainWindow?()
-        NSApp.activate(ignoringOtherApps: true)
+        page.show(in: PocketApplicationState.shared.model)
         return .result()
     }
 }

@@ -117,33 +117,9 @@ for macpocket_notes in "$macpocket_notes_work"/*.lproj/ReleaseNotes.json; do
     install -m 644 "$macpocket_notes" "$macpocket_app_dir/Contents/Resources/$macpocket_notes_lproj/ReleaseNotes.json"
 done
 plutil -lint "$macpocket_app_dir/Contents/Info.plist" >/dev/null
-# App Intents (Shortcuts actions): SwiftPM does not run Xcode's metadata step, so run the processor on the constant
-# values the build already produced. The app would still run without them, but with no Shortcuts actions, so a bundle
-# without its actions fails the build instead of shipping quietly.
-if [ "$macpocket_configuration" = release ]; then macpocket_intents_config=Release; else macpocket_intents_config=Debug; fi
-# The intents live in the MacPocketApp library target; the MacPocket executable target holds only the entry point.
-macpocket_intents_objects="$macpocket_root/.build/out/Intermediates.noindex/MacPocket.build/$macpocket_intents_config/MacPocketApp-t.build/Objects-normal/arm64"
-if ls "$macpocket_intents_objects"/*.swiftconstvalues >/dev/null 2>&1; then
-    macpocket_intents_work="$(mktemp -d)"
-    ls "$macpocket_intents_objects"/*.swiftconstvalues > "$macpocket_intents_work/consts.txt"
-    find "$macpocket_root/Sources/MacPocketApp" -name "*.swift" | sort > "$macpocket_intents_work/sources.txt"
-    : > "$macpocket_intents_work/none.txt"
-    xcrun appintentsmetadataprocessor --output "$macpocket_app_dir/Contents/Resources" \
-        --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" --module-name MacPocketApp \
-        --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
-        --platform-family macOS --deployment-target "$macpocket_minimum_macos" --target-triple "arm64-apple-macos$macpocket_minimum_macos" \
-        --source-file-list "$macpocket_intents_work/sources.txt" --swift-const-vals-list "$macpocket_intents_work/consts.txt" \
-        --metadata-file-list "$macpocket_intents_work/none.txt" --static-metadata-file-list "$macpocket_intents_work/none.txt" --force >&2
-    rm -rf "$macpocket_intents_work"
-    macpocket_actions="$macpocket_app_dir/Contents/Resources/Metadata.appintents/extract.actionsdata"
-    if ! python3 -I -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("actions") else 1)' "$macpocket_actions" 2>/dev/null; then
-        echo "error: App Intents metadata has no Shortcuts actions: $macpocket_actions" >&2
-        exit 1
-    fi
-else
-    echo "error: App Intents const-value files not found in $macpocket_intents_objects; Shortcuts actions would be missing" >&2
-    exit 1
-fi
+# App Intents (Shortcuts actions). The intents live in the MacPocketApp library target; the MacPocket executable target
+# holds only the entry point.
+./scripts/build/app-intents-metadata.sh "$macpocket_configuration" MacPocketApp "$macpocket_app_dir/Contents/Resources" OpenPocketPageIntent
 # The helper is signed on its own, before the app seals it into the bundle.
 macpocket_helper_flags=(--force --identifier "$macpocket_helper_label" --sign "$macpocket_identity")
 if [ "$macpocket_configuration" = release ]; then macpocket_helper_flags+=(--options runtime); fi
@@ -159,11 +135,9 @@ codesign "${macpocket_sparkle_flags[@]}" --preserve-metadata=entitlements "$macp
 codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle/Versions/B/Autoupdate"
 codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle/Versions/B/Updater.app"
 codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle"
-# The Disk Röntgeni widget (WidgetKit extension), signed before the app seals it. The app works without it.
-if ! ./scripts/build/embed-widget.sh "$macpocket_app_dir" "$macpocket_configuration" "$macpocket_identity" "$macpocket_variant"; then
-    echo "warning: widget extension failed to embed; packaging the app without it" >&2
-    rm -rf "$macpocket_app_dir/Contents/PlugIns/MacPocketWidget.appex"
-fi
+# The widgets (WidgetKit extension), signed before the app seals them. A widget someone has on the desktop must not
+# disappear with an update, so a failure here fails the build.
+./scripts/build/embed-widget.sh "$macpocket_app_dir" "$macpocket_configuration" "$macpocket_identity" "$macpocket_variant"
 macpocket_app_entitlements="Resources/MacPocket.entitlements"
 if [ "$macpocket_configuration" = release ]; then macpocket_app_entitlements="Resources/MacPocketRelease.entitlements"; fi
 # The network filter's provisioning profiles name the release identifiers, so MacPocket Dev ships without it.

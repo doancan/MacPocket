@@ -100,6 +100,9 @@ final class PocketModel {
     #endif
     @ObservationIgnored private var historyLoaded = false
     private let alerts = PocketAlertNotifier()
+    /// Supplies the Mac Status widget; nil in tests and audits, which must not write the file a real widget reads.
+    @ObservationIgnored let systemStatus: SystemStatusPublisher?
+    @ObservationIgnored private var widgetSupply: Task<Void, Never>?
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var pendingAutomaticProcessRefresh = false
@@ -119,7 +122,8 @@ final class PocketModel {
          historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard,
          readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() },
          processIsRunning: @escaping @Sendable (ProcessIdentity) -> Bool = { ProcessMonitor.isRunning($0) },
-         exitObserver: any ProcessExitObserving = ProcessExitObserver()) {
+         exitObserver: any ProcessExitObserving = ProcessExitObserver(), systemStatus: SystemStatusPublisher? = nil) {
+        self.systemStatus = systemStatus
         self.exitObserver = exitObserver
         self.readPower = readPower
         self.processIsRunning = processIsRunning
@@ -257,7 +261,20 @@ final class PocketModel {
             await refresh()
         }
         await stopAwakeIfBatteryLow()
+        supplyWidget()
         return refreshSeconds
+    }
+
+    /// On its own, one at a time: macOS may take long to say which widgets are in use, and neither the readings nor
+    /// battery protection may wait for that.
+    private func supplyWidget() {
+        guard let systemStatus, widgetSupply == nil else { return }
+        let system = paused ? nil : liveSystem()
+        guard paused || system != nil else { return }
+        widgetSupply = Task {
+            if let system { await systemStatus.publish(system, awake: awakeSession) } else { await systemStatus.pause() }
+            widgetSupply = nil
+        }
     }
 
     /// Battery protection (Power › Keep Awake): ends the session when the charge falls to the chosen floor

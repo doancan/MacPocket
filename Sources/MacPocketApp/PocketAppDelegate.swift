@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import MacPocketHomebrew
+import MacPocketShared
 import MacPocketProcesses
 import MacPocketWindowSwitcher
 import MacPocketAIUsage
@@ -164,9 +165,14 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
-    /// Archives opened in Finder; MacPocket claims no other document type.
+    /// Archives opened in Finder (MacPocket claims no other document type) and taps on the Mac Status widget.
     func application(_ application: NSApplication, open urls: [URL]) {
-        ArchiveExtractionService.shared.extract(urls.filter(\.isFileURL))
+        let archives = urls.filter(\.isFileURL)
+        if !archives.isEmpty { ArchiveExtractionService.shared.extract(archives) }
+        guard let destination = urls.lazy.compactMap({ SystemStatusLink.destination(of: $0) }).first else { return }
+        // A tap that also started MacPocket: its window stays, whatever the launch settings say.
+        PocketLaunch.windowRequested = true
+        destination.page.show(in: PocketApplicationState.shared.model)
     }
 
     /// Dock icon click with no window open (for example after "show window at launch" was turned off).
@@ -318,6 +324,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        PocketApplicationState.shared.model.systemStatus?.stop()
         // A recording simctl is told to finish its file; left running, it would keep writing after MacPocket is gone.
         SimulatorRecordings.shared.stopAllNow()
         // A running brew gets SIGINT now; left running, it would go on changing Homebrew after MacPocket is gone.
