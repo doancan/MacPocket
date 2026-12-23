@@ -38,15 +38,27 @@ public enum SystemDataShrinkError: Error, LocalizedError, Equatable {
     case nothingToShrink
     case verificationFailed(String)
     case toolFailed(String)
+    /// The compressed copy could not take the file's place and everything was put back.
+    case notReplaced(path: String, reason: String)
+    /// Some names of a hard-linked file kept the compressed copy: replacing the others failed, and so did undoing it.
+    /// `savedMeanwhile` are files other programs saved under such a name at that moment, now under a name of their own.
+    case split([String], savedMeanwhile: [String] = [])
+    /// Files other programs saved under a name while it was being replaced, now under a name of their own.
+    case savedMeanwhile([String])
 
     public var errorDescription: String? {
         switch self {
         case .notAFolder: String(localized: "Küçültülecek öğe bir klasör olmalı.")
         case .busy(let tools): String(localized: "\(tools.joined(separator: ", ")) bu klasörde çalışıyor; iş bitince tekrar dene.")
         case .notEnoughSpace: String(localized: "En büyük dosyanın sıkıştırılmış kopyası için bile yeterli boş alan yok.")
+        case .savedMeanwhile(let paths): String(localized: "Küçültme sırasında başka bir uygulama dosyayı kaydetti; işlem durduruldu. Onun kaydettiği sürüm burada duruyor: \(paths.joined(separator: ", "))")
         case .nothingToShrink: String(localized: "Bu klasörde sıkıştırılabilecek uygun dosya bulunmadı (hepsi küçük, zaten sıkıştırılmış, başka yerlerle paylaşımlı veya çok yeni).")
         case .verificationFailed(let detail): String(localized: "Sıkıştırılmış kopya doğrulanamadı; işlem durduruldu ve o dosya olduğu gibi duruyor. \(detail)")
         case .toolFailed(let detail): String(localized: "Sıkıştırma aracı başarısız oldu: \(detail)")
+        case .notReplaced(let path, let reason): String(localized: "Sıkıştırılmış kopya yerine konamadı; işlem durduruldu ve dosya olduğu gibi duruyor: \(path) (\(reason))")
+        case .split(let paths, let savedMeanwhile):
+            String(localized: "Birden fazla adı olan bir dosya yarıda kaldı ve geri alınamadı. İçeriği eksiksiz, ama şu adlar artık ayrı bir kopya: \(paths.joined(separator: ", "))")
+                + (savedMeanwhile.isEmpty ? "" : " " + String(localized: "Bu sırada başka bir uygulamanın kaydettiği yeni sürüm burada duruyor: \(savedMeanwhile.joined(separator: ", "))"))
         }
     }
 }
@@ -58,10 +70,13 @@ public enum SystemDataShrinkError: Error, LocalizedError, Equatable {
 /// Each file is compressed to a hidden sibling with `ditto --hfsCompression --noclone` (`--noclone`: without
 /// it ditto clones on APFS and nothing is compressed), compared with the original (content, attributes and the
 /// names of its extended attributes, all of which the copy must have), checked for changes made meanwhile and only then put in place. Hard links inside the folder are kept: every name of the file is
-/// repointed at the one compressed copy. Files with a link or clone outside the folder are left alone,
+/// repointed at the one compressed copy, or none is. Files with a link or clone outside the folder are left alone,
 /// because compressing them would only duplicate their blocks.
 public actor SystemDataShrinker {
     public typealias CommandRunner = @Sendable (_ executable: String, _ arguments: [String]) async -> (status: Int32, message: String)
+
+    /// Exchanges what two names on one volume point to, in one step; returns 0 or an `errno` code.
+    public typealias NameSwapper = @Sendable (_ first: String, _ second: String) -> Int32
 
     public static let minimumFileBytes: Int64 = 65_536
     public static let spaceMargin: Int64 = 200_000_000
@@ -70,7 +85,7 @@ public actor SystemDataShrinker {
     static let temporaryMarker = ".mpshrink-"
     static let temporaryTokenLength = 8
     /// The longest name the hidden copy adds to a file's name: "." before it, then the marker, "l" (for a hard
-    /// link's copy) and the token after it.
+    /// link's copy; "x" for a name set aside) and the token after it.
     static let temporaryNameOverhead = 1 + temporaryMarker.utf8.count + 1 + temporaryTokenLength
     /// `--norsrc` with `--extattr --acl --qtn`: by default ditto takes a file named `._name` for an AppleDouble
     /// companion and writes nothing, so such files could never be compressed. A resource fork is not copied in
@@ -82,18 +97,48 @@ public actor SystemDataShrinker {
     private let busyTools: @Sendable (String) -> [String]
     private let now: @Sendable () -> Date
     private let concurrency: Int
+    private let swapNames: NameSwapper
 
     public init(run: @escaping CommandRunner = SystemDataShrinker.liveRunner,
                 availableBytes: @escaping @Sendable (URL) -> Int64? = { url in
                     (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
                 },
                 busyTools: @escaping @Sendable (String) -> [String] = { BuildActivity.runningTools(under: $0) },
-                now: @escaping @Sendable () -> Date = { Date() }, concurrency: Int = 4) {
+                now: @escaping @Sendable () -> Date = { Date() }, concurrency: Int = 4,
+                swapNames: @escaping NameSwapper = SystemDataShrinker.liveSwap) {
         self.run = run
         self.availableBytes = availableBytes
         self.busyTools = busyTools
         self.now = now
         self.concurrency = max(1, concurrency)
+        self.swapNames = swapNames
+    }
+
+    public static let liveSwap: NameSwapper = { first, second in
+        exchangeNames(first, second) { renamex_np($0, $1, UInt32(RENAME_SWAP)) == 0 ? 0 : errno }
+    }
+
+    /// Swaps with `swap`, or on a volume that cannot (Mac OS Extended) with a link and renames. `second` always
+    /// exists there too, and what it held comes out under `first`; only a file saved under `second` between the link
+    /// and the rename right after it is replaced unseen.
+    static func exchangeNames(_ first: String, _ second: String, swap: NameSwapper) -> Int32 {
+        let code = swap(first, second)
+        guard code == ENOTSUP else { return code }
+        let folder = (first as NSString).deletingLastPathComponent
+        let aside = "\(folder)/.\((second as NSString).lastPathComponent)\(temporaryMarker)x\(UUID().uuidString.prefix(temporaryTokenLength))"
+        guard link(second, aside) == 0 else { return errno }
+        guard rename(first, second) == 0 else {
+            let code = errno
+            unlink(aside)
+            return code
+        }
+        guard rename(aside, first) == 0 else {
+            let code = errno
+            // Back as it was; if that fails too, both files are still on disk.
+            _ = rename(aside, second)
+            return code
+        }
+        return 0
     }
 
     public static let liveRunner: CommandRunner = { executable, arguments in
@@ -254,8 +299,7 @@ public actor SystemDataShrinker {
                 case .saved(let bytes): tally.saved += bytes
                 tally.compressed += 1
                 case .skipped: tally.skipped += 1
-                case .verificationFailed(let detail): tally.problem = tally.problem ?? detail
-                case .toolFailed(let detail): tally.problem = tally.problem ?? "tool: " + detail
+                case .failed(let error): tally.note(error)
                 }
                 progress(SystemDataShrinkProgress(filesDone: tally.done, filesTotal: total, savedBytes: tally.saved))
                 addNext()
@@ -263,13 +307,10 @@ public actor SystemDataShrinker {
             tally.cancelled = Task.isCancelled
             return tally
         }
-        let stoppedBy = tally.problem.map {
-            $0.hasPrefix("tool: ") ? SystemDataShrinkError.toolFailed(String($0.dropFirst(6))) : SystemDataShrinkError.verificationFailed($0)
-        }
-        // Nothing compressed yet: the folder is as it was, so the failure is the whole answer.
-        if let stoppedBy, tally.compressed == 0 { throw stoppedBy }
+        // Nothing was saved, so the failure is the whole answer.
+        if let problem = tally.problem, tally.compressed == 0 { throw problem }
         return SystemDataShrinkResult(beforeBytes: plan.totalAllocated, afterBytes: max(0, plan.totalAllocated - tally.saved), filesCompressed: tally.compressed,
-                                      filesSkipped: tally.skipped, cancelled: tally.cancelled, stoppedBy: stoppedBy)
+                                      filesSkipped: tally.skipped, cancelled: tally.cancelled, stoppedBy: tally.problem)
     }
 
     private struct Tally: Sendable {
@@ -277,15 +318,27 @@ public actor SystemDataShrinker {
         var compressed = 0
         var skipped = 0
         var done = 0
-        var problem: String?
+        var problem: SystemDataShrinkError?
         var cancelled = false
+
+        /// The first problem is the one reported, except that files left split or saved meanwhile are never hidden.
+        mutating func note(_ error: SystemDataShrinkError) {
+            switch (problem, error) {
+            case (.split(let names, let files), .split(let moreNames, let moreFiles)):
+                problem = .split(names + moreNames, savedMeanwhile: files + moreFiles)
+            case (.split(let names, let files), .savedMeanwhile(let more)): problem = .split(names, savedMeanwhile: files + more)
+            case (.savedMeanwhile(let files), .split(let names, let more)): problem = .split(names, savedMeanwhile: files + more)
+            case (.savedMeanwhile(let files), .savedMeanwhile(let more)): problem = .savedMeanwhile(files + more)
+            case (_, .split), (_, .savedMeanwhile), (nil, _): problem = error
+            default: break
+            }
+        }
     }
 
     enum Outcome: Sendable {
         case saved(Int64)
         case skipped
-        case verificationFailed(String)
-        case toolFailed(String)
+        case failed(SystemDataShrinkError)
     }
 
     /// One file (all the names of one inode): compress, verify, replace. Never leaves a partial file behind.
@@ -295,7 +348,9 @@ public actor SystemDataShrinker {
         let name = (source as NSString).lastPathComponent
         let token = UUID().uuidString.prefix(Self.temporaryTokenLength)
         let temporary = directory + "/." + name + Self.temporaryMarker + token
-        defer { try? FileManager.default.removeItem(atPath: temporary) }
+        // Hidden names that hold the copy; `discardHiddenNames` takes over once a name was swapped.
+        var staged = [StagedName(hidden: temporary, name: source)]
+        defer { for entry in staged { unlink(entry.hidden) } }
 
         var before = stat()
         guard lstat(source, &before) == 0, before.st_ino == candidate.inode, Int64(before.st_size) == candidate.size,
@@ -304,18 +359,17 @@ public actor SystemDataShrinker {
         let copied = await run("/usr/bin/ditto", Self.dittoArguments + [source, temporary])
         // Stopping ends the tool as well; that is not a failure of the tool.
         guard !Task.isCancelled else { return .skipped }
-
-        guard copied.status == 0 else { return FileManager.default.fileExists(atPath: source) ? .toolFailed(copied.message) : .skipped }
+        guard copied.status == 0 else { return FileManager.default.fileExists(atPath: source) ? .failed(.toolFailed(copied.message)) : .skipped }
         var after = stat()
         guard lstat(temporary, &after) == 0, after.st_flags & UInt32(UF_COMPRESSED) != 0 else { return .skipped }   // not compressible
         let saved = Int64(before.st_blocks - after.st_blocks) * 512
         guard saved >= max(Self.minimumFileBytes, candidate.blocksBytes / 10) else { return .skipped }
 
         guard after.st_size == before.st_size, after.st_mode == before.st_mode, after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec else {
-            return .verificationFailed("attributes of \(source)")
+            return .failed(.verificationFailed("attributes of \(source)"))
         }
         do {
-            guard try Self.contentsMatch(source, temporary, size: candidate.size) else { return .verificationFailed("content of \(source)") }
+            guard try Self.contentsMatch(source, temporary, size: candidate.size) else { return .failed(.verificationFailed("content of \(source)")) }
         } catch { return .skipped }   // stopped while comparing: the original stays
         // A file whose resource fork or other attribute the copy did not get stays as it is. The copy may carry
         // more (macOS adds com.apple.provenance to files the app writes), never less.
@@ -328,18 +382,95 @@ public actor SystemDataShrinker {
 
         // Every other name of the same file has to point at the new copy, so hard links inside the folder survive.
         // The links are made before anything is replaced: where one cannot be made, the file stays as it is.
-        var links: [(link: String, name: String)] = []
-        defer { for entry in links { unlink(entry.link) } }
         for other in candidate.paths.dropFirst() {
             let link = (other as NSString).deletingLastPathComponent + "/." + (other as NSString).lastPathComponent + Self.temporaryMarker + "l" + token
             guard Darwin.link(temporary, link) == 0 else { return .skipped }
-            links.append((link, other))
+            staged.append(StagedName(hidden: link, name: other))
         }
-        guard rename(temporary, source) == 0 else { return .toolFailed(String(cString: strerror(errno))) }
-        for entry in links where rename(entry.link, entry.name) != 0 {
-            return .toolFailed("\(entry.name): " + String(cString: strerror(errno)))
+        let original = FileState(before), copy = FileState(after)
+        let problem = replaceAll(staged, original: original, copy: copy)
+        let savedMeanwhile = discardHiddenNames(staged, original: original, copy: copy)
+        staged = []
+        guard savedMeanwhile.isEmpty else {
+            guard case .split(let names, _) = problem else { return .failed(.savedMeanwhile(savedMeanwhile)) }
+            return .failed(.split(names, savedMeanwhile: savedMeanwhile))
         }
-        return .saved(saved)
+        return problem.map(Outcome.failed) ?? .saved(saved)
+    }
+
+    /// A name of the file and the hidden name beside it that holds the compressed copy.
+    private struct StagedName {
+        let hidden: String
+        let name: String
+    }
+
+    /// Tells one file from another, and from itself after its content was changed in place.
+    private struct FileState: Equatable {
+        let inode: ino_t, size: off_t, seconds: Int, nanoseconds: Int
+
+        init(_ info: stat) {
+            inode = info.st_ino
+            size = info.st_size
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
+
+        init?(at path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0 else { return nil }
+            self.init(info)
+        }
+    }
+
+    /// Puts the copy in place under every name, or under none. Each step swaps a name with its hidden one, so the
+    /// original stays on disk until all names are done and a step is undone by the same swap.
+    private func replaceAll(_ staged: [StagedName], original: FileState, copy: FileState) -> SystemDataShrinkError? {
+        for (index, entry) in staged.enumerated() {
+            let code = swapNames(entry.hidden, entry.name)
+            // What came out has to be the original; anything else was saved there by another program meanwhile.
+            let replacedMeanwhile = code == 0 && FileState(at: entry.hidden) != original
+            guard code != 0 || replacedMeanwhile else { continue }
+            var separate: [String] = []
+            for changed in staged[..<(replacedMeanwhile ? index + 1 : index)].reversed() {
+                // A name another program saved anew, or changed in place, is left to it.
+                guard let held = FileState(at: changed.name), held.inode == copy.inode else { continue }
+                if held != copy || swapNames(changed.hidden, changed.name) != 0 { separate.append(changed.name) }
+            }
+            guard separate.isEmpty else { return .split(separate.sorted()) }
+            return .notReplaced(path: entry.name, reason: String(cString: strerror(replacedMeanwhile ? EBUSY : code)))
+        }
+        return nil
+    }
+
+    /// Deletes the hidden names that hold the original or the copy. Anything else came from another program: unless
+    /// it is still there under a name of its own, it gets one. Returns those files.
+    private func discardHiddenNames(_ staged: [StagedName], original: FileState, copy: FileState) -> [String] {
+        var named = Set(staged.compactMap { FileState(at: $0.name)?.inode })
+        var kept: [String] = []
+        for entry in staged {
+            guard let held = FileState(at: entry.hidden) else { continue }
+            if held == original || held == copy || named.contains(held.inode) {
+                unlink(entry.hidden)
+            } else {
+                kept.append(giveOwnName(entry))
+                named.insert(held.inode)
+            }
+        }
+        return kept
+    }
+
+    /// Moves another program's file from the hidden name to a visible free one beside its place. Returns where it is.
+    private func giveOwnName(_ entry: StagedName) -> String {
+        let place = URL(fileURLWithPath: entry.name)
+        let base = place.deletingPathExtension().path, suffix = place.pathExtension.isEmpty ? "" : "." + place.pathExtension
+        for number in 2...99 {
+            let target = "\(base) (\(number))\(suffix)"
+            if renamex_np(entry.hidden, target, UInt32(RENAME_EXCL)) == 0 { return target }
+            guard errno == EEXIST else { return entry.hidden }
+        }
+        // A later run takes an old hidden name for a leftover of its own.
+        let target = "\(base) (\(UUID().uuidString.prefix(Self.temporaryTokenLength)))\(suffix)"
+        return renamex_np(entry.hidden, target, UInt32(RENAME_EXCL)) == 0 ? target : entry.hidden
     }
 
     // MARK: Comparison
