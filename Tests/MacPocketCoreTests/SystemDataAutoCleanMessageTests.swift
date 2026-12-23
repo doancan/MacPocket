@@ -31,15 +31,15 @@ import Testing
         // The file row goes to the Trash; the command row is deleted for good whatever the mode is.
         #expect(result == SystemDataAutoCleanTally(deletedCount: 1, freedBytes: 50, trashedCount: 1, trashedBytes: 100))
         let message = SystemDataAutoCleanMessage.weekly(result, size: size) ?? ""
-        #expect(message.contains("100 B Çöp’e taşındı; Çöp boşaltılınca yer açılır."))
+        #expect(message.contains("100 B Çöp Sepeti’ne taşındı; Çöp Sepeti boşaltılınca yer açılır."))
         #expect(message.contains("50 B boşaldı"))
     }
 
     @Test func onlyTrashedRowsFreeNothing() {
         let result = SystemDataAutoCleanTally(trashedCount: 3, trashedBytes: 900)
-        #expect(SystemDataAutoCleanMessage.weekly(result, size: size) == "900 B Çöp’e taşındı; Çöp boşaltılınca yer açılır.")
+        #expect(SystemDataAutoCleanMessage.weekly(result, size: size) == "900 B Çöp Sepeti’ne taşındı; Çöp Sepeti boşaltılınca yer açılır.")
         let low = SystemDataAutoCleanMessage.lowSpace(result, freeBytes: 7, anyNotRemoved: false, size: size)
-        #expect(low == "Boş alan 7 B kalmıştı; 900 B Çöp’e taşındı ama henüz yer açılmadı. Çöp boşaltılınca yer açılır.")
+        #expect(low == "Boş alan 7 B kalmıştı; 900 B Çöp Sepeti’ne taşındı ama henüz yer açılmadı. Çöp Sepeti boşaltılınca yer açılır.")
         #expect(!low.contains("boşaldı"))
     }
 

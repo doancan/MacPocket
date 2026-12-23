@@ -4,7 +4,7 @@ import XCTest
 @testable import MacPocketApp
 import MacPocketTestSupport
 
-/// In "Çöp’e Taşı" mode, rows that run a command are still deleted for good; the page must say so before and
+/// In "Çöp Sepeti’ne Taşı" mode, rows that run a command are still deleted for good; the page must say so before and
 /// after, and never report them as moved to the Trash.
 @MainActor
 final class SystemDataTrashModeTests: XCTestCase {
@@ -46,8 +46,8 @@ final class SystemDataTrashModeTests: XCTestCase {
 
         XCTAssertEqual(moved.value, ["Homebrew"], "only the folder went to the Trash")
         let status = try XCTUnwrap(page.statusMessage)
-        XCTAssertTrue(status.contains(String(localized: "\(1) öğe Çöp’e taşındı")), status)
-        XCTAssertFalse(status.contains("Çöp Kutusu boşaltıldı"), "no Trash row was emptied: \(status)")
+        XCTAssertTrue(status.contains(String(localized: "\(1) öğe Çöp Sepeti’ne taşındı")), status)
+        XCTAssertFalse(status.contains("Çöp Sepeti boşaltıldı"), "no Trash row was emptied: \(status)")
         XCTAssertTrue(status.contains(String(localized: "\(1) öğe kalıcı olarak silindi")), status)
     }
 }

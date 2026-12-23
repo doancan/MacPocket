@@ -178,8 +178,8 @@ final class QuickActionConfirmationTests: XCTestCase {
 @MainActor
 final class QuickActionOutcomeTests: XCTestCase {
     func testATimedOutTrashSaysFinderIsStillEmptyingIt() {
-        let outcome = QuickActionService.failure(BoundedProcess.Failure.timedOut, stillRunning: "Finder Çöp’ü boşaltmaya devam ediyor.")
-        XCTAssertEqual(outcome.text, "Finder Çöp’ü boşaltmaya devam ediyor.")
+        let outcome = QuickActionService.failure(BoundedProcess.Failure.timedOut, stillRunning: "Finder Çöp Sepeti’ni boşaltmaya devam ediyor.")
+        XCTAssertEqual(outcome.text, "Finder Çöp Sepeti’ni boşaltmaya devam ediyor.")
         XCTAssertEqual(outcome.tone, .neutral)
     }
 

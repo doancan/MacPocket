@@ -17,7 +17,7 @@ Turkish under `## tr`, in the [changelog format](../docs/development/releasing.m
 ## tr
 
 ### Fixed
-- Disk Temizleyici’nin otomatik temizliği dosyaların Çöp Kutusu’na taşındığını söyler.
+- Disk Temizleyici’nin otomatik temizliği dosyaların Çöp Sepeti’ne taşındığını söyler.
 ```
 
 Use the subheadings and the order of the format, one or more bullets under each, and the

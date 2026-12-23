@@ -54,7 +54,7 @@ public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiab
         case .temporary: String(localized: "Geçici dosyalar")
         case .docker: String(localized: "Docker")
         case .virtualMachines: String(localized: "Sanal makineler")
-        case .trash: String(localized: "Çöp Kutusu")
+        case .trash: String(localized: "Çöp Sepeti")
         case .backups: String(localized: "iOS aygıt yedekleri")
         case .android: String(localized: "Android")
         case .appData: String(localized: "Uygulama verileri ve önbellekleri")

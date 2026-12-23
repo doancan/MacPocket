@@ -105,11 +105,11 @@ struct KeysWindow: View {
             isPresented: Binding(get: { trashing != nil }, set: { if !$0 { trashing = nil } }),
             presenting: trashing
         ) { row in
-            Button(String(localized: "SSH.keys.trash", defaultValue: "Çöp Kutusuna Taşı…"), role: .destructive) { Task { _ = await keys.trash(row) } }
+            Button(String(localized: "SSH.keys.trash", defaultValue: "Çöp Sepeti’ne Taşı…"), role: .destructive) { Task { _ = await keys.trash(row) } }
         } message: { row in
             let hosts = row.usedBy.joined(separator: ", ")
-            Text(row.usedBy.isEmpty ? String(localized: "SSH.keys.trash.message", defaultValue: "Özel anahtar ve .pub dosyası birlikte çöp kutusuna taşınır.")
-                 : String(localized: "SSH.keys.trash.message", defaultValue: "Özel anahtar ve .pub dosyası birlikte çöp kutusuna taşınır.") + "\n\n" + String(localized: "SSH.keys.trash.inUse %@", defaultValue: "Bu anahtarı kullanan hostlar: \(hosts)"))
+            Text(row.usedBy.isEmpty ? String(localized: "SSH.keys.trash.message", defaultValue: "Özel anahtar ve .pub dosyası birlikte Çöp Sepeti’ne taşınır.")
+                 : String(localized: "SSH.keys.trash.message", defaultValue: "Özel anahtar ve .pub dosyası birlikte Çöp Sepeti’ne taşınır.") + "\n\n" + String(localized: "SSH.keys.trash.inUse %@", defaultValue: "Bu anahtarı kullanan hostlar: \(hosts)"))
         }
         .alert(
             String(localized: "SSH.error.title", defaultValue: "Bir Sorun Oluştu"),
@@ -144,7 +144,7 @@ struct KeysWindow: View {
 
     private var trashTitle: String {
         guard let shownPath = trashing?.displayPath else { return "" }
-        return String(localized: "SSH.keys.trash.which %@", defaultValue: "“\(shownPath)” çöp kutusuna taşınsın mı?")
+        return String(localized: "SSH.keys.trash.which %@", defaultValue: "“\(shownPath)” Çöp Sepeti’ne taşınsın mı?")
     }
 
     private var selectedRow: KeyRow? {
@@ -170,7 +170,7 @@ struct KeysWindow: View {
         Button(String(localized: "SSH.keys.changePassphrase", defaultValue: "Parolayı Değiştir…")) { sheet = .changePassphrase(row) }
             .disabled(!row.key.hasPrivateKey || row.key.unreadable)
         Divider()
-        Button(String(localized: "SSH.keys.trash", defaultValue: "Çöp Kutusuna Taşı…"), role: .destructive) { trashing = row }
+        Button(String(localized: "SSH.keys.trash", defaultValue: "Çöp Sepeti’ne Taşı…"), role: .destructive) { trashing = row }
     }
 
     @ViewBuilder

@@ -724,7 +724,7 @@ final class AreaMapModel {
     private static func removalSummary(mode: RemovalMode, count: Int, bytes: Int64) -> String {
         mode == .deletePermanently
             ? String(localized: "\(count) öğe kalıcı olarak silindi (\(pocketDiskBytes(bytes))). Alan hemen açıldı; işlem geri alınamaz.")
-            : String(localized: "\(count) öğe Çöp’e taşındı (\(pocketDiskBytes(bytes))). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.")
+            : String(localized: "\(count) öğe Çöp Sepeti’ne taşındı (\(pocketDiskBytes(bytes))). Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır.")
     }
 }
 

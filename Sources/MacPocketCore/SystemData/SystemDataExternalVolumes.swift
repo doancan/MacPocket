@@ -130,8 +130,8 @@ extension SystemDataScanner {
             let trash = volume.appending(path: ".Trashes/\(getuid())", directoryHint: .isDirectory)
             if SystemDataProjectFinder.isRealDirectory(trash.path), let path = existingCanonicalPath(trash) {
                 let probe = SystemDataProbe(
-                    id: "external.trash.\(volume.path)", group: .trash, title: String(localized: "Çöp Kutusu: \(name)"),
-                    detail: String(localized: "Bu diskten Çöp’e attığın öğeler; Çöp boşaltılana kadar diskte yer kaplar ve silinince geri gelmez."),
+                    id: "external.trash.\(volume.path)", group: .trash, title: String(localized: "Çöp Sepeti: \(name)"),
+                    detail: String(localized: "Bu diskten Çöp Sepeti’ne attığın öğeler; Çöp Sepeti boşaltılana kadar diskte yer kaplar ve silinince geri gelmez."),
                     safety: .safe, regeneration: .doesNotReturn, locations: [], action: .removeContents)
                 if let item = await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
                     items.append(item)

@@ -73,10 +73,10 @@ struct AreaMapView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .announcesScan(running: model.scanning)
         .task { model.refreshLocations() }
-        .alert(removalMode == .deletePermanently ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp’e taşınsın mı?",
+        .alert(removalMode == .deletePermanently ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp Sepeti’ne taşınsın mı?",
                isPresented: $confirmRemoval) {
             Button("Vazgeç", role: .cancel) {}
-            Button(removalMode == .deletePermanently ? "Kalıcı Olarak Sil" : "Çöp’e Taşı", role: .destructive) {
+            Button(removalMode == .deletePermanently ? "Kalıcı Olarak Sil" : "Çöp Sepeti’ne Taşı", role: .destructive) {
                 model.removeSelection(mode: removalMode)
             }
         } message: {
@@ -212,7 +212,7 @@ struct AreaMapView: View {
             Text("\(node.fileCount) dosya").foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             if model.working {
                 ProgressView().controlSize(.small)
-                Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp’e taşınıyor…").foregroundStyle(.secondary).lineLimit(1)
+                Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp Sepeti’ne taşınıyor…").foregroundStyle(.secondary).lineLimit(1)
             }
             if model.isPartial { partialBadge }
             if model.catalog.cloudOnlyBytes > 0 {
@@ -362,7 +362,7 @@ struct AreaMapView: View {
         if more > 0 { lines.append(String(localized: "… ve \(more) öğe daha")) }
         let consequence = removalMode == .deletePermanently
             ? String(localized: "Kalıcı olarak silinir; geri alınamaz. Alan hemen açılır.")
-            : String(localized: "Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.")
+            : String(localized: "Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır.")
         return "\(String(localized: "\(model.selectedEntries.count) öğe · \(pocketDiskBytes(model.selectedBytes))"))\n\(lines.joined(separator: "\n"))\n\(consequence)"
     }
 }

@@ -85,7 +85,7 @@ struct DeveloperStorageLocationView: View {
             Text(undoAllMessage)
         }
         .alert(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
-            Button(row.tool.isRebuildable ? "Kalıcı Olarak Sil" : "Çöp Sepetine Taşı", role: .destructive) {
+            Button(row.tool.isRebuildable ? "Kalıcı Olarak Sil" : "Çöp Sepeti’ne Taşı", role: .destructive) {
                 model.deleteOldCopy(row.tool)
             }
             Button("Vazgeç", role: .cancel) {}
@@ -94,7 +94,7 @@ struct DeveloperStorageLocationView: View {
         }
         .alert(trashDriveFolderTitle, isPresented: Binding(get: { trashingDriveFolder != nil }, set: { if !$0 { trashingDriveFolder = nil } }),
                presenting: trashingDriveFolder) { row in
-            Button("Çöp Sepetine Taşı", role: .destructive) { model.trashDriveFolder(row.tool) }
+            Button("Çöp Sepeti’ne Taşı", role: .destructive) { model.trashDriveFolder(row.tool) }
             Button("Vazgeç", role: .cancel) {}
         } message: { row in
             Text(trashDriveFolderMessage(row))
@@ -115,7 +115,7 @@ struct DeveloperStorageLocationView: View {
     /// The folder may hold what the tool wrote on the drive after an undo pointed it back: that exists nowhere else.
     private func trashDriveFolderMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
         let path = model.leftDriveFolder(for: row.tool) ?? ""
-        return String(localized: "\(path) Çöp Sepeti’ne taşınır; araç sonra yeniden taşınabilir. Bu klasörde geri almadan sonra diske yazılmış ve başka yerde olmayan veriler olabilir; önce Finder’da göz at. Çöp boşaltılana kadar geri alabilirsin.")
+        return String(localized: "\(path) Çöp Sepeti’ne taşınır; araç sonra yeniden taşınabilir. Bu klasörde geri almadan sonra diske yazılmış ve başka yerde olmayan veriler olabilir; önce Finder’da göz at. Çöp Sepeti boşaltılana kadar geri alabilirsin.")
     }
 
     /// Names the largest movable tools while the startup disk is low; selecting and moving stays the person's.
@@ -313,7 +313,7 @@ struct DeveloperStorageLocationView: View {
         let size = model.oldCopySizes[row.tool].flatMap(developerStorageSizeText).map { " (\($0))" } ?? ""
         var text = row.tool.isRebuildable
             ? String(localized: "\(path.abbreviatingWithTildeInPath)\(size) kalıcı olarak silinir; araç gerekirse yeniden oluşturur.")
-            : String(localized: "\(path.abbreviatingWithTildeInPath)\(size) Çöp Sepeti’ne taşınır; yer, Çöp boşaltılınca açılır.")
+            : String(localized: "\(path.abbreviatingWithTildeInPath)\(size) Çöp Sepeti’ne taşınır; yer, Çöp Sepeti boşaltılınca açılır.")
         if row.tool == .gradleUserHome { text += " " + String(localized: "gradle.properties ve init betikleri yerinde kalır.") }
         if !row.tool.isRebuildable {
             text += " " + String(localized: "Sonra geri alırsan veri harici diskten geri kopyalanır; o sırada disk takılı olmalı.")
@@ -554,7 +554,7 @@ private struct DeveloperStorageToolRow: View {
         } else if let folder = model.leftDriveFolder(for: row.tool) {
             Menu {
                 Button("Finder’da Göster") { model.reveal(folder) }
-                Button("Diskteki Klasörü Çöp Sepetine Taşı…", role: .destructive, action: onTrashDriveFolder)
+                Button("Diskteki Klasörü Çöp Sepeti’ne Taşı…", role: .destructive, action: onTrashDriveFolder)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }

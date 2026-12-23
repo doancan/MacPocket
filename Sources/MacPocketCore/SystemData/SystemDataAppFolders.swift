@@ -136,7 +136,7 @@ extension SystemDataScanner {
                 id: "xcode.inactive.\(name)", group: .xcode, title: String(localized: "Seçili olmayan Xcode: \(name)"),
                 detail: String(localized: "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez."),
                 safety: .manual, regeneration: .downloadsAgain, locations: [],
-                action: .manual(hint: String(localized: "Uygulamayı Finder’da Çöp’e taşı; gerekirse developer.apple.com’dan yeniden indirilir.")))
+                action: .manual(hint: String(localized: "Uygulamayı Finder’da Çöp Sepeti’ne taşı; gerekirse developer.apple.com’dan yeniden indirilir.")))
             if let item = await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items

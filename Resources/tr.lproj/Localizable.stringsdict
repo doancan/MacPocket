@@ -377,25 +377,25 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld öğe · toplam %@</string>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı (%@); alan Çöp Sepeti boşaltılınca geri gelir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</string>
+		<string>%lld öğe Çöp Sepeti’ne taşındı (%@); alan Çöp Sepeti boşaltılınca geri gelir.</string>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe Çöp’e taşındı.</string>
+		<string>%lld öğe Çöp Sepeti’ne taşındı.</string>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı. Toplamlar bir sonraki taramada güncellenir.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı. Toplamlar bir sonraki taramada güncellenir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe Çöp’e taşındı. Toplamlar bir sonraki taramada güncellenir.</string>
+		<string>%lld öğe Çöp Sepeti’ne taşındı. Toplamlar bir sonraki taramada güncellenir.</string>
 	</dict>
-	<key>%lld öğe Çöp’e taşınıyor…</key>
+	<key>%lld öğe Çöp Sepeti’ne taşınıyor…</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe Çöp’e taşınıyor…</string>
+		<string>%lld öğe Çöp Sepeti’ne taşınıyor…</string>
 	</dict>
 	<key>%lld öğenin uygulaması açık veya incelenmesi gerekiyor.</key>
 	<dict>
@@ -692,10 +692,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Kurulum (%lld gün)</string>
 	</dict>
-	<key>Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@.</key>
+	<key>Çöp Sepeti’ne taşınamayan %lld öğe kalıcı olarak silinir: %@.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@.</string>
+		<string>Çöp Sepeti’ne taşınamayan %lld öğe kalıcı olarak silinir: %@.</string>
 	</dict>
 	<key>%lld öğe kalıcı olarak silindi; %@ boşaldı.</key>
 	<dict>
@@ -757,10 +757,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld süreç ölçüm sırasında kapandı ya da okunamadı.</string>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı (%@). Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</string>
+		<string>%lld öğe Çöp Sepeti’ne taşındı (%@). Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır.</string>
 	</dict>
 	<key>%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz.</key>
 	<dict>

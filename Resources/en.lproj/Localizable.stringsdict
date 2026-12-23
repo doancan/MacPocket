@@ -1213,7 +1213,7 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı (%@); alan Çöp Sepeti boşaltılınca geri gelir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@ (%@); the space returns when you empty it.</string>
@@ -1229,7 +1229,7 @@
 			<string>%lld items moved to the Trash</string>
 		</dict>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -1245,7 +1245,7 @@
 			<string>%lld items moved to the Trash.</string>
 		</dict>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı. Toplamlar bir sonraki taramada güncellenir.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı. Toplamlar bir sonraki taramada güncellenir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -1261,7 +1261,7 @@
 			<string>Moved %lld items to the Trash. Totals update on the next scan.</string>
 		</dict>
 	</dict>
-	<key>%lld öğe Çöp’e taşınıyor…</key>
+	<key>%lld öğe Çöp Sepeti’ne taşınıyor…</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -2243,7 +2243,7 @@
 			<string>%lld days</string>
 		</dict>
 	</dict>
-	<key>Çöp’e taşınamayan %lld öğe kalıcı olarak silinir: %@.</key>
+	<key>Çöp Sepeti’ne taşınamayan %lld öğe kalıcı olarak silinir: %@.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@: %@.</string>
@@ -2473,7 +2473,7 @@
 			<string>%lld processes ended during the reading or couldn’t be read.</string>
 		</dict>
 	</dict>
-	<key>%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.</key>
+	<key>%lld öğe Çöp Sepeti’ne taşındı (%@). Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@ (%@). You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.</string>

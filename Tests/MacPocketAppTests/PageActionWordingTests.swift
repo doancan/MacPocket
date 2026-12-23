@@ -36,6 +36,12 @@ final class PageActionWordingTests: XCTestCase {
         }
     }
 
+    /// The Trash is “Çöp Sepeti” in Turkish, as in Finder; every Turkish text with an English one is a key here.
+    func testTheTrashHasFindersName() throws {
+        let other = try english().keys.filter { $0.replacingOccurrences(of: "Çöp Sepeti", with: "").localizedCaseInsensitiveContains("çöp") }
+        XCTAssertEqual(other.sorted(), [])
+    }
+
     /// Of two lines with one key only one is used, so the other is a translation nobody sees.
     func testNoEnglishTableHoldsAKeyTwice() throws {
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

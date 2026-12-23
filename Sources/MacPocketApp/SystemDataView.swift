@@ -578,7 +578,7 @@ private struct SystemDataProjectsTab: View {
     private static let externalDrives = SettingsSearchItem("systemData.externalProjects", section: "Projeler",
                                                            title: "Harici disklerdeki projeleri de ara", keywords: "external drives")
     private static let externalTrash = SettingsSearchItem("systemData.externalTrash", section: "Projeler",
-                                                          title: "Harici APFS disklerin Çöp Kutusu’nu da göster", keywords: "external trash spotlight")
+                                                          title: "Harici APFS disklerin Çöp Sepeti’ni de göster", keywords: "external trash spotlight")
 
     let model: SystemDataViewModel
     @AppStorage(SystemDataExternalVolumes.defaultsKey) private var externalProjects = false
@@ -606,7 +606,7 @@ private struct SystemDataProjectsTab: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                     Toggle(Self.externalTrash.title, isOn: $externalCleanup)
                         .settingsSearchAnchor(Self.externalTrash)
-                    Text("Açıksa APFS biçimli harici disklerin Çöp Kutusu ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz.")
+                    Text("Açıksa APFS biçimli harici disklerin Çöp Sepeti ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz.")
                         .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if !unsuitableDrives.isEmpty {
@@ -779,7 +779,7 @@ private struct SystemDataHistoryTab: View {
                                     Text(verbatim: reason).font(.caption).foregroundStyle(Color.readableSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 } else if deletion.movedToTrash {
-                                    Text("Çöp’e taşındı").font(.caption).foregroundStyle(Color.readableSecondary)
+                                    Text("Çöp Sepeti’ne taşındı").font(.caption).foregroundStyle(Color.readableSecondary)
                                 }
                             }
                             Spacer()
@@ -1056,13 +1056,13 @@ struct SystemDataConfirmation: View {
             }
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 if preview.emptiesTrash {
-                    Label("Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Çöp Sepeti kalıcı olarak boşaltılır; geri alınamaz.", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
                 // Said here too, so a folded list of operations does not hide it.
                 let commands = preview.permanentInTrashMode.filter { !$0.emptiesTrash }
                 if !commands.isEmpty {
-                    Label("Çöp’e taşınamayan \(commands.count) öğe kalıcı olarak silinir: \(commands.map(\.title).joined(separator: ", ")).",
+                    Label("Çöp Sepeti’ne taşınamayan \(commands.count) öğe kalıcı olarak silinir: \(commands.map(\.title).joined(separator: ", ")).",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                 }
@@ -1088,7 +1088,7 @@ struct SystemDataConfirmation: View {
                 // Permanent deletion cannot be undone, so Return cancels; deleting takes a click or ⌘⌫.
                 // Moving to the Trash is recoverable, so there Return confirms as usual.
                 Button("Vazgeç", action: onCancel).keyboardShortcut(permanent ? .defaultAction : .cancelAction)
-                Button(permanent ? "Kalıcı Olarak Sil" : "Çöp’e Taşı", role: .destructive, action: onConfirm)
+                Button(permanent ? "Kalıcı Olarak Sil" : "Çöp Sepeti’ne Taşı", role: .destructive, action: onConfirm)
                     .keyboardShortcut(permanent ? KeyboardShortcut(.delete, modifiers: .command) : .defaultAction)
             }
         }

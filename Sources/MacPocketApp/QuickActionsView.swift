@@ -123,8 +123,8 @@ final class QuickActionService: ObservableObject {
         case .emptyTrash:
             // Finder answers only when the Trash is empty, which takes minutes for a large one; it goes on after the
             // wait ends, and the other tiles are not held up for it.
-            return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp boşaltıldı."),
-                                     stillRunning: String(localized: "Finder Çöp’ü boşaltmaya devam ediyor."))
+            return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp Sepeti boşaltıldı."),
+                                     stillRunning: String(localized: "Finder Çöp Sepeti’ni boşaltmaya devam ediyor."))
         }
     }
 
@@ -308,11 +308,11 @@ struct QuickActionsView: View {
             Text("Çıkarılacak: \(pendingVolumeNames). Bu disklerdeki açık dosyaları önce kaydet.")
         }
         // Emptying the Trash can't be undone, so it keeps a plain dialog without "Don't ask again".
-        .confirmationDialog("Çöp’ü boşalt", isPresented: asking(.emptyTrash)) {
-            confirmButton("Çöp’ü boşalt", role: .destructive)
+        .confirmationDialog("Çöp Sepeti’ni boşalt", isPresented: asking(.emptyTrash)) {
+            confirmButton("Çöp Sepeti’ni boşalt", role: .destructive)
             Button("Vazgeç", role: .cancel) { service.cancelConfirmation() }
         } message: {
-            Text("Çöp’teki öğeler kalıcı olarak silinir; geri alınamaz.")
+            Text("Çöp Sepeti’ndeki öğeler kalıcı olarak silinir; geri alınamaz.")
         }
     }
 
