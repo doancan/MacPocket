@@ -2537,5 +2537,37 @@
 			<string>%lld buttons set for this app</string>
 		</dict>
 	</dict>
+	<key>%lld ek tuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld extra button</string>
+			<key>other</key>
+			<string>%lld extra buttons</string>
+		</dict>
+	</dict>
+	<key>%lld tuş başka bir uygulamada</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld button used by another app</string>
+			<key>other</key>
+			<string>%lld buttons used by another app</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

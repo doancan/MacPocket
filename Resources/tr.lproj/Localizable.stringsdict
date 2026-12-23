@@ -777,5 +777,15 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld tuş bu uygulamaya özel</string>
 	</dict>
+	<key>%lld ek tuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld ek tuş</string>
+	</dict>
+	<key>%lld tuş başka bir uygulamada</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld tuş başka bir uygulamada</string>
+	</dict>
 </dict>
 </plist>

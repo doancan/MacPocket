@@ -49,6 +49,10 @@ final class MouseButtonService: ObservableObject {
     private let executor: any InputActionPerforming
     private var eventTap: (any TrackpadEventTapping)?
     private let handler: MouseButtonTapHandler
+    /// The Logitech devices whose extra buttons macOS never reports.
+    let logitech: LogitechDeviceService
+    /// Whether the Tuşlar tab is on screen: it lists the connected Logitech devices even before anything is assigned.
+    var pageVisible = false { didSet { if pageVisible != oldValue { publishSnapshot() } } }
     /// Starts the tap on its own thread; nil when macOS refuses it. Replaced in tests, which never touch real input.
     private let tapStarter: (MouseButtonTapHandler) -> (any TrackpadEventTapping)?
     private var observers: [NSObjectProtocol] = []
@@ -66,7 +70,8 @@ final class MouseButtonService: ObservableObject {
 
     init(defaults: UserDefaults = .standard, usesHardware: Bool = true, executor: (any InputActionPerforming)? = nil,
          now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-         tapStarter: ((MouseButtonTapHandler) -> (any TrackpadEventTapping)?)? = nil) {
+         tapStarter: ((MouseButtonTapHandler) -> (any TrackpadEventTapping)?)? = nil,
+         logitechHardware: (any LogitechHardware)? = nil) {
         self.defaults = defaults
         self.usesHardware = usesHardware
         self.executor = executor ?? SystemInputActions.shared
@@ -78,7 +83,11 @@ final class MouseButtonService: ObservableObject {
         }, tapWasReset: {
             // Releases went by unseen while the tap was off: pending actions must not run.
             DispatchQueue.main.async { MainActor.assumeIsolated { box.service?.generation &+= 1 } }
+        }, detected: { input in
+            DispatchQueue.main.async { MainActor.assumeIsolated { box.service?.captured(input) } }
         })
+        logitech = LogitechDeviceService(hardware: logitechHardware ?? (usesHardware ? SystemLogitechHardware() : nil),
+                                         event: { [handler] in handler.handle($0) })
         box.service = self
         publishSnapshot()
         // Follows Settings › Import and Reset, so the next change does not save the older copy over them.
@@ -97,9 +106,14 @@ final class MouseButtonService: ObservableObject {
         let app = NSWorkspace.shared.frontmostApplication
         let actions = Set(([settings.bindings] + Array(settings.profiles.values)).flatMap(\.values).map(\.action))
             .filter { $0 != .native && executor.isAvailable($0) }
-        handler.publish(.init(settings: settings, frontmost: app?.bundleIdentifier, frontmostPID: app?.processIdentifier,
-                              frontmostLaunch: app?.launchDate, accepting: acceptsInputIgnoringSecureInput,
-                              honoursSecureInput: usesHardware, availableActions: actions, generation: generation))
+        let snapshot = MouseButtonTapHandler.Snapshot(
+            settings: settings, frontmost: app?.bundleIdentifier, frontmostPID: app?.processIdentifier, frontmostLaunch: app?.launchDate,
+            accepting: acceptsInputIgnoringSecureInput, honoursSecureInput: usesHardware, availableActions: actions, capturing: capturing,
+            naturalScrolling: SystemScrollDirection.isNatural(in: defaults), generation: generation)
+        handler.publish(snapshot)
+        let awake = moduleRunning && sessionActive && !sleeping
+        logitech.update(active: awake && (pageVisible || capturing || (settings.enabled && settings.usesLogitechControls)),
+                        request: MouseButtonTapHandler.logitechRequest(for: snapshot))
     }
     func start() {
         guard !moduleRunning else { return }
@@ -114,7 +128,10 @@ final class MouseButtonService: ObservableObject {
             })
         }
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.configureTap(resetFailure: true) }
+            MainActor.assumeIsolated {
+                self?.configureTap(resetFailure: true)
+                self?.logitech.refreshAccess()
+            }
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopCapture() }
@@ -127,7 +144,8 @@ final class MouseButtonService: ObservableObject {
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.publishSnapshot() } }
         configureTap(resetFailure: true)
     }
-    func stopForModule() {
+    /// `quitting` waits for the Logitech devices to get their buttons back; otherwise that finishes on its own.
+    func stopForModule(quitting: Bool = false) {
         moduleRunning = false
         generation &+= 1
         recordingShortcut = false
@@ -142,6 +160,7 @@ final class MouseButtonService: ObservableObject {
         handler.resetRouter()
         failure = nil
         publishSnapshot()
+        if quitting { logitech.waitUntilStopped() }
     }
     func refreshPermission() { configureTap(resetFailure: true) }
 
@@ -230,8 +249,7 @@ final class MouseButtonService: ObservableObject {
             let consumed: Bool = MainActor.assumeIsolated {
                 let input = event.type == .otherMouseDown ? MouseButtonInput(rawValue: event.buttonNumber) : event.cgEvent.flatMap(Self.wheelInput)
                 guard let input else { return false }
-                self.detected = input
-                self.stopCapture()
+                self.captured(input)
                 return true
             }
             return consumed ? nil : event
@@ -239,6 +257,11 @@ final class MouseButtonService: ObservableObject {
         let timer = Timer(timeInterval: 10, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.stopCapture() } }
         RunLoop.main.add(timer, forMode: .common)
         captureTimer = timer
+    }
+    private func captured(_ input: MouseButtonInput) {
+        guard capturing else { return }
+        detected = input
+        stopCapture()
     }
     func stopCapture() {
         if let captureMonitor { NSEvent.removeMonitor(captureMonitor) }
@@ -258,7 +281,8 @@ final class MouseButtonService: ObservableObject {
     var moduleDiagnosticResources: [String: Int] {
         ["observers": observers.count, "tap": eventTap == nil ? 0 : 1, "availabilityWatch": availabilityWatch == nil ? 0 : 1,
          "timer": permissionWatch == nil ? 0 : 1, "capture": captureMonitor == nil ? 0 : 1,
-         "captureTimer": captureTimer?.isValid == true ? 1 : 0, "pressed": handler.pressedCount]
+         "captureTimer": captureTimer?.isValid == true ? 1 : 0, "pressed": handler.pressedCount,
+         "logitech": logitech.isActive ? 1 : 0]
     }
     #endif
 }

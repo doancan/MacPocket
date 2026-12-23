@@ -6,18 +6,20 @@ import UniformTypeIdentifiers
 
 struct MouseButtonsView: View {
     @ObservedObject private var service: MouseButtonService
+    @ObservedObject private var logitech: LogitechDeviceService
     @State private var application: String?
     @State private var extra = MouseButtonInput(rawValue: 5)!
     @Environment(\.undoManager) private var undoManager
     init(service: MouseButtonService = .shared, initialApplication: String? = nil) {
         self.service = service
+        logitech = service.logitech
         _application = State(initialValue: initialApplication)
     }
 
     private var inputs: [MouseButtonInput] {
         let profile = application.flatMap { service.settings.profiles[$0] } ?? [:]
         let keys = Array(service.settings.bindings.keys) + Array(profile.keys)
-        return Array(Set(MouseButtonInput.common + keys.compactMap { Int($0).flatMap(MouseButtonInput.init(rawValue:)) }
+        return Array(Set(MouseButtonInput.common + logitech.inputs + keys.compactMap { Int($0).flatMap(MouseButtonInput.init(rawValue:)) }
                          + (service.detected.map { [$0] } ?? []))).sorted { $0.rawValue < $1.rawValue }
     }
     /// Tab content of Fare → Tuşlar; the page supplies the heading, the scroll view and the module, permission and
@@ -40,6 +42,7 @@ struct MouseButtonsView: View {
                 assignments
             }
             .disabled(!service.settings.enabled)
+            LogitechDevicesCard(service: logitech)
             MouseClickFilterCard()
         }
         .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(service, undoManager: undoManager) }
@@ -47,7 +50,9 @@ struct MouseButtonsView: View {
             // An undo or an import may remove the app being edited; its rows would otherwise bring the profile back.
             if let application, !listed.contains(application) { self.application = nil }
         }
+        .onAppear { service.pageVisible = true }
         .onDisappear {
+            service.pageVisible = false
             service.stopCapture()
             service.recordingShortcut = false
             SettingsUndo.mouseButtons.pageLeft(service, undoManager: undoManager)
