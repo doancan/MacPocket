@@ -143,14 +143,14 @@ public enum BluetoothRefreshSchedule {
                                    hasUnregisteredDevices: Bool, onDemand: Bool) -> Bool {
         guard !forced, !addressesChanged, let lastProfile else { return true }
         let maxAge = onDemand ? onDemandMaxAge : hasUnregisteredDevices ? unregisteredMaxAge : profilerMaxAge
-        return now.timeIntervalSince(lastProfile) > maxAge
+        return lastProfile.hasPassed(maxAge, now: now)
     }
 
     /// HID++ talks to the device itself, so a reading is kept five minutes. While Input Monitoring is missing the
     /// reader stops before opening anything, so it asks every time and picks up a newly granted permission.
     public static func logitechDue(lastRead: Date?, needsPermission: Bool, forced: Bool, now: Date) -> Bool {
         guard !forced, !needsPermission, let lastRead else { return true }
-        return now.timeIntervalSince(lastRead) > logitechMaxAge
+        return lastRead.hasPassed(logitechMaxAge, now: now)
     }
 }
 

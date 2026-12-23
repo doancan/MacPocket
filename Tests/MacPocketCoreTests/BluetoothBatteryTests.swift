@@ -337,4 +337,11 @@ final class HIDPPBatteryTests: XCTestCase {
         let quick: Int? = await ThreadDeadline.run(seconds: 2, name: "test") { 7 }
         XCTAssertEqual(quick, 7)
     }
+
+    func testAClockSetBackDoesNotHoldTheReadsBack() {
+        let now = Date(), ahead = now.addingTimeInterval(86_400)
+        XCTAssertTrue(BluetoothRefreshSchedule.profilerDue(lastProfile: ahead, now: now, addressesChanged: false, forced: false,
+                                                           hasUnregisteredDevices: false, onDemand: false))
+        XCTAssertTrue(BluetoothRefreshSchedule.logitechDue(lastRead: ahead, needsPermission: false, forced: false, now: now))
+    }
 }

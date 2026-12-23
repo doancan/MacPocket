@@ -258,7 +258,7 @@ public final class AIUsageService: ObservableObject {
 
     /// Adds accounts that the CLIs on this Mac signed in to since the last look, at most every ten minutes.
     public func discoverAccounts(now: Date = .now) async {
-        if let lastDiscovery, now.timeIntervalSince(lastDiscovery) < Self.discoveryInterval { return }
+        if let lastDiscovery, !lastDiscovery.hasPassed(Self.discoveryInterval, now: now) { return }
         lastDiscovery = now
         let discover = self.discover
         let found = await Task.detached(priority: .utility) { discover() }.value
@@ -282,7 +282,7 @@ public final class AIUsageService: ObservableObject {
         let source = provider(for: account)
         let board = boards[account.id] ?? UsageBoard()
         let minimum = UsageRefresher.nextRequestDate(board, provider: source, now: now, manual: manual)
-        guard !manual, let attempt = attempts[account.id] else { return minimum }
+        guard !manual, let attempt = attempts[account.id], !attempt.predatesClockChange(now: now) else { return minimum }
         let interval = Double(settings.refreshMinutes * 60)
         var next = attempt.addingTimeInterval(interval)
         if let failures = networkFailures[account.id], failures > 0 {

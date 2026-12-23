@@ -152,6 +152,24 @@ private actor WeatherFetchFixture {
         XCTAssertTrue(refreshed)
         service.setEnabled(false)
     }
+    func testAClockSetBackDoesNotHoldTheForecastBack() async throws {
+        let ahead = Date(timeIntervalSince1970: 1_794_182_400)
+        for failure in [nil, WeatherSourceError.rateLimited] {
+            var date = ahead
+            let fetch = WeatherFetchFixture()
+            await fetch.setFailure(failure)
+            let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })
+            service.select(location)
+            service.setEnabled(true)
+            let first = await wait { await fetch.count() == 1 && !service.loading }
+            XCTAssertTrue(first)
+            date = ahead.addingTimeInterval(-86_400)
+            service.refresh()
+            let refreshed = await wait { await fetch.count() == 2 && !service.loading }
+            XCTAssertTrue(refreshed)
+            service.setEnabled(false)
+        }
+    }
     func testRefreshButtonUsesScheduledDateWithoutBypassingRequestLimits() async throws {
         let date = Date(timeIntervalSince1970: 1_794_182_400), fetch = WeatherFetchFixture()
         let service = service(defaults(), keys: WeatherCredentialFixture(), fetch: fetch, now: { date })

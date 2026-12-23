@@ -83,6 +83,21 @@ final class UsageRefresherTests: XCTestCase {
         XCTAssertEqual(openai.calls, 1)
     }
 
+    /// The clock was a day ahead when the request went out and the limit was answered, and is corrected since.
+    func testAClockSetBackDoesNotHoldRequestsBack() async {
+        var requested = UsageBoard(snapshots: [snap(.claude, limits: [limit(40)])])
+        requested.markRequested(.claude, at: now.addingTimeInterval(86_400))
+        let limited = UsageBoard(snapshots: [
+            snap(.claude, limits: [limit(40)], status: .rateLimited(until: now.addingTimeInterval(86_400 + 900), wait: 900))
+        ])
+        for board in [requested, limited] {
+            let claude = CountingUsageProvider(id: .claude, result: .success(snap(.claude, limits: [limit(99)])))
+            XCTAssertEqual(UsageRefresher.nextRequestDate(board, provider: claude, now: now), now)
+            _ = await UsageRefresher.refresh(board, providers: [claude], now: now)
+            XCTAssertEqual(claude.calls, 1)
+        }
+    }
+
     func testRateLimitedProviderIsFetchedAfterDeadline() async {
         let previous = UsageBoard(snapshots: [
             snap(.claude, limits: [limit(40)], fetchedAt: 100,

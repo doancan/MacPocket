@@ -26,7 +26,7 @@ final class SystemDataAutomationService {
     }
 
     func tick(now: Date = Date()) {
-        guard !running, now.timeIntervalSince(lastCheck) >= Self.checkInterval else { return }
+        guard !running, lastCheck.hasPassed(Self.checkInterval, now: now) else { return }
         lastCheck = now
         let settings = SystemDataAutomationSettings.load(from: defaults)
         var state = SystemDataAutomationState.load(from: defaults)
@@ -36,7 +36,7 @@ final class SystemDataAutomationService {
         SystemDataAutomationPolicy.resetLowSpaceCleanIfRecovered(settings, state: &state, freeBytes: free)
         if state != before { state.save(to: defaults) }
         let lowSpace = SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: free)
-            && now.timeIntervalSince(state.lastLowSpaceScan ?? .distantPast) >= Self.lowSpaceRetryInterval
+            && (state.lastLowSpaceScan ?? .distantPast).hasPassed(Self.lowSpaceRetryInterval, now: now)
         guard SystemDataAutomationPolicy.isScanDue(settings, state: state, now: now) || lowSpace else { return }
         if lowSpace {
             state.lastLowSpaceScan = now

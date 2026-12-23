@@ -37,7 +37,7 @@ final class DesktopTidyService: ObservableObject {
 
     private var timer: Timer?
     private var moduleRunning = false
-    private var lastCheck = Date.distantPast
+    private var lastCheck: ContinuousClock.Instant?
     static let lastRunKey = "MacPocket.screenshot.tidyLastRun"
     static let keptBackKey = "MacPocket.screenshot.tidyKeptBack"
     /// Files Undo put back on the Desktop, oldest first; no later run moves them again.
@@ -96,15 +96,15 @@ final class DesktopTidyService: ObservableObject {
     /// waits a full interval.
     func settingsChanged() {
         guard moduleRunning else { return }
-        lastCheck = Date()
+        lastCheck = .now
         scheduleChecks()
         due = .counting
         Task { await countDue() }
     }
 
     private func runIfDue() {
-        guard moduleRunning, settings.tidyDesktop, !running, Date().timeIntervalSince(lastCheck) >= DesktopTidy.interval else { return }
-        lastCheck = Date()
+        guard moduleRunning, settings.tidyDesktop, !running, DesktopTidy.checkIsDue(last: lastCheck) else { return }
+        lastCheck = .now
         Task { await run(announce: true) }
     }
 

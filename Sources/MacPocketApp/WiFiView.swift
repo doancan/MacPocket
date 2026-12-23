@@ -220,7 +220,7 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     nonisolated static func autoScanIsDue(lastAttempt: Date?, now: Date) -> Bool {
         guard let lastAttempt else { return true }
-        return now.timeIntervalSince(lastAttempt) >= autoScanInterval
+        return lastAttempt.hasPassed(autoScanInterval, now: now)
     }
 
     /// Relation of a scanned network to the joined one.

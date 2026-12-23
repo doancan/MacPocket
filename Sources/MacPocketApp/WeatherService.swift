@@ -167,6 +167,11 @@ final class WeatherService {
         guard enabled, !loading, let location else { return }
         let source = activeSource, date = now()
         let key = CacheKey(source: source, locationID: location.id, zone: location.timeZone, name: location.name)
+        // No retry is planned this far ahead: the attempt was made before the Mac's clock was set back.
+        if let attempt = attempts[key], attempt > date.addingTimeInterval(source.refreshInterval) {
+            attempts[key] = nil
+            cache[key] = nil
+        }
         if let cached = cache[key], let deadline = cached.nextRefreshAt, deadline > date {
             snapshot = cached
             error = nil

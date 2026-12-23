@@ -99,4 +99,9 @@ final class WiFiEnglishLabelTests: XCTestCase {
         let english = try XCTUnwrap(NSDictionary(contentsOf: table) as? [String: String])
         XCTAssertEqual(english["Kanal"], "Channel")
     }
+
+    func testAClockSetBackDoesNotStopTheAutoScan() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(WiFiModel.autoScanIsDue(lastAttempt: now + 86_400, now: now))
+    }
 }
