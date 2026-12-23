@@ -35,6 +35,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     @Published private(set) var lastFile: URL?
     /// 0…1 while a finished recording is being turned into a GIF.
     @Published private(set) var gifProgress: Double?
+    /// The GIF is made from a video that is already saved, which stays where it is whatever happens.
+    private(set) var gifIsFromSavedVideo = false
     @Published private(set) var message: String?
     var recordingShortcut = false { didSet { registerShortcut() } }
 
@@ -461,6 +463,56 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     /// Turns the recorded video into the GIF off the main actor. Stopped or failed, the recording is kept as a video
     /// next to where the GIF would have gone, never thrown away.
     func makeGIF(from video: URL, to gif: URL, note: String?) async {
+        let (result, cancelled) = await exportGIF(from: video, to: gif)
+        switch result {
+        case .success:
+            try? FileManager.default.removeItem(at: video)
+            lastFile = gif
+            report(RecordingEndReport(outcome: .saved(stopReason: nil), file: gif, notes: [note].compactMap { $0 }, pageInFront: isPageInFront))
+        case .failure(let error):
+            let kept = Self.keepVideo(video, insteadOf: gif, fallback: fallbackFolder)
+            // The name is enough in the recordings folder; anywhere else the person needs the place too.
+            let place = Self.isBeside(gif, kept) ? kept.lastPathComponent : Self.shownPath(kept)
+            lastFile = kept
+            if cancelled {
+                // The person stopped it on the page, or the Mac is quitting: nothing to announce over other apps.
+                message = String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(place)")
+            } else {
+                let text = String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
+                message = text
+                if !isPageInFront { edges.notifier.show(.failure(text, file: kept)) }
+            }
+        }
+    }
+
+    /// Whether the last recording is a video a GIF can be made from.
+    var lastFileIsVideo: Bool { lastFile?.pathExtension == ScreenRecordingSettings.Output.video.fileExtension }
+
+    /// Makes a GIF next to the last recorded video and leaves the video alone. Stopped, nothing changes.
+    func makeGIFFromLastVideo() async {
+        guard lastFileIsVideo, let video = lastFile, !isRecording, !transitioning else { return }
+        let gif = ScreenRecordingFiles.unused(video.deletingPathExtension().lastPathComponent, in: video.deletingLastPathComponent(),
+                                              fileExtension: ScreenRecordingSettings.Output.gif.fileExtension) {
+            FileManager.default.fileExists(atPath: $0.path)
+        }
+        message = nil
+        gifIsFromSavedVideo = true
+        defer { gifIsFromSavedVideo = false }
+        let (result, cancelled) = await exportGIF(from: video, to: gif)
+        switch result {
+        case .success:
+            lastFile = gif
+            report(RecordingEndReport(outcome: .saved(stopReason: nil), file: gif, notes: [], pageInFront: isPageInFront))
+        case .failure(let error):
+            guard !cancelled else { return }
+            let text = String(localized: "GIF oluşturulamadı: \(error.localizedDescription)")
+            message = text
+            if !isPageInFront { edges.notifier.show(.failure(text)) }
+        }
+    }
+
+    /// Writes the GIF, showing its progress; on failure nothing is left at `gif`. `cancelled` says the person stopped it.
+    private func exportGIF(from video: URL, to gif: URL) async -> (result: Result<Void, any Error>, cancelled: Bool) {
         transitioning = true
         isSaving = true
         gifProgress = 0
@@ -489,25 +541,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         gifProgress = nil
         transitioning = false
         isSaving = false
-        switch result {
-        case .success:
-            try? FileManager.default.removeItem(at: video)
-            lastFile = gif
-            self.report(RecordingEndReport(outcome: .saved(stopReason: nil), file: gif, notes: [note].compactMap { $0 }, pageInFront: isPageInFront))
-        case .failure(let error):
-            let kept = Self.keepVideo(video, insteadOf: gif, fallback: fallbackFolder)
-            // The name is enough in the recordings folder; anywhere else the person needs the place too.
-            let place = Self.isBeside(gif, kept) ? kept.lastPathComponent : Self.shownPath(kept)
-            lastFile = kept
-            if cancelled {
-                // The person stopped it on the page, or the Mac is quitting: nothing to announce over other apps.
-                message = String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(place)")
-            } else {
-                let text = String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
-                message = text
-                if !isPageInFront { edges.notifier.show(.failure(text, file: kept)) }
-            }
-        }
+        return (result, cancelled)
     }
 
     /// Updates can arrive out of order; the bar only moves forward, and not after the GIF is done.
@@ -516,7 +550,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         gifProgress = fraction
     }
 
-    /// Stops making the GIF; the recording is kept as a video.
+    /// Stops making the GIF; the recording stays a video.
     func cancelGIF() {
         guard let gifExport else { return }
         gifCancelled = true
@@ -1035,6 +1069,10 @@ struct ScreenRecorderView: View {
                         Image(systemName: "film")
                         Text(file.lastPathComponent).lineLimit(1)
                         Spacer()
+                        if service.lastFileIsVideo, lastFileExists {
+                            Button("GIF Olarak Kaydet") { Task { await service.makeGIFFromLastVideo() } }
+                                .disabled(service.isRecording || service.transitioning)
+                        }
                         Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
                         ShareLink("Paylaş…", item: file)
                             .labelStyle(.titleOnly)
@@ -1073,7 +1111,7 @@ struct ScreenRecorderView: View {
                 .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             Spacer(minLength: 0)
             Button("Durdur") { service.cancelGIF() }
-                .help("GIF yapmayı durdurur; kayıt video olarak saklanır.")
+                .help(service.gifIsFromSavedVideo ? "GIF yapmayı durdurur; video olduğu gibi kalır." : "GIF yapmayı durdurur; kayıt video olarak saklanır.")
         }
     }
 
