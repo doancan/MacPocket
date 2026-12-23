@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ImageIO
 import MacPocketCore
 import UniformTypeIdentifiers
@@ -27,14 +28,11 @@ final class ShelfService: ObservableObject {
     @Published private(set) var loading = false
     @Published private(set) var preparing = 0
     @Published private(set) var shortcutRegistered = false
-    @Published var shortcut: KeyCombo? = {
-        guard let data = UserDefaults.standard.data(forKey: shortcutKey) else { return KeyCombo(keyCode: 1, modifiers: [.control, .option]) }
-        return (try? JSONDecoder().decode(KeyCombo?.self, from: data)) ?? nil
-    }() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(shortcut), forKey: Self.shortcutKey); registerShortcut() }
+    @Published var shortcut: KeyCombo? {
+        didSet { defaults.set(try? JSONEncoder().encode(shortcut), forKey: Self.shortcutKey); registerShortcut() }
     }
-    @Published var shakeToOpen = UserDefaults.standard.bool(forKey: "MacPocket.shelf.shakeToOpen") {
-        didSet { UserDefaults.standard.set(shakeToOpen, forKey: "MacPocket.shelf.shakeToOpen"); syncMouseMonitor() }
+    @Published var shakeToOpen: Bool {
+        didSet { defaults.set(shakeToOpen, forKey: Self.shakeKey); syncMouseMonitor() }
     }
     var recordingShortcut = false { didSet { registerShortcut() } }
     private(set) var moduleRunning = false
@@ -51,7 +49,10 @@ final class ShelfService: ObservableObject {
     private var dragSamples: [(TimeInterval, CGFloat)] = []
     private lazy var hotKey = PocketGlobalHotKey(owner: .shelf) { [weak self] in self?.toggle() }
     private lazy var panel = ShelfPanelController(service: self)
+    private let defaults: UserDefaults
+    private var settingsObservers: [AnyCancellable] = []
     private static let shortcutKey = "MacPocket.shelf.shortcut"
+    private static let shakeKey = "MacPocket.shelf.shakeToOpen"
     private let directory: URL = {
         #if DEBUG
         if let url = ModuleRuntimeAudit.dataURL("shelf") { return url }
@@ -63,7 +64,22 @@ final class ShelfService: ObservableObject {
     var acceptsItems: Bool { moduleRunning && loaded }
     var canRetryLoad: Bool { !loaded && !loading }
 
-    private init() {}
+    /// The app uses `shared`; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        shortcut = Self.storedShortcut(in: defaults)
+        shakeToOpen = defaults.bool(forKey: Self.shakeKey)
+        // Follows Settings › Import and Reset, which write the preferences directly.
+        settingsObservers = [
+            DefaultsKeyObserver.shared.follow([Self.shortcutKey], in: defaults, into: self, \.shortcut, load: Self.storedShortcut(in:)),
+            DefaultsKeyObserver.shared.follow([Self.shakeKey], in: defaults, into: self, \.shakeToOpen) { $0.bool(forKey: Self.shakeKey) },
+        ]
+    }
+
+    private static func storedShortcut(in defaults: UserDefaults) -> KeyCombo? {
+        guard let data = defaults.data(forKey: shortcutKey) else { return KeyCombo(keyCode: 1, modifiers: [.control, .option]) }
+        return (try? JSONDecoder().decode(KeyCombo?.self, from: data)) ?? nil
+    }
 
     func start() {
         guard !moduleRunning, PocketModule.shelf.isAvailable() else { return }
