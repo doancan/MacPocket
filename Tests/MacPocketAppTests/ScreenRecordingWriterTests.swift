@@ -131,6 +131,157 @@ final class ScreenRecordingWriterTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: writer.url.path), "the late answer removed the file")
     }
 
+    /// The microphone never sends a sample, or stops when it is unplugged: a crash still costs only the last piece.
+    func testASilentMicrophoneDoesNotHoldBackThePieces() async throws {
+        for microphoneSeconds in [0, 15] {
+            for systemAudio in [true, false] {
+                let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("open.mov"), codec: .h264, width: 64, height: 64,
+                                                       framesPerSecond: 30, systemAudio: systemAudio, microphone: true) { XCTFail($0) }
+                try await capture(seconds: 35, into: writer, systemAudio: systemAudio) { $0 < Double(microphoneSeconds) }
+                let kept = try await keptLength(of: writer.url)
+                XCTAssertGreaterThanOrEqual(kept, 20, "microphone for \(microphoneSeconds) s, system sound \(systemAudio)")
+                try await writer.finish(stoppedAt: CMTime(seconds: start + 35, preferredTimescale: 600)).get()
+                let lengths = try await trackLengths(writer.url)
+                XCTAssertEqual(lengths.video, 35, accuracy: 0.05)
+                for sound in lengths.sound { XCTAssertLessThanOrEqual(sound, 35.05) }
+                try assertOrdinaryMovie(writer.url)
+                try FileManager.default.removeItem(at: writer.url)
+            }
+        }
+    }
+
+    /// A microphone that is plugged in again, or starts late, may bring another format; its sound goes where it was spoken.
+    func testAMicrophoneThatComesBackIsRecordedAtItsOwnTime() async throws {
+        for (rate, channels, firstWords) in [(48_000, 1, 2), (44_100, 2, 2), (44_100, 2, 0), (16_000, 1, 0)] {
+            let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("back.mov"), codec: .h264, width: 64, height: 64,
+                                                   framesPerSecond: 30, systemAudio: true, microphone: true) { XCTFail($0) }
+            try await capture(seconds: 35, into: writer, systemAudio: true, voice: [Float](repeating: 0.5, count: channels), voiceRate: rate) { $0 < Double(firstWords) || $0 >= 20 }
+            try await writer.finish(stoppedAt: CMTime(seconds: start + 35, preferredTimescale: 600)).get()
+            let lengths = try await trackLengths(writer.url)
+            for sound in lengths.sound { XCTAssertEqual(sound, 35, accuracy: 0.05) }
+            let spoken = try await loudSeconds(of: writer.url)
+            let expected = Array(0..<firstWords) + Array(20..<35)
+            XCTAssertEqual(spoken, [expected, expected], "\(rate) Hz, \(channels) channels")
+            try assertOrdinaryMovie(writer.url)
+            try FileManager.default.removeItem(at: writer.url)
+        }
+    }
+
+    /// Sound that starts after silence was already written keeps its two channels, however the capture lays them out.
+    func testSoundThatStartsLateStaysStereo() async throws {
+        for planar in [false, true] {
+            let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("stereo.mov"), codec: .h264, width: 64, height: 64,
+                                                   framesPerSecond: 30, systemAudio: true, microphone: true) { XCTFail($0) }
+            try await capture(seconds: 12, into: writer, systemAudio: true, system: [0.5, 0], voice: [0, 0.5], planar: planar,
+                              systemPlays: { $0 >= 8 }) { $0 >= 9 }
+            try await writer.finish(stoppedAt: CMTime(seconds: start + 12, preferredTimescale: 600)).get()
+            let system = try await loudSeconds(of: writer.url, track: 0), voice = try await loudSeconds(of: writer.url)
+            XCTAssertEqual(system, [Array(8..<12), []], "system sound, planar \(planar)")
+            XCTAssertEqual(voice, [[], Array(9..<12)], "microphone, planar \(planar)")
+            try FileManager.default.removeItem(at: writer.url)
+        }
+    }
+
+    /// An audio interface with four inputs, the voice on any one of them: a gap and a late start leave it audible.
+    func testAMicrophoneWithManyChannelsIsHeardAfterAGapAndALateStart() async throws {
+        let layouts: [AudioChannelLayoutTag?] = [nil, kAudioChannelLayoutTag_DiscreteInOrder | 4]
+        for (index, layout) in layouts.enumerated() {
+            for (channel, late, planar) in [(0, false, false), (2, false, true), (3, true, false), (1, true, true)] {
+                let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("interface.mov"), codec: .h264, width: 64, height: 64,
+                                                       framesPerSecond: 30, systemAudio: false, microphone: true) { XCTFail($0) }
+                var voice: [Float] = [0, 0, 0, 0]
+                voice[channel] = 0.5
+                try await capture(seconds: late ? 10 : 6, into: writer, systemAudio: false, voice: voice, planar: planar, layout: layout) {
+                    late ? $0 >= 7 : !(2.9..<3.1).contains($0)
+                }
+                try await writer.finish(stoppedAt: CMTime(seconds: start + (late ? 10 : 6), preferredTimescale: 600)).get()
+                let heard = try await loudSeconds(of: writer.url, track: 0), expected = Array(late ? 7..<10 : 0..<6)
+                XCTAssertEqual(heard, [expected, expected], "layout \(index), channel \(channel), late \(late), planar \(planar)")
+                try FileManager.default.removeItem(at: writer.url)
+            }
+        }
+    }
+
+    /// A stereo microphone after a mono one: the track stays mono, with the sound of both channels in it.
+    func testBothChannelsStayAudibleInAMonoTrack() throws {
+        let format = ScreenRecordingSoundFormat()
+        _ = try format.matching(Self.sound(at: .zero))
+        for levels in [[0.5, 0], [0, 0.5]] as [[Float]] {
+            let time = CMTime(value: 1, timescale: 1)
+            let mono = try XCTUnwrap(format.matching(Self.sound(at: time, levels: levels)))
+            let values = try XCTUnwrap(mono.dataBuffer).dataBytes().withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            XCTAssertGreaterThan(values.map(abs).max() ?? 0, 0.1, "\(levels)")
+        }
+    }
+
+    /// The seconds whose middle is loud in the left and the right channel of a sound track; the microphone's is the second.
+    private func loudSeconds(of file: URL, track index: Int = 1) async throws -> [[Int]] {
+        let asset = AVURLAsset(url: file)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let track = try XCTUnwrap(tracks.indices.contains(index) ? tracks[index] : nil)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
+        ])
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+        var loud: [Set<Int>] = [[], []]
+        while let sample = output.copyNextSampleBuffer() {
+            guard let block = sample.dataBuffer else { continue }
+            let values = try block.dataBytes().withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            for (index, value) in values.enumerated() {
+                let time = sample.presentationTimeStamp.seconds + Double(index / 2) / 48_000
+                if abs(value) > 0.1, (0.1...0.9).contains(time.truncatingRemainder(dividingBy: 1)) { loud[index % 2].insert(Int(time)) }
+            }
+        }
+        return loud.map { $0.sorted() }
+    }
+
+    /// What a crash would leave of the picture now, before the file is closed. The pieces reach the disk a moment later.
+    private func keptLength(of file: URL) async throws -> Double {
+        let left = folder.appendingPathComponent("left.mov"), deadline = ContinuousClock.now + .seconds(5)
+        var kept = 0.0
+        while kept < 20, ContinuousClock.now < deadline {
+            try? FileManager.default.removeItem(at: left)
+            try FileManager.default.copyItem(at: file, to: left)
+            kept = (try? await trackLengths(left).video) ?? 0
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return kept
+    }
+
+    /// Hands samples over in capture order without closing any track, as ScreenCaptureKit leaves one that falls silent.
+    /// `microphoneSpeaks` says whether the microphone delivers at a moment, in seconds after the start; `system` and
+    /// `voice` are the levels of the channels.
+    private func capture(seconds: Int, into writer: ScreenRecordingWriter, systemAudio: Bool, system: [Float] = [0], voice: [Float] = [0],
+                         voiceRate: Int = 48_000, planar: Bool = false, layout: AudioChannelLayoutTag? = nil, systemPlays: (Double) -> Bool = { _ in true },
+                         microphoneSpeaks: (Double) -> Bool) async throws {
+        var soundBuffers = 0, voiceBuffers = 0
+        for index in 0..<seconds * 30 {
+            let frame = try Self.frame(at: CMTime(value: CMTimeValue(30_000 + index), timescale: 30), pixelFormat: kCVPixelFormatType_32BGRA)
+            writer.queue.sync { writer.append(frame, to: .video) }
+            while soundBuffers * 1_024 < (index + 1) * 1_600 {
+                let time = CMTime(value: CMTimeValue(48_000_000 + soundBuffers * 1_024), timescale: 48_000)
+                let plays = systemAudio && systemPlays(Double(soundBuffers * 1_024) / 48_000)
+                soundBuffers += 1
+                guard plays else { continue }
+                let systemSound = try Self.sound(at: time, levels: system, planar: planar)
+                writer.queue.sync { writer.append(systemSound, to: .systemAudio) }
+            }
+            while voiceBuffers * 1_024 * 30 < (index + 1) * voiceRate {
+                let offset = voiceBuffers * 1_024
+                voiceBuffers += 1
+                guard microphoneSpeaks(Double(offset) / Double(voiceRate)) else { continue }
+                let spoken = try Self.sound(at: CMTime(value: CMTimeValue(1_000 * voiceRate + offset), timescale: CMTimeScale(voiceRate)),
+                                            levels: voice, rate: voiceRate, planar: planar, layout: layout)
+                writer.queue.sync { writer.append(spoken, to: .microphone) }
+            }
+            // Leaves the encoder time to keep up; a capture is far slower than this.
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
     /// The stream can take long to end and still send samples after the stop.
     func testASampleAfterTheStopIsIgnored() async throws {
         let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("late.mov"), codec: .h264, width: 64, height: 64,
@@ -215,7 +366,8 @@ final class ScreenRecordingWriterTests: XCTestCase {
         XCTAssertEqual(lengths.video, 35, accuracy: 0.05)
         XCTAssertEqual(lengths.sound.count, 2)
         XCTAssertEqual(try XCTUnwrap(lengths.sound.max()), 35, accuracy: 0.05)
-        XCTAssertEqual(try XCTUnwrap(lengths.sound.min()), 15, accuracy: 0.05)
+        // Silence takes the place of the missing microphone, up to a few seconds before the end.
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(lengths.sound.min()), 29)
         try assertOrdinaryMovie(writer.url)
     }
 
@@ -437,24 +589,23 @@ final class ScreenRecordingWriterTests: XCTestCase {
                                   sampleTiming: CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: time, decodeTimeStamp: .invalid))
     }
 
-    /// 1,024 frames of silence, 48 kHz mono float, like a capture's sound buffers.
-    private static func sound(at time: CMTime) throws -> CMSampleBuffer {
-        let description = AudioStreamBasicDescription(mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
-                                                      mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
-                                                      mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1,
-                                                      mBitsPerChannel: 32, mReserved: 0)
-        let format = try CMAudioFormatDescription(audioStreamBasicDescription: description)
-        let length = 1_024 * 4
-        var block: CMBlockBuffer?
-        XCTAssertEqual(CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: length, blockAllocator: nil,
-                                                          customBlockSource: nil, offsetToData: 0, dataLength: length, flags: 0,
-                                                          blockBufferOut: &block), noErr)
-        let data = try XCTUnwrap(block)
-        XCTAssertEqual(CMBlockBufferFillDataBytes(with: 0, blockBuffer: data, offsetIntoDestination: 0, dataLength: length), noErr)
-        var sample: CMSampleBuffer?
-        XCTAssertEqual(CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: data, formatDescription: format,
-                                                                            sampleCount: 1_024, presentationTimeStamp: time,
-                                                                            packetDescriptions: nil, sampleBufferOut: &sample), noErr)
-        return try XCTUnwrap(sample)
+    /// 1,024 frames of float sound like a capture's buffers: a tone of each channel's level, 0 for silence. Without a
+    /// `layout` nothing says what the channels are for, as an audio interface may leave it.
+    private static func sound(at time: CMTime, levels: [Float] = [0], rate: Int = 48_000, planar: Bool = false,
+                              layout: AudioChannelLayoutTag? = nil) throws -> CMSampleBuffer {
+        let bytes = MemoryLayout<Float>.size, channels = levels.count, bytesPerFrame = UInt32(planar ? bytes : bytes * channels)
+        let description = AudioStreamBasicDescription(
+            mSampleRate: Float64(rate), mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | (planar ? kAudioFormatFlagIsNonInterleaved : 0),
+            mBytesPerPacket: bytesPerFrame, mFramesPerPacket: 1, mBytesPerFrame: bytesPerFrame, mChannelsPerFrame: UInt32(channels),
+            mBitsPerChannel: 32, mReserved: 0)
+        let format = try CMAudioFormatDescription(audioStreamBasicDescription: description,
+                                                  layout: layout.map { ManagedAudioChannelLayout(tag: $0) })
+        func tone(_ level: Float, _ frame: Int) -> Float { frame % 64 < 32 ? level : -level }
+        let values = planar ? levels.flatMap { level in (0..<1_024).map { tone(level, $0) } }
+            : (0..<1_024).flatMap { frame in levels.map { tone($0, frame) } }
+        let data = try CMBlockBuffer(length: values.count * bytes)
+        try values.withUnsafeBytes { try data.replaceDataBytes(with: $0) }
+        return try CMSampleBuffer(dataBuffer: data, formatDescription: format, numSamples: 1_024, presentationTimeStamp: time, packetDescriptions: [])
     }
 }
