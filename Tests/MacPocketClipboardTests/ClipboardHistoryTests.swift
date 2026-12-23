@@ -204,6 +204,14 @@ final class LinkCleanerTests: XCTestCase {
         XCTAssertEqual(clean("https://www.amazon.com.tr/dp/B0?ref_=nav&th=1"), "https://www.amazon.com.tr/dp/B0")
     }
 
+    /// These choose what the link opens: a photo of a post, a seller's offer. Without them it opens something else.
+    func testParametersThatChooseWhatOpensStay() {
+        XCTAssertNil(clean("https://www.instagram.com/p/abc/?img_index=3"))
+        XCTAssertEqual(clean("https://www.instagram.com/p/abc/?img_index=3&igsh=xyz"), "https://www.instagram.com/p/abc/?img_index=3")
+        XCTAssertEqual(clean("https://www.trendyol.com/x/y-p-1?merchantId=42&sav=true"), "https://www.trendyol.com/x/y-p-1?merchantId=42")
+        XCTAssertEqual(clean("https://www.hepsiburada.com/y-p-1?magaza=Shop&wt_int=a"), "https://www.hepsiburada.com/y-p-1?magaza=Shop")
+    }
+
     func testReturnsNilWhenNothingChangesOrNotAWebLink() {
         XCTAssertNil(clean("https://example.com/a?b=1"))
         XCTAssertNil(clean("https://example.com/a"))
