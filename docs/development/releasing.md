@@ -18,14 +18,17 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
 2. On a `chore/release-<version>` branch read the new section (entries come in fragment name order; move the ones
    What's New should lead with to the top of their section, in both files), commit everything including the deleted
    fragments as `chore(release): <version>`, open a pull request and merge it once CI is green. Every change in it
-   was already tested on `main`, and CI on the pull request skips the build when nothing else changed
-   ([CI](ci.md)); `make verify` locally is not needed.
-3. Pull `main` and wait for the **CI** check on the merge commit to pass. A merge that lands after it cancels that
-   run ([Superseded runs](ci.md#superseded-runs)); re-run it, or release from the newer commit.
+   was already tested, and CI skips the build when nothing else changed ([CI](ci.md)); `make verify` locally is not
+   needed.
+3. Pull `main` and wait for the **CI** run of the merge commit to complete. It does not repeat the app tests when the
+   commit before it has passed them ([What a push to `main` skips](ci.md#what-a-push-to-main-skips)); it runs the
+   checks and builds the release configuration, so that the next step only packages it. A merge that lands after it
+   cancels that run ([Superseded runs](ci.md#superseded-runs)): re-run it. Releasing from the newer commit works too,
+   but the release then compiles the app itself.
 4. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
 
 The workflow refuses to run if the tag does not equal `v` + the version in
-`Info.plist`, if the commit has no passing CI run, or if the changelog section is empty.
+`Info.plist`, if the commit has no passing CI run on `main`, or if the changelog section is empty.
 If you tagged before CI finished, wait for it and re-run the workflow.
 
 ## Changelog in pull requests
@@ -132,7 +135,8 @@ change to the app's contract: raise `schema` and update the app's decoder in the
 2. Preflight (`scripts/release/release-checks.sh preflight`): the tagged commit is on `main`, `CHANGELOG.md` and
    `CHANGELOG.tr.md` have entries for the version and mirror each other, and `CFBundleVersion` is higher than the
    previous tag's. These fail in seconds instead of after the build.
-3. Checks that CI (`make verify`: tests, package tests, localizations) passed for the tagged commit.
+3. Checks that the CI run of the push to `main` passed for the tagged commit: its content passed `make verify`, in
+   that run or in the earlier one that tested exactly the same content.
 4. Imports the Developer ID certificate into a temporary keychain.
 5. Builds the signed Apple Silicon app (including the helper, widget and network
    filter) and checks that the app, the helper and every extension are signed by the release team. A

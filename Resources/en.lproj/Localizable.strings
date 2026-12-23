@@ -2041,9 +2041,17 @@
 "Alan, pencere ya da tam ekran çek; önizlemeden kopyala, kaydet, sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle." = "Capture an area, a window or the full screen; copy, save or drag from the preview; mark up with arrow, highlighter, pixelate and text.";
 "Kaydedilmemiş değişiklikler" = "Unsaved changes";
 "Ok çizmek için sürükle" = "Drag to draw an arrow";
+"Dikdörtgen" = "Rectangle";
+"Çerçeve çizmek için alan sürükle" = "Drag an area to outline";
 "Vurgulamak için alan sürükle" = "Drag an area to highlight";
 "Gizlemek için alan sürükle" = "Drag an area to hide";
 "Metin eklemek için tıkla; bitirince ↩" = "Click to add text; press ↩ when done";
+"Kırp" = "Crop";
+"Kalacak alanı sürükleyerek seç" = "Drag over the area to keep";
+"Kırpmak için ↩, vazgeçmek için Esc" = "Press ↩ to crop, Esc to cancel";
+"Metni Kopyala" = "Copy Text";
+"Görüntüde metin bulunamadı" = "No text found in the screenshot";
+"Metin okunamadı: %@" = "Couldn’t read the text: %@";
 "%@ çek" = "Capture %@";
 "Kısayolu değiştir" = "Change shortcut";
 "%@ kısayolu" = "%@ shortcut";

@@ -5,12 +5,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MacPocketShared
 
-/// The annotation editor: arrow, highlighter, pixelate and text over a capture, with undo, copy and save.
+/// The annotation editor: arrow, rectangle, highlighter, pixelate, text and crop over a capture, with undo, copy and save.
 @MainActor
 package enum ScreenshotEditor {
     private static var windows: [NSWindow] = []
     private static var models: [Int: ScreenshotEditorModel] = [:]
-    static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil } }
+    static var hasUnsavedChanges: Bool { models.values.contains { $0.dirty || $0.outputBusy || $0.editingText != nil || $0.cropSelection != nil } }
     package static func closeAll() { for window in windows { window.close() } }
     #if DEBUG
     package static var diagnosticWindows: Int { windows.count }
@@ -59,81 +59,132 @@ private final class ScreenshotEditorWindow: NSWindow, ScreenshotChrome {
 }
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case arrow, highlight, pixelate, text
+    case arrow, rectangle, highlight, pixelate, text, crop
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .arrow: "arrow.up.right"
+        case .rectangle: "rectangle"
         case .highlight: "highlighter"
         case .pixelate: "checkerboard.rectangle"
         case .text: "textformat"
+        case .crop: "crop"
         }
     }
+    var usesColor: Bool { self != .pixelate && self != .crop }
+    var usesWeight: Bool { self != .crop }
     var title: LocalizedStringKey {
         switch self {
         case .arrow: "Ok"
+        case .rectangle: "Dikdörtgen"
         case .highlight: "Vurgulayıcı"
         case .pixelate: "Pikselleştir"
         case .text: "Metin"
+        case .crop: "Kırp"
         }
+    }
+}
+
+/// What the editor changes and undo restores: the picture, cropped or not, and the layers over it in its pixels.
+private struct ScreenshotDrawing {
+    var image: CGImage
+    var annotations: [Annotation] = []
+
+    func adding(_ annotation: Annotation) -> ScreenshotDrawing {
+        ScreenshotDrawing(image: image, annotations: annotations + [annotation])
+    }
+
+    func cropped(to area: CGRect) -> ScreenshotDrawing? {
+        image.cropping(to: area).map { ScreenshotDrawing(image: $0, annotations: annotations.compactMap { $0.cropped(to: area) }) }
     }
 }
 
 @MainActor
 package final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var capture: ScreenshotCapture
-    @Published private(set) var annotations: [Annotation] = [] { didSet { render() } }
+    @Published private var drawing: ScreenshotDrawing { didSet { render() } }
     @Published private(set) var rendered: CGImage
     @Published var tool = EditorTool.arrow
     @Published var color = AnnotationColor.red
     /// 0 thin, 1 medium, 2 thick.
     @Published var weight = 1
     @Published var editingText: (point: CGPoint, text: String)?
+    /// The area to keep, in image pixels, drawn with the crop tool and not applied yet.
+    @Published private(set) var cropSelection: CGRect?
     @Published private(set) var dirty = false
     @Published private(set) var outputBusy = false
     @Published private(set) var renderFailed = false
-    private var outputTask: Task<Void, Never>?
+    private(set) var outputTask: Task<Void, Never>?
     private var closed = false
-    private var redoStack: [Annotation] = []
+    private var undoStack: [ScreenshotDrawing] = []
+    private var redoStack: [ScreenshotDrawing] = []
     private unowned let service: ScreenshotService
     private let onSave: (ScreenshotCapture) -> Void
+    private let textCopier: ScreenshotTextCopier
     weak var window: NSWindow?
 
-    init(capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void) {
+    init(capture: ScreenshotCapture, service: ScreenshotService, textCopier: ScreenshotTextCopier = .live, onSave: @escaping (ScreenshotCapture) -> Void) {
         self.capture = capture
         self.service = service
+        self.textCopier = textCopier
         self.onSave = onSave
+        drawing = ScreenshotDrawing(image: capture.image)
         rendered = capture.image
     }
 
-    var imageSize: CGSize { CGSize(width: capture.image.width, height: capture.image.height) }
+    var imageSize: CGSize { CGSize(width: drawing.image.width, height: drawing.image.height) }
 
     /// Stroke width and text size in image pixels for the chosen weight.
     var strokeWidth: Double { [3.0, 5.0, 8.0][weight] * capture.scale }
     var textSize: Double { [16.0, 24.0, 36.0][weight] * capture.scale }
     var pixelBlock: Double { [8.0, 12.0, 18.0][weight] * capture.scale }
 
-    var canUndo: Bool { !annotations.isEmpty }
+    var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
 
     package func add(_ annotation: Annotation) {
         guard !outputBusy, !closed else { return }
-        annotations.append(annotation)
+        change(to: drawing.adding(annotation))
+    }
+
+    private func change(to next: ScreenshotDrawing) {
+        undoStack.append(drawing)
         redoStack.removeAll()
+        drawing = next
+        cropSelection = nil
         dirty = true
+    }
+
+    func selectCrop(from start: CGPoint, to end: CGPoint) {
+        guard !outputBusy, !closed else { return }
+        cropSelection = ScreenshotGeometry.cropRect(from: start, to: end, imageSize: imageSize)
+    }
+
+    func cancelCrop() { cropSelection = nil }
+
+    func applyCrop() {
+        guard !outputBusy, !closed, let area = cropSelection, let cropped = drawing.cropped(to: area) else { return }
+        change(to: cropped)
     }
 
     func undo() {
         guard !outputBusy, !closed else { return }
-        guard let last = annotations.popLast() else { return }
-        redoStack.append(last)
+        // Text being typed is the latest change; its position belongs to the picture as it is now.
+        commitText()
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(drawing)
+        drawing = previous
+        cropSelection = nil
         dirty = true
     }
 
     func redo() {
         guard !outputBusy, !closed else { return }
+        commitText()
         guard let next = redoStack.popLast() else { return }
-        annotations.append(next)
+        undoStack.append(drawing)
+        drawing = next
+        cropSelection = nil
         dirty = true
     }
 
@@ -144,8 +195,16 @@ package final class ScreenshotEditorModel: ObservableObject {
         if !text.isEmpty { add(.text(text, at: editing.point, color: color, size: textSize)) }
     }
 
+    /// Finishes what is on the canvas but not applied yet, before the picture goes anywhere: typed text, and a drawn
+    /// crop, whose surroundings already look cut away. False when the picture cannot be made as shown.
+    private func commitPending() -> Bool {
+        commitText()
+        applyCrop()
+        return cropSelection == nil && !renderFailed
+    }
+
     private func render() {
-        guard let image = AnnotationRenderer.render(capture.image, annotations: annotations) else { renderFailed = true; return }
+        guard let image = AnnotationRenderer.render(drawing.image, annotations: drawing.annotations) else { renderFailed = true; return }
         rendered = image
         renderFailed = false
     }
@@ -154,8 +213,7 @@ package final class ScreenshotEditorModel: ObservableObject {
 
     func copy() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let image = rendered, scale = Double(capture.scale)
         outputBusy = true
         outputTask = Task { [weak self] in
@@ -171,10 +229,29 @@ package final class ScreenshotEditorModel: ObservableObject {
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
     }
+
+    /// Copies the text in the picture as it is shown, so text hidden by pixelation is not read.
+    func copyText() {
+        guard !outputBusy, !closed else { return }
+        guard commitPending() else { return }
+        let image = rendered
+        outputBusy = true
+        outputTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.outputBusy = false; self.outputTask = nil }
+            do {
+                let notice = try await self.textCopier.copy(from: image).notice
+                self.service.host.notify(notice.message, notice.symbol)
+            } catch is CancellationError {} catch {
+                guard !self.closed else { return }
+                self.service.host.notify(String(localized: "Metin okunamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
+            }
+        }
+    }
+
     func pin() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let current = dirty ? ScreenshotCapture(image: rendered, scale: capture.scale, fileURL: nil, date: Date(), mode: capture.mode) : capture
         _ = service.pin(current)
     }
@@ -182,15 +259,13 @@ package final class ScreenshotEditorModel: ObservableObject {
     /// Overwrites the capture's file, or saves a new one in the screenshot folder when it has none.
     func save() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         saveUpdated(to: capture.fileURL)
     }
 
     func saveAs() {
         guard !outputBusy, !closed else { return }
-        commitText()
-        guard !renderFailed else { return }
+        guard commitPending() else { return }
         let panel = NSSavePanel()
         let format = service.settings.format
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
@@ -239,7 +314,8 @@ package final class ScreenshotEditorModel: ObservableObject {
 
     private func finishSave(_ updated: ScreenshotCapture) {
         capture = updated
-        annotations = []
+        drawing = ScreenshotDrawing(image: updated.image)
+        undoStack = []
         redoStack = []
         dirty = false
         window?.title = updated.fileURL?.lastPathComponent ?? window?.title ?? ""
@@ -255,6 +331,7 @@ struct ScreenshotEditorView: View {
     @State private var dragStart: CGPoint?
     @State private var dragCurrent: CGPoint?
     @FocusState private var textFocused: Bool
+    private static let imageCornerRadius: CGFloat = 6
 
     var body: some View {
         VStack(spacing: 0) {
@@ -267,10 +344,11 @@ struct ScreenshotEditorView: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: fit.width, height: fit.height)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Self.imageCornerRadius, style: .continuous))
                         .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
                         .offset(x: fit.minX, y: fit.minY)
                     livePreview(fit: fit)
+                    cropPreview(fit: fit)
                     if let editing = model.editingText {
                         let point = toView(editing.point, fit: fit)
                         TextField("Metin", text: Binding(get: { model.editingText?.text ?? "" }, set: { model.editingText?.text = $0 }))
@@ -292,10 +370,11 @@ struct ScreenshotEditorView: View {
                 .onTapGesture { location in tapped(at: location, fit: fit) }
                 .overlay(alignment: .top) { hint.padding(.top, PocketSpacing.m) }
                 .overlay(alignment: .leading) { toolRail.padding(.leading, PocketSpacing.m) }
+                .overlay(alignment: .bottom) { cropBar.padding(.bottom, PocketSpacing.m) }
             }
             .disabled(model.outputBusy)
         }
-        .frame(minWidth: 760, minHeight: 480)
+        .frame(minWidth: 760, minHeight: 520)
         .background { KeyCommands(model: model) }
     }
 
@@ -315,6 +394,7 @@ struct ScreenshotEditorView: View {
             Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
                 .disabled(!model.canRedo).help("Yinele (⇧⌘Z)").accessibilityLabel("Yinele")
             Button("Kopyala") { model.copy() }
+            Button("Metni Kopyala") { model.copyText() }
             Button("Sabitle") { model.pin() }
             Button("Farklı Kaydet…") { model.saveAs() }
             Button("Kaydet") { model.save() }
@@ -360,8 +440,8 @@ struct ScreenshotEditorView: View {
                 }
             }
             .frame(width: 48)
-            .disabled(model.tool == .pixelate)
-            .opacity(model.tool == .pixelate ? 0.35 : 1)
+            .disabled(!model.tool.usesColor)
+            .opacity(model.tool.usesColor ? 1 : 0.35)
             railSeparator
             ForEach(0..<3, id: \.self) { weight in
                 Button { model.weight = weight } label: {
@@ -373,13 +453,18 @@ struct ScreenshotEditorView: View {
                 .buttonStyle(.plain)
                 .help("Kalınlık")
             }
+            .disabled(!model.tool.usesWeight)
+            .opacity(model.tool.usesWeight ? 1 : 0.35)
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
         // Untinted: the dark colour scheme gives the white tools their contrast; a tint is for prominence.
         .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.panelRadius))
         .environment(\.colorScheme, .dark)
-        .onChange(of: model.tool) { model.commitText() }
+        .onChange(of: model.tool) {
+            model.commitText()
+            model.cancelCrop()
+        }
     }
 
     private var railSeparator: some View {
@@ -390,9 +475,12 @@ struct ScreenshotEditorView: View {
         Group {
             switch model.tool {
             case .arrow: Text("Ok çizmek için sürükle")
+            case .rectangle: Text("Çerçeve çizmek için alan sürükle")
             case .highlight: Text("Vurgulamak için alan sürükle")
             case .pixelate: Text("Gizlemek için alan sürükle")
             case .text: Text("Metin eklemek için tıkla; bitirince ↩")
+            case .crop:
+                if model.cropSelection == nil { Text("Kalacak alanı sürükleyerek seç") } else { Text("Kırpmak için ↩, vazgeçmek için Esc") }
             }
         }
         .font(.caption.weight(.medium))
@@ -400,6 +488,25 @@ struct ScreenshotEditorView: View {
         .padding(.horizontal, 10).padding(.vertical, 4)
         .background(.black.opacity(0.35), in: Capsule())
         .allowsHitTesting(false)
+    }
+
+    /// Size of the area to keep and the two answers, while a crop waits to be applied.
+    @ViewBuilder
+    private var cropBar: some View {
+        if let area = model.cropSelection {
+            HStack(spacing: PocketSpacing.s) {
+                Text(verbatim: ScreenshotGeometry.sizeLabel(area, scale: 1)).font(.callout.monospacedDigit())
+                    .padding(.horizontal, PocketSpacing.xs)
+                Button("Vazgeç") { model.cancelCrop() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Kırp") { model.applyCrop() }
+                    .buttonStyle(.pocketPrimary)
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(PocketSpacing.s)
+            .adaptiveGlass(.regular, in: .capsule)
+            .environment(\.colorScheme, .dark)
+        }
     }
 
     // MARK: Geometry
@@ -431,7 +538,10 @@ struct ScreenshotEditorView: View {
         DragGesture(minimumDistance: 3)
             .onChanged { value in
                 guard model.tool != .text else { return }
-                if dragStart == nil { dragStart = value.startLocation }
+                if dragStart == nil {
+                    dragStart = value.startLocation
+                    model.cancelCrop()
+                }
                 dragCurrent = value.location
             }
             .onEnded { value in
@@ -441,8 +551,10 @@ struct ScreenshotEditorView: View {
                 let rect = ScreenshotGeometry.rect(from: start, to: end)
                 switch model.tool {
                 case .arrow: model.add(.arrow(from: start, to: end, color: model.color, width: model.strokeWidth))
+                case .rectangle: if rect.width > 2, rect.height > 2 { model.add(.rectangle(rect, color: model.color, width: model.strokeWidth)) }
                 case .highlight: if rect.width > 2, rect.height > 2 { model.add(.highlight(rect, color: model.color)) }
                 case .pixelate: if rect.width > 2, rect.height > 2 { model.add(.pixelate(rect, block: model.pixelBlock)) }
+                case .crop: model.selectCrop(from: start, to: end)
                 case .text: break
                 }
             }
@@ -462,15 +574,40 @@ struct ScreenshotEditorView: View {
             case .arrow:
                 ArrowShape(from: start, to: current, width: model.strokeWidth / scaleFactor(fit: fit))
                     .fill(color)
+            case .rectangle:
+                Path(ScreenshotGeometry.rect(from: start, to: current))
+                    .stroke(color, style: StrokeStyle(lineWidth: model.strokeWidth / scaleFactor(fit: fit), lineJoin: .round))
             case .highlight:
                 Path(ScreenshotGeometry.rect(from: start, to: current)).fill(color.opacity(0.4)).blendMode(.multiply)
             case .pixelate:
                 Path(ScreenshotGeometry.rect(from: start, to: current))
                     .stroke(Color.primary, style: StrokeStyle(lineWidth: 1, dash: [4]))
-            case .text:
+            case .text, .crop:
                 EmptyView()
             }
         }
+    }
+
+    /// Dims what the crop would cut away, while dragging and until it is applied.
+    @ViewBuilder
+    private func cropPreview(fit: CGRect) -> some View {
+        if let area = shownCrop(fit: fit) {
+            let factor = scaleFactor(fit: fit)
+            let kept = CGRect(origin: toView(area.origin, fit: fit), size: CGSize(width: area.width / factor, height: area.height / factor))
+            Path { path in
+                path.addRect(fit)
+                path.addRect(kept)
+            }
+            .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
+            .mask { Path(roundedRect: fit, cornerRadius: Self.imageCornerRadius, style: .continuous) }
+            Path(kept).stroke(.black.opacity(0.6), lineWidth: 3)
+            Path(kept).stroke(.white, lineWidth: 1)
+        }
+    }
+
+    private func shownCrop(fit: CGRect) -> CGRect? {
+        guard model.tool == .crop, let start = dragStart, let current = dragCurrent else { return model.cropSelection }
+        return ScreenshotGeometry.cropRect(from: toImage(start, fit: fit), to: toImage(current, fit: fit), imageSize: model.imageSize)
     }
 }
 

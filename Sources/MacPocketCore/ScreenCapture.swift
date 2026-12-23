@@ -29,18 +29,64 @@ public enum ScreenTextReader {
 
     /// Recognizes text in Turkish and English first, then the person's other languages Vision supports; Vision also
     /// detects the language itself, so text in a language not on the list keeps its letters.
+    ///
+    /// Vision misses most of a picture that is large compared with its letters, such as a 5K screen or a long scrolling
+    /// capture, so such a picture is read in parts. Stops early when the current task is cancelled.
     public static func text(in image: CGImage) throws -> String {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = true
-        let supported = (try? request.supportedRecognitionLanguages()) ?? []
-        request.recognitionLanguages = recognitionLanguages(supported: supported, preferred: Locale.preferredLanguages)
-        try VNImageRequestHandler(cgImage: image).perform([request])
-        let lines = (request.results ?? []).compactMap { observation -> Line? in
-            observation.topCandidates(1).first.map { Line(text: $0.string, box: observation.boundingBox) }
+        var merge = ScreenTextMerge(size: CGSize(width: image.width, height: image.height))
+        for (index, tile) in merge.tiles.enumerated() {
+            for line in try words(in: tile.area, of: image) { merge.add(line, from: index) }
         }
-        return arrange(lines)
+        for (number, area) in merge.areasForCutWords().enumerated() {
+            for line in try words(in: area, of: image) { merge.add(line, completingIn: area, number: number) }
+        }
+        merge.finish()
+        return arrange(merge.runs.map { run in
+            let box = run.dropFirst().reduce(run[0].box) { $0.union($1.box) }
+            return Line(text: run.map(\.text).joined(separator: " "),
+                        box: CGRect(x: box.minX / CGFloat(image.width), y: 1 - box.maxY / CGFloat(image.height),
+                                    width: box.width / CGFloat(image.width), height: box.height / CGFloat(image.height)))
+        })
+    }
+
+    /// The words Vision reads in one area, line by line, with their boxes in pixels of the whole image (origin top-left).
+    /// Each area's bitmap and Vision's working memory are freed before the next is read.
+    private static func words(in area: CGRect, of image: CGImage) throws -> [[ScreenTextMerge.Word]] {
+        try Task.checkCancellation()
+        return try autoreleasepool {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            request.automaticallyDetectsLanguage = true
+            let supported = (try? request.supportedRecognitionLanguages()) ?? []
+            request.recognitionLanguages = recognitionLanguages(supported: supported, preferred: Locale.preferredLanguages)
+            try VNImageRequestHandler(cgImage: try copy(of: area, in: image)).perform([request])
+            return (request.results ?? []).compactMap { observation in
+                observation.topCandidates(1).first.map { words(of: $0, lineBox: observation.boundingBox, in: area) }
+            }
+        }
+    }
+
+    private enum Failure: Error { case bitmap }
+
+    /// The area as a bitmap of its own. Vision can read past the end of a `cropping(to:)` image that reaches its source's
+    /// last pixels, as an area capture may, and crash.
+    private static func copy(of area: CGRect, in image: CGImage) throws -> CGImage {
+        guard let context = CGContext(data: nil, width: Int(area.width), height: Int(area.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw Failure.bitmap }
+        context.draw(image, in: CGRect(x: -area.minX, y: area.maxY - CGFloat(image.height), width: CGFloat(image.width), height: CGFloat(image.height)))
+        guard let part = context.makeImage() else { throw Failure.bitmap }
+        return part
+    }
+
+    /// A line's words with their boxes in pixels of the whole image, origin top-left.
+    private static func words(of line: VNRecognizedText, lineBox: CGRect, in area: CGRect) -> [ScreenTextMerge.Word] {
+        line.string.split(separator: " ").map { word in
+            let box = (try? line.boundingBox(for: word.startIndex..<word.endIndex))?.boundingBox ?? lineBox
+            return ScreenTextMerge.Word(text: String(word), box: CGRect(x: area.minX + box.minX * area.width, y: area.minY + (1 - box.maxY) * area.height,
+                                                                       width: box.width * area.width, height: box.height * area.height))
+        }
     }
 
     /// Turkish and English, then each preferred language Vision supports (matched by language code), without repeats.
