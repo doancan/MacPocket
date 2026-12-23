@@ -344,3 +344,13 @@ final class StorageOverviewTests: StorageFixtureCase {
         XCTAssertNil(cache.load(), "A corrupt cache is ignored, not fatal")
     }
 }
+
+final class VolumeAvailableBytesTests: XCTestCase {
+    func testAvailableBytesMatchTheFullCapacityReadWithoutTheImportantUsageKey() throws {
+        let quick = try VolumeCapacity.readAvailableBytes()
+        let full = try VolumeCapacity.read().availableBytes
+        XCTAssertGreaterThan(quick, 0)
+        // Free space can move between the two reads; it must stay the same quantity, not the purgeable-adjusted one.
+        XCTAssertEqual(Double(quick), Double(full), accuracy: 256 * 1_048_576)
+    }
+}

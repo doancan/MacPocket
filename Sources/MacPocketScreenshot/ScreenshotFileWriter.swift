@@ -5,6 +5,10 @@ import MacPocketCore
 /// Write beside the destination, then commit with an exclusive rename. A concurrent same-name file is
 /// preserved.
 enum ScreenshotFileWriter {
+    /// The mode every ordinary new file asks for; the umask narrows it, so a saved screenshot is readable
+    /// the same way macOS's own screenshots are.
+    private static let ordinaryFileMode: mode_t = 0o666
+
     static func write(_ data: Data, folder: URL, date: Date, prefix: String, format: ScreenshotFormat) throws -> URL {
         try Task.checkCancellation()
         guard folder.isFileURL, !prefix.isEmpty, !prefix.contains("/"), !prefix.contains("\0"), prefix.utf8.count <= 128 else {
@@ -12,7 +16,7 @@ enum ScreenshotFileWriter {
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let temporary = folder.appendingPathComponent(".MacPocket-\(UUID().uuidString).tmp")
-        let descriptor = temporary.withUnsafeFileSystemRepresentation { path in path.map { Darwin.open($0, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600) } ?? -1 }
+        let descriptor = temporary.withUnsafeFileSystemRepresentation { path in path.map { Darwin.open($0, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, ordinaryFileMode) } ?? -1 }
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var opened = true
         defer { if opened { Darwin.close(descriptor) }; try? FileManager.default.removeItem(at: temporary) }
