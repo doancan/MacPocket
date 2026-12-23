@@ -12,7 +12,6 @@ struct PocketRootView: View {
     @ObservedObject private var navigation: PocketNavigation
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.dismissWindow) private var dismissWindow
     @PocketReduceMotion private var reduceMotion
     /// Tools starred on the Tools page; their rows are selected while they are open.
@@ -120,14 +119,11 @@ struct PocketRootView: View {
         .background { MainWindowVisibility(changed: { model.setMainWindowVisible($0) }, opened: { windowOpen = $0 })
             .frame(width: 1, height: 1).allowsHitTesting(false) }
         .onAppear {
-            let windowAction = openWindow, settingsAction = openSettings
-            AIUsageIntegration.openSettingsWindow = {
-                windowAction(id: "ai-usage")
-                NSApp.activate(ignoringOtherApps: true)
-            }
-            model.openMainWindow = { showPocketWindow(windowAction) }
-            model.openSettingsWindow = { settingsAction(); NSApp.activate(ignoringOtherApps: true) }
             if !PocketLaunch.handledFirstWindow {
+                let closesWindow = PocketLaunch.closesLaunchWindow(startedInBackground: PocketLaunch.startedInBackground,
+                                                                   windowRequested: PocketLaunch.windowRequested,
+                                                                   showsWindow: PocketLaunch.showsWindow)
+                if closesWindow, PocketLaunch.startedInBackground { dismissWindow(id: "main"); return }
                 PocketLaunch.handledFirstWindow = true
                 #if DEBUG
                 if CommandLine.arguments.contains("--open-ai-usage") { openWindow(id: "ai-usage") }
@@ -143,8 +139,8 @@ struct PocketRootView: View {
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 // "Show main window at launch" off: SwiftUI always creates the window, so close it right
-                // away. The open action captured above keeps working for the menu bar and the Dock icon.
-                if !PocketLaunch.showsWindow { dismissWindow(id: "main"); return }
+                // away. The open action `PocketCommands` captured keeps working for the menu bar and the Dock icon.
+                if closesWindow { dismissWindow(id: "main"); return }
             }
             Task { await model.refresh() }
         }
@@ -448,13 +444,28 @@ struct PocketCommands: Commands {
     @Bindable var model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     @AppStorage("MacPocket.showMenuBar") private var showMenuBar = true
     @ObservedObject private var updates = UpdateService.shared
     /// Menu items of modules that are off are left out.
     @ObservedObject private var modules = PocketModuleRuntime.shared
     init(model: PocketModel) { self.model = model; navigation = model.navigation }
 
+    /// The menu bar item, the Dock icon and links open windows through the model. The menus exist from the start of
+    /// every launch, a window only when one is shown. Nothing observes these properties, so setting them here
+    /// invalidates no view.
+    private func captureWindowActions() {
+        let windowAction = openWindow, settingsAction = openSettings
+        AIUsageIntegration.openSettingsWindow = {
+            windowAction(id: "ai-usage")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        model.openMainWindow = { showPocketWindow(windowAction) }
+        model.openSettingsWindow = { settingsAction(); NSApp.activate(ignoringOtherApps: true) }
+    }
+
     var body: some Commands {
+        let _ = captureWindowActions()
         SidebarCommands()
         ToolbarCommands()
         CommandGroup(replacing: .newItem) {

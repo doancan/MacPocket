@@ -23,8 +23,8 @@ final class TrackpadStatusRenderTests: XCTestCase {
         settings.set(.init(.newTab), for: .pinchOpen, application: "com.apple.Safari")
         settings.set(.init(.missionControl), for: .threeFingerTap, application: "com.apple.Terminal")
         settings.profiles["com.apple.Notes"] = [:]
-        settings.setGesturesEnabled(false, in: "com.apple.Terminal")
-        settings.setGesturesEnabled(false, in: "com.apple.Maps")
+        settings.setAppEnabled(false, in: "com.apple.Terminal")
+        settings.setAppEnabled(false, in: "com.apple.Maps")
         service.settings = settings
         try PageRenderHarness.render(TrackpadView(service: service), name: "trackpad-apps-global", into: directory, variants: variants)
         try PageRenderHarness.render(TrackpadView(service: service, initialApplication: "com.apple.Terminal"),

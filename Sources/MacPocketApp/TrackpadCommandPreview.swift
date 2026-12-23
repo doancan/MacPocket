@@ -14,6 +14,9 @@ enum TrackpadCommandPreviewState: Equatable, Sendable {
         switch self {
         case .resolved(.menuItem(let path)): path.joined(separator: " › ")
         case .resolved(.keys(let combo)): String(localized: "\(combo.displayName) kısayolu")
+        case .resolved(.mouseButton(let number)):
+            number == 3 ? String(localized: "Farenin geri tuşu") : number == 4 ? String(localized: "Farenin ileri tuşu")
+                : String(localized: "Fare tuşu \(number + 1)")
         case .resolved(.notFound): String(localized: "Bu uygulamada bulunamadı")
         case .resolved(.unreadable): nil
         case .notRunning: String(localized: "Uygulama açıkken gösterilir")
@@ -85,7 +88,7 @@ enum TrackpadCommandPreviewState: Equatable, Sendable {
         }
         guard !missing.isEmpty else { return result }
         let target = AppCommandTarget(processID: processID, bundleID: bundleID,
-                                      readsMenus: processID != ProcessInfo.processInfo.processIdentifier)
+                                      readsMenus: processID != ProcessInfo.processInfo.processIdentifier, navigationFallback: .keys)
         let resolve = resolve, wanted = missing
         let resolved: [(AppCommand, AppCommandPreview)] = await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: wanted.map { ($0, resolve($0, target)) }) }

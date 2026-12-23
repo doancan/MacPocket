@@ -30,14 +30,16 @@ jobs:
       - name: Check the tag, the release notes and the build number
         shell: bash
         run: scripts/release/release-checks.sh preflight "$VERSION" "$GITHUB_REF_NAME"
-      # CI already runs `make verify` on every push to main; repeating it here would only delay the release.
+      # A passing CI run on main means that this commit's content was tested, in that run or in the earlier one it
+      # found proof of (scripts/ci/plan-jobs.py); repeating it here would only delay the release. Only the run of the
+      # push counts: a pull request run may skip jobs because of what its files are.
       - name: Require a passing CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          conclusion=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --commit "$GITHUB_SHA" --status completed \
+          conclusion=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --event push --branch main --commit "$GITHUB_SHA" --status completed \
             --limit 1 --json conclusion --jq '.[0].conclusion // "none"')
           if [[ "$conclusion" != success ]]; then
             echo "::error::CI has not passed for $GITHUB_SHA (found: $conclusion). Wait for CI on main, then re-run this workflow."
@@ -65,8 +67,8 @@ jobs:
           [[ -n "$identity" ]]
           echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
           rm "$RUNNER_TEMP/certificate.p12"
-      # CI on main keeps the release-configuration build of this commit warm (job "Release build cache"); restoring
-      # it leaves only what changed to compile. Without a cache the build simply starts from scratch.
+      # CI on main built the release configuration when it raised the version (job "Release build cache"); restoring it
+      # leaves only what changed since to compile. Without a cache the build simply starts from scratch.
       - name: Name the build cache
         id: image
         env:

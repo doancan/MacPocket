@@ -19,6 +19,8 @@ struct AppCommandTarget: Equatable, Sendable {
     let bundleID: String?
     /// false for MacPocket itself, whose menus are never read this way.
     var readsMenus = true
+    /// What Back and Forward send when the app's menus have no item for them.
+    var navigationFallback = NavigationFallback.mouseButton
 }
 
 /// A key to post, with the character a built-in command forces on its key-down (see
@@ -44,7 +46,7 @@ protocol AppMenuAccess {
 /// Finds and presses the frontmost app's menu item for a command, remembering per process what it found and,
 /// for a while, that it found nothing. Not thread-safe: its owner confines it to one queue.
 struct AppMenuCommandResolver<Access: AppMenuAccess> {
-    enum Outcome: Equatable { case pressed, keys(KeyCombo), unconfirmed, nothing }
+    enum Outcome: Equatable { case pressed, keys(KeyCombo), mouseButton(Int), unconfirmed, nothing }
     typealias Target = AppCommandTarget
     private struct CacheKey: Hashable { let processID: pid_t; let command: AppCommand }
 
@@ -117,15 +119,24 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
 
     private mutating func perform(_ command: AppCommand, on target: Target, retryingStale: Bool) -> Outcome {
         let key = target.readsMenus ? target.processID.map { CacheKey(processID: $0, command: command) } : nil
-        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { catalogTitles -> Access.Element? in
+        let scope = AppCommandCatalog.menuScope(for: command)
+        // A scoped command (back, forward) whose item is there but disabled has nowhere to go now: no fallback.
+        var foundDisabled = false
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID,
+                                                   navigationFallback: target.navigationFallback) { catalogTitles -> Access.Element? in
             guard let key else { return nil }
             // Folded once here rather than for every menu item the walk compares.
             let titles = AppCommandCatalog.normalizedTitles(catalogTitles)
             if let cached = cache[key], isPressable(cached, titles: titles) { return cached }
             cache[key] = nil
             if let missed = misses[key], now() - missed < Self.missLifetime { return nil }
-            switch findItem(titles: titles, processID: key.processID) {
-            case .found(let item, _, _):
+            switch findItem(titles: titles, processID: key.processID, acceptsDisabled: scope != nil, scope: scope) {
+            case .found(_, _, false):
+                // Not remembered as a miss: the item is enabled again as soon as there is somewhere to go.
+                misses[key] = nil
+                foundDisabled = true
+                return nil
+            case .found(let item, _, true):
                 misses[key] = nil
                 return item
             case .notFound:
@@ -137,7 +148,8 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
             }
         }
         switch resolution {
-        case .keys(let combo): return .keys(combo)
+        case .keys(let combo): return foundDisabled ? .nothing : .keys(combo)
+        case .mouseButton(let number): return foundDisabled ? .nothing : .mouseButton(number)
         case .nothing: return .nothing
         case .menuItem(let item):
             guard let key else { return .nothing }
@@ -165,9 +177,11 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
     /// Accessibility, a timeout), so "not found" is said only after every read answered.
     func preview(_ command: AppCommand, on target: Target) -> AppCommandPreview {
         var incomplete = false
-        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> [String]? in
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID,
+                                                   navigationFallback: target.navigationFallback) { titles -> [String]? in
             guard target.readsMenus, let processID = target.processID else { return nil }
-            switch findItem(titles: AppCommandCatalog.normalizedTitles(titles), processID: processID) {
+            switch findItem(titles: AppCommandCatalog.normalizedTitles(titles), processID: processID,
+                            scope: AppCommandCatalog.menuScope(for: command)) {
             case .found(_, let path, _): return path
             case .notFound: return nil
             case .incomplete:
@@ -178,6 +192,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         switch resolution {
         case .menuItem(let path): return .menuItem(path)
         case .keys(let combo): return incomplete ? .unreadable : .keys(combo)
+        case .mouseButton(let number): return incomplete ? .unreadable : .mouseButton(number)
         case .nothing: return incomplete ? .unreadable : .notFound
         }
     }
@@ -187,9 +202,10 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
     /// Breadth-first over the menus, skipping the Apple menu, for the first enabled, primary leaf item with a known
     /// title. `notFound` only when every element read answered. The path names the item and the titled menus above
     /// it (a menu's own container has no title). With `acceptsDisabled`, a disabled item is the answer when no enabled
-    /// one follows.
-    private func findItem(titles: Set<String>, processID: pid_t, acceptsDisabled: Bool = false) -> WalkResult {
+    /// one follows. With `scope`, only the top-level menus it names are walked.
+    private func findItem(titles: Set<String>, processID: pid_t, acceptsDisabled: Bool = false, scope: [String]? = nil) -> WalkResult {
         guard let bar = access.menuBar(processID: processID), let barNode = access.node(bar) else { return .incomplete }
+        let scope = scope.map(AppCommandCatalog.normalizedTitles)
         var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1, [String]()) }
         var index = 0, failures = 0
         var disabled: WalkResult?
@@ -207,6 +223,8 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
                     if acceptsDisabled, disabled == nil { disabled = .found(element, path: path + [node.title], enabled: false) }
                 }
             } else if depth < Self.maximumDepth {
+                // Depth 1 is a menu bar item: its title names the top-level menu.
+                if depth == 1, let scope, !AppCommandCatalog.matches(node.title, anyOfNormalized: scope) { continue }
                 let childPath = node.title.isEmpty ? path : path + [node.title]
                 frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1, childPath) }
             }
@@ -285,6 +303,8 @@ enum AppCommandPreview: Equatable, Sendable {
     /// The menu item's path from the menu bar, such as ["View", "Show Sidebar"].
     case menuItem([String])
     case keys(KeyCombo)
+    /// The mouse button posted instead (Core Graphics button number).
+    case mouseButton(Int)
     /// Every menu was read: no item, no preset and no shared key.
     case notFound
     /// The menus could not be read to the end (no Accessibility, an app that did not answer).
@@ -314,6 +334,8 @@ final class AppCommandExecutor<Access: AppMenuAccess>: AppCommandExecuting {
         var focusedElement: () -> TypingGuard.FocusedElement?
         var secureInputEnabled: () -> Bool
         var post: (KeyPost) -> Void
+        /// Presses and releases a mouse button at the pointer.
+        var postMouseButton: (Int) -> Void
     }
 
     private var resolver: AppMenuCommandResolver<Access>
@@ -328,11 +350,19 @@ final class AppCommandExecutor<Access: AppMenuAccess>: AppCommandExecuting {
         switch request {
         case .keys(let post): postUnlessTyping(post)
         case .command(let command, let target):
-            guard case .keys(let combo) = resolver.perform(command, on: target) else { return }
-            // The key goes to whatever is frontmost now; if another app came forward since the action fired, it
-            // would act on the wrong app.
-            guard environment.frontmostProcessID() == target.processID else { return }
-            postUnlessTyping(KeyPost(combo: combo))
+            let outcome = resolver.perform(command, on: target)
+            // A key or click goes to whatever is frontmost now; if another app came forward since the action fired,
+            // it would act on the wrong app.
+            switch outcome {
+            case .keys(let combo):
+                guard environment.frontmostProcessID() == target.processID else { return }
+                postUnlessTyping(KeyPost(combo: combo, character: AppCommandCatalog.keyCharacter(for: command)))
+            case .mouseButton(let number):
+                guard environment.frontmostProcessID() == target.processID else { return }
+                environment.postMouseButton(number)
+            case .pressed, .unconfirmed, .nothing:
+                return
+            }
         case .reopenOrNewTab(let target):
             let action = AppCommandCatalog.reopenOrNewTabAction(reopenAvailable: resolver.reopenClosedItemEnabled(on: target))
             guard let combo = MouseButtonBinding(action).keyCombo, environment.frontmostProcessID() == target.processID else { return }
@@ -358,7 +388,8 @@ extension AppCommandExecutor where Access == AXAppMenuAccess {
             frontmostProcessID: { frontmost.processID },
             focusedElement: AXAppMenuAccess.focusedElement,
             secureInputEnabled: { IsSecureEventInputEnabled() },
-            post: { post in for event in SystemInputActions.keyEvents(for: post) { event.post(tap: .cgSessionEventTap) } }))
+            post: { post in for event in SystemInputActions.keyEvents(for: post) { event.post(tap: .cgSessionEventTap) } },
+            postMouseButton: { number in for event in SystemInputActions.mouseButtonEvents(number: number) { event.post(tap: .cgSessionEventTap) } }))
     }
 }
 
@@ -416,7 +447,11 @@ final class AppCommandPerformer: @unchecked Sendable {
     }
 
     /// Resolves the command for the app that was frontmost when the action fired.
-    @MainActor func perform(_ command: AppCommand) { submit(.command(command, Self.frontmostTarget())) }
+    @MainActor func perform(_ command: AppCommand, navigationFallback: NavigationFallback) {
+        var target = Self.frontmostTarget()
+        target.navigationFallback = navigationFallback
+        submit(.command(command, target))
+    }
 
     /// Reopens what the frontmost app closed last, or opens a new tab when it has nothing to reopen.
     @MainActor func reopenOrNewTab() { submit(.reopenOrNewTab(Self.frontmostTarget())) }

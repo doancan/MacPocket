@@ -198,3 +198,14 @@ public struct PointerService: Equatable, Sendable {
         return Array(entries.prefix(256))
     }
 }
+
+/// What the Mouse page shows when it finds no mouse. A Bluetooth mouse may stay out of the list until MacPocket
+/// has Bluetooth permission, so the page asks for it instead of saying no mouse is connected.
+public enum MouseAbsenceNotice: Equatable, Sendable {
+    case none, noMouse, bluetoothPermission
+
+    public static func notice(miceFound: Bool, bluetoothAllowed: Bool) -> Self {
+        guard !miceFound else { return .none }
+        return bluetoothAllowed ? .noMouse : .bluetoothPermission
+    }
+}

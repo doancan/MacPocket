@@ -65,12 +65,13 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 | Accessibility | Window switcher, window layout, menu bar editor, mouse buttons, text snippets |
 | Screen Recording | Window thumbnails, screenshots, screen recording |
 | Full Disk Access | Disk analysis and cleanup of protected locations |
-| Input Monitoring | Reading battery levels of Logitech devices over HID++ |
+| Input Monitoring | Logitech devices over HID++: reading battery levels, and actions for the extra buttons of mice |
 | Microphone | Optional audio in screen recordings |
 | Audio capture | Per-app volume mixer (audio is not stored) |
 | Location | Sunrise and sunset for night mode (stays on the Mac) |
 | Local Network | Discovering devices in the Local Network tool |
 | Removable Volumes | Writing a temporary test file to an external drive (Benchmark's disk test, Storage Location's write speed check) and copying moved developer data to it |
+| Desktop, Documents and Downloads folders | Extracting a RAR archive opened there next to it; scans of these folders in Disk Manager |
 | Automation (Apple Events) | Quick actions via Finder and System Events; opening SSH sessions in the chosen terminal |
 
 Release entitlements are in `Resources/MacPocketRelease.entitlements`: Apple events, audio input and location.
@@ -78,6 +79,13 @@ The debug build adds debugger access (`get-task-allow`); release builds do not. 
 embedded, `scripts/build/embed-network-filter.sh` adds the content-filter and system-extension install entitlements
 that its provisioning profiles grant. The filter (`Resources/NetworkFilter/Provider.entitlements`) and the widget
 (`Resources/Widget/MacPocketWidget.entitlements`) run sandboxed.
+
+### Logitech devices
+
+macOS allows opening a mouse or keyboard only with Input Monitoring. An opened device also delivers its ordinary reports,
+a Bluetooth keyboard's key presses included. MacPocket keeps such a keyboard open only while it reads the features, a
+few seconds, drops everything except HID++ reports before copying it, and never stores or logs any of them. The device information a person can copy lists features and buttons, no serial number or address
+([ADR 0037](../decisions/0037-logitech-buttons-over-hidpp.md)).
 
 ### Text snippets
 
@@ -152,6 +160,14 @@ and must lie inside an application folder or a Library (`UninstallScope`), so a 
 path cannot widen the reach. To show sizes, last use and signatures, the Applications page reads Spotlight's
 last-used date and checks each bundle's code signature locally; it lists disk images and installer packages in
 Downloads and on the Desktop (two levels deep), which macOS may ask the user to allow the first time.
+
+### Extracting archives
+
+RAR archives opened from Finder are untrusted input. macOS's own `bsdtar` reads them in a separate process, into a
+temporary folder. Paths and links that lead outside, sizes that do not fit the archive or the disk, and contents that
+fail their checksum stop the extraction before anything reaches the destination; nothing there is replaced, and the
+archive's quarantine mark is kept on every file
+([ADR 0038](../decisions/0038-extracting-rar-archives-from-finder.md)).
 
 ### Reading repositories
 

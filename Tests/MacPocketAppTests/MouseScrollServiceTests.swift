@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import MacPocketCore
 import XCTest
@@ -84,6 +85,79 @@ final class MouseScrollServiceTests: XCTestCase {
         service.settings.mouseDirection = nil
         service.configureTap()
         XCTAssertEqual(fixture.installs, 1, "back to macOS's setting wants no tap")
+    }
+
+    func testADirectionInOneAppRunsTheTap() {
+        let fixture = Fixture()
+        fixture.trusted = true
+        let service = service(fixture)
+        service.settings.enabled = false
+        service.start()
+        defer { service.stopForModule() }
+        XCTAssertFalse(service.tapActive)
+        service.settings.profiles["com.example.editor"] = .init()
+        XCTAssertFalse(service.tapActive)
+        service.settings.profiles["com.example.editor"]?.mouseDirection = .standard
+        XCTAssertTrue(service.tapActive)
+    }
+
+    /// Both tabs edit one list: an undo brings back both parts of a removed profile.
+    func testRemovingAProfileIsUndoneInBothServices() {
+        let defaults = temporaryDefaults()
+        let scrolling = MouseScrollService(defaults: defaults, isTrusted: { false }, tapInstaller: { _ in false })
+        let buttons = MouseButtonService(defaults: defaults, usesHardware: false)
+        let profiles = MouseAppProfiles(buttons: buttons, scrolling: scrolling)
+        let history = SettingsSnapshotUndo(\MouseAppProfiles.forScrolling)
+        let undoManager = UndoManager()
+        var changes = 0
+        let subscription = profiles.objectWillChange.sink { changes += 1 }
+        defer { subscription.cancel() }
+        buttons.settings.profiles["app"] = ["3": .init(.copy)]
+        scrolling.settings.profiles["app"] = .init()
+        scrolling.settings.profiles["app"]?.smooth = true
+        XCTAssertGreaterThanOrEqual(changes, 2, "the list follows both services")
+        let before = profiles.forScrolling
+        var removed = before
+        removed.profiles["app"] = nil
+        history.replace(profiles, with: removed, actionName: "Remove", undoManager: undoManager)
+        XCTAssertNil(MouseButtonSettings.load(from: defaults).profiles["app"])
+        XCTAssertNil(MouseScrollSettings.load(from: defaults).profiles["app"])
+        undoManager.undo()
+        XCTAssertEqual(profiles.forScrolling, before)
+        XCTAssertEqual(MouseScrollSettings.load(from: defaults).profiles["app"]?.smooth, true)
+    }
+
+    /// An import may remove the edited app's last trace in the other tab's settings; the tab must not go on editing it.
+    func testARemovedAppIsDeselectedWhicheverSettingsHeldIt() {
+        let defaults = temporaryDefaults()
+        let scrolling = MouseScrollService(defaults: defaults, isTrusted: { false }, tapInstaller: { _ in false })
+        let buttons = MouseButtonService(defaults: defaults, usesHardware: false)
+        let profiles = MouseAppProfiles(buttons: buttons, scrolling: scrolling)
+        @MainActor final class Selection { var application: String? = "app" }
+        func deselects(_ selection: Selection, _ view: some View, _ change: () -> Void) -> Bool {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view)
+            window.contentView?.layoutSubtreeIfNeeded()
+            defer { window.contentView = nil }
+            change()
+            let deadline = Date().addingTimeInterval(3)
+            while selection.application != nil, Date() < deadline {
+                window.contentView?.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            return selection.application == nil
+        }
+        buttons.settings.profiles["app"] = ["3": .init(.copy)]
+        let onScrolling = Selection()
+        XCTAssertTrue(deselects(onScrolling, MouseScrollView(profiles: profiles, application: Binding(get: { onScrolling.application }, set: { onScrolling.application = $0 }))) {
+            buttons.settings.profiles["app"] = nil
+        })
+        scrolling.settings.excludedBundleIDs = ["app"]
+        let onButtons = Selection()
+        XCTAssertTrue(deselects(onButtons, MouseButtonsView(profiles: profiles, application: Binding(get: { onButtons.application }, set: { onButtons.application = $0 }))) {
+            scrolling.settings.excludedBundleIDs = []
+        })
     }
 
     func testAStoppedModuleWantsNoTap() {
@@ -247,6 +321,45 @@ final class MouseScrollTapHandlerTests: XCTestCase {
         let handler = handler(box, trackpad: nil) { $0.enabled = true; $0.smooth = true }
         XCTAssertNotNil(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil))
         XCTAssertEqual(box.glides, [.stop])
+    }
+
+    func testTheFrontAppsOwnSettingsActOnANotch() throws {
+        let box = Box()
+        let own: (inout MouseScrollSettings) -> Void = {
+            $0.enabled = true
+            $0.linesPerNotch = 2
+            $0.profiles["com.example.editor"] = .init()
+            $0.profiles["com.example.editor"]?.linesPerNotch = 7
+        }
+        func lines(in app: String) throws -> Int64? {
+            handler(box, trackpad: nil, frontmost: app, adjust: own)
+                .handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil)?.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+        }
+        XCTAssertEqual(try lines(in: "com.example.editor"), 7)
+        XCTAssertEqual(try lines(in: "com.example.other"), 2)
+    }
+
+    func testTheFrontAppsOwnDirectionActsOnATrackpadGesture() throws {
+        let box = Box()
+        let own: (inout MouseScrollSettings) -> Void = {
+            $0.profiles["com.example.editor"] = .init()
+            $0.profiles["com.example.editor"]?.trackpadDirection = .system
+        }
+        let here = handler(box, frontmost: "com.example.editor", adjust: own), elsewhere = handler(box, frontmost: "other", adjust: own)
+        XCTAssertGreaterThan(try delta(here.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "as macOS has it")
+        XCTAssertLessThan(try delta(elsewhere.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
+    }
+
+    /// The tap reads only the resolved copy, so no event searches the profiles or the list of switched-off apps.
+    func testTheSnapshotIsResolvedBeforeAnyEvent() {
+        var settings = MouseScrollSettings()
+        settings.excludedBundleIDs = ["off"]
+        settings.profiles["off"] = .init()
+        settings.profiles["off"]?.smooth = true
+        let snapshot = MouseScrollTapHandler.Snapshot(settings: settings, frontmost: "off")
+        XCTAssertTrue(snapshot.excluded)
+        XCTAssertTrue(snapshot.settings.smooth)
+        XCTAssertTrue(snapshot.settings.profiles.isEmpty)
     }
 
     func testAnExcludedAppKeepsItsNotches() throws {

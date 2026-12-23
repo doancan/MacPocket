@@ -50,8 +50,10 @@ public enum BoundedProcess {
     static let drainGrace: TimeInterval = 1
 
     /// - Parameter environment: replaces the inherited environment when given.
+    /// - Parameter standardInput: empty unless given.
     public static func run(_ path: String, _ arguments: [String], timeout: TimeInterval,
-                           environment: [String: String]? = nil) async throws -> Result {
+                           environment: [String: String]? = nil,
+                           standardInput: FileHandle = .nullDevice) async throws -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
@@ -59,7 +61,7 @@ public enum BoundedProcess {
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
-        process.standardInput = FileHandle.nullDevice
+        process.standardInput = standardInput
         let deadline = Deadline(), cancelled = OneWayFlag()
         let outputReader = PipeReader(output.fileHandleForReading)
         let errorReader = PipeReader(errors.fileHandleForReading)

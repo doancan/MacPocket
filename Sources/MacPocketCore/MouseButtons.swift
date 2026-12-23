@@ -1,18 +1,19 @@
 import Foundation
 
 /// Core Graphics button numbers. Primary/secondary clicks can never be assigned. 100/101 are side-wheel
-/// directions.
+/// directions; from `logitechBase` up, Logitech controls only HID++ reports.
 public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendable, CaseIterable {
     public let rawValue: Int
     public var id: Int { rawValue }
     public var key: String { String(rawValue) }
     public init?(rawValue: Int) {
-        guard (2...31).contains(rawValue) || rawValue == 100 || rawValue == 101 else { return nil }
+        guard (2...31).contains(rawValue) || rawValue == 100 || rawValue == 101
+                || (Self.logitechBase + 1...Self.logitechBase + 0xFFFF).contains(rawValue) else { return nil }
         self.rawValue = rawValue
     }
     public static let allCases = ((2...31).map { $0 } + [100, 101]).compactMap(Self.init(rawValue:))
     public static let common = [2, 3, 4, 100, 101].compactMap(Self.init(rawValue:))
-    public var isWheel: Bool { rawValue >= 100 }
+    public var isWheel: Bool { rawValue == 100 || rawValue == 101 }
     public var localizedTitle: String {
         switch rawValue {
         case 2: String(localized: "Orta tuş")
@@ -20,7 +21,7 @@ public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendab
         case 4: String(localized: "Yan tuş 2")
         case 100: String(localized: "Yan teker sola")
         case 101: String(localized: "Yan teker sağa")
-        default: String(localized: "Fare tuşu \(rawValue + 1)")
+        default: logitechControl.map(LogitechControlName.title(for:)) ?? String(localized: "Fare tuşu \(rawValue + 1)")
         }
     }
 
@@ -138,8 +139,6 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
     public init(_ action: MouseButtonAction, shortcut: KeyCombo? = nil) { self.action = action; self.shortcut = shortcut }
     public var keyCombo: KeyCombo? {
         switch action {
-        case .back: .init(keyCode: 33, modifiers: .command)
-        case .forward: .init(keyCode: 30, modifiers: .command)
         case .copy: .init(keyCode: 8, modifiers: .command)
         case .paste: .init(keyCode: 9, modifiers: .command)
         case .closeTab: .init(keyCode: 13, modifiers: .command)
@@ -157,7 +156,7 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
             return SwitcherKeys.isSupported(combo.keyCode) && combo.modifiers.rawValue & ~15 == 0 ? .keys(combo) : .none
         }
         switch action {
-        case .native, .shortcut, .back, .forward, .copy, .paste, .closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight: return .none
+        case .native, .shortcut, .copy, .paste, .closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight: return .none
         case .commandBar: return .commandBar
         case .clipboard: return .clipboard
         case .shelf: return .shelf
@@ -171,6 +170,8 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
         case .mute: return .media(.mute)
         case .middleClick: return .middleClick
         case .optionClick: return .optionClick
+        case .back: return .appCommand(.back)
+        case .forward: return .appCommand(.forward)
         case .previousTab: return .appCommand(.previousTab)
         case .nextTab: return .appCommand(.nextTab)
         case .leftSidebar: return .appCommand(.leftSidebar)
@@ -187,18 +188,33 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
     }
 }
 
-public struct MouseButtonSettings: Codable, Equatable, Sendable {
+public struct MouseButtonSettings: Codable, Equatable, Sendable, AppProfileSettings {
     public var enabled = false
-    public var bindings: [String: MouseButtonBinding] = ["3": .init(.back), "4": .init(.forward)]
+    /// Empty by default: every button keeps its own behaviour until the person picks an action. Settings saved by
+    /// earlier versions keep the back and forward bindings they stored.
+    public var bindings: [String: MouseButtonBinding] = [:]
     /// Missing key inherits the global binding; explicit .native opts out for that input.
     public var profiles: [String: [String: MouseButtonBinding]] = [:]
     public var excludedBundleIDs: [String] = []
     public static let storageKey = "MacPocket.mouseButtons.settings"
+    public static let maximumProfiles = 128
+    public static let maximumExcludedApplications = 256
     public init() {}
+
+    /// How many buttons the app's profile sets for itself, an explicit "Değiştirme" included.
+    public func overriddenCount(for application: String) -> Int { profiles[application]?.count ?? 0 }
 
     public func binding(for input: MouseButtonInput, application: String?) -> MouseButtonBinding {
         guard enabled, application.map({ !excludedBundleIDs.contains($0) }) ?? true else { return .init(.native) }
         return application.flatMap { profiles[$0]?[input.key] } ?? bindings[input.key] ?? .init(.native)
+    }
+    /// Whether any assignment needs a Logitech device's HID++ side: one of its own controls, or both directions of the
+    /// side wheel (`LogitechDiverts.thumbWheel`).
+    public var usesLogitechControls: Bool {
+        ([bindings] + profiles.values).contains { assigned in
+            let inputs = Set(assigned.filter { $0.value.isExecutable }.keys.compactMap { Int($0).flatMap(MouseButtonInput.init(rawValue:)) })
+            return inputs.contains { $0.logitechControl != nil } || inputs.filter(\.isWheel).count == 2
+        }
     }
     public func explicitBinding(for input: MouseButtonInput, application: String?) -> MouseButtonBinding? {
         if let application { return profiles[application]?[input.key] }
@@ -216,8 +232,9 @@ public struct MouseButtonSettings: Codable, Equatable, Sendable {
         }
         result.bindings = valid(result.bindings)
         result.profiles = result.profiles.filter { !$0.key.isEmpty && $0.key.utf8.count <= 512 }
-            .sorted { $0.key < $1.key }.prefix(128).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
-        result.excludedBundleIDs = Array(Set(result.excludedBundleIDs.filter { !$0.isEmpty && $0.utf8.count <= 512 })).sorted().prefix(256).map { $0 }
+            .sorted { $0.key < $1.key }.prefix(maximumProfiles).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
+        result.excludedBundleIDs = Array(Set(result.excludedBundleIDs.filter { !$0.isEmpty && $0.utf8.count <= 512 })).sorted()
+            .prefix(maximumExcludedApplications).map { $0 }
         return result
     }
     public func save(to defaults: UserDefaults) {

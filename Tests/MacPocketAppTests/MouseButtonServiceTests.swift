@@ -71,6 +71,8 @@ final class MouseButtonTapHandlerTests: XCTestCase {
         var settings = MouseButtonSettings()
         settings.enabled = true
         settings.bindings["100"] = .init(.copy)
+        settings.bindings["3"] = .init(.back)
+        settings.bindings["4"] = .init(.forward)
         handler.publish(.init(settings: settings, frontmost: "com.apple.Safari", accepting: accepting,
                               availableActions: [.copy, .back, .forward]))
         return handler

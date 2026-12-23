@@ -65,7 +65,14 @@ if [ "$macpocket_variant" = dev ]; then
     macpocket_info="$macpocket_app_dir/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $macpocket_bundle_id" \
         -c "Set :CFBundleName $macpocket_display_name" -c "Set :CFBundleDisplayName $macpocket_display_name" \
-        -c "Delete :SUFeedURL" -c "Set :SUEnableAutomaticChecks false" "$macpocket_info"
+        -c "Delete :SUFeedURL" -c "Set :SUEnableAutomaticChecks false" \
+        -c "Set :NSServices:0:NSPortName $macpocket_display_name" \
+        -c "Set :NSServices:0:NSMenuItem:default Extract Archive ($macpocket_display_name)" "$macpocket_info"
+    # Only the release app opens RAR archives, so the two never compete for the type. MACPOCKET_DEV_OPENS_RAR=1 lets a
+    # Dev build open them too, to try a double-click.
+    if [ "${MACPOCKET_DEV_OPENS_RAR:-0}" != 1 ]; then
+        /usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$macpocket_info"
+    fi
 fi
 # Sparkle (auto-update) ships as a framework next to the binary; the app loads it from Contents/Frameworks.
 mkdir -p "$macpocket_app_dir/Contents/Frameworks"

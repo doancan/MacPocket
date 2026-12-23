@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import ImageIO
 import XCTest
 @testable import MacPocketCore
 
@@ -32,6 +33,72 @@ final class ScreenTextVisionTests: XCTestCase {
         try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
         let text = try ScreenTextReader.text(in: image("Merhaba Dünya 2026"))
         XCTAssertEqual(text.trimmingCharacters(in: .whitespacesAndNewlines), "Merhaba Dünya 2026")
+    }
+
+    /// "Copy Text" reads an edited screenshot as shown, so pixelated text must be out of the reader's reach.
+    func testPixelatedTextIsNotRead() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let original = try image("MacPocket 2026")
+        XCTAssertEqual(try ScreenTextReader.text(in: original).trimmingCharacters(in: .whitespacesAndNewlines), "MacPocket 2026")
+        let hidden = try XCTUnwrap(AnnotationRenderer.render(original, annotations: [
+            .pixelate(CGRect(x: 0, y: 0, width: original.width, height: original.height), block: 60),
+        ]))
+        XCTAssertFalse(try ScreenTextReader.text(in: hidden).contains("MacPocket"))
+    }
+
+    /// Given either picture whole, Vision loses or garbles words: the letters are too small for its size.
+    func testReadsSmallTextInLargeCapturesWithoutLosingOrRepeatingWords() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        // A long scrolling capture, and a desktop whose lines run across every seam between two parts.
+        for (size, fontSize, sentence) in [(CGSize(width: 1_600, height: 8_000), 22.0, "is on the scrolling page"),
+                                           (CGSize(width: 2_560, height: 1_440), 15, String(repeating: "keeps words whole between two parts and ", count: 8) + "ends")] {
+            let count = Int(size.height) / 80
+            let expected = (0..<count).map { "Row \(1_000 + $0) \(sentence)" }
+            let read = try ScreenTextReader.text(in: page(expected, size: size, fontSize: fontSize)).split(separator: "\n").map(String.init)
+            XCTAssertEqual(read, expected)
+        }
+    }
+
+    /// An area capture that reaches the screen's bottom right corner: Vision crashes on such a `cropping(to:)` image.
+    func testReadsACropThatEndsAtItsSourcesLastPixels() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let drawn = try page((0..<17).map { "Row \(1_000 + $0)" }, size: CGSize(width: 2_560, height: 1_440), fontSize: 30, x: 1_800, top: 90)
+        let png = try ScreenshotEncoder.encode(drawn, as: .png)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let screen = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let crop = try XCTUnwrap(screen.cropping(to: CGRect(x: 1_659, y: 839, width: 901, height: 601)))
+        XCTAssertEqual(try ScreenTextReader.text(in: crop).split(separator: "\n").map(String.init), (10..<17).map { "Row \(1_000 + $0)" })
+    }
+
+    /// Headlines of a Retina page: one that a tile's edge cuts and the next tile shows whole, and one that both cut.
+    func testReadsAHeadlineAcrossTheEdgesOfTwoPartsOnce() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        for x in stride(from: 560.0, through: 800, by: 40) {
+            let picture = try page(["Performance"], size: CGSize(width: 2_560, height: 700), fontSize: 104, x: x, top: 300)
+            XCTAssertEqual(try ScreenTextReader.text(in: picture), "Performance", "at \(x)")
+        }
+    }
+
+    func testReadsShortWordsAcrossPartsOnce() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let row = (10..<80).map(String.init).joined(separator: " ")
+        let read = try ScreenTextReader.text(in: page([row], size: CGSize(width: 2_560, height: 700), fontSize: 24, top: 300))
+        XCTAssertEqual(read, row)
+    }
+
+    private func page(_ lines: [String], size: CGSize, fontSize: CGFloat, x: CGFloat = 40, top: CGFloat = 50) throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: size))
+        let previous = NSGraphicsContext.current
+        defer { NSGraphicsContext.current = previous }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        for (index, line) in lines.enumerated() {
+            (line as NSString).draw(at: NSPoint(x: x, y: size.height - top - CGFloat(index) * 80),
+                                    withAttributes: [.font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: NSColor.black])
+        }
+        return try XCTUnwrap(context.makeImage())
     }
 
     /// Text in other Latin-script languages keeps its letters instead of being "corrected" into Turkish or English.

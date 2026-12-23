@@ -44,6 +44,9 @@ old one and update the old record's status.
 | [0033](0033-feature-modules.md) | Features in their own modules | Accepted |
 | [0034](0034-how-app-code-gets-its-dependencies.md) | How app code gets its dependencies | Accepted |
 | [0035](0035-the-app-builds-as-a-library.md) | The app builds as a library with a thin executable | Accepted |
+| [0036](0036-main-does-not-repeat-passed-tests.md) | Main does not repeat tests that passed on the pull request | Accepted |
+| [0037](0037-logitech-buttons-over-hidpp.md) | Logitech buttons over HID++ | Accepted |
+| [0038](0038-extracting-rar-archives-from-finder.md) | Extracting RAR archives from Finder | Accepted |
 
 ## Template
 

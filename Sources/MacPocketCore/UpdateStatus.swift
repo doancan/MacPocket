@@ -221,7 +221,7 @@ public extension UpdateProblem {
 public enum BusyActivity: CaseIterable, Sendable {
     // Declaration order is the order the guard names them in. An uninstall can run Homebrew inside it, and is
     // named as the larger operation.
-    case benchmark, uninstall, homebrew, diskCleanup, developerStorageMove, screenRecording
+    case benchmark, uninstall, homebrew, diskCleanup, developerStorageMove, screenRecording, archiveExtraction
 }
 
 /// Who asked MacPocket to quit, read from the quit Apple event's `kAEQuitReason`.
@@ -275,7 +275,7 @@ public enum TerminationBlockers {
     /// an uninstall or cleanup stops partway, with what it already removed gone and the rest left in place.
     private static func stopsForSystemQuit(_ activity: BusyActivity) -> Bool {
         switch activity {
-        case .benchmark, .screenRecording: true
+        case .benchmark, .screenRecording, .archiveExtraction: true
         case .uninstall, .homebrew, .diskCleanup, .developerStorageMove: false
         }
     }

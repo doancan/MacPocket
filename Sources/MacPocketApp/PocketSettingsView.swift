@@ -288,6 +288,8 @@ private struct PocketGeneralSettings: View {
             } header: { Text(Self.skippedConfirmations.section) }
             .onAppear { confirmationsSkipped = PocketConfirmation.anySkipped }
 
+            ArchiveSettingsSection()
+
             Section {
                 LabeledContent(Self.windowSwitcher.title) {
                     Button("Pencere Geçişi Ayarlarını Aç…") {

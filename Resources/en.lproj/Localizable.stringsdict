@@ -2521,5 +2521,85 @@
 			<string>Eject the disk first: %lld files are open.</string>
 		</dict>
 	</dict>
+	<key>%lld ek tuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld extra button</string>
+			<key>other</key>
+			<string>%lld extra buttons</string>
+		</dict>
+	</dict>
+	<key>%lld tuş başka bir uygulamada</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld button used by another app</string>
+			<key>other</key>
+			<string>%lld buttons used by another app</string>
+		</dict>
+	</dict>
+	<key>%lld özel tuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld custom button</string>
+			<key>other</key>
+			<string>%lld custom buttons</string>
+		</dict>
+	</dict>
+	<key>%lld özel kaydırma ayarı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld custom scroll setting</string>
+			<key>other</key>
+			<string>%lld custom scroll settings</string>
+		</dict>
+	</dict>
+	<key>%lld arşiv çıkarılamadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld archive couldn’t be extracted</string>
+			<key>other</key>
+			<string>%lld archives couldn’t be extracted</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

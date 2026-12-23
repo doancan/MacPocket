@@ -13,7 +13,7 @@
 | `make build` | Debug build of every target |
 | `make test` | Run the unit and integration tests |
 | `make verify` | `verify-app`, `verify-packages` and `verify-localizations` below. **Run before every push**. `make -j3 verify` runs the three parts in parallel |
-| `make verify-app` | The app and module tests, XCTest classes in parallel processes |
+| `make verify-app` | The app and module tests, batches of XCTest classes in parallel processes |
 | `make verify-app-one-thread` | The Swift Testing suites again on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
 | `make verify-packages` | Each local package's own tests |
 | `make verify-localizations` | Translations, installer strings, the site, and the scripts' self-tests ([CI](ci.md#adding-a-script-check)) |
@@ -48,7 +48,9 @@ Dev build different ones (or leave them off) when both run at once. The internet
 identifiers' provisioning profiles and is left out of the Dev build.
 
 `MACPOCKET_VARIANT=release` packages a debug build as the release app, and `MACPOCKET_VARIANT=dev` an optimized
-build as MacPocket Dev (useful for benchmarking a change). `scripts/build/install-local.sh debug` installs
+build as MacPocket Dev (useful for benchmarking a change). `MACPOCKET_DEV_OPENS_RAR=1` lets MacPocket Dev open RAR
+archives on a double-click, which only the release app does otherwise
+([ADR 0038](../decisions/0038-extracting-rar-archives-from-finder.md)). `scripts/build/install-local.sh debug` installs
 `~/Applications/MacPocket Dev.app` without quitting the release app. The Dev icon is generated from the release
 icon with `swift scripts/build/generate-dev-icon.swift <AppIcon.iconset> <AppIconDev.iconset>` and `iconutil`.
 

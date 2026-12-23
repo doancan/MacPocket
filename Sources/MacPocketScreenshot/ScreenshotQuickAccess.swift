@@ -4,7 +4,7 @@ import SwiftUI
 import MacPocketShared
 
 /// The preview cards after each capture, stacked in the bottom-left corner of the screen under the pointer.
-/// Hover for Copy, Save, Edit and Close; drag the picture into another app to hand over the file.
+/// Hover for Copy, Save, Edit, Pin, Copy Text and Close; drag the picture into another app to hand over the file.
 @MainActor
 final class ScreenshotQuickAccess {
     private unowned let service: ScreenshotService
@@ -54,7 +54,7 @@ final class QuickAccessCard {
         model = QuickAccessModel(capture: capture, service: service)
         panel = QuickAccessPanel()
         model.close = { [weak self] in if let self { close(self) } }
-        model.hoverChanged = { [weak self] hovering in self?.scheduleAutoClose(paused: hovering) }
+        model.staysOpenChanged = { [weak self] staysOpen in self?.scheduleAutoClose(paused: staysOpen) }
         panel.contentView = NSHostingView(rootView: QuickAccessCardView(model: model))
     }
 
@@ -116,16 +116,21 @@ private final class QuickAccessPanel: OverlayPanel, ScreenshotChrome {
 final class QuickAccessModel: ObservableObject {
     @Published var capture: ScreenshotCapture
     @Published var savedFlash = false
-    @Published private(set) var working = false
+    @Published private(set) var working = false { didSet { staysOpenChanged?(staysOpen) } }
+    var hovering = false { didSet { staysOpenChanged?(staysOpen) } }
+    /// The card does not close by itself under the pointer or before its output is done and reported.
+    var staysOpen: Bool { hovering || working }
     private unowned let service: ScreenshotService
-    private var outputTask: Task<Void, Never>?
+    private let textCopier: ScreenshotTextCopier
+    private(set) var outputTask: Task<Void, Never>?
     private var active = true
     var close: (() -> Void)?
-    var hoverChanged: ((Bool) -> Void)?
+    var staysOpenChanged: ((Bool) -> Void)?
 
-    init(capture: ScreenshotCapture, service: ScreenshotService) {
+    init(capture: ScreenshotCapture, service: ScreenshotService, textCopier: ScreenshotTextCopier = .live) {
         self.capture = capture
         self.service = service
+        self.textCopier = textCopier
     }
 
     var thumbnail: NSImage {
@@ -149,6 +154,24 @@ final class QuickAccessModel: ObservableObject {
                 self.service.host.notify(String(localized: "Panoya kopyalandı"), "doc.on.doc")
                 self.close?()
             } catch is CancellationError {} catch { self.showError(error) }
+        }
+    }
+
+    /// Copies the text in the picture. The card stays, because the picture itself is not on the clipboard.
+    func copyText() {
+        guard active, !working else { return }
+        let image = capture.image
+        working = true
+        outputTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.working = false; self.outputTask = nil }
+            do {
+                let notice = try await self.textCopier.copy(from: image).notice
+                self.service.host.notify(notice.message, notice.symbol)
+            } catch is CancellationError {} catch {
+                guard self.active else { return }
+                self.service.host.notify(String(localized: "Metin okunamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
+            }
         }
     }
 
@@ -198,9 +221,14 @@ final class QuickAccessModel: ObservableObject {
     }
 }
 
-private struct QuickAccessCardView: View {
+struct QuickAccessCardView: View {
     @ObservedObject var model: QuickAccessModel
-    @State private var hovering = false
+    @State private var hovering: Bool
+
+    init(model: QuickAccessModel, hovering: Bool = false) {
+        self.model = model
+        _hovering = State(initialValue: hovering)
+    }
 
     /// The thumbnail's corners follow the glass card's, inset by the 4 pt padding.
     private var thumbnailShape: ConcentricRectangle { ConcentricRectangle(corners: .concentric(minimum: .fixed(8)), isUniform: true) }
@@ -220,6 +248,7 @@ private struct QuickAccessCardView: View {
                         action("Düzenle", symbol: "pencil.tip.crop.circle") { model.edit() }
                         action("Sabitle", symbol: "pin") { model.pin() }
                     }
+                    action("Metni Kopyala", symbol: "text.viewfinder") { model.copyText() }
                 }
                 .disabled(model.working)
                 VStack {
@@ -243,12 +272,12 @@ private struct QuickAccessCardView: View {
         .padding(4)
         .containerShape(.rect(cornerRadius: LiquidGlass.compactRadius))
         .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.compactRadius))
-        .onHover { hovering = $0; model.hoverChanged?($0) }
-        .onChange(of: model.working) { model.hoverChanged?(model.working || hovering) }
+        .onHover { hovering = $0; model.hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu {
             Button("Ekranda sabitle") { model.pin() }
             Button("Kopyala") { model.copy() }
+            Button("Metni Kopyala") { model.copyText() }
             Button("Düzenle") { model.edit() }
             Button("Kapat") { model.close?() }
         }

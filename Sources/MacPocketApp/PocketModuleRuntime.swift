@@ -78,9 +78,9 @@ final class PocketModuleRuntime: ObservableObject {
             .mouseButtons: .init(start: {
                 MouseButtonService.shared.start()
                 MouseClickFilterService.shared.start()
-            }, stop: {
+            }, stop: { [weak self] in
                 MouseClickFilterService.shared.stopForModule()
-                MouseButtonService.shared.stopForModule()
+                MouseButtonService.shared.stopForModule(quitting: self?.shuttingDown == true)
             }),
             .mouseScroll: .init(start: {
                 MouseScrollService.shared.start()

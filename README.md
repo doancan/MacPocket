@@ -72,7 +72,7 @@ New versions install from inside the app (Sparkle).
 | :-: | --- | --- |
 | 🌐 | **Network** | Overview and connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
 | 🖥️ | **System** | USB and Thunderbolt · Hidden settings · Maintenance · Quick actions · Startup items · Power schedule · Menu bar organizer |
-| 💽 | **Disk and files** | Drive health and safe eject · Disk Cleaner · Space Map (large, old and duplicate files) · App leftovers · File shelf |
+| 💽 | **Disk and files** | Drive health and safe eject · Disk Cleaner · Space Map (large, old and duplicate files) · App leftovers · RAR extraction from Finder · File shelf |
 | 🧑‍💻 | **Developer** | Storage location · Simulators · Projects |
 | 🪟 | **Display** | Display settings (hidden HiDPI modes, refresh rate, mirroring) · Brightness · Screenshot · Screen recording · Grab from screen (text, QR, color) · Screen cleaning |
 | ⚡ | **Productivity** | Window switcher · Window layout · Dock previews · Command bar · Clipboard history · Close protection · App freezer · Keep awake |
