@@ -140,7 +140,7 @@ account uses an API key the user enters, kept in the Keychain
 
 ## Known limits
 
-- Fan control, battery charge limiting and battery hardware behavior are developed
+- Fan control and battery hardware behavior are developed
   and verified on a desktop Mac; they are not validated on MacBook hardware.
 - Advanced power automation is incomplete.
 - Internet control needs the user to approve the system extension; enforcement on
