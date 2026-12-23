@@ -127,7 +127,8 @@ final class AudioOutputService: ObservableObject {
     private func outputChanged() {
         reload()
         let now = devices.first { $0.objectID == current }
-        if let level = AudioOutputRules.volumeAfterSwitch(from: previous, to: now, settings: settings), let now {
+        let volume = now.flatMap { AudioOutputSystem.volume(of: $0.objectID) }
+        if let level = AudioOutputRules.volumeAfterSwitch(from: previous, to: now, volume: volume, settings: settings), let now {
             AudioOutputSystem.setVolume(level, of: now.objectID)
             PocketToast.show(String(localized: "\(now.name): ses \(pocketPercent(level * 100)) seviyesine indirildi"), symbol: "speaker.wave.1")
         }

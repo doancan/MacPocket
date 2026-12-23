@@ -22,12 +22,19 @@ final class AudioOutputRulesTests: XCTestCase {
 
     func testVolumeDropsOnlyWhenPersonalAudioFallsBackToSpeakers() {
         let settings = AudioOutputSettings()
-        XCTAssertEqual(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, settings: settings), 0.25)
-        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: speakers, to: airPods, settings: settings))
-        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: monitor, to: speakers, settings: settings))
+        XCTAssertEqual(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, volume: 0.6, settings: settings), 0.25)
+        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: speakers, to: airPods, volume: 0.6, settings: settings))
+        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: monitor, to: speakers, volume: 0.6, settings: settings))
         var off = settings
         off.speakerVolumeAfterHeadphones = nil
-        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, settings: off))
+        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, volume: 0.6, settings: off))
+    }
+
+    func testSpeakersThatAreAlreadyQuieterAreNotTurnedUp() {
+        let settings = AudioOutputSettings()
+        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, volume: 0.1, settings: settings))
+        XCTAssertNil(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, volume: 0, settings: settings))
+        XCTAssertEqual(AudioOutputRules.volumeAfterSwitch(from: airPods, to: speakers, volume: nil, settings: settings), 0.25, "unknown")
     }
 }
 
