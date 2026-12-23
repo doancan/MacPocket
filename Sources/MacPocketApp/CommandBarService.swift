@@ -39,6 +39,8 @@ final class CommandBarService: ObservableObject {
         var canRemember: Bool { id != Self.fromQueryID && ![.window, .clipboard].contains(search.kind) }
         /// Said in place of the title: a copied credential's title still shows a few of its characters.
         var spokenTitle: String?
+        /// Whether ⌥↩ pastes something else than ↩: a copied image has no plain text.
+        var pastesPlainText = false
         /// What VoiceOver says when the arrow keys reach the row; never the searchable text behind it.
         var spoken: String { [spokenTitle ?? search.title, search.kind.localizedTitle].joined(separator: ", ") }
         /// The row built from the query itself, a parameter command or a calculation: never remembered or pinned.
@@ -220,7 +222,8 @@ final class CommandBarService: ObservableObject {
                                keywords: String((item.content.plainText ?? "").prefix(CommandSearch.maximumClipboardTextCharacters)), kind: .clipboard)
         }
         return zip(items, searches).map { item, search in
-            Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id), spokenTitle: item.spokenTitle)
+            Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id), spokenTitle: item.spokenTitle,
+                  pastesPlainText: item.content.kind != .image)
         }
     }
 
