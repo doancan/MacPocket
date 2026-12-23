@@ -84,9 +84,12 @@ public enum AudioOutputRules {
         return candidates[(index + 1) % candidates.count]
     }
 
-    /// The volume to set when the default output changes from `old` to `new`; nil leaves it alone.
-    public static func volumeAfterSwitch(from old: AudioOutputDevice?, to new: AudioOutputDevice?, settings: AudioOutputSettings) -> Double? {
+    /// The volume to set when the default output changes from `old` to `new`, which plays at `volume`; nil leaves it
+    /// alone. Speakers that are already quieter stay as they are: this only ever turns the sound down.
+    public static func volumeAfterSwitch(from old: AudioOutputDevice?, to new: AudioOutputDevice?, volume: Double?,
+                                         settings: AudioOutputSettings) -> Double? {
         guard let level = settings.speakerVolumeAfterHeadphones, let old, let new, old.isPersonal, !new.isPersonal else { return nil }
+        if let volume, volume <= level { return nil }
         return level
     }
 }
