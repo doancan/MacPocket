@@ -622,10 +622,12 @@ private struct OnboardingChipSurface: ViewModifier {
 }
 
 private struct OnboardingPressStyle: ButtonStyle {
+    @PocketReduceMotion private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
@@ -708,6 +710,7 @@ private struct OnboardingOrbit: View {
 
 private struct OnboardingPermissions: View {
     @ObservedObject var model: OnboardingModel
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -759,7 +762,7 @@ private struct OnboardingPermissions: View {
                 }
                 .padding(.horizontal, PocketSpacing.xxl)
                 .padding(.bottom, PocketSpacing.l)
-                .animation(.easeOut(duration: 0.25), value: model.relaunchSuggested)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.relaunchSuggested)
             }
         }
         .padding(.top, PocketSpacing.l)
@@ -773,7 +776,7 @@ private struct OnboardingPermissions: View {
             Circle().trim(from: 0, to: fraction)
                 .stroke(PocketTheme.brandGradient, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.spring(response: 0.6, dampingFraction: 0.8), value: fraction)
+                .animation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.8), value: fraction)
             VStack(spacing: 0) {
                 Text(verbatim: "\(model.grantedCount)/\(model.applicable.count)").font(.system(size: 15, weight: .bold)).monospacedDigit()
                 Text("verildi").font(.system(size: 9)).foregroundStyle(.secondary)
@@ -792,6 +795,7 @@ struct OnboardingPermissionRow: View {
     let audioOnlyNote: Bool
     let requested: Bool
     let request: () -> Void
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
@@ -829,7 +833,7 @@ struct OnboardingPermissionRow: View {
             RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous)
                 .strokeBorder(PocketTheme.disk.opacity(state.isGranted ? 0.55 : 0), lineWidth: 1.2)
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: state)
+        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.75), value: state)
     }
 
     @ViewBuilder private var trailing: some View {
@@ -938,6 +942,7 @@ private struct OnboardingPreferences: View {
 private struct OnboardingFinish: View {
     @ObservedObject var model: OnboardingModel
     @State private var appeared = false
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         VStack(spacing: PocketSpacing.l) {
@@ -947,7 +952,7 @@ private struct OnboardingFinish: View {
                     .scaleEffect(appeared ? 1 : 0.6)
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 72, weight: .semibold))
                     .foregroundStyle(.white, PocketTheme.disk)
-                    .symbolEffect(.bounce, value: appeared)
+                    .symbolEffect(.bounce, value: !reduceMotion && appeared)
             }
             VStack(spacing: PocketSpacing.s) {
                 Text("Hazırsın").font(.system(size: 34, weight: .bold))
@@ -978,7 +983,7 @@ private struct OnboardingFinish: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, PocketSpacing.xxl)
-        .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { appeared = true } }
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.6)) { appeared = true } }
     }
 
     /// The global shortcuts that are live now, so they are learned on day one.
