@@ -8011,3 +8011,7 @@
 "Bu kısayolu şu uygulama da kullanıyor: %@" = "%@ also uses this shortcut.";
 "macOS’un kendi ekran görüntüsü kısayolu da bu tuşları kullanıyor." = "macOS’s own screenshot shortcut also uses these keys.";
 "macOS bu kısayolu kaydetmedi; başka bir uygulama kullanıyor olabilir." = "macOS did not accept this shortcut; another app may be using it.";
+"Bluetooth fareleri görmek için Bluetooth izni gerekli. Ayarların kaydedilir ve fare görününce uygulanır." = "Bluetooth permission is needed to see Bluetooth mice. Your settings are saved and apply once the mouse appears.";
+"Farenin geri tuşu" = "The mouse’s back button";
+"Farenin ileri tuşu" = "The mouse’s forward button";
+"Bluetooth" = "Bluetooth";

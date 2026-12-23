@@ -36,7 +36,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>MacPocket, ses mikserinde seçtiğin uygulamaların sesini yakalayıp ayarladığın seviyede yeniden çalar; ses kaydedilmez ve bu Mac’ten çıkmaz.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>MacPocket, Bluetooth Pilleri’nde tıkladığında eşleşmiş bir aygıta bağlanır ya da bağlantısını keser; başka bir şey yapmaz.</string>
+	<string>MacPocket, Bluetooth Pilleri’nde tıkladığında eşleşmiş bir aygıta bağlanır ya da bağlantısını keser ve Fare aracında Bluetooth farelerini listeler; başka bir şey yapmaz.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_companion-link._tcp</string>
