@@ -65,9 +65,9 @@ struct HomebrewAutoUpdateSections: View {
                 if package == nil, model.inventory != nil {
                     Text("Kurulu değil").foregroundStyle(.secondary)
                 } else if package?.pinned == true {
-                    Label("Sabit", systemImage: "pin.fill").foregroundStyle(.secondary)
+                    Label("Sabitlenmiş", systemImage: "pin.fill").foregroundStyle(.secondary)
                 }
-                Button("Çıkar") { autoUpdater.setChosen(id, false) }
+                Button(String(localized: "Homebrew.autoUpdate.remove", defaultValue: "Çıkar")) { autoUpdater.setChosen(id, false) }
                     .help("Otomatik güncellemeden çıkar")
                     .accessibilityLabel(Text("\(id.name) otomatik güncellemeden çıkar"))
             } label: {

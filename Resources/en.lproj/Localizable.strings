@@ -1387,7 +1387,7 @@
 "%@ dolu" = "%@ full";
 "%@ ile panel" = "%@ opens the panel";
 "%@ uyanık tut" = "Keep awake for %@";
-"%@ · %@ içinde boş" = "%@ free of %@";
+"%@ · %@ içinde boş" = "%@ · free of %@";
 "Bu oturumda ↓ %@ · ↑ %@" = "This session ↓ %@ · ↑ %@";
 "Denetle" = "Check";
 "Durdurana kadar uyanık tut" = "Keep awake until stopped";
@@ -6528,6 +6528,8 @@
 "Simülatör yok" = "No Simulators";
 "Simülatörler Xcode ile gelir. Xcode’u kur, bir kez aç ve bu sayfayı yenile." = "Simulators come with Xcode. Install Xcode, open it once and refresh this page.";
 "Simülatörler okunuyor…" = "Reading simulators…";
+"Action.powerOn" = "Power on";
+"Action.shutDown" = "Shut Down";
 "Son kullanılanlar" = "Recent";
 "Son kullanım %@" = "Last used %@";
 "Temiz durum çubuğu" = "Clean status bar";
@@ -7592,6 +7594,7 @@
 "formulae.brew.sh’te Aç" = "Open on formulae.brew.sh";
 "“%@” için sonuçlar" = "Results for “%@”";
 "Homebrew.kind.formula" = "Formula";
+"Homebrew.autoUpdate.remove" = "Remove";
 "Homebrew.kind.cask" = "Cask";
 "Homebrew.discover.action" = "Action";
 "Bu türde popüler paket yok" = "No popular packages of this kind";
@@ -7880,6 +7883,7 @@
 "Mikrofon sırası" = "Microphone order";
 "Mikrofon: %@" = "Microphone: %@";
 "Tercih edilen aygıtlar" = "Preferred devices";
+"AudioOutput.device.disconnected" = "Not connected";
 "macOS en son bağlanan aygıta geçer. Bu açıkken MacPocket, bağlı olan en üst aygıtı seçer; listedeki hiçbir aygıt bağlı değilse seçime dokunmaz. Kullanılmayacak mikrofon bağlanıp varsayılan olursa başka bir mikrofona geçilir." = "macOS switches to the device that connected last. With this on, MacPocket picks the highest connected device; if none in the list is connected, it leaves the choice alone. When a microphone you never use connects and becomes the default, another microphone is chosen.";
 "Çıkış ekle" = "Add Output";
 "Çıkış sırası" = "Output order";

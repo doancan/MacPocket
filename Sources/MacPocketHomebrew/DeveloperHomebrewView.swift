@@ -337,7 +337,7 @@ private struct HomebrewOutdatedRow: View {
 
     var body: some View {
         LabeledContent {
-            if item.pinned { Label("Sabit", systemImage: "pin.fill").labelStyle(.titleAndIcon).foregroundStyle(.secondary) }
+            if item.pinned { Label("Sabitlenmiş", systemImage: "pin.fill").labelStyle(.titleAndIcon).foregroundStyle(.secondary) }
             if automatic { HomebrewAutomaticBadge() }
             Button("Güncelle", action: upgrade)
                 .disabled(disabled || item.pinned)

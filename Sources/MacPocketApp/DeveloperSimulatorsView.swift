@@ -223,7 +223,7 @@ private struct SimulatorDeviceRow: View {
                 Button {
                     Task { await model.perform(device.isBooted ? .shutdown : .boot, on: device) }
                 } label: {
-                    Label(device.isBooted ? "Kapat" : "Başlat", systemImage: device.isBooted ? "stop.fill" : "play.fill")
+                    Label(device.isBooted ? String(localized: "Action.shutDown", defaultValue: "Kapat") : String(localized: "Başlat"), systemImage: device.isBooted ? "stop.fill" : "play.fill")
                 }
                 .controlSize(.small)
                 .disabled(isBusy)
