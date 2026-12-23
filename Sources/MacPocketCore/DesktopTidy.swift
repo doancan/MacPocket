@@ -103,6 +103,13 @@ public enum DesktopTidy {
         return !enabled.old || ageDays.new < ageDays.old
     }
 
+    /// Whether the automatic run waited a full `interval` since the last one; nil when there was none.
+    /// Not measured with the Mac's clock: setting it must neither delay the run nor bring it forward, as files move.
+    public static func checkIsDue(last: ContinuousClock.Instant?, now: ContinuousClock.Instant = .now) -> Bool {
+        guard let last else { return true }
+        return now - last >= .seconds(interval)
+    }
+
     public static func isDue(created: Date, ageDays: Int, now: Date) -> Bool {
         now.timeIntervalSince(created) >= TimeInterval(max(1, ageDays)) * 86_400
     }

@@ -122,7 +122,7 @@ public enum SystemDataAutomationPolicy {
     public static func isScanDue(_ settings: SystemDataAutomationSettings, state: SystemDataAutomationState, now: Date) -> Bool {
         guard settings.needsBackgroundScan else { return false }
         guard let last = state.lastScan else { return true }
-        return now.timeIntervalSince(last) >= scanInterval
+        return last.hasPassed(scanInterval, now: now)
     }
 
     /// Decides what a finished scan should lead to and updates `state`. `watching` is true when the user
@@ -174,7 +174,7 @@ public enum SystemDataAutomationPolicy {
 
     private static func isWeeklyDue(_ last: Date?, now: Date) -> Bool {
         guard let last else { return true }
-        return now.timeIntervalSince(last) >= 7 * 86_400
+        return last.hasPassed(7 * 86_400, now: now)
     }
 
     private static func topGrowingGroup(report: SystemDataReport, history: SystemDataHistory) -> SystemDataGroup? {

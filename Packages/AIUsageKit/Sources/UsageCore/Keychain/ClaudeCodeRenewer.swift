@@ -86,7 +86,7 @@ public final class RenewAttempts: @unchecked Sendable {
     func begin(at date: Date, gap: TimeInterval) -> RenewResult? {
         lock.lock()
         defer { lock.unlock() }
-        if let last, date.timeIntervalSince(last.date) < gap { return last.result }
+        if let last, !last.date.predatesClockChange(now: date), date.timeIntervalSince(last.date) < gap { return last.result }
         last = (date, .unavailable)
         return nil
     }

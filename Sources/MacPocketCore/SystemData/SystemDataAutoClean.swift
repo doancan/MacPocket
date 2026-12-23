@@ -51,6 +51,6 @@ public enum SystemDataAutoClean {
     /// A weekly clean is due once seven days have passed since the last one (or there never was one).
     public static func isDue(lastRun: Date?, now: Date = Date()) -> Bool {
         guard let lastRun else { return true }
-        return now.timeIntervalSince(lastRun) >= 7 * 86_400
+        return lastRun.hasPassed(7 * 86_400, now: now)
     }
 }

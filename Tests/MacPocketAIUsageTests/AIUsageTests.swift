@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 import UsageCore
 @testable import MacPocketAIUsage
@@ -236,6 +237,18 @@ final class AIUsageServiceTests: XCTestCase {
         service.remove(found[0].id)
         await service.discoverAccounts(now: .now.addingTimeInterval(AIUsageService.discoveryInterval + 1))
         XCTAssertEqual(service.settings.accounts.map(\.name), ["Personal"])
+        service.stop()
+    }
+    /// The Mac's clock was ahead and is corrected: readings and looks taken "in the future" hold nothing back.
+    func testAClockSetBackDoesNotStopTheRefresh() async {
+        let entry = account("Work")
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in UsageFixtureProvider(20) }
+        XCTAssertTrue(service.add(entry))
+        service.setEnabled(true)
+        let ahead = Date.now.addingTimeInterval(86_400), corrected = Date.now
+        await service.refresh(now: ahead)
+        XCTAssertGreaterThan(service.nextRefresh(for: entry, now: ahead), ahead)
+        XCTAssertLessThanOrEqual(service.nextRefresh(for: entry, now: corrected), corrected)
         service.stop()
     }
     func testAStoppedServiceDoesNotLookForAccounts() async {

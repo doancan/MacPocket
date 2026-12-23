@@ -55,4 +55,11 @@ import XCTest
         }
         XCTAssertEqual(CommandBarService.Entry.Target.control(.stopKeepingAwake).owners, [])
     }
+
+    func testTheAppListIsReadAgainAfterAMinuteOrAClockSetBack() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(CommandBarService.applicationsAreStale(readAt: now - 30, now: now))
+        XCTAssertTrue(CommandBarService.applicationsAreStale(readAt: now - 61, now: now))
+        XCTAssertTrue(CommandBarService.applicationsAreStale(readAt: now + 86_400, now: now))
+    }
 }
