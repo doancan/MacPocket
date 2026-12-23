@@ -4119,6 +4119,7 @@
 "Sistem yapılandırması bekleniyor…" = "Waiting for system configuration…";
 "Sürümü Aç" = "Open Release";
 "Uygulama kuralları" = "Application rules";
+"En fazla %lld uygulama için kural ekleyebilirsin. Yenisi için birini kaldır." = "You can add rules for up to %lld apps. Remove one to add another.";
 "Uygulamanın kod imzası doğrulanamadı." = "Could not verify the application’s code signature.";
 "Uzantı isteği tamamlandı. Kuralları uygulayabilirsin." = "Extension request completed. You can apply your rules.";
 "Uzantı kurulumu yeniden başlatma bekliyor." = "Extension installation requires a restart.";

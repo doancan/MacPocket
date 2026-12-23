@@ -115,7 +115,10 @@ import SystemExtensions
         }
         let name = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleName") as? String ?? url.deletingPathExtension().lastPathComponent
         var rules = policy.rules.filter { $0.identity != identity }
-        guard rules.count < 512 else { return }
+        guard rules.count < AppNetworkPolicy.maximumRules else {
+            message = String(localized: "En fazla \(AppNetworkPolicy.maximumRules) uygulama için kural ekleyebilirsin. Yenisi için birini kaldır.")
+            return
+        }
         rules.append(.init(identity: identity, name: name))
         policy.rules = rules
         persist()
