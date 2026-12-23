@@ -47,6 +47,8 @@ final class VolumeMixerService {
             settings.save(to: defaults)
             apply()
             updatePolling()
+            // Nothing was read while no app was changed.
+            if inventory == nil { reread() }
         }
     }
     private(set) var apps: [AudioApp] = []
@@ -230,9 +232,11 @@ final class VolumeMixerService {
     }
 
     /// A read caused by a timer or a listener. Only the first one, with nothing to show yet, is shown as reading;
-    /// later ones (also retries after a failed read) leave the Refresh button alone.
+    /// later ones (also retries after a failed read) leave the Refresh button alone. With no view open and no app
+    /// changed nothing is read, and what an earlier read found no longer counts.
     private func reread() {
         guard moduleRunning else { return }
+        guard !viewers.isEmpty || hasChanges || refreshing else { inventory = nil; return }
         if !hasRead, !refreshing { refreshing = true }
         if scanInFlight { scanAgain = true; return }
         scanInFlight = true
