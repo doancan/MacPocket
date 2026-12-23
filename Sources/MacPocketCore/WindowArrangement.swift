@@ -125,7 +125,8 @@ public enum WindowArrangementPlan {
     static let reachableWidth: CGFloat = 40
     static let titleBarHeight: CGFloat = 28
 
-    static func isReachable(_ frame: CGRect, on displays: [CGRect]) -> Bool {
+    /// `frame` and `displays` in Accessibility coordinates.
+    public static func isReachable(_ frame: CGRect, on displays: [CGRect]) -> Bool {
         let titleBar = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: min(frame.height, titleBarHeight))
         return displays.contains { display in
             let overlap = display.intersection(titleBar)
