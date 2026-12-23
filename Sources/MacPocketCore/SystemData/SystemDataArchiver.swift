@@ -57,6 +57,7 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
     /// would rewrite it is done, or the records it holds would be lost.
     case manifestUnreadable(path: String, reason: String)
     case archiveUnavailable(String)
+    case archiveStillExists(String)
 
     public var errorDescription: String? {
         switch self {
@@ -84,6 +85,7 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
             String(localized: "Arşiv listesi okunamadı (\(reason)). İçindeki kayıtlar kaybolmasın diye arşivleme, geri yükleme ve silme yapılmıyor: \(path)")
         case .archiveUnavailable(let path):
             String(localized: "Arşiv bulunamıyor; bulunduğu disk bağlı değil ya da dosya taşınmış veya silinmiş: \(path)")
+        case .archiveStillExists(let path): String(localized: "Arşiv yerinde duruyor; kayıt listeden kaldırılmadı: \(path)")
         }
     }
 }
@@ -324,6 +326,19 @@ public actor SystemDataArchiver {
         if lstat(record.archivePath, &info) == 0 {
             try FileManager.default.removeItem(atPath: record.archivePath)
         } else if errno != ENOENT || !Self.volumeIsConnected(record.archivePath) {
+            throw SystemDataArchiveError.archiveUnavailable(record.archivePath)
+        }
+        try save(stored.filter { $0.id != record.id })
+    }
+
+    /// Takes a record off the list when its archive is already gone, and never deletes a file: the archive may
+    /// have come back (its disk reconnected) since the list was read.
+    public func removeRecord(_ record: SystemDataArchiveRecord) throws {
+        guard !busyRecords.contains(record.id) else { throw SystemDataArchiveError.inProgress }
+        let stored = try load()
+        var info = stat()
+        guard lstat(record.archivePath, &info) != 0 else { throw SystemDataArchiveError.archiveStillExists(record.archivePath) }
+        guard errno == ENOENT, Self.volumeIsConnected(record.archivePath) else {
             throw SystemDataArchiveError.archiveUnavailable(record.archivePath)
         }
         try save(stored.filter { $0.id != record.id })
