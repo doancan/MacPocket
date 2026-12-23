@@ -108,9 +108,9 @@ package final class ClipboardPanelController {
         case 53: // esc: leaves the preview first
             if state.previewing { state.previewing = false } else { close() }
             return true
-        case 125: state.move(by: 1)
+        case 125: move(state, by: 1)
         return true // ↓
-        case 126: state.move(by: -1)
+        case 126: move(state, by: -1)
         return true // ↑
         case 36, 76: // ↩, enter
             guard let item = state.selectedItem else { return true }
@@ -142,6 +142,12 @@ package final class ClipboardPanelController {
         default:
             return false
         }
+    }
+
+    /// Focus stays in the search field, so VoiceOver does not read the row the arrow keys reach by itself.
+    private func move(_ state: ClipboardSearchModel, by offset: Int) {
+        state.move(by: offset)
+        if let item = state.selectedItem { AccessibilityNotification.Announcement(item.spokenSummary).post() }
     }
 
     private static let digitKeys: [UInt16: Int] = [18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9]
@@ -227,6 +233,8 @@ struct ClipboardPanelView: View {
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2) { choose(item, false) }
                             .onTapGesture { state.selectedIndex = index }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { choose(item, false) }
                     }
                 }
                 .padding(PocketSpacing.s)
@@ -329,6 +337,8 @@ struct ClipboardItemRow: View {
                 .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
+                    // A credential's title still shows a few of its characters.
+                    .accessibilityLabel(Text(verbatim: item.spokenTitle))
                     .font(.body)
                     .lineLimit(item.content.kind == .text ? 2 : 1)
                     .truncationMode(item.content.kind == .link ? .middle : .tail)
@@ -390,6 +400,10 @@ extension ClipboardItem {
     package var listSymbol: String { secret == nil ? content.kind.symbol : "key" }
     /// The kind shown under a row; a credential says when it leaves instead (its kind is already the title).
     package var listKind: String { secret == nil ? content.kind.title : String(localized: "2 dk içinde silinir") }
+    /// The title for VoiceOver. Of a credential it is the kind alone, not even the characters its masked title shows.
+    package var spokenTitle: String { secret?.secret.kind.title ?? title }
+    /// What VoiceOver says when the arrow keys reach the item.
+    var spokenSummary: String { [spokenTitle, listKind].joined(separator: ", ") }
 }
 
 extension ClipboardContent.Kind {

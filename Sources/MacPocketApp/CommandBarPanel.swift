@@ -61,7 +61,10 @@ final class CommandBarPanelController {
 
         switch Self.command(keyCode: event.keyCode, modifiers: event.modifierFlags) {
         case .close?: service.close()
-        case .move(let offset)?: service.move(by: offset)
+        case .move(let offset)?:
+            service.move(by: offset)
+            // Focus stays in the search field, so VoiceOver does not read the row by itself.
+            if let row = service.selectedRow { AccessibilityNotification.Announcement(row.spoken).post() }
         case .run(let way)?: service.executeSelected(way)
         case .runResult(let index)?: service.execute(resultAt: index)
         case nil: return false
