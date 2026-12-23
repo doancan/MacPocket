@@ -1,3 +1,4 @@
+import Combine
 import MacPocketCore
 import MacPocketHomebrew
 import MacPocketUI
@@ -18,6 +19,7 @@ final class MaintenanceModel: ObservableObject {
     @Published private(set) var summary: RunSummary?
     private var runTask: Task<Void, Never>?
     private let defaults: UserDefaults
+    private var selectionObserver: AnyCancellable?
     private let runBatch: Runner
 
     typealias Runner = @Sendable ([MaintenanceTask], @escaping MaintenanceRunner.Progress) async -> [MaintenanceResult]
@@ -41,11 +43,10 @@ final class MaintenanceModel: ObservableObject {
          run: @escaping Runner = { batch, progress in await MaintenanceRunner.run(batch, administrator: MaintenanceAdministrator.live, progress: progress) }) {
         self.defaults = defaults
         runBatch = run
-        let available = Set(tasks.filter { $0.support == .ready }.map(\.id))
-        if let saved = defaults.stringArray(forKey: Self.selectionKey) {
-            selected = Set(saved.compactMap(MaintenanceTaskID.init(rawValue:))).intersection(available)
-        } else {
-            selected = Set(tasks.filter { $0.recommended && $0.support == .ready }.map(\.id))
+        selected = Self.storedSelection(in: defaults, tasks: tasks)
+        // Follows Settings › Import and Reset, so the next change does not save the older selection over them.
+        selectionObserver = DefaultsKeyObserver.shared.follow([Self.selectionKey], in: defaults, into: self, \.selected) { [tasks] in
+            Self.storedSelection(in: $0, tasks: tasks)
         }
         if let data = defaults.data(forKey: Self.lastRunKey),
            let stored = try? JSONDecoder().decode([String: LastRun].self, from: data) {
@@ -53,6 +54,12 @@ final class MaintenanceModel: ObservableObject {
                 MaintenanceTaskID(rawValue: key).map { ($0, value) }
             })
         }
+    }
+
+    private static func storedSelection(in defaults: UserDefaults, tasks: [MaintenanceTask]) -> Set<MaintenanceTaskID> {
+        let ready = tasks.filter { $0.support == .ready }
+        guard let saved = defaults.stringArray(forKey: selectionKey) else { return Set(ready.filter(\.recommended).map(\.id)) }
+        return Set(saved.compactMap(MaintenanceTaskID.init(rawValue:))).intersection(ready.map(\.id))
     }
 
     var chosen: [MaintenanceTask] { tasks.filter { selected.contains($0.id) && $0.support == .ready } }
