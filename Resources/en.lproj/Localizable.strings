@@ -2526,7 +2526,8 @@
 "Dosyalar siliniyor" = "Files are being deleted";
 "Silme bitene kadar beklemelisin. Sonucu Disk Yöneticisi’nde görebilirsin." = "Wait until the deletion finishes. You can see the result in Disk Manager.";
 "Ekran kaydı sürüyor" = "Screen recording in progress";
-"Şimdi çıkarsan kayıt kaybolabilir. Önce kaydı durdurup dosyanın kaydedilmesini bekle." = "If you quit now, the recording may be lost. Stop it first and wait for the file to be saved.";
+"Çıkarsan kayıt burada biter ve şimdiye kadarki kısmı kaydedilir. Hazırlanan bir GIF varsa video olarak saklanır." = "If you quit, the recording ends here and everything recorded so far is saved. A GIF being made is kept as a video.";
+"Bitir ve Çık" = "Finish and Quit";
 "Yine de Çık" = "Quit Anyway";
 "Henüz denetlenmedi" = "Not checked yet";
 "Güncellemeleri Denetle" = "Check for Updates";

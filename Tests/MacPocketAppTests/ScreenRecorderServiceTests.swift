@@ -11,7 +11,7 @@ final class ScreenRecorderServiceTests: XCTestCase {
         let video = folder.appendingPathComponent("MacPocket Recording.mov")
         try await TestMovie.write(to: video, width: 64, height: 64, seconds: 1, framesPerSecond: 30)
         let fallback = folder.appendingPathComponent("Movies", isDirectory: true)
-        let service = ScreenRecorderService(defaults: temporaryDefaults(), fallbackFolder: fallback)
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), fallbackFolder: fallback, edges: edges())
 
         await service.makeGIF(from: video, to: folder.appendingPathComponent("ejected/Recording.gif"), note: nil)
 
@@ -21,6 +21,7 @@ final class ScreenRecorderServiceTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
         let message = try XCTUnwrap(service.message)
         XCTAssertTrue(message.contains(kept.path), message)
+        XCTAssertEqual(notices, [.failure(message)])
     }
 
     func testAKeptVideoGoesToTheRecordingsFolderWhenItIsThere() throws {
@@ -53,6 +54,72 @@ final class ScreenRecorderServiceTests: XCTestCase {
                                                    fallback: video.appendingPathComponent("not-a-folder", isDirectory: true))
         XCTAssertEqual(kept, video)
         XCTAssertTrue(FileManager.default.fileExists(atPath: video.path))
+    }
+
+    // MARK: - What the person is told
+
+    func testAStartThatFailsAwayFromThePageIsAnnouncedOnce() async throws {
+        let service = runningService(edges(captureAccess: false))
+        await service.begin()
+        let message = try XCTUnwrap(service.message)
+        XCTAssertEqual(notices, [.failure(message)])
+        XCTAssertFalse(service.isRecording)
+    }
+
+    func testAPickThatFailsIsAnnouncedOnce() async throws {
+        let service = runningService(edges(pick: { throw CocoaError(.fileReadUnknown) }))
+        await service.begin()
+        let message = try XCTUnwrap(service.message)
+        XCTAssertEqual(notices, [.failure(message)])
+    }
+
+    func testACancelledPickSaysNothing() async {
+        for pick in [{ throw CancellationError() }, { nil }] as [() throws -> RecordingTarget?] {
+            let service = runningService(edges(pick: pick))
+            await service.begin()
+            XCTAssertNil(service.message)
+            XCTAssertEqual(notices, [])
+        }
+    }
+
+    func testAFailureTheOpenPageShowsIsNotRepeated() async {
+        let service = runningService(edges(captureAccess: false, appIsActive: true))
+        service.pageVisible = true
+        await service.begin()
+        XCTAssertNotNil(service.message)
+        XCTAssertEqual(notices, [])
+    }
+
+    /// The page's window can stay in sight while another app is in use.
+    func testAFailureIsAnnouncedWhileAnotherAppIsInUse() async {
+        let service = runningService(edges(captureAccess: false, appIsActive: false))
+        service.pageVisible = true
+        await service.begin()
+        XCTAssertEqual(notices.count, 1)
+    }
+
+    func testANewRecordingTakesBackTheEarlierNotice() async {
+        let service = runningService(edges(pick: { nil }))
+        await service.begin()
+        XCTAssertEqual(dismissals, 1)
+    }
+
+    private var notices: [RecordingNotice] = []
+    private var dismissals = 0
+
+    private func edges(captureAccess: Bool = true, appIsActive: Bool = false,
+                       pick: @escaping () throws -> RecordingTarget? = { nil }) -> ScreenRecorderEdges {
+        ScreenRecorderEdges(notifier: RecordingNotifier(show: { self.notices.append($0) }, dismiss: { self.dismissals += 1 }),
+                            captureAccess: { captureAccess }, pickTarget: { _ in try pick() }, appIsActive: { appIsActive })
+    }
+
+    /// Started without a shortcut, so nothing is registered with the system.
+    private func runningService(_ edges: ScreenRecorderEdges) -> ScreenRecorderService {
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges)
+        service.settings.shortcut = nil
+        service.start()
+        XCTAssertTrue(service.moduleRunning)
+        return service
     }
 
     private func temporaryFolder() throws -> URL {

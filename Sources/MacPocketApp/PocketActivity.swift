@@ -51,7 +51,7 @@ extension BusyActivity {
              String(localized: "Taşıma bitene kadar beklemelisin. Sonucu Geliştirici › Depolama Yeri’nde görebilirsin."))
         case .screenRecording:
             (String(localized: "Ekran kaydı sürüyor"),
-             String(localized: "Şimdi çıkarsan kayıt kaybolabilir. Önce kaydı durdurup dosyanın kaydedilmesini bekle."))
+             String(localized: "Çıkarsan kayıt burada biter ve şimdiye kadarki kısmı kaydedilir. Hazırlanan bir GIF varsa video olarak saklanır."))
         case .archiveExtraction:
             (String(localized: "Arşiv çıkarılıyor"),
              String(localized: "Çıkarsan işlem durdurulur ve yarım kalan dosyalar silinir. Arşivin kendisi değişmez."))
