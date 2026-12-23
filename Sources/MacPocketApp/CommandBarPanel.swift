@@ -160,7 +160,7 @@ struct CommandBarView: View {
                     Text("Tümü").tag(CommandSearchEntry.Kind?.none)
                     ForEach(CommandSearchEntry.Kind.allCases, id: \.self) { kind in Text(kind.localizedTitle).tag(Optional(kind)) }
                 }
-                .labelsHidden().frame(maxWidth: 170)
+                .labelsHidden().fixedSize()
                 .accessibilityLabel("Sonuç türü")
                     .pocketMenuPicker()
             }
@@ -192,8 +192,8 @@ struct CommandBarView: View {
             }
             Divider()
             HStack {
-                Text("↑↓ gezin · ↩ çalıştır · esc kapat")
-                Spacer()
+                Text(Self.keyHint(for: service.selectedRow?.target, pastesPlainText: service.selectedRow?.pastesPlainText ?? false)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: PocketSpacing.m)
                 Text("\(service.results.count) sonuç")
             }
             .font(.caption).glassLegibleSecondary().padding(PocketSpacing.m)
@@ -202,6 +202,17 @@ struct CommandBarView: View {
         // A floating panel over other apps: Liquid Glass, not a material. No clip: the results scroll inside the
         // header and footer, and a clip over scrolling content renders it offscreen.
         .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: LiquidGlass.panelRadius, style: .continuous))
+    }
+
+    /// The keys that do something on the selected row.
+    static func keyHint(for target: CommandBarService.Entry.Target?, pastesPlainText: Bool) -> LocalizedStringKey {
+        switch target {
+        case .clipboard where !pastesPlainText: "↩ yapıştır · ⌘1–9 hızlı seç · esc kapat"
+        case .clipboard: "↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · esc kapat"
+        case .application: "↩ aç · ⌘↩ Finder’da göster · ⌘1–9 hızlı seç · esc kapat"
+        case nil: "esc kapat"
+        default: "↑↓ gezin · ↩ çalıştır · ⌘1–9 hızlı seç · esc kapat"
+        }
     }
 
     private func resultRow(_ row: CommandBarService.Entry) -> some View {
@@ -220,7 +231,7 @@ struct CommandBarView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: row.search.title))
+            .accessibilityLabel(Text(verbatim: row.spokenTitle ?? row.search.title))
             .accessibilityHint(Text(verbatim: row.search.subtitle))
             .accessibilityAddTraits(service.selectedID == row.id ? .isSelected : [])
             .help(row.search.title + "\n" + row.search.subtitle)

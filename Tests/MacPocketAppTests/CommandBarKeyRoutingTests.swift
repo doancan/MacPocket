@@ -51,6 +51,16 @@ import XCTest
         XCTAssertEqual(command(53, []), .close)
     }
 
+    /// ⌥↩ and ⌘↩ are named only on the rows where they do something of their own.
+    func testTheFooterNamesTheKeysOfTheSelectedRow() {
+        let hint = CommandBarView.keyHint
+        XCTAssertEqual(hint(.clipboard(UUID()), true), "↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · esc kapat")
+        XCTAssertEqual(hint(.clipboard(UUID()), false), "↩ yapıştır · ⌘1–9 hızlı seç · esc kapat", "an image has no plain text")
+        XCTAssertEqual(hint(.application(URL(fileURLWithPath: "/Applications/Safari.app")), false), "↩ aç · ⌘↩ Finder’da göster · ⌘1–9 hızlı seç · esc kapat")
+        XCTAssertEqual(hint(.tool("clipboard"), false), "↑↓ gezin · ↩ çalıştır · ⌘1–9 hızlı seç · esc kapat")
+        XCTAssertEqual(hint(nil, false), "esc kapat")
+    }
+
     /// A clipboard row is searched by its whole text, a credential's too; neither that nor the masked title is spoken.
     func testVoiceOverHearsNothingOfACredential() {
         let row = CommandBarService.Entry(search: .init(id: "clipboard:1", title: "Token · ghp_…9f3e", keywords: "ghp_wholeSecret", kind: .clipboard),
