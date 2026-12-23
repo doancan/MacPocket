@@ -218,3 +218,35 @@ private final class FakeWindow: Sendable {
         XCTAssertEqual(beeps.withLock { $0 }, 1)
     }
 }
+
+/// The mover on two displays, with an app that keeps its windows at a minimum size.
+final class WindowLayoutMoverTests: XCTestCase {
+    private let large = WindowLayoutScreen(frame: CGRect(x: 0, y: 0, width: 2_560, height: 1_440),
+                                           visibleFrame: CGRect(x: 0, y: 0, width: 2_560, height: 1_415))
+    private let small = WindowLayoutScreen(frame: CGRect(x: 2_560, y: 0, width: 1_280, height: 800),
+                                           visibleFrame: CGRect(x: 2_560, y: 0, width: 1_280, height: 775))
+
+    /// AppKit coordinates in and out.
+    private func window(at frame: CGRect, minimum: CGSize = .zero) -> (mover: WindowLayoutMover, frame: () -> CGRect) {
+        let height = large.frame.maxY
+        let state = OSAllocatedUnfairLock(initialState: WindowLayoutGeometry.flip(frame, primaryHeight: height))
+        let mover = WindowLayoutMover(focusedWindow: {
+            LayoutWindowHandle(identity: "window", frame: { state.withLock { $0 } }, setFrame: { target in
+                state.withLock {
+                    $0 = CGRect(origin: target.origin, size: CGSize(width: max(target.width, minimum.width), height: max(target.height, minimum.height)))
+                }
+                return true
+            })
+        })
+        return (mover, { WindowLayoutGeometry.flip(state.withLock { $0 }, primaryHeight: height) })
+    }
+
+    func testAWindowThatCannotShrinkStillMovesToASmallerDisplay() async {
+        let size = CGSize(width: 1_000, height: 700)
+        let window = window(at: CGRect(origin: CGPoint(x: 1_200, y: 500), size: size), minimum: size)
+        let outcome = await window.mover.place(.nextDisplay, pressedAt: Date(), settings: WindowLayoutSettings(), screens: [large, small])
+        XCTAssertEqual(outcome, .placed)
+        XCTAssertEqual(window.frame().size, size)
+        XCTAssertTrue(small.visibleFrame.contains(window.frame()), "\(window.frame())")
+    }
+}
