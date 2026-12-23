@@ -1726,7 +1726,7 @@
 "GIF kaydedildi: %@" = "GIF saved: %@";
 "GIF oluşturma durduruldu; kayıt video olarak saklandı: %@" = "Making the GIF was stopped; the recording was kept as a video: %@";
 "GIF oluşturulamadı (%@); kayıt video olarak saklandı: %@" = "Couldn’t make the GIF (%1$@); the recording was kept as a video: %2$@";
-"GIF oluşturulamadı ve kayıt videosu klasöre taşınamadı: %@" = "Couldn’t make the GIF, and the recording’s video couldn’t be moved to the folder: %@";
+"Kayıt klasörüne ulaşılamadı; video burada: %@" = "The recording folder couldn’t be reached; the video is here: %@";
 "Kayıtta görüntü yok." = "The recording has no picture.";
 "İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer, an area you choose or a single window with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
 "Ne kaydedilsin" = "What to record";
