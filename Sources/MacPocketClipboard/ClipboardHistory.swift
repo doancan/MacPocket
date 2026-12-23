@@ -228,6 +228,8 @@ package struct ClipboardSettings: Codable, Equatable, Sendable {
         // A stored null means "keep forever"; a missing key keeps the default.
         if container.contains(.retentionDays) {
             retentionDays = (try? container.decodeNil(forKey: .retentionDays)) == true ? nil : value(.retentionDays, defaults.retentionDays)
+            // Less than a day would clear the whole history.
+            if let days = retentionDays, days < 1 { retentionDays = defaults.retentionDays }
         }
         keepImages = value(.keepImages, defaults.keepImages)
         maximumImageBytes = value(.maximumImageBytes, defaults.maximumImageBytes)
