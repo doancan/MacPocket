@@ -68,6 +68,17 @@ public enum SolarCalculator {
         return .normal(sunrise: midnight.addingTimeInterval(sunriseMinutes * 60),
                        sunset: midnight.addingTimeInterval(sunsetMinutes * 60))
     }
+
+    /// Whether the sun is down at `date`. The days around it count too: in a northern summer the sun of the day before
+    /// can set after midnight, and near the date line a date and its sun can be a day apart.
+    public static func isNight(at date: Date, at coordinate: Coordinate, timeZone: TimeZone) -> Bool {
+        if day(containing: date, at: coordinate, timeZone: timeZone) == .alwaysDay { return false }
+        return ![-1, 0, 1].contains { offset in
+            guard case let .normal(sunrise, sunset) = day(containing: date.addingTimeInterval(offset * 86_400), at: coordinate, timeZone: timeZone)
+            else { return false }
+            return sunrise <= date && date < sunset
+        }
+    }
 }
 
 // MARK: - Colour temperature and night curve
