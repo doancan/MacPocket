@@ -49,6 +49,7 @@ verify-scripts:
 	./scripts/release/prepare.sh --self-test
 	./scripts/ci/needs-build.sh --self-test
 	./scripts/ci/compiler-warnings.sh --self-test
+	python3 -I scripts/ci/plan-jobs.py --self-test
 	python3 -I scripts/ci/xctest-batches.py --self-test
 	python3 -I scripts/ci/restore-source-times.py --self-test
 	python3 -I scripts/ci/release-bump-only.py --self-test

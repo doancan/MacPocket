@@ -11,40 +11,44 @@ concurrency:
   # main commits would otherwise wait for the same macOS runners as pull requests and hold them back.
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-# The three parts of `make verify` are independent and compile separately; they run in two jobs side by side.
+# The parts of `make verify` are independent and compile separately; they run in two jobs side by side.
 jobs:
-  # Documentation-only pull requests skip the build and test jobs. The decision lives in a script with its own
-  # tests; `verify` below still reports, so the required check never goes missing.
+  # A pull request skips the jobs its files cannot affect, and a push to main those whose content already passed.
+  # The decision lives in a script with its own tests, which also says what counts as proof; `verify` below still
+  # reports, so the required check never goes missing.
   changes:
     name: Changes
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      app: ${{ steps.plan.outputs.app }}
+      checks: ${{ steps.plan.outputs.checks }}
+      release-cache: ${{ steps.plan.outputs.release-cache }}
+      tree: ${{ steps.plan.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Does this change need the build?
-        id: filter
+      - name: Which jobs does this run need?
+        id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          # Every push to main runs everything: the release gate and the build cache depend on it.
-          if [[ "$EVENT" != pull_request ]]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          # A release pull request only raises the version and folds the changelog; the push to main that merges
-          # it runs everything, and the release gate checks that run.
-          if [[ "$HEAD_REF" == chore/release-* ]] && [[ "$(python3 -I scripts/ci/release-bump-only.py "origin/$BASE_REF")" == true ]]; then
-            echo "code=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          echo "code=$(git diff --name-only "origin/$BASE_REF"...HEAD | scripts/ci/needs-build.sh)" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == pull_request ]]; then set -- pull-request "origin/$BASE_REF" "$HEAD_REF"; else set -- push; fi
+          python3 -I scripts/ci/plan-jobs.py "$@" | tee -a "$GITHUB_OUTPUT"
   app:
     name: App tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # `build`: this content passed the tests on its pull request. Main still builds it for the cache that pull
+    # requests restore, and gives it the one-thread pass below.
+    if: needs.changes.outputs.app == 'test' || needs.changes.outputs.app == 'build'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -78,10 +82,11 @@ jobs:
       - id: build
         run: make build-app-tests
       - name: Run the app tests
+        if: needs.changes.outputs.app == 'test'
         run: make test-app
       # Reads the keys the build above wrote. Runs even when a test failed, so one run reports both.
       - name: Check that every text is translated
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && needs.changes.outputs.app == 'test' }}
         run: make verify-localized-keys
       - name: Save build cache
         if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
@@ -90,19 +95,40 @@ jobs:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
       # A thread parked by a test or by the code it runs ends here as a hang, not as a flaky run. Only on main: it adds
-      # minutes to the longest job, and pull requests wait for it. After the cache is saved, so a failure here does
-      # not cost main its build cache.
+      # minutes to the longest job, and pull requests wait for it. Main needs the test build for its cache anyway, so
+      # every content gets this pass there once. After the cache is saved, so a failure here does not cost main its
+      # build cache.
       - name: Swift Testing suites on a single pool thread
         if: github.event_name == 'push'
         timeout-minutes: 5
         run: make verify-app-one-thread
+      # The proof that this content passed, looked up by its git tree (scripts/ci/plan-jobs.py). It counts only when
+      # the whole run succeeds. Last, so that a job that failed leaves none.
+      - name: Describe this run
+        run: echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$RUNNER_TEMP/tested.txt"
+      - name: Record that this content passed the app tests
+        if: needs.changes.outputs.app == 'test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-app-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 30
+          overwrite: true
+      - name: Record that this content passed on a single pool thread
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-one-thread-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 30
+          overwrite: true
   # The package tests and the script checks share one macOS runner: together they take a fraction of the app job's
   # time, and runners are the scarce resource that pull requests queue for. No build cache: the packages are small,
   # and an entry for them would crowd out the app's.
   checks:
     name: Packages and scripts
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.checks == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -111,16 +137,24 @@ jobs:
       # Runs even when a script check failed, so one run reports both.
       - if: ${{ !cancelled() }}
         run: make verify-packages
-  # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
-  # one skipped, and a skipped required check counts as passing. The two jobs may be skipped only when
-  # `changes` succeeded and said nothing needs building; any other combination fails.
+      - name: Describe this run
+        run: echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$RUNNER_TEMP/tested.txt"
+      - name: Record that this content passed the checks
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-checks-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 30
+          overwrite: true
   # The release workflow builds the optimized app; from scratch that is most of a release. Tag runs cannot reuse a
-  # cache saved by another tag, so main keeps a release-configuration build warm for them. The tagged commit has
-  # already passed CI on main, so its own release build is in the cache by the time the tag is pushed. A failure
-  # here only costs the next release time, so it never fails the run the release gate checks.
+  # cache saved by another tag, so the push to main that raises the app's version builds the release configuration for
+  # them. That commit is the one tagged, and the release waits for this run, so its build is in the cache by then.
+  # Other pushes do not need it: nobody releases them. A failure here only costs the release time, so it never fails
+  # the run the release gate checks.
   release-cache:
     name: Release build cache
-    if: github.event_name == 'push'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.release-cache == 'true'
     continue-on-error: true
     runs-on: xcode-27
     timeout-minutes: 30
@@ -156,6 +190,9 @@ jobs:
         with:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
+  # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
+  # one skipped, and a skipped required check counts as passing. Each of the two jobs may be
+  # skipped only when `changes` succeeded and said it is not needed; any other combination fails.
   verify:
     name: verify
     needs: [changes, app, checks]
@@ -166,9 +203,10 @@ jobs:
       - name: All parts passed
         env:
           CHANGES: ${{ needs.changes.result }}
-          CODE: ${{ needs.changes.outputs.code }}
-          PARTS: ${{ needs.app.result }} ${{ needs.checks.result }}
+          APP: ${{ needs.changes.outputs.app }} ${{ needs.app.result }}
+          CHECKS: ${{ needs.changes.outputs.checks }} ${{ needs.checks.result }}
         run: |
-          echo "changes: $CHANGES (code=$CODE); parts: $PARTS"
+          echo "changes: $CHANGES; app: $APP; checks: $CHECKS"
           [[ "$CHANGES" == success ]]
-          if [[ "$CODE" == true ]]; then [[ "$PARTS" == "success success" ]]; else [[ "$PARTS" == "skipped skipped" ]]; fi
+          case "$APP" in "test success"|"build success"|"skip skipped") ;; *) exit 1 ;; esac
+          case "$CHECKS" in "true success"|"false skipped") ;; *) exit 1 ;; esac

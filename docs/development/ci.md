@@ -6,31 +6,69 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 
 | Job | What it runs |
 | --- | --- |
-| **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`). A `chore/release-*` pull request that changes only what `prepare.sh` changes (the two version keys of `Resources/Info.plist`, the changelogs, deleted fragments, `site/`) skips the build too (`scripts/ci/release-bump-only.py`): the push to `main` that merges it runs everything, and the release gate checks that run |
-| **App tests** | `make verify-app`, which also fails on any compiler warning the build prints (`scripts/ci/compiler-warnings.sh`); on `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
-| **Packages and localizations** | `make verify-localizations` (translations, installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
-| **Release build cache** | Only on `main`: the release configuration build, see [Build cache](#build-cache) |
-| **verify** | The one check name branch protection requires. It passes when **App tests** and **Packages and localizations** passed, or when `Changes` succeeded and said nothing needs building and both were skipped |
+| **Changes** | Decides which of the other jobs the run needs (`scripts/ci/plan-jobs.py`): on a pull request by what its files can affect, on `main` by what has not passed yet |
+| **App tests** | `make build-app-tests`, which also fails on any compiler warning (`scripts/ci/compiler-warnings.sh`), `make test-app` and `make verify-localized-keys` (every text in the code has a translation; the keys come out of the same build). On `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
+| **Packages and scripts** | `make verify-scripts` (installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
+| **Release build cache** | Only the push to `main` that raises the app's version: the release configuration build, see [Build cache](#build-cache) |
+| **verify** | The one check name branch protection requires. It passes when `Changes` succeeded and each of **App tests** and **Packages and scripts** either passed or was skipped because `Changes` said so |
 
-`make verify` runs the same three parts locally; `make -j3 verify` runs them in parallel. In CI the package tests
-and the localization checks share one macOS runner: together they still finish well before the app tests, and
+`make verify` runs the same parts locally; `make -j3 verify` runs them in parallel. In CI the package tests
+and the script checks share one macOS runner: together they still finish well before the app tests, and
 macOS runners are what pull requests wait for.
+
+### How the XCTest tests run
+
+`swift test --parallel` starts a process for every test method, and starting it takes longer than most tests.
+`scripts/ci/xctest-batches.py` gives each process a batch of whole classes instead and starts the next batch when a
+core is free. It takes the list of tests from the build and requires a result for each of them by name, so a crash,
+an early exit or a class that was not run fails the job, and a failed batch prints its full output. Classes of a batch
+share their process: a test that changes process-wide state restores it, or its class goes into `ISOLATED_CLASSES` in
+the script with the reason.
 
 ### What a pull request skips
 
-Only files that no build, test or check reads: `docs/`, the Markdown files at the repository root except
-`CHANGELOG.md`, the issue templates, the pull request template, `CODEOWNERS` and `LICENSE`. Everything else runs
-everything, including `CHANGELOG.md` and the fragments in `changelog.d/` (the public changelog page is checked
-against them), `site/`, `scripts/`, `Resources/` and the workflows. An empty or unknown change list runs everything, and so does every push to `main`.
+`scripts/ci/needs-build.sh` sorts every changed path by what reads it; the widest answer counts.
 
+| Changed files | Runs |
+| --- | --- |
+| `docs/` except `docs/assets/`, the Markdown files at the root except the changelogs, the issue and pull request templates, `CODEOWNERS`, `LICENSE` | nothing: no job reads them |
+| `site/`, `site-src/`, `docs/assets/`, `changelog.d/`, `CHANGELOG.tr.md`, `scripts/` except `scripts/ci/` and `scripts/check/localizations.sh`, `release.yml`, `pr-rules.yml`, `dependabot.yml` | **Packages and scripts** |
+| everything else, including `CHANGELOG.md` (a test reads it), and an empty or unknown list | both jobs |
+
+A `chore/release-*` pull request that changes only what `prepare.sh` changes (the two version keys of
+`Resources/Info.plist`, the changelogs, deleted fragments, `site/`; `scripts/ci/release-bump-only.py`) skips both
+jobs. The push to `main` that merges it runs the checks and builds the release cache.
+
+Before listing a path as skippable, look for its readers in `Sources`, `Tests`, the `Makefile` and `scripts/`.
 Do not skip jobs with `paths:` on the workflow: a required check that never starts leaves the pull request
 waiting for it forever.
 
+### What a push to `main` skips
+
+A push to `main` tests what has not been tested. A job that passes leaves a proof: an artifact named
+after its part and the git tree it checked out (`tested-app-<tree>`, `tested-checks-<tree>`,
+`tested-one-thread-<tree>`), kept for 30 days. Equal trees are equal content, file for file. A part counts as passed
+for a commit when
+
+- the artifact exists for exactly the commit's tree, and the run that uploaded it is a completed and successful run
+  of `ci.yml`, for a pull request or a push, from a branch of this repository (never a fork); or
+- the commit changes nothing the part reads, or is only a release bump, and the part counts as passed for its parent.
+
+| Push to `main` | Runs |
+| --- | --- |
+| A pull request whose run tested this content: `main` did not move between its run and the merge | the build, its cache and the one-thread pass |
+| A pull request that was behind `main`, a failed or cancelled run, no answer from the API | everything |
+| A change to the site, a fragment or a document, on a tested parent | nothing more |
+| A release bump on a tested parent | the checks and the release build cache |
+
+So a green run on `main` always means that the content of its commit passed every part, once. The one-thread pass
+belongs to `main` only: it needs the same test build that `main` makes for the cache anyway, and pull requests do
+not wait for it.
+
 ### Build cache
 
-Compiling the app from scratch is most of the time. The build directory is cached per compiler and dependency set:
-one cache for **App tests**, and one for **Packages and localizations** that holds the localization build and each
-local package's `.build` together.
+Compiling the app from scratch is most of the time. The build directory of **App tests** is cached per compiler and
+dependency set. **Packages and scripts** has no cache: the packages compile in seconds.
 A checkout gives every file a new time, which would make the build system compile everything again.
 `scripts/ci/restore-source-times.py` gives each unchanged file the time it had in the build that wrote the cache, so
 only files whose content changed since are compiled.
@@ -42,19 +80,21 @@ service, 6.7 s against 28.5 s for a Homebrew screen, 6.0 s against 26.5 s for an
 (37 s against 125 s for the organizer's settings), and a public change in `MacPocketCore` still rebuilds nearly
 everything, a little more with each module and its tests (153 s against 131 s after `MacPocketHomebrew`) ([ADR 0033](../decisions/0033-feature-modules.md)). A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
-Only files a run compiles print their warnings, so the warning check runs inside `make verify-app`, before the cache
+Only files a run compiles print their warnings, so the warning check is part of `make build-app-tests`, before the cache
 is saved: a cache holding a file that warned would keep that warning quiet in every later run.
 
 The release workflow builds the optimized app, which from scratch is most of a release, and a tag run cannot reuse
-a cache saved by another tag. So every push to `main` also runs **Release build cache**: it builds the release
-configuration on top of the newest release cache and saves it. A release tag points at a commit that has passed CI on
-`main`, so the release restores that commit's own build and only packages, signs and notarizes. The job never fails
-the run (`continue-on-error`): without a cache the release only takes longer.
+a cache saved by another tag. So the push to `main` that raises the app's version also runs **Release build cache**:
+it builds the release configuration and saves it. That commit is the one tagged, and the release only starts after
+its CI run is complete, so it restores that build and only packages, signs and notarizes. Other pushes skip it:
+nothing would use their release build. The job never fails the run (`continue-on-error`): without a cache the
+release only takes longer.
 
 ### Superseded runs
 
 A newer commit cancels the running CI of the same pull request, and on `main` the run of the older commit
-(`concurrency: ci-<ref>` with `cancel-in-progress`). Only the newest commit on `main` is tagged, and superseded runs
+(`concurrency: ci-<ref>` with `cancel-in-progress`). A cancelled run proves nothing, so the newer run does what the
+older one left undone. Only the newest commit on `main` is tagged, and superseded runs
 would otherwise hold the macOS runners that pull requests wait for. The release workflow looks for a passing run of
 the tagged commit, and a cancelled one counts as missing: to tag a commit whose run was cancelled, re-run that run
 first (`gh run rerun <run id>`).
@@ -76,5 +116,5 @@ Dependabot opens weekly pull requests titled `ci(deps): …` (GitHub Actions, gr
 
 ## Adding a script check
 
-A script with logic carries a `--self-test` and is listed in `verify-localizations` in the `Makefile`. Break the
+A script with logic carries a `--self-test` and is listed in `verify-scripts` in the `Makefile`. Break the
 behaviour on purpose once to confirm the self-test fails.
