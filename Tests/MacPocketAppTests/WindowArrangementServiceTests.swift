@@ -136,6 +136,45 @@ private final class Moves: Sendable {
         XCTAssertEqual(arrangements.lastResult, String(localized: "Yerine kondu: \(WindowArrangementService.windows(3))."))
     }
 
+    /// A monitor is plugged in while Save reads the windows: nothing is saved, and the page says so.
+    func testSavingWhileTheDisplaysChangeSaysNothingWasSaved() async {
+        let laptop = display, monitor = ArrangementDisplay(id: "monitor", frame: CGRect(x: 1_440, y: 0, width: 2_560, height: 1_440))
+        let displays = OSAllocatedUnfairLock(initialState: [laptop])
+        let app = app
+        let system = WindowArrangementSystem(
+            accessibilityTrusted: { true }, displays: { displays.withLock { $0 } }, applications: { [app] },
+            windows: { app in
+                displays.withLock { $0 = [laptop, monitor] }
+                return [ArrangementWindowHandle(window: ArrangedWindow(bundleID: app.bundleID, title: "One", frame: CGRect(x: 0, y: 0, width: 600, height: 400)),
+                                                move: { _ in true })]
+            })
+        let arrangements = WindowArrangementService(defaults: temporaryDefaults(), system: system)
+
+        await arrangements.saveNow()
+
+        XCTAssertEqual(arrangements.lastResult, String(localized: "Ekranlar değişti, kaydedilmedi. Yeniden dene."))
+        XCTAssertNil(arrangements.saved)
+        XCTAssertEqual(arrangements.currentSetup, WindowArrangementSetup.key([laptop, monitor]))
+
+        await arrangements.saveNow()
+        XCTAssertEqual(arrangements.lastResult, String(localized: "Kaydedildi: \(WindowArrangementService.windows(1))."))
+        XCTAssertEqual(arrangements.saved?.windows.count, 1)
+    }
+
+    /// The same while no window could be read: it is still the displays that kept Save from working.
+    func testSavingWithoutWindowsWhileTheDisplaysChangeSaysSo() async {
+        let laptop = display, monitor = ArrangementDisplay(id: "monitor", frame: CGRect(x: 1_440, y: 0, width: 2_560, height: 1_440))
+        let displays = OSAllocatedUnfairLock(initialState: [laptop])
+        let app = app
+        let system = WindowArrangementSystem(accessibilityTrusted: { true }, displays: { displays.withLock { $0 } }, applications: { [app] },
+                                             windows: { _ in displays.withLock { $0 = [laptop, monitor] }; return [] })
+        let arrangements = WindowArrangementService(defaults: temporaryDefaults(), system: system)
+
+        await arrangements.saveNow()
+
+        XCTAssertEqual(arrangements.lastResult, String(localized: "Ekranlar değişti, kaydedilmedi. Yeniden dene."))
+    }
+
     /// A monitor is unplugged and, right after the windows were put back for the remaining display, plugged in again:
     /// they go back to where they were with both displays, and that arrangement is not lost.
     func testDisplaysThatReturnRightAfterARestoreGetTheirWindowsBack() async {

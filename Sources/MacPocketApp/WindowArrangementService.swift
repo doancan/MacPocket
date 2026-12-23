@@ -111,7 +111,11 @@ final class WindowArrangementService: ObservableObject {
     func saveNow() async {
         guard system.accessibilityTrusted(), !busy else { return }
         refreshSetup()
-        let count = await snapshot(generation: generation) ?? 0
+        guard let count = await snapshot(generation: generation) else {
+            refreshSetup()
+            lastResult = String(localized: "Ekranlar değişti, kaydedilmedi. Yeniden dene.")
+            return
+        }
         lastResult = String(localized: "Kaydedildi: \(Self.windows(count)).")
     }
 
@@ -132,9 +136,10 @@ final class WindowArrangementService: ObservableObject {
         let read = system.windows
         let windows = await Task.detached(priority: .utility) { apps.flatMap { read($0).map(\.window) } }.value
             .filter { !excluded.contains($0.bundleID) }
+        let setupNow = WindowArrangementSetup.key(system.displays())
         guard WindowArrangementTiming.keepsRead(startedIn: started, finishedIn: generation, setupAtStart: setup,
-                                                setupNow: WindowArrangementSetup.key(system.displays()), windowCount: windows.count) else {
-            return started == generation ? 0 : nil
+                                                setupNow: setupNow, windowCount: windows.count) else {
+            return started == generation && setup == setupNow ? 0 : nil
         }
         store.save(WindowArrangement(setup: setup, windows: windows, savedAt: Date()))
         store.save(to: defaults)
