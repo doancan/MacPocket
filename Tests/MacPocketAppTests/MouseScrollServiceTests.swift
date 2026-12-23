@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import MacPocketCore
 import XCTest
@@ -124,6 +125,39 @@ final class MouseScrollServiceTests: XCTestCase {
         undoManager.undo()
         XCTAssertEqual(profiles.forScrolling, before)
         XCTAssertEqual(MouseScrollSettings.load(from: defaults).profiles["app"]?.smooth, true)
+    }
+
+    /// An import may remove the edited app's last trace in the other tab's settings; the tab must not go on editing it.
+    func testARemovedAppIsDeselectedWhicheverSettingsHeldIt() {
+        let defaults = temporaryDefaults()
+        let scrolling = MouseScrollService(defaults: defaults, isTrusted: { false }, tapInstaller: { _ in false })
+        let buttons = MouseButtonService(defaults: defaults, usesHardware: false)
+        let profiles = MouseAppProfiles(buttons: buttons, scrolling: scrolling)
+        @MainActor final class Selection { var application: String? = "app" }
+        func deselects(_ selection: Selection, _ view: some View, _ change: () -> Void) -> Bool {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view)
+            window.contentView?.layoutSubtreeIfNeeded()
+            defer { window.contentView = nil }
+            change()
+            let deadline = Date().addingTimeInterval(3)
+            while selection.application != nil, Date() < deadline {
+                window.contentView?.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            return selection.application == nil
+        }
+        buttons.settings.profiles["app"] = ["3": .init(.copy)]
+        let onScrolling = Selection()
+        XCTAssertTrue(deselects(onScrolling, MouseScrollView(profiles: profiles, application: Binding(get: { onScrolling.application }, set: { onScrolling.application = $0 }))) {
+            buttons.settings.profiles["app"] = nil
+        })
+        scrolling.settings.excludedBundleIDs = ["app"]
+        let onButtons = Selection()
+        XCTAssertTrue(deselects(onButtons, MouseButtonsView(profiles: profiles, application: Binding(get: { onButtons.application }, set: { onButtons.application = $0 }))) {
+            scrolling.settings.excludedBundleIDs = []
+        })
     }
 
     func testAStoppedModuleWantsNoTap() {

@@ -109,6 +109,14 @@ final class InputToolsRenderTests: XCTestCase {
         }
         try PageRenderHarness.render(MouseButtonsView(application: .constant("com.apple.Safari")),
                                      name: "mouse-scroll-profiles-buttons-tab", into: directory, variants: variants)
+        // An app that is not installed shows its identifier: a name longer than the cards are wide.
+        let long = "com.example.professional.photography.editing.suite.with.extended.color.management.and.printing.edition"
+        scroll.settings.profiles[long] = .init()
+        scroll.settings.profiles[long]?.smooth = true
+        let narrow = [PageRenderHarness.Variant(name: "light", width: 640, height: 1_450, dark: false),
+                      PageRenderHarness.Variant(name: "dark", width: 640, height: 1_450, dark: true)]
+        try PageRenderHarness.render(MouseScrollView(application: .constant(long)), name: "mouse-scroll-long-name", into: directory, variants: narrow)
+        try PageRenderHarness.render(MouseButtonsView(application: .constant(long)), name: "mouse-buttons-long-name", into: directory, variants: narrow)
     }
 
     /// Fare › Tuşlar with a Logitech mouse and keyboard: the mouse's extra buttons join the assignments, the card lists

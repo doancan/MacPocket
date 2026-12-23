@@ -60,6 +60,13 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable, AppProfileSetti
 
     public func overriddenCount(for application: String) -> Int { profiles[application]?.count ?? 0 }
 
+    /// Makes `value` the app's own; false, changing nothing, when that needs a profile beyond the limit.
+    public mutating func setOwn<Value>(_ value: Value, for own: WritableKeyPath<MouseScrollOverrides, Value?>, in application: String) -> Bool {
+        guard addProfile(for: application) else { return false }
+        profiles[application]?[keyPath: own] = value
+        return true
+    }
+
     /// The settings that act in `application`: its own where it has them, these everywhere else. Resolved once when
     /// the app comes forward, never per event, so the result carries no profiles.
     public func effective(in application: String?) -> MouseScrollSettings {

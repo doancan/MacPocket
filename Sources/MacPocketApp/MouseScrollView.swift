@@ -8,7 +8,8 @@ import SwiftUI
 /// general setting. The page supplies the heading, the scroll view and the module, permission and device states.
 struct MouseScrollView: View {
     @ObservedObject private var service: MouseScrollService
-    private let profiles: MouseAppProfiles
+    /// Both tabs' settings: an app may leave the list through the other tab's part, such as by an import.
+    @ObservedObject private var profiles: MouseAppProfiles
     @Binding private var application: String?
     @Environment(\.undoManager) private var undoManager
     private static let labelWidth: CGFloat = 110
@@ -164,7 +165,9 @@ struct ScrollSettingRow<Value, Content: View>: View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             content(Binding(get: { ownValue ?? service.settings[keyPath: general] }, set: { value in
                 if let application {
-                    service.settings.profiles[application, default: .init()][keyPath: own] = value
+                    if !service.settings.setOwn(value, for: own, in: application) {
+                        PocketToast.show(AppProfilesCardText<MouseProfileSettings>.profileLimit, symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
+                    }
                 } else {
                     service.settings[keyPath: general] = value
                 }

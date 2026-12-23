@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 struct MouseButtonsView: View {
     @ObservedObject private var service: MouseButtonService
     @ObservedObject private var logitech: LogitechDeviceService
-    private let profiles: MouseAppProfiles
+    /// Both tabs' settings: an app may leave the list through the other tab's part, such as by an import.
+    @ObservedObject private var profiles: MouseAppProfiles
     @Binding private var application: String?
     @State private var extra = MouseButtonInput(rawValue: 5)!
     @Environment(\.undoManager) private var undoManager

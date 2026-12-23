@@ -59,6 +59,10 @@ struct AppProfilesCardText<Settings> {
     let identifierPrefix: String
 }
 
+extension AppProfilesCardText where Settings: AppProfileSettings {
+    static var profileLimit: String { String(localized: "En fazla \(Settings.maximumProfiles) uygulama profili olabilir.") }
+}
+
 /// Every app MacPocket treats differently, in one list: apps with their own assignments and apps where nothing acts.
 /// "Tüm uygulamalar" edits the global assignments. An app's switch is its place on the excluded list; switching it
 /// off keeps its profile, so switching it back on brings the same assignments back. The profile that acts in the
@@ -279,7 +283,7 @@ struct AppProfilesCard<Owner: ObservableObject, Settings: AppProfileSettings & E
     private func addProfile(_ id: String) {
         var settings = current
         guard settings.addProfile(for: id) else {
-            PocketToast.show(String(localized: "En fazla \(Settings.maximumProfiles) uygulama profili olabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
+            PocketToast.show(AppProfilesCardText<Settings>.profileLimit, symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
             return
         }
         owner[keyPath: self.settings] = settings
@@ -469,10 +473,12 @@ struct EditedProfileLabel: View {
 
     var body: some View {
         if let application {
-            Label { Text(verbatim: InstalledApp.named(application).name) } icon: {
+            // One line whatever the name's length, so the card's heading stays where it is.
+            Label { Text(verbatim: InstalledApp.named(application).name).lineLimit(1).truncationMode(.middle) } icon: {
                 PocketAppIcon(url: InstalledApp.named(application).url, size: 16)
             }
             .font(.subheadline).foregroundStyle(.secondary)
+            .help(Text(verbatim: InstalledApp.named(application).name))
             .accessibilityLabel(Text("Düzenlenen profil: \(InstalledApp.named(application).name)"))
         } else {
             Text("Tüm uygulamalar").font(.subheadline).foregroundStyle(.secondary)

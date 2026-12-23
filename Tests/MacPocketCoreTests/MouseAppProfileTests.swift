@@ -65,6 +65,19 @@ final class MouseAppProfileTests: XCTestCase {
         XCTAssertEqual(settings.effective(in: editor), expected)
     }
 
+    /// A listed app may have no scroll profile yet: it is only switched off, or has only buttons. Loading keeps 128, so
+    /// one more would push out another app's.
+    func testTheFirstChangeInAnAppRespectsTheProfileLimit() {
+        var settings = MouseScrollSettings()
+        for index in 1..<MouseScrollSettings.maximumProfiles { settings.profiles["app\(index)"] = .init() }
+        XCTAssertTrue(settings.setOwn(2, for: \.verticalSpeed, in: editor))
+        XCTAssertEqual(settings.profiles[editor]?.verticalSpeed, 2)
+        let full = settings
+        XCTAssertFalse(settings.setOwn(2, for: \.verticalSpeed, in: game))
+        XCTAssertEqual(settings, full)
+        XCTAssertTrue(settings.setOwn(3, for: \.verticalSpeed, in: editor), "an app that has a profile")
+    }
+
     func testADirectionInOneAppNeedsTheTap() {
         var settings = MouseScrollSettings()
         settings.profiles[editor] = .init()
