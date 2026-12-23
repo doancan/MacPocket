@@ -47,6 +47,14 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private static let longestStill = CMTime(value: 5, timescale: 1)
     /// How far behind the sound a repeated frame goes: the next real frame may arrive a little after the sound.
     private static let repeatedFrameDelay = CMTime(value: 1, timescale: 1)
+    /// A sound track that delivers nothing (a microphone that was unplugged, say) holds the pieces back too. After
+    /// this long silence is written in its place, up to `silenceDelay` before the newest sample: its next real sample
+    /// may still be on the way.
+    private static let longestSoundGap = CMTime(value: 5, timescale: 1)
+    private static let silenceDelay = CMTime(value: 1, timescale: 1)
+    /// A longer gap before a sound sample is filled with silence: the encoder can close it instead, and everything
+    /// after it would play too early.
+    private static let largestOpenGap = CMTime(value: 1, timescale: 20)
 
     // Touched only on `queue`.
     private var timeline = RecordingPauseTimeline()
@@ -56,6 +64,11 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private var lastSampleEnd: CMTime?
     /// The last written frame, at its file time. ScreenCaptureKit sends no frames while the screen doesn't change.
     private var lastFrame: CMSampleBuffer?
+    /// Where each sound track's last written sample ends, in file time.
+    private var soundEnds: [Track: CMTime] = [:]
+    private let systemAudioFormat = ScreenRecordingSoundFormat(), microphoneFormat = ScreenRecordingSoundFormat()
+    /// Where the silence written into a sound track ends, in file time.
+    private var silenceEnds: [Track: CMTime] = [:]
     /// When the last frame that came from the capture is shown; `lastFrame` may be a later repeat of it.
     private var capturedFrameTime: CMTime?
     private var failure: (any Error)?
@@ -122,13 +135,19 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             if let lastFrame, let capturedFrameTime, time > capturedFrameTime, time <= lastFrame.presentationTimeStamp { return }
         case .systemAudio, .microphone:
             guard let sessionStart, time >= sessionStart else { return }
+            // Silence was already written over this moment; going back in time would end the file.
+            if let silenceEnd = silenceEnds[track], time < silenceEnd { return }
             if realTime, let lastFrame, time - lastFrame.presentationTimeStamp > Self.longestStill {
                 repeatLastFrame(at: time - Self.repeatedFrameDelay)
             }
         }
         // A writer that failed by itself takes no more samples, which would look like an encoder falling behind.
         guard writer.status != .failed else { return fail(writer.error) }
-        guard let input = input(for: track) else { return }
+        if realTime {
+            fillSilentTracks(until: time)
+            if let end = soundEnds[track], time - end > Self.largestOpenGap { writeSilence(into: track, from: end, until: time) }
+        }
+        guard failure == nil, let input = input(for: track) else { return }
         guard input.isReadyForMoreMediaData else {
             droppedSamples += 1
             return
@@ -136,7 +155,9 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         let offset = sample.presentationTimeStamp - time
         let retimed: CMSampleBuffer
         do {
-            retimed = offset == .zero ? sample : try Self.retimed(sample, earlierBy: offset)
+            let moved = offset == .zero ? sample : try Self.retimed(sample, earlierBy: offset)
+            guard let matching = try matching(moved, on: track) else { return }
+            retimed = matching
         } catch {
             return fail(error)
         }
@@ -146,6 +167,7 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             capturedFrameTime = time
         }
         let end = time + (sample.duration.isNumeric ? sample.duration : .zero)
+        if track != .video { soundEnds[track] = end }
         lastSampleEnd = lastSampleEnd.map { max($0, end) } ?? end
     }
 
@@ -241,6 +263,54 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         guard let frame = lastFrame, time > frame.presentationTimeStamp, video.isReadyForMoreMediaData,
               let held = try? Self.retimed(frame, earlierBy: frame.presentationTimeStamp - time), video.append(held) else { return }
         lastFrame = held
+    }
+
+    /// Writes silence into every sound track that is far behind `time`. When the encoder can't take it all now, the next
+    /// sample goes on with it.
+    private func fillSilentTracks(until time: CMTime) {
+        guard let sessionStart else { return }
+        for track in [Track.systemAudio, .microphone] {
+            let end = soundEnds[track] ?? sessionStart
+            if time - end > Self.longestSoundGap { writeSilence(into: track, from: end, until: time - Self.silenceDelay) }
+        }
+    }
+
+    private func writeSilence(into track: Track, from start: CMTime, until end: CMTime) {
+        guard failure == nil, let input = input(for: track) else { return }
+        var time = start
+        while time < end, input.isReadyForMoreMediaData {
+            do {
+                let silence = try Self.silence(at: time, atMost: end - time)
+                if let matching = try matching(silence, on: track), !input.append(matching) { return fail(writer.error) }
+                time = time + silence.duration
+                soundEnds[track] = time
+                silenceEnds[track] = time
+            } catch {
+                return fail(error)
+            }
+        }
+    }
+
+    /// `sample` in the format its track already has.
+    private func matching(_ sample: CMSampleBuffer, on track: Track) throws -> CMSampleBuffer? {
+        switch track {
+        case .video: sample
+        case .systemAudio: try systemAudioFormat.matching(sample)
+        case .microphone: try microphoneFormat.matching(sample)
+        }
+    }
+
+    /// A tenth of a second without sound, or `length` when that is shorter. In the encoder's two channels: it can be a
+    /// track's first sample, whose format the sound that follows is converted to.
+    private static func silence(at time: CMTime, atMost length: CMTime) throws -> CMSampleBuffer {
+        let rate = 48_000, frames = min(rate / 10, max(1, Int(length.seconds * Double(rate)))), channels = 2, bytesPerFrame = channels * MemoryLayout<Float>.size
+        let format = try CMAudioFormatDescription(audioStreamBasicDescription: AudioStreamBasicDescription(
+            mSampleRate: Float64(rate), mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: UInt32(bytesPerFrame), mFramesPerPacket: 1, mBytesPerFrame: UInt32(bytesPerFrame), mChannelsPerFrame: UInt32(channels),
+            mBitsPerChannel: 32, mReserved: 0))
+        let data = try CMBlockBuffer(length: frames * bytesPerFrame)
+        try data.fillDataBytes(with: 0)
+        return try CMSampleBuffer(dataBuffer: data, formatDescription: format, numSamples: frames, presentationTimeStamp: time, packetDescriptions: [])
     }
 
     private func complete(_ result: Result<Void, any Error>) {
