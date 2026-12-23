@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Runs a tool with a time limit, off the main thread. Output is drained while it runs (a full pipe would
 /// block the tool forever); on timeout or cancellation the tool and the processes it started get SIGTERM,
@@ -124,32 +125,27 @@ public enum BoundedProcess {
     }
 }
 
-/// Drains a pipe on a dispatch thread. A read parks until every writer closes its end, and parking the
-/// cooperative pool (one thread per core) would starve the watchdogs that end the processes. What was read is
-/// kept, so the caller can stop waiting for end of file when a leftover child still holds the pipe open.
-final class PipeReader: @unchecked Sendable {
-    private let lock = NSLock()
-    private var buffer = Data()
-    private let finished = DispatchSemaphore(value: 0)
+/// Keeps what a tool writes to a pipe, so the caller can stop waiting for end of file when a leftover child still
+/// holds the pipe open.
+final class PipeReader: Sendable {
+    private let buffer: Buffer
+    private let drain: PipeDrain
 
-    init(_ handle: FileHandle) {
-        DispatchQueue.global(qos: .utility).async { [self] in
-            while true {
-                let chunk = handle.availableData
-                if chunk.isEmpty { break }
-                lock.withLock { buffer.append(chunk) }
-            }
-            finished.signal()
-        }
+    init(_ handle: FileHandle, queue: DispatchQueue = .global(qos: .utility)) {
+        let buffer = Buffer()
+        self.buffer = buffer
+        drain = PipeDrain(handle, queue: queue) { buffer.append($0) }
     }
 
     /// Waits for end of file, but at most `limit`.
     func collect(limit: TimeInterval) async -> Data {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async { [self] in
-                _ = finished.wait(timeout: .now() + limit)
-                continuation.resume(returning: lock.withLock { buffer })
-            }
-        }
+        await drain.finish(limit: limit)
+        return buffer.data
+    }
+
+    private final class Buffer: Sendable {
+        private let contents = Mutex(Data())
+        var data: Data { contents.withLock { $0 } }
+        func append(_ chunk: Data) { contents.withLock { $0.append(chunk) } }
     }
 }

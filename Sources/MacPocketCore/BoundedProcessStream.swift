@@ -25,7 +25,8 @@ extension BoundedProcess {
         process.standardOutput = pipe
         process.standardError = pipe
         process.standardInput = FileHandle.nullDevice
-        let reader = LineStreamReader(pipe.fileHandleForReading, limit: outputLimit, onText: onOutput)
+        let lines = LineSplitter(limit: outputLimit, onText: onOutput)
+        let drain = PipeDrain(pipe.fileHandleForReading, ended: lines.flush, receive: lines.receive)
         let stopper = InterruptingStop(process: process, grace: interruptGrace)
         let watchdog = Task.detached {
             try await Task.sleep(for: .seconds(timeout))
@@ -50,10 +51,10 @@ extension BoundedProcess {
         } onCancel: {
             stopper.cancel()
         }
-        let text = await reader.collect(limit: drainGrace)
+        await drain.finish(limit: drainGrace)
         if stopper.wasCancelled { throw Failure.cancelled }
         if stopper.didExpire { throw Failure.timedOut }
-        return Result(status: status, output: text, errorOutput: "")
+        return Result(status: status, output: lines.text, errorOutput: "")
     }
 
     /// SIGINT to the process and its direct children, as a terminal's Ctrl-C reaches the whole foreground job.
@@ -131,9 +132,9 @@ private final class InterruptingStop: @unchecked Sendable {
     }
 }
 
-/// Drains a pipe on a dispatch thread and passes complete lines on as they arrive; a carriage return (a progress
-/// line redrawn in place) ends a line too. Keeps the last `limit` bytes for the result.
-final class LineStreamReader: @unchecked Sendable {
+/// Passes complete lines on as output arrives; a carriage return (a progress line redrawn in place) ends a line too.
+/// Keeps the last `limit` bytes for the result.
+final class LineSplitter: @unchecked Sendable {
     /// Text without a line break is passed on once this much has gathered, so one endless line still shows.
     static let maximumPendingBytes = 16_384
 
@@ -143,23 +144,13 @@ final class LineStreamReader: @unchecked Sendable {
     private var pending = Data()
     private let limit: Int
     private let onText: @Sendable (String) -> Void
-    private let finished = DispatchSemaphore(value: 0)
 
-    init(_ handle: FileHandle, limit: Int, onText: @escaping @Sendable (String) -> Void) {
+    init(limit: Int, onText: @escaping @Sendable (String) -> Void) {
         self.limit = max(0, limit)
         self.onText = onText
-        DispatchQueue.global(qos: .utility).async { [self] in
-            while true {
-                let chunk = handle.availableData
-                if chunk.isEmpty { break }
-                receive(chunk)
-            }
-            flush()
-            finished.signal()
-        }
     }
 
-    private func receive(_ chunk: Data) {
+    func receive(_ chunk: Data) {
         let ready: Data? = lock.withLock {
             tail.append(chunk)
             if tail.count > limit { tail.removeFirst(tail.count - limit) }
@@ -177,7 +168,8 @@ final class LineStreamReader: @unchecked Sendable {
         if let ready { onText(String(decoding: ready, as: UTF8.self)) }
     }
 
-    private func flush() {
+    /// Passes on what is left when the output has ended.
+    func flush() {
         let rest: Data = lock.withLock {
             defer { pending = Data() }
             return pending
@@ -185,14 +177,6 @@ final class LineStreamReader: @unchecked Sendable {
         if !rest.isEmpty { onText(String(decoding: rest, as: UTF8.self)) }
     }
 
-    /// Waits for end of file, but at most `limit` seconds; returns the kept tail as text.
-    func collect(limit seconds: TimeInterval) async -> String {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async { [self] in
-                _ = finished.wait(timeout: .now() + seconds)
-                let data = lock.withLock { tail }
-                continuation.resume(returning: String(decoding: data, as: UTF8.self))
-            }
-        }
-    }
+    /// The kept tail.
+    var text: String { String(decoding: lock.withLock { tail }, as: UTF8.self) }
 }
