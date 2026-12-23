@@ -37,6 +37,10 @@ final class CommandBarService: ObservableObject {
         let target: Target
         var id: String { search.id }
         var canRemember: Bool { id != Self.fromQueryID && ![.window, .clipboard].contains(search.kind) }
+        /// Said in place of the title: a copied credential's title still shows a few of its characters.
+        var spokenTitle: String?
+        /// What VoiceOver says when the arrow keys reach the row; never the searchable text behind it.
+        var spoken: String { [spokenTitle ?? search.title, search.kind.localizedTitle].joined(separator: ", ") }
         /// The row built from the query itself, a parameter command or a calculation: never remembered or pinned.
         static let fromQueryID = "parameter"
     }
@@ -215,7 +219,9 @@ final class CommandBarService: ObservableObject {
                                subtitle: history + (item.sourceName.map { " · " + $0 } ?? ""),
                                keywords: String((item.content.plainText ?? "").prefix(CommandSearch.maximumClipboardTextCharacters)), kind: .clipboard)
         }
-        return zip(items, searches).map { item, search in Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id)) }
+        return zip(items, searches).map { item, search in
+            Entry(search: search, symbol: "doc.on.clipboard", target: .clipboard(item.id), spokenTitle: item.spokenTitle)
+        }
     }
 
     func builtInEntries() -> [Entry] {
@@ -319,8 +325,10 @@ final class CommandBarService: ObservableObject {
     /// as usual.
     enum Way: Equatable { case standard, plainText, reveal }
 
+    var selectedRow: Entry? { results.first { $0.id == selectedID } }
+
     func executeSelected(_ way: Way = .standard) {
-        guard let row = results.first(where: { $0.id == selectedID }) else { return }
+        guard let row = selectedRow else { return }
         execute(row, way: way)
     }
 

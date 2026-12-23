@@ -112,4 +112,16 @@ final class ClipboardSecretHistoryTests: XCTestCase {
         settings.keepsSecretsBriefly = false
         XCTAssertFalse(try JSONDecoder().decode(ClipboardSettings.self, from: JSONEncoder().encode(settings)).keepsSecretsBriefly)
     }
+
+    /// The arrow keys' announcement: an ordinary item by its title, a credential by its kind alone.
+    func testVoiceOverHearsTheTitleOfANoteButNothingOfACredential() throws {
+        var history = ClipboardHistory()
+        _ = history.record(.text("ordinary note"), at: start, settings: ClipboardSettings())
+        XCTAssertTrue(try XCTUnwrap(history.items.first).spokenSummary.hasPrefix("ordinary note, "))
+        _ = history.record(.text(token), at: start + 1, settings: ClipboardSettings())
+        let credential = try XCTUnwrap(history.items.first { $0.secret != nil }), secret = try XCTUnwrap(credential.secret?.secret)
+        XCTAssertTrue(credential.spokenSummary.hasPrefix(secret.kind.title))
+        XCTAssertFalse(credential.spokenSummary.contains(secret.masked))
+        XCTAssertFalse(credential.spokenSummary.contains(token.prefix(4)))
+    }
 }
