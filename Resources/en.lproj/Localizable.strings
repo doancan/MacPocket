@@ -2038,6 +2038,9 @@
 "Vurgulamak için alan sürükle" = "Drag an area to highlight";
 "Gizlemek için alan sürükle" = "Drag an area to hide";
 "Metin eklemek için tıkla; bitirince ↩" = "Click to add text; press ↩ when done";
+"Kırp" = "Crop";
+"Kalacak alanı sürükleyerek seç" = "Drag over the area to keep";
+"Kırpmak için ↩, vazgeçmek için Esc" = "Press ↩ to crop, Esc to cancel";
 "Metni Kopyala" = "Copy Text";
 "Görüntüde metin bulunamadı" = "No text found in the screenshot";
 "Metin okunamadı: %@" = "Couldn’t read the text: %@";

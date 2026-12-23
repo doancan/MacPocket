@@ -222,6 +222,14 @@ public enum ScreenshotGeometry {
         return clamped
     }
 
+    /// The part of an image a drag keeps when cropping: whole image pixels, whichever corner it started from, clamped
+    /// to the image. Nil for a slip of the pointer and for the whole image, where there is nothing to cut.
+    public static func cropRect(from start: CGPoint, to end: CGPoint, imageSize: CGSize) -> CGRect? {
+        guard let kept = pixelRect(rect(from: start, to: end), scale: 1, imageSize: imageSize),
+              kept.width > 2, kept.height > 2, kept.size != imageSize else { return nil }
+        return kept
+    }
+
     /// "1280 × 720" in pixels.
     public static func sizeLabel(_ selection: CGRect, scale: CGFloat) -> String {
         "\(Int((selection.width * scale).rounded())) × \(Int((selection.height * scale).rounded()))"
@@ -332,6 +340,24 @@ public enum Annotation: Equatable, Sendable {
     case highlight(CGRect, color: AnnotationColor)
     case pixelate(CGRect, block: Double)
     case text(String, at: CGPoint, color: AnnotationColor, size: Double)
+
+    /// The layer after the image is cropped to `area`, which becomes the new origin. A filled area is clipped, and is
+    /// nil when none of it is left. An arrow, outline or text only moves: clipping would change its shape, and the
+    /// renderer leaves out what falls outside the image.
+    public func cropped(to area: CGRect) -> Annotation? {
+        func moved(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x - area.minX, y: point.y - area.minY) }
+        func clipped(_ rect: CGRect) -> CGRect? {
+            let kept = rect.standardized.intersection(area)
+            return kept.isEmpty ? nil : kept.offsetBy(dx: -area.minX, dy: -area.minY)
+        }
+        switch self {
+        case let .arrow(from, to, color, width): return .arrow(from: moved(from), to: moved(to), color: color, width: width)
+        case let .rectangle(rect, color, width): return .rectangle(rect.offsetBy(dx: -area.minX, dy: -area.minY), color: color, width: width)
+        case let .highlight(rect, color): return clipped(rect).map { .highlight($0, color: color) }
+        case let .pixelate(rect, block): return clipped(rect).map { .pixelate($0, block: block) }
+        case let .text(string, origin, color, size): return .text(string, at: moved(origin), color: color, size: size)
+        }
+    }
 
     /// The arrowhead's length and half width for a stroke width.
     public static func arrowHead(width: Double) -> (length: Double, halfWidth: Double) { (max(14, width * 4.2), max(8, width * 2.6)) }
