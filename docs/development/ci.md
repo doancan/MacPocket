@@ -22,8 +22,7 @@ macOS runners are what pull requests wait for.
 `scripts/ci/xctest-batches.py` gives each process a batch of whole classes instead and starts the next batch when a
 core is free. It takes the list of tests from the build and requires a result for each of them by name, so a crash,
 an early exit or a class that was not run fails the job, and a failed batch prints its full output. Classes of a batch
-share their process: a test that changes process-wide state restores it, or its class goes into `ISOLATED_CLASSES` in
-the script with the reason.
+share their process, so a test that changes process-wide state restores it.
 
 ### What a pull request skips
 

@@ -25,8 +25,6 @@ import time
 BATCH_TESTS = 60
 # Far more than any batch needs; a test that hangs fails here with its batch's output, not at the job's time limit.
 BATCH_TIMEOUT_SECONDS = 300
-# Test classes whose tests cannot share a process, as "Module.Class", with the reason. Each test gets its own.
-ISOLATED_CLASSES = {}
 SLOWEST_SHOWN = 10
 
 LISTED = re.compile(r"^(\w+)\.(\w+)/(\w+)$")
@@ -51,20 +49,14 @@ def parse_listing(text):
     return tests
 
 
-def make_batches(tests, size=BATCH_TESTS, isolated=ISOLATED_CLASSES):
+def make_batches(tests, size=BATCH_TESTS):
     """Batches of (module, filters, tests). Classes stay whole, and a batch holds one module: each test target is a
     bundle of its own."""
     batches, by_class = [], {}
     for test in tests:
         by_class.setdefault(test[:2], []).append(test)
-    unknown = set(isolated) - {".".join(key) for key in by_class}
-    if unknown:
-        raise ValueError(f"isolated classes that do not exist: {', '.join(sorted(unknown))}")
     open_batches = {}
     for (module, name), members in by_class.items():
-        if f"{module}.{name}" in isolated:
-            batches += [(module, [f"{module}.{name}/{test[2]}"], [test]) for test in members]
-            continue
         batch = open_batches.get(module)
         if batch is None or len(batch[2]) + len(members) > size:
             batch = open_batches[module] = (module, [], [])
@@ -136,17 +128,12 @@ def self_test():
     rejects("a test listed twice", parse_listing, "Core.A/test1\nCore.A/test1\n")
 
     everything = [a1, a2, b1, c1]
-    batches = make_batches(everything, 2, {})
+    batches = make_batches(everything, 2)
     expect("whole classes, one module in a batch, largest first",
            [("Core", ["Core.A"], [a1, a2]), ("Core", ["Core.B"], [b1]), ("App", ["App.C"], [c1])], batches)
     expect("small classes share a batch", [("Core", ["Core.A", "Core.B"], [a1, a2, b1]), ("App", ["App.C"], [c1])],
-           make_batches(everything, 60, {}))
-    isolated = make_batches(everything, 60, {"Core.A": "reason"})
-    expect("an isolated class gets a process for each test", [["Core.A/test1"], ["Core.A/test2"]],
-           [filters for _, filters, tests in isolated if tests[0][1] == "A"])
-    for made in (batches, isolated):
-        expect("no test is lost", sorted(everything), sorted(test for _, _, tests in made for test in tests))
-    rejects("an isolated class that does not exist", make_batches, everything, 60, {"Core.Gone": "reason"})
+           make_batches(everything, 60))
+    expect("no test is lost", sorted(everything), sorted(test for _, _, tests in batches for test in tests))
 
     def line(test, result):
         return f"Test Case '-[{test[0]}.{test[1]} {test[2]}]' {result} (0.001 seconds).\n"
