@@ -370,7 +370,12 @@ private struct WeatherProviderDecoder {
         case .tomorrow:
             let series = object(root["timelines"]), values = objects(series["hourly"])
             guard let nearest = values.last(where: { (instant($0["time"]) ?? .infinity) <= now.timeIntervalSince1970 }) ?? values.first else { throw WeatherSourceError.invalidResponse }
-            func symbol(_ values: Object, daily: Bool = false) -> WeatherIcon? {
+            // The answer does not say whether it is night.
+            func isNight(_ time: Double) -> Bool {
+                SolarCalculator.isNight(at: Date(timeIntervalSince1970: time), at: Coordinate(latitude: location.latitude, longitude: location.longitude),
+                                        timeZone: calendar(zone).timeZone)
+            }
+            func symbol(_ values: Object, daily: Bool = false, night: Bool = false) -> WeatherIcon? {
                 guard let code = code(values[daily ? "weatherCodeMax" : "weatherCode"]) else { return nil }
                 let token: String
                 switch code {
@@ -384,14 +389,15 @@ private struct WeatherProviderDecoder {
                 case 4000...4201: token = "rain"
                 default: return nil
                 }
-                return icon(token)
+                return icon(token, night: night)
             }
             let c = object(nearest["values"])
-            current = self.current(number(c["temperature"]), apparent: number(c["temperatureApparent"]), humidity: number(c["humidity"]), pressure: number(c["pressureSeaLevel"]), wind: number(c["windSpeed"]), icon: symbol(c))
+            current = self.current(number(c["temperature"]), apparent: number(c["temperatureApparent"]), humidity: number(c["humidity"]), pressure: number(c["pressureSeaLevel"]), wind: number(c["windSpeed"]),
+                                   icon: symbol(c, night: isNight(now.timeIntervalSince1970)))
             hours = values.compactMap { h in
                 guard let time = instant(h["time"]) else { return nil }
                 let values = object(h["values"])
-                return detailed(.init(night: nil, time: time, temperature: number(values["temperature"]), icon: symbol(values)),
+                return detailed(.init(night: isNight(time) ? 1 : 0, time: time, temperature: number(values["temperature"]), icon: symbol(values)),
                     apparent: number(values["temperatureApparent"]), humidity: number(values["humidity"]), wind: number(values["windSpeed"]), gust: number(values["windGust"]),
                     direction: number(values["windDirection"]), pressure: number(values["pressureSeaLevel"]), cloud: number(values["cloudCover"]),
                     probability: number(values["precipitationProbability"]), intensity: number(values["rainIntensity"]), rainOnly: true,

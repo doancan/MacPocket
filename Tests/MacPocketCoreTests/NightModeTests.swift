@@ -2,6 +2,26 @@ import XCTest
 @testable import MacPocketCore
 
 final class NightModeTests: XCTestCase {
+    /// The Pacific islands west of the date line keep a date ahead of their longitude, and in June the sun of Tromsø or
+    /// Reykjavik sets after midnight or not at all.
+    func testNightFollowsTheSunOnBothSidesOfTheDateLineAndPastMidnight() throws {
+        let places: [(String, Coordinate, String, String, Bool)] = [
+            ("Apia noon", Coordinate(latitude: -13.83, longitude: -171.77), "Pacific/Apia", "2026-11-09T12:00:00+13:00", false),
+            ("Apia midnight", Coordinate(latitude: -13.83, longitude: -171.77), "Pacific/Apia", "2026-11-09T00:30:00+13:00", true),
+            ("Apia evening", Coordinate(latitude: -13.83, longitude: -171.77), "Pacific/Apia", "2026-11-09T22:00:00+13:00", true),
+            ("Kiritimati noon", Coordinate(latitude: 1.87, longitude: -157.4), "Pacific/Kiritimati", "2026-11-09T12:00:00+14:00", false),
+            ("Honolulu noon", Coordinate(latitude: 21.3, longitude: -157.86), "Pacific/Honolulu", "2026-11-09T12:00:00-10:00", false),
+            ("Honolulu evening", Coordinate(latitude: 21.3, longitude: -157.86), "Pacific/Honolulu", "2026-11-09T21:00:00-10:00", true),
+            ("Reykjavik before its late sunset", Coordinate(latitude: 64.15, longitude: -21.94), "Atlantic/Reykjavik", "2026-06-21T00:01:00Z", false),
+            ("Reykjavik night", Coordinate(latitude: 64.15, longitude: -21.94), "Atlantic/Reykjavik", "2026-06-21T01:30:00Z", true),
+            ("Tromsø midnight sun", Coordinate(latitude: 69.65, longitude: 18.96), "Europe/Oslo", "2026-06-21T00:30:00+02:00", false),
+        ]
+        for (name, coordinate, zone, time, night) in places {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from: time))
+            XCTAssertEqual(SolarCalculator.isNight(at: date, at: coordinate, timeZone: try XCTUnwrap(TimeZone(identifier: zone))), night, name)
+        }
+    }
+
     private let istanbul = Coordinate(latitude: 41.0082, longitude: 28.9784)
     private let tromso = Coordinate(latitude: 69.6492, longitude: 18.9553)
 
