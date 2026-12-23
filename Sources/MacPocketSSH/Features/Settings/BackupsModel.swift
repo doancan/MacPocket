@@ -69,16 +69,14 @@ final class BackupsModel {
         if let selectedURL, !backups.contains(where: { $0.url == selectedURL }) { self.selectedURL = nil }
     }
 
-    /// Current document (old) → backup (new): what restoring would change.
+    /// Current document (old) → backup (new): what restoring would change. Throws when the backup cannot be read.
     /// Cached per backup and current text, so a body pass does not re-read the file and re-diff.
-    func hunks(for backup: Backup) -> [DiffHunk] {
+    func hunks(for backup: Backup) throws -> [DiffHunk] {
         let current = currentText
         if let cached = hunksCache, cached.url == backup.url, cached.current == current { return cached.hunks }
-        let read = try? model.backupManager.contents(of: backup)
-        let hunks = LineDiff.hunks(old: current, new: read ?? "")
+        let hunks = LineDiff.hunks(old: current, new: try model.backupManager.contents(of: backup))
         hunksComputationCount += 1
-        // A failed read is not cached: the next pass tries the file again.
-        if read != nil { hunksCache = (backup.url, current, hunks) }
+        hunksCache = (backup.url, current, hunks)
         return hunks
     }
 
