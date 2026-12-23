@@ -452,6 +452,26 @@ import Testing
     }
 
     /// The original is replaced after this check, so content that cannot be read is never taken for the same.
+    @Test func oneDifferentByteAnywhereInALargeFileCounts() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shrink-large-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Sparse, so neither file takes room on the disk.
+        let size: Int64 = 130_000_000, original = folder.appendingPathComponent("a"), copy = folder.appendingPathComponent("b")
+        for file in [original, copy] {
+            #expect(FileManager.default.createFile(atPath: file.path, contents: nil))
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(size))
+            try handle.close()
+        }
+        #expect(SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
+        let handle = try FileHandle(forWritingTo: copy)
+        try handle.seek(toOffset: 40_000_000)
+        try handle.write(contentsOf: Data([1]))
+        try handle.close()
+        #expect(!SystemDataShrinker.contentsMatch(original.path, copy.path, size: size))
+    }
+
     @Test func contentThatCannotBeReadIsNotAMatch() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "shrink-unreadable-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -459,8 +479,7 @@ import Testing
         // Both reads past the end come back empty, which once made two unread parts look equal.
         let short = folder.appending(path: "short")
         try Data(count: 10).write(to: short)
-        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: 100_000), "compared in full")
-        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: SystemDataShrinker.fullCompareLimit + 1), "compared by samples")
+        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: 100_000))
     }
 }
 
