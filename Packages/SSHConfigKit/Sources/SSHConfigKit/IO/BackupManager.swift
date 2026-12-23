@@ -60,7 +60,7 @@ public struct BackupManager: Sendable {
         guard fm.createFile(atPath: target.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: target.path])
         }
-        try prune(kind: kind)
+        prune(kind: kind)
         return target
     }
 
@@ -102,9 +102,11 @@ public struct BackupManager: Sendable {
         }
     }
 
-    public func prune(kind: String) throws {
-        for old in try list(kind: kind).dropFirst(max(keep, 1)) {
-            try FileManager.default.removeItem(at: old.url)
+    /// Deletes the oldest backups beyond `keep`. One that cannot be deleted (locked in Finder) stays; the new backup is
+    /// safe either way, so it must not stop the save, and the next backup tries again.
+    private func prune(kind: String) {
+        for old in ((try? list(kind: kind)) ?? []).dropFirst(max(keep, 1)) {
+            try? FileManager.default.removeItem(at: old.url)
         }
     }
 
