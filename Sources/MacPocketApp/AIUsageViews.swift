@@ -161,7 +161,7 @@ struct AIUsageAccountQuotaView: View {
                         if let date = snapshot?.fetchedAt {
                             Text("·").accessibilityHidden(true)
                             TimelineView(.periodic(from: .now, by: 30)) { _ in Text(date, style: .relative) }
-                                .help(String(localized: "Son veri: \(date.formatted(date: .abbreviated, time: .shortened))"))
+                                .help(String(localized: "Son veri: \(date.dayAndTime(date: .abbreviated, time: .shortened))"))
                         }
                     }.font(.subheadline).foregroundStyle(AIUsagePalette.secondaryText)
                 }
@@ -256,7 +256,7 @@ struct AIUsageAccountQuotaView: View {
 extension AIUsageAccountQuotaView {
     /// The reset time and the pace, which the combined lane would otherwise read only as its label.
     fileprivate func accessibilityValue(_ limit: UsageLimit, now: Date = .now) -> String {
-        let reset = limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.formatted(date: .abbreviated, time: .shortened))") }
+        let reset = limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.dayAndTime(date: .abbreviated, time: .shortened))") }
         let pace = AIUsagePaceText(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil, now: now)?.text
         return [reset, pace].compactMap { $0 }.joined(separator: ". ")
     }
@@ -409,10 +409,10 @@ private struct AIUsageStripAccount: View {
         var lines = [account.name + " · " + account.provider.localizedTitle, settings.mode.localizedTitle]
         for limit in limits {
             var line = AIUsageText.limitTitle(limit) + ": " + AIUsageService.percent(settings.mode.percent(limit.percentUsed))
-            if let date = limit.resetsAt { line += " · " + String(localized: "Sıfırlanma: \(date.formatted(date: .abbreviated, time: .shortened))") }
+            if let date = limit.resetsAt { line += " · " + String(localized: "Sıfırlanma: \(date.dayAndTime(date: .abbreviated, time: .shortened))") }
             lines.append(line)
         }
-        if let date = snapshot?.fetchedAt { lines.append(String(localized: "Son veri: \(date.formatted(date: .abbreviated, time: .shortened))")) }
+        if let date = snapshot?.fetchedAt { lines.append(String(localized: "Son veri: \(date.dayAndTime(date: .abbreviated, time: .shortened))")) }
         if snapshot?.status != .ok { lines.append(AIUsageText.status(snapshot)) }
         return lines.joined(separator: "\n")
     }

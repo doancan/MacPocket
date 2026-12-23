@@ -206,7 +206,7 @@ enum BenchmarkFormat {
     /// A plain-text report for pasting into a forum post or an issue.
     static func summary(_ result: BenchmarkResult) -> String {
         let scores = BenchmarkScoring.scores(for: result)
-        var lines = ["MacPocket Benchmark v\(result.suiteVersion) — \(result.date.formatted(date: .abbreviated, time: .shortened))",
+        var lines = ["MacPocket Benchmark v\(result.suiteVersion) — \(result.date.dayAndTime(date: .abbreviated, time: .shortened))",
                      device(result.device)]
         if let overall = scores.overall { lines.append(String(localized: "MacPocket Puanı: \(score(overall))")) }
         let groups = BenchmarkScoreGroup.allCases.compactMap { group in scores.groups[group].map { "\(group.title) \(score($0))" } }
@@ -280,7 +280,7 @@ enum BenchmarkFormat {
     /// The copied summary of a stress run: when, what ran, how it ended, each stability, memory errors and the
     /// hottest reading.
     static func stressReport(_ record: StressRecord) -> String {
-        let date = record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale))
+        let date = record.date.dayAndTime(date: .abbreviated, time: .shortened)
         let workloads: [(BenchmarkCategory, Bool, Double?)] = [(.cpu, record.cpu, record.cpuStability),
                                                                (.gpu, record.gpu, record.gpuStability),
                                                                (.memory, record.memory, record.memoryStability)]

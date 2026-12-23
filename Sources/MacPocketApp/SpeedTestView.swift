@@ -206,7 +206,7 @@ struct SpeedTestView: View {
                 Divider()
                 ForEach(model.history.results) { result in
                     HStack(spacing: PocketSpacing.m) {
-                        Text(result.date.formatted(.dateTime.day().month().hour().minute().locale(pocketLocale)))
+                        Text(result.date.formatted(.dateTime.day().month().hour().minute().locale(AppLocale.twentyFourHour)))
                             .frame(width: 130, alignment: .leading)
                         Label(SpeedFormatter.bitRate(result.downloadBitsPerSecond), systemImage: "arrow.down").frame(width: 120, alignment: .leading)
                         Label(SpeedFormatter.bitRate(result.uploadBitsPerSecond), systemImage: "arrow.up").frame(width: 120, alignment: .leading)

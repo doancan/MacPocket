@@ -192,7 +192,7 @@ private struct HomebrewPackageInspector: View {
                 LabeledContent("Kurulu sürüm", value: package.installedVersion)
                 LabeledContent("Son sürüm", value: package.latestVersion)
                 if let date = package.installedAt {
-                    LabeledContent("Kuruldu", value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocale.current)))
+                    LabeledContent("Kuruldu", value: date.dayAndTime(date: .abbreviated, time: .shortened))
                 }
                 if package.kind == .formula {
                     LabeledContent("Kurulma nedeni", value: package.installedOnRequest ? String(localized: "Adıyla istendi") : String(localized: "Bağımlılık olarak"))

@@ -224,7 +224,7 @@ struct AreaMapView: View {
                 TimelineView(.everyMinute) { _ in
                     Text("Son tarama: \(date.formatted(.relative(presentation: .named).locale(pocketLocale)))")
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        .help(Text("Tarama zamanı: \(date.formatted(date: .abbreviated, time: .standard))"))
+                        .help(Text("Tarama zamanı: \(date.dayAndTime(date: .abbreviated, time: .standard))"))
                 }
             }
         }

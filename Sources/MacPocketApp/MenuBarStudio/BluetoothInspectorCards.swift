@@ -130,7 +130,7 @@ struct BluetoothDevicesCard: View {
             Divider()
             HStack(spacing: PocketSpacing.s) {
                 if let updated = service.updatedAt {
-                    Text("Son okuma \(updated.formatted(date: .omitted, time: .shortened)) · her dakika yenilenir")
+                    Text("Son okuma \(updated.dayAndTime(date: .omitted, time: .shortened)) · her dakika yenilenir")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: PocketSpacing.s)

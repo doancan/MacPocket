@@ -1131,7 +1131,7 @@ private struct BluetoothMenuDetail: View {
                 if !service.paired.isEmpty { pairedDevices }
                 HStack(spacing: PocketSpacing.s) {
                     if let updated = service.updatedAt {
-                        Text("Son okuma \(updated.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                        Text("Son okuma \(updated.dayAndTime(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: PocketSpacing.s)
@@ -1284,7 +1284,7 @@ private struct DisplayBrightnessSection: View {
             }
             // Same rule and words as the Displays page: the note matters only while a schedule is running.
             if let until = service.overrideUntil, until > Date(), service.schedule.enabled {
-                Text("Elle ayarlandı; \(until.formatted(date: .omitted, time: .shortened))’de çizelgeye döner.")
+                Text("Elle ayarlandı; \(until.dayAndTime(date: .omitted, time: .shortened))’de çizelgeye döner.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1333,7 +1333,7 @@ private struct NightModeSection: View {
             }
         case let .paused(until):
             state(symbol: "moon.zzz", title: "Duraklatıldı",
-                  detail: until.map { String(localized: "\($0.formatted(date: .omitted, time: .shortened))’de yeniden başlar") }
+                  detail: until.map { String(localized: "\($0.dayAndTime(date: .omitted, time: .shortened))’de yeniden başlar") }
                       ?? String(localized: "Bir istisna nedeniyle duraklatıldı"),
                   settings: settings) {
                 if until != nil { Button("Yeniden aç") { night.resume() }.controlSize(.small) }
@@ -1371,8 +1371,8 @@ private struct NightModeSection: View {
             .accessibilityElement(children: .combine)
             if let coordinate = settings.location, case let .normal(sunrise, sunset) = SolarCalculator.day(containing: Date(), at: coordinate, timeZone: .current) {
                 HStack(spacing: PocketSpacing.m) {
-                    Label(sunrise.formatted(date: .omitted, time: .shortened), systemImage: "sunrise").help("Gün doğumu")
-                    Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset").help("Gün batımı")
+                    Label(sunrise.dayAndTime(date: .omitted, time: .shortened), systemImage: "sunrise").help("Gün doğumu")
+                    Label(sunset.dayAndTime(date: .omitted, time: .shortened), systemImage: "sunset").help("Gün batımı")
                     if let name = settings.locationName { Text(verbatim: name).lineLimit(1).foregroundStyle(.tertiary) }
                 }
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()

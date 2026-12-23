@@ -223,7 +223,7 @@ struct PortManagerView: View {
             Toggle("Otomatik yenile", isOn: $autoRefresh).toggleStyle(.checkbox)
             Spacer(minLength: PocketSpacing.s)
             if let updatedAt = ports.updatedAt {
-                Text(updatedAt.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(updatedAt.dayAndTime(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
     }

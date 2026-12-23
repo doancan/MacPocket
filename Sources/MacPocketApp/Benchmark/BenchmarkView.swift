@@ -263,7 +263,7 @@ struct BenchmarkScoreCard: View {
                     Text("Genel puan için işlemci, GPU ve bellek testlerinin hepsi gerekir.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Text(result.date.formatted(date: .abbreviated, time: .shortened) + " · " + BenchmarkFormat.spokenDuration(result.durationSeconds))
+                Text(result.date.dayAndTime(date: .abbreviated, time: .shortened) + " · " + BenchmarkFormat.spokenDuration(result.durationSeconds))
                     .font(.callout).foregroundStyle(.secondary)
             }
             explanationButton(result)
@@ -385,7 +385,7 @@ struct BenchmarkScoreCard: View {
 
     private var baselineLabel: String {
         guard let baseline = benchmark.baseline else { return String(localized: "Karşılaştır") }
-        let date = baseline.date.formatted(date: .abbreviated, time: .shortened)
+        let date = baseline.date.dayAndTime(date: .abbreviated, time: .shortened)
         return baseline.id == benchmark.baselineID ? String(localized: "Karşılaştır: \(date)") : String(localized: "Karşılaştır: önceki (\(date))")
     }
 
@@ -412,8 +412,8 @@ enum BaselineChoice {
     static func title(_ result: BenchmarkResult, among candidates: [BenchmarkResult]) -> String {
         let minute = { (date: Date) in Int(date.timeIntervalSince1970 / 60) }
         let sharesMinute = candidates.contains { $0.id != result.id && minute($0.date) == minute(result.date) }
-        let date = sharesMinute ? result.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().second())
-                                : result.date.formatted(date: .abbreviated, time: .shortened)
+        let date = sharesMinute ? result.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().second().locale(AppLocale.twentyFourHour))
+                                : result.date.dayAndTime(date: .abbreviated, time: .shortened)
         return [date, measured(result)].joined(separator: " · ")
     }
 
@@ -747,7 +747,7 @@ private struct BenchmarkDetailGrid: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            .help(String(localized: "Karşılaştırılan ölçüm: \(baseline.date.formatted(date: .abbreviated, time: .shortened))"))
+            .help(String(localized: "Karşılaştırılan ölçüm: \(baseline.date.dayAndTime(date: .abbreviated, time: .shortened))"))
         }
     }
 

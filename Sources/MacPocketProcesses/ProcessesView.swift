@@ -481,7 +481,7 @@ package struct ProcessesView: View {
                         detail("Yerleşik bellek (RSS)", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
                         detail("İş parçacığı", entry.threadCount.map { String($0) } ?? "—")
                         detail("Başlangıç", Date(timeIntervalSince1970: Double(entry.identity.startSeconds))
-                            .formatted(date: .abbreviated, time: .shortened))
+                            .dayAndTime(date: .abbreviated, time: .shortened))
                     }
                     .font(.callout)
                     .monospacedDigit()

@@ -1,3 +1,4 @@
+import MacPocketShared
 import SSHConfigKit
 import SwiftUI
 
@@ -24,7 +25,7 @@ struct BackupsView: View {
                 .padding(8)
             List(selection: $backups.selectedURL) {
                 ForEach(backups.backups, id: \.url) { backup in
-                    Text(backup.date.formatted(date: .abbreviated, time: .standard)).tag(backup.url)
+                    Text(backup.date.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: .current.withTwentyFourHourClock))).tag(backup.url)
                 }
             }
             .overlay {
