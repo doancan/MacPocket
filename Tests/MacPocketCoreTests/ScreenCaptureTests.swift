@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import ImageIO
 import XCTest
 @testable import MacPocketCore
 
@@ -13,42 +14,6 @@ final class ScreenTextArrangeTests: XCTestCase {
         ]
         XCTAssertEqual(ScreenTextReader.arrange(lines), "sol sağ\nikinci\nson")
         XCTAssertEqual(ScreenTextReader.arrange([]), "")
-    }
-}
-
-final class ScreenTextTileTests: XCTestCase {
-    func testASmallPictureIsReadInOnePart() {
-        XCTAssertEqual(ScreenTextReader.tiles(for: ScreenTextReader.tileSize).count, 1)
-    }
-
-    func testTilesCoverALargePictureOnceAndStayInsideIt() {
-        for size in [CGSize(width: 5_120, height: 2_880), CGSize(width: 1_201, height: 300), CGSize(width: 700, height: 24_001)] {
-            let bounds = CGRect(origin: .zero, size: size)
-            let tiles = ScreenTextReader.tiles(for: size)
-            XCTAssertGreaterThan(tiles.count, 1)
-            XCTAssertEqual(tiles.reduce(0) { $0 + $1.cell.width * $1.cell.height }, size.width * size.height)
-            for (index, tile) in tiles.enumerated() {
-                XCTAssertTrue(bounds.contains(tile.area))
-                XCTAssertTrue(tile.area.contains(tile.cell))
-                XCTAssertEqual(tile.area, tile.area.integral)
-                XCTAssertLessThanOrEqual(tile.area.width, ScreenTextReader.tileSize.width)
-                XCTAssertLessThanOrEqual(tile.area.height, ScreenTextReader.tileSize.height)
-                XCTAssertFalse(tiles[(index + 1)...].contains { !$0.cell.intersection(tile.cell).isEmpty })
-            }
-        }
-    }
-
-    func testAWordOnTheSeamIsKnownToBothTiles() throws {
-        let tiles = ScreenTextReader.tiles(for: CGSize(width: 1_600, height: 500))
-        let left = try XCTUnwrap(tiles.first), right = try XCTUnwrap(tiles.last)
-        let word = CGRect(x: left.cell.maxX - 31, y: 100, width: 60, height: 14)
-        XCTAssertTrue(left.owns(word) && right.owns(word))
-        XCTAssertTrue(left.isOnSeam(word) && right.isOnSeam(word))
-        XCTAssertTrue(ScreenTextReader.Tile.sameWord(word, word.offsetBy(dx: 2, dy: 1)))
-        XCTAssertFalse(ScreenTextReader.Tile.sameWord(word, word.offsetBy(dx: 0, dy: 18)))
-        let inside = word.offsetBy(dx: 40, dy: 0)
-        XCTAssertTrue(!left.owns(inside) && right.isOnSeam(inside), "left may have placed it close enough to own it")
-        XCTAssertFalse(right.owns(word.offsetBy(dx: -40, dy: 0)))
     }
 }
 
@@ -94,7 +59,34 @@ final class ScreenTextVisionTests: XCTestCase {
         }
     }
 
-    private func page(_ lines: [String], size: CGSize, fontSize: CGFloat) throws -> CGImage {
+    /// An area capture that reaches the screen's bottom right corner: Vision crashes on such a `cropping(to:)` image.
+    func testReadsACropThatEndsAtItsSourcesLastPixels() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let drawn = try page((0..<17).map { "Row \(1_000 + $0)" }, size: CGSize(width: 2_560, height: 1_440), fontSize: 30, x: 1_800, top: 90)
+        let png = try ScreenshotEncoder.encode(drawn, as: .png)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let screen = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let crop = try XCTUnwrap(screen.cropping(to: CGRect(x: 1_659, y: 839, width: 901, height: 601)))
+        XCTAssertEqual(try ScreenTextReader.text(in: crop).split(separator: "\n").map(String.init), (10..<17).map { "Row \(1_000 + $0)" })
+    }
+
+    /// Headlines of a Retina page: one that a tile's edge cuts and the next tile shows whole, and one that both cut.
+    func testReadsAHeadlineAcrossTheEdgesOfTwoPartsOnce() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        for x in stride(from: 560.0, through: 800, by: 40) {
+            let picture = try page(["Performance"], size: CGSize(width: 2_560, height: 700), fontSize: 104, x: x, top: 300)
+            XCTAssertEqual(try ScreenTextReader.text(in: picture), "Performance", "at \(x)")
+        }
+    }
+
+    func testReadsShortWordsAcrossPartsOnce() throws {
+        try XCTSkipIf(TestEnvironment.isVirtualMachine, "Vision text recognition is unavailable in virtual machines")
+        let row = (10..<80).map(String.init).joined(separator: " ")
+        let read = try ScreenTextReader.text(in: page([row], size: CGSize(width: 2_560, height: 700), fontSize: 24, top: 300))
+        XCTAssertEqual(read, row)
+    }
+
+    private func page(_ lines: [String], size: CGSize, fontSize: CGFloat, x: CGFloat = 40, top: CGFloat = 50) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
@@ -103,7 +95,7 @@ final class ScreenTextVisionTests: XCTestCase {
         defer { NSGraphicsContext.current = previous }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         for (index, line) in lines.enumerated() {
-            (line as NSString).draw(at: NSPoint(x: 40, y: size.height - 50 - CGFloat(index) * 80),
+            (line as NSString).draw(at: NSPoint(x: x, y: size.height - top - CGFloat(index) * 80),
                                     withAttributes: [.font: NSFont.systemFont(ofSize: fontSize), .foregroundColor: NSColor.black])
         }
         return try XCTUnwrap(context.makeImage())
