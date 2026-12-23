@@ -755,7 +755,8 @@ private struct LANDeviceRow: View {
                     }
                     .font(.caption)
                 } else {
-                    Text("Uykuda olabilir").font(.caption).foregroundStyle(.secondary)
+                    // A router that stays silent is not asleep: it carries the network the scan ran on.
+                    Text(device.isGateway ? "Ping’e kapalı" : "Uykuda olabilir").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
