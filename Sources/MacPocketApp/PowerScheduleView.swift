@@ -177,13 +177,11 @@ struct PowerScheduleView: View {
             PocketSectionHeader("Tekrarlayan program", icon: "repeat") {
                 Text(repeatingSummary)
             }
-            eventRow(title: Self.startup.titleKey, detail: "Mac uyuyorsa uyanır, kapalıysa açılır.", symbol: "sunrise.fill", tint: PocketTheme.power,
-                     enabled: $model.onEnabled, kind: $model.onKind, kinds: PowerEventKind.onKinds, time: $model.onTime, days: $model.onDays)
-                .settingsSearchAnchor(Self.startup)
-            Divider()
-            eventRow(title: Self.shutdown.titleKey, detail: "Belirlenen saatte uyku veya kapatma.", symbol: "moon.stars.fill", tint: PocketTheme.brandSecondary,
-                     enabled: $model.offEnabled, kind: $model.offKind, kinds: PowerEventKind.offKinds, time: $model.offTime, days: $model.offDays)
-                .settingsSearchAnchor(Self.shutdown)
+            // The days move under the action in a narrow window, in both rows, so neither runs past the card.
+            ViewThatFits(in: .horizontal) {
+                eventRows(daysBesideAction: true)
+                eventRows(daysBesideAction: false)
+            }
             HStack {
                 if model.isMissingDays {
                     Label("Açık her olay için en az bir gün seç", systemImage: "exclamationmark.circle")
@@ -203,6 +201,20 @@ struct PowerScheduleView: View {
         .pocketCard()
     }
 
+    private func eventRows(daysBesideAction: Bool) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            eventRow(title: Self.startup.titleKey, detail: "Mac uyuyorsa uyanır, kapalıysa açılır.", symbol: "sunrise.fill", tint: PocketTheme.power,
+                     enabled: $model.onEnabled, kind: $model.onKind, kinds: PowerEventKind.onKinds, time: $model.onTime, days: $model.onDays,
+                     daysBesideAction: daysBesideAction)
+                .settingsSearchAnchor(Self.startup)
+            Divider()
+            eventRow(title: Self.shutdown.titleKey, detail: "Belirlenen saatte uyku veya kapatma.", symbol: "moon.stars.fill", tint: PocketTheme.brandSecondary,
+                     enabled: $model.offEnabled, kind: $model.offKind, kinds: PowerEventKind.offKinds, time: $model.offTime, days: $model.offDays,
+                     daysBesideAction: daysBesideAction)
+                .settingsSearchAnchor(Self.shutdown)
+        }
+    }
+
     private var repeatingSummary: String {
         let parts = [model.pendingOn, model.pendingOff].compactMap { $0 }.map { event in
             String(localized: "\(event.days.summary) \(event.timeText) \(event.kind.title.lowercased())")
@@ -211,7 +223,8 @@ struct PowerScheduleView: View {
     }
 
     private func eventRow(title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, tint: Color, enabled: Binding<Bool>,
-                          kind: Binding<PowerEventKind>, kinds: [PowerEventKind], time: Binding<Date>, days: Binding<PowerWeekdays>) -> some View {
+                          kind: Binding<PowerEventKind>, kinds: [PowerEventKind], time: Binding<Date>, days: Binding<PowerWeekdays>,
+                          daysBesideAction: Bool) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(spacing: PocketSpacing.m) {
                 PocketIconTile(symbol: symbol, tint: tint, size: PocketIconSize.item)
@@ -223,22 +236,32 @@ struct PowerScheduleView: View {
                 Toggle(isOn: enabled) { Text(title) }.pocketSwitch().labelsHidden()
             }
             if enabled.wrappedValue {
-                HStack(spacing: PocketSpacing.m) {
-                    Picker("Eylem", selection: kind) {
-                        ForEach(kinds) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    HStack(spacing: PocketSpacing.m) {
+                        actionAndTime(kind: kind, kinds: kinds, time: time)
+                        if daysBesideAction {
+                            Spacer(minLength: PocketSpacing.s)
+                            DayChips(days: days)
+                        }
                     }
-                    .fixedSize()
-                        .pocketMenuPicker()
-                    DatePicker(String(localized: "Schedule.time", defaultValue: "Saat"), selection: time, displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
-                        .environment(\.locale, AppLocale.twentyFourHour)
-                    Spacer(minLength: PocketSpacing.s)
-                    DayChips(days: days)
+                    if !daysBesideAction { DayChips(days: days) }
                 }
                 .padding(.leading, 44)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: enabled.wrappedValue)
+    }
+
+    @ViewBuilder private func actionAndTime(kind: Binding<PowerEventKind>, kinds: [PowerEventKind], time: Binding<Date>) -> some View {
+        Picker("Eylem", selection: kind) {
+            ForEach(kinds) { Label($0.title, systemImage: $0.symbol).tag($0) }
+        }
+        .fixedSize()
+        .pocketMenuPicker()
+        DatePicker(String(localized: "Schedule.time", defaultValue: "Saat"), selection: time, displayedComponents: .hourAndMinute)
+            .labelsHidden().fixedSize()
+            .environment(\.locale, AppLocale.twentyFourHour)
     }
 
     // MARK: One-time
