@@ -157,6 +157,8 @@ private struct PocketGeneralSettings: View {
             } header: { Text("Onaylar") }
             .onAppear { confirmationsSkipped = PocketConfirmation.anySkipped }
 
+            ArchiveSettingsSection()
+
             Section {
                 LabeledContent("Pencere Geçişi") {
                     Button("Pencere Geçişi Ayarlarını Aç…") {

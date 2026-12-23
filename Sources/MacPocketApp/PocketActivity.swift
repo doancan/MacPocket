@@ -26,11 +26,12 @@ extension BusyActivity {
         case .diskCleanup: String(localized: "Silme bitince yeniden başlatabilirsin")
         case .developerStorageMove: String(localized: "Taşıma bitince yeniden başlatabilirsin")
         case .screenRecording: String(localized: "Ekran kaydı bitince yeniden başlatabilirsin")
+        case .archiveExtraction: String(localized: "Arşiv çıkarılınca yeniden başlatabilirsin")
         }
     }
 
-    /// Title and message of the alert that keeps MacPocket open. The benchmark has its own alert, which can stop
-    /// the test and quit.
+    /// Title and message of the alert that keeps MacPocket open. The benchmark and an archive extraction have an
+    /// alert that can stop them and quit.
     var quitAlert: (title: String, message: String) {
         switch self {
         case .benchmark:
@@ -51,6 +52,9 @@ extension BusyActivity {
         case .screenRecording:
             (String(localized: "Ekran kaydı sürüyor"),
              String(localized: "Şimdi çıkarsan kayıt kaybolabilir. Önce kaydı durdurup dosyanın kaydedilmesini bekle."))
+        case .archiveExtraction:
+            (String(localized: "Arşiv çıkarılıyor"),
+             String(localized: "Çıkarsan işlem durdurulur ve yarım kalan dosyalar silinir. Arşivin kendisi değişmez."))
         }
     }
 }

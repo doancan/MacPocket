@@ -191,6 +191,8 @@ final class UpdateStatusTests: XCTestCase {
                        .finishThenQuit(stopping: [.benchmark], within: TerminationBlockers.systemQuitWait))
         XCTAssertEqual(TerminationBlockers.plan(running: [.screenRecording], request: .system),
                        .finishThenQuit(stopping: [.screenRecording], within: TerminationBlockers.systemQuitWait))
+        XCTAssertEqual(TerminationBlockers.plan(running: [.archiveExtraction], request: .system),
+                       .finishThenQuit(stopping: [.archiveExtraction], within: TerminationBlockers.systemQuitWait))
         XCTAssertEqual(TerminationBlockers.plan(running: [.uninstall, .diskCleanup, .developerStorageMove], request: .system),
                        .finishThenQuit(stopping: [], within: TerminationBlockers.systemQuitWait))
     }

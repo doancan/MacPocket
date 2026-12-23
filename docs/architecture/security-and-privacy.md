@@ -71,6 +71,7 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 | Location | Sunrise and sunset for night mode (stays on the Mac) |
 | Local Network | Discovering devices in the Local Network tool |
 | Removable Volumes | Writing a temporary test file to an external drive (Benchmark's disk test, Storage Location's write speed check) and copying moved developer data to it |
+| Desktop, Documents and Downloads folders | Extracting a RAR archive opened there next to it; scans of these folders in Disk Manager |
 | Automation (Apple Events) | Quick actions via Finder and System Events; opening SSH sessions in the chosen terminal |
 
 Release entitlements are in `Resources/MacPocketRelease.entitlements`: Apple events, audio input and location.
@@ -159,6 +160,14 @@ and must lie inside an application folder or a Library (`UninstallScope`), so a 
 path cannot widen the reach. To show sizes, last use and signatures, the Applications page reads Spotlight's
 last-used date and checks each bundle's code signature locally; it lists disk images and installer packages in
 Downloads and on the Desktop (two levels deep), which macOS may ask the user to allow the first time.
+
+### Extracting archives
+
+RAR archives opened from Finder are untrusted input. macOS's own `bsdtar` reads them in a separate process, into a
+temporary folder. Paths and links that lead outside, sizes that do not fit the archive or the disk, and contents that
+fail their checksum stop the extraction before anything reaches the destination; nothing there is replaced, and the
+archive's quarantine mark is kept on every file
+([ADR 0038](../decisions/0038-extracting-rar-archives-from-finder.md)).
 
 ### Reading repositories
 
