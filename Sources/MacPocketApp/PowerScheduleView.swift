@@ -131,6 +131,7 @@ final class PowerScheduleModel: ObservableObject {
 }
 
 struct PowerScheduleView: View {
+    @PocketReduceMotion private var reduceMotion
     /// The rows Settings search finds; each row below takes its label from its item.
     static let searchItems = [startup, shutdown]
     private static let startup = SettingsSearchItem("powerSchedule.on", section: "Tekrarlayan program", title: "Açılış",
@@ -232,7 +233,7 @@ struct PowerScheduleView: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .animation(.easeOut(duration: 0.2), value: enabled.wrappedValue)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: enabled.wrappedValue)
     }
 
     // MARK: One-time

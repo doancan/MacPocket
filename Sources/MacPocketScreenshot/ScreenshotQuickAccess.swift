@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import MacPocketShared
 
@@ -66,14 +67,22 @@ final class QuickAccessCard {
     }
 
     func move(to frame: NSRect, animated: Bool) {
+        let reduceMotion = PocketReduceMotion.isEnabled
         if !panel.isVisible || !animated {
-            panel.setFrame(frame.offsetBy(dx: -40, dy: 0), display: false)
+            panel.setFrame(Self.entranceFrame(for: frame, reduceMotion: reduceMotion), display: false)
         }
+        // With Reduce Motion a card only fades, and the others are at their new place at once.
+        guard !reduceMotion else { return panel.setFrame(frame, display: true) }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.25
             context.allowsImplicitAnimation = true
             panel.animator().setFrame(frame, display: true)
         }
+    }
+
+    /// A new card slides in from the screen edge it sits against.
+    static func entranceFrame(for frame: NSRect, reduceMotion: Bool) -> NSRect {
+        reduceMotion ? frame : frame.offsetBy(dx: -40, dy: 0)
     }
 
     func dismiss(animated: Bool = true) {

@@ -151,6 +151,8 @@ package struct ProcessesView: View {
         return (ProcessRowLimit.apply(sorted, limit: limit, keeping: state.selectedIdentity), sorted.count)
     }
 
+    @PocketReduceMotion private var reduceMotion
+
     package var body: some View {
         let (visible, total) = filteredProcesses()
         let selected = state.selectedIdentity.flatMap { identity in visible.first { $0.identity == identity } }
@@ -171,7 +173,7 @@ package struct ProcessesView: View {
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(.snappy(duration: 0.2), value: selected?.identity)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: selected?.identity)
             // The AppKit table paints square rows and header; the card's corners clip them.
             .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
             .pocketCard(padding: 0, radius: PocketRadius.medium)
