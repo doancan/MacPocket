@@ -3,6 +3,7 @@ import Combine
 import MacPocketCore
 import MacPocketShared
 import MacPocketUI
+import UniformTypeIdentifiers
 @preconcurrency import ScreenCaptureKit
 
 /// MacPocket's screenshot tool: shortcuts, freezing the screens, capturing an area, window or screen with
@@ -28,7 +29,7 @@ package final class ScreenshotService: ObservableObject {
     @Published package private(set) var shortcutHolders: [ScreenshotMode: ScreenshotShortcutHolder] = [:]
     @Published package private(set) var message: String?
     @Published package private(set) var busy = false
-    /// The last capture while it exists only in memory (saving to a folder is off).
+    /// The last capture while it exists only in memory (not saved, or its save panel was cancelled).
     @Published package private(set) var latestCapture: ScreenshotCapture?
     /// The last capture once it is saved: kept as its file and read again for "Son Çekimi Sabitle", so a 5K or
     /// scrolling capture is not held in memory after its preview closes.
@@ -36,14 +37,19 @@ package final class ScreenshotService: ObservableObject {
     package var recordingShortcut = false { didSet { registerShortcuts() } }
     package private(set) lazy var pins = ScreenshotPins(service: self)
     private lazy var quickAccess = ScreenshotQuickAccess(service: self)
+    private let thumbnail = ScreenshotThumbnail()
 
     private var hotKeys: [ScreenshotMode: any ScreenshotHotKeyRegistering] = [:]
     private var observers: [NSObjectProtocol] = []
     private var overlay: ScreenshotSelectionOverlay?
     private var captureTask: Task<Void, Never>?
     private var captureID: UUID?
+    /// The app in front when the capture started, for giving the focus back after a save panel.
+    private var appBeforeCapture: pid_t?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
+    /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
+    package static let askFolderKey = "MacPocket.screenshot.askFolder"
     private let defaults: UserDefaults
     private var settingsObserver: AnyCancellable?
 
@@ -66,6 +72,7 @@ package final class ScreenshotService: ObservableObject {
         latestCapture = nil
         latestSaved = nil
         quickAccess.closeAll()
+        thumbnail.close()
         ScreenshotEditor.closeAll()
         hotKeys.values.forEach { $0.unregister() }
         hotKeys = [:]
@@ -151,9 +158,15 @@ package final class ScreenshotService: ObservableObject {
         busy = true
         let id = UUID()
         captureID = id
+        // Read before the selection overlay activates MacPocket.
+        appBeforeCapture = NSWorkspace.shared.frontmostApplication?.processIdentifier
         captureTask = Task { [weak self] in
             guard let self else { return }
-            defer { if self.captureID == id { self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil } }
+            defer {
+                if self.captureID == id {
+                    self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil; self.appBeforeCapture = nil
+                }
+            }
             await operation()
         }
         return true
@@ -266,26 +279,98 @@ package final class ScreenshotService: ObservableObject {
         try Task.checkCancellation()
         guard moduleRunning else { return }
         let settings = settings
+        let plan = ScreenshotAfterCapture(settings)
         var capture = ScreenshotCapture(image: image, scale: scale, fileURL: nil, date: Date(), mode: mode)
-        let png = settings.copyToClipboard ? try await ScreenshotAsyncOutput.encode(image, format: .png, quality: 1, scale: Double(scale)) : nil
-        try Task.checkCancellation()
-        if settings.saveToFolder {
-            do { capture.fileURL = try await saveAsync(capture, encodedData: settings.format == .png ? png : nil) }
-            catch is CancellationError { throw CancellationError() }
-            catch { message = String(localized: "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)") }
-        }
+        let png = plan.copiesToClipboard ? try await ScreenshotAsyncOutput.encode(image, format: .png, quality: 1, scale: Double(scale)) : nil
         try Task.checkCancellation()
         guard moduleRunning else { return }
+        // Copied before the save step, so the clipboard has the capture while a save panel waits and after it
+        // is cancelled.
         if let png { NSPasteboard.general.clearContents(); NSPasteboard.general.setData(png, forType: .png) }
-        if let url = capture.fileURL {
+        if settings.playSound { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
+        if plan.preview == .thumbnail { thumbnail.show(capture) }
+        capture.fileURL = try await save(capture, to: plan.destination, settings: settings, encodedPNG: png)
+        try Task.checkCancellation()
+        guard moduleRunning else { return }
+        let outcome = plan.outcome(savedFile: capture.fileURL)
+        if let url = outcome.savedFile {
             latestCapture = nil
             latestSaved = history.entries.first { $0.path == url.path }
         } else {
             latestCapture = capture
             latestSaved = nil
         }
-        if settings.playSound { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
-        if settings.showOverlay { quickAccess.show(capture) }
+        if plan.preview == .card { quickAccess.show(capture) }
+    }
+
+    /// The saved file, or nil when the destination saves nothing, the save panel was cancelled or the write
+    /// failed (the failure is shown on the page).
+    private func save(_ capture: ScreenshotCapture, to destination: ScreenshotSaveDestination, settings: ScreenshotSettings,
+                      encodedPNG: Data?) async throws -> URL? {
+        do {
+            switch destination {
+            case .none:
+                return nil
+            case .folder:
+                return try await saveAsync(capture, encodedData: settings.format == .png ? encodedPNG : nil)
+            case .ask:
+                guard let url = try await askSaveLocation(for: capture, format: settings.format) else { return nil }
+                try await ScreenshotAsyncOutput.write(capture.image, to: url, format: settings.format, quality: settings.quality, scale: Double(capture.scale))
+                try Task.checkCancellation()
+                noteSaved(url, image: capture.image, mode: capture.mode)
+                return url
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            message = String(localized: "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// A save panel opened at the folder last chosen in it, with the usual name filled in. Nil when cancelled.
+    /// Cancelling the capture (sleep, a display change, stopping the module) closes the panel.
+    private func askSaveLocation(for capture: ScreenshotCapture, format: ScreenshotFormat) async throws -> URL? {
+        try Task.checkCancellation()
+        let directory = defaults.string(forKey: Self.askFolderKey).map { URL(fileURLWithPath: $0, isDirectory: true) } ?? folder
+        let name = ScreenshotFiles.url(in: directory, at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) {
+            FileManager.default.fileExists(atPath: $0.path)
+        }.lastPathComponent
+        let panel = Self.makeSavePanel(directory: directory, name: name, format: format)
+        // A menu bar app is not active after a shortcut: bring it forward so the panel shows and takes the
+        // keyboard. That unhides a hidden MacPocket, so it is hidden again once the panel closes, whichever way.
+        let focus = ScreenshotFocusReturn(previousApp: appBeforeCapture, wasHidden: NSApp.isHidden, ownApp: getpid())
+        NSApp.activate(ignoringOtherApps: true)
+        defer { Self.giveFocusBack(focus) }
+        let response = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                panel.begin { continuation.resume(returning: $0) }
+                panel.makeKeyAndOrderFront(nil)
+            }
+        } onCancel: {
+            Task { @MainActor in panel.cancel(nil) }
+        }
+        try Task.checkCancellation()
+        guard response == .OK, let url = panel.url else { return nil }
+        defaults.set(url.deletingLastPathComponent().path, forKey: Self.askFolderKey)
+        return url
+    }
+
+    private static func giveFocusBack(_ focus: ScreenshotFocusReturn) {
+        if let app = focus.appToActivate { NSRunningApplication(processIdentifier: app)?.activate() }
+        if focus.hidesAgain { NSApp.hide(nil) }
+    }
+
+    static func makeSavePanel(directory: URL, name: String, format: ScreenshotFormat) -> NSSavePanel {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
+        panel.canCreateDirectories = true
+        panel.directoryURL = directory
+        panel.nameFieldStringValue = name
+        // Opens on the Space the person is on, full-screen ones included, instead of switching to the Space of
+        // MacPocket's last window: the capture was taken there.
+        panel.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
+        return panel
     }
 
     func saveAsync(_ capture: ScreenshotCapture, encodedData: Data? = nil) async throws -> URL {
