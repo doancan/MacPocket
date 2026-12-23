@@ -3,7 +3,7 @@ import Foundation
 /// Scrolling settings. The scroll direction of trackpads and mice is chosen apart from everything else and works
 /// without `enabled` (ADR 0023). The rest is mouse-wheel behaviour behind `enabled`, applied only to notched
 /// wheels: trackpads and Magic Mouse send continuous events and are never touched by it.
-public struct MouseScrollSettings: Codable, Equatable, Sendable {
+public struct MouseScrollSettings: Codable, Equatable, Sendable, AppProfileSettings {
     /// Scroll direction of trackpads; nil follows macOS's setting.
     public var trackpadDirection: ScrollDirection?
     /// Scroll direction of mice, Magic Mouse included; nil follows macOS's setting.
@@ -25,7 +25,12 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
     /// While ⇧ is held a vertical notch scrolls sideways.
     public var shiftScrollsHorizontally = false
     public var excludedBundleIDs: [String] = []
+    /// What single apps change; everything else follows the settings above.
+    public var profiles: [String: MouseScrollOverrides] = [:]
 
+    public static let maximumProfiles = 128
+    public static let maximumExcludedApplications = 256
+    public static let emptyProfile = MouseScrollOverrides()
     public static let linesRange = 1...10
     public static let speedRange = 0.5...3.0
     public static let durationRange = 80...400
@@ -43,12 +48,30 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
         }
     }
 
-    /// Whether any device's direction differs from macOS's choice, so the event tap is needed for direction alone.
+    /// Whether any device's direction differs from macOS's choice.
     public var choosesDirection: Bool { trackpadDirection != nil || mouseDirection != nil }
+
+    /// Whether a direction is chosen for all apps or for one, so the event tap is needed for direction alone.
+    public var choosesDirectionAnywhere: Bool {
+        choosesDirection || profiles.values.contains { overrides in
+            [overrides.trackpadDirection, overrides.mouseDirection].contains { $0?.direction != nil }
+        }
+    }
+
+    public func overriddenCount(for application: String) -> Int { profiles[application]?.count ?? 0 }
+
+    /// The settings that act in `application`: its own where it has them, these everywhere else. Resolved once when
+    /// the app comes forward, never per event, so the result carries no profiles.
+    public func effective(in application: String?) -> MouseScrollSettings {
+        var result = self
+        result.profiles = [:]
+        application.flatMap { profiles[$0] }?.apply(to: &result)
+        return result
+    }
 
     private enum CodingKeys: String, CodingKey {
         case trackpadDirection, mouseDirection, enabled, reverseHorizontal, linear, linesPerNotch, smooth, smoothDurationMilliseconds
-        case verticalSpeed, horizontalSpeed, optionMultiplier, shiftScrollsHorizontally, excludedBundleIDs
+        case verticalSpeed, horizontalSpeed, optionMultiplier, shiftScrollsHorizontally, excludedBundleIDs, profiles
         /// One speed for both axes, saved before each axis had its own.
         case speed
     }
@@ -72,6 +95,8 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
         optionMultiplier = try container.decodeIfPresent(Int.self, forKey: .optionMultiplier) ?? defaults.optionMultiplier
         shiftScrollsHorizontally = try container.decodeIfPresent(Bool.self, forKey: .shiftScrollsHorizontally) ?? defaults.shiftScrollsHorizontally
         excludedBundleIDs = try container.decodeIfPresent([String].self, forKey: .excludedBundleIDs) ?? defaults.excludedBundleIDs
+        // Unreadable profiles must not take the settings for all apps with them.
+        profiles = (try? container.decodeIfPresent([String: MouseScrollOverrides].self, forKey: .profiles)) ?? [:]
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -89,6 +114,7 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
         try container.encode(optionMultiplier, forKey: .optionMultiplier)
         try container.encode(shiftScrollsHorizontally, forKey: .shiftScrollsHorizontally)
         try container.encode(excludedBundleIDs, forKey: .excludedBundleIDs)
+        if !profiles.isEmpty { try container.encode(profiles, forKey: .profiles) }
     }
 
     /// `systemNatural` is macOS's direction setting, read from `defaults` when not given; only settings saved
@@ -101,11 +127,13 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
                                                          systemNatural: systemNatural ?? SystemScrollDirection.isNatural(in: defaults))
             settings.save(to: defaults)
         }
-        settings.linesPerNotch = min(max(settings.linesPerNotch, linesRange.lowerBound), linesRange.upperBound)
+        settings.linesPerNotch = clampedLines(settings.linesPerNotch)
         settings.verticalSpeed = clampedSpeed(settings.verticalSpeed)
         settings.horizontalSpeed = clampedSpeed(settings.horizontalSpeed)
-        settings.smoothDurationMilliseconds = min(max(settings.smoothDurationMilliseconds, durationRange.lowerBound), durationRange.upperBound)
-        if !optionMultipliers.contains(settings.optionMultiplier) { settings.optionMultiplier = 1 }
+        settings.smoothDurationMilliseconds = clampedDuration(settings.smoothDurationMilliseconds)
+        settings.optionMultiplier = validMultiplier(settings.optionMultiplier)
+        settings.profiles = settings.profiles.filter { !$0.key.isEmpty && $0.key.utf8.count <= 512 }
+            .sorted { $0.key < $1.key }.prefix(maximumProfiles).reduce(into: [:]) { $0[$1.key] = $1.value.clamped }
         return settings
     }
 
@@ -129,6 +157,9 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
         return migrated
     }
 
+    static func clampedLines(_ lines: Int) -> Int { min(max(lines, linesRange.lowerBound), linesRange.upperBound) }
+    static func clampedDuration(_ milliseconds: Int) -> Int { min(max(milliseconds, durationRange.lowerBound), durationRange.upperBound) }
+    static func validMultiplier(_ multiplier: Int) -> Int { optionMultipliers.contains(multiplier) ? multiplier : 1 }
     static func clampedSpeed(_ speed: Double) -> Double {
         speed.isFinite ? min(max(speed, speedRange.lowerBound), speedRange.upperBound) : 1
     }

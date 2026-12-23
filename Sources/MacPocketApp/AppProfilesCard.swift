@@ -32,16 +32,18 @@ import SwiftUI
 #endif
 }
 
-/// The wording that differs between the pages that list app profiles (Trackpad gestures, mouse buttons).
-struct AppProfilesCardText {
+/// The wording that differs between the pages that list app profiles (Trackpad gestures, mouse buttons, scrolling).
+struct AppProfilesCardText<Settings> {
     /// Shown while no app is listed.
     let empty: LocalizedStringKey
     /// Under the list while a switched-off app is selected.
     let switchedOff: LocalizedStringKey
     /// Under the list while an app is selected.
     let inheritance: LocalizedStringKey
-    /// A row's detail: how many assignments the profile sets for itself.
-    let overriddenCount: (Int) -> String
+    /// The detail of the row for all apps, and of a listed app without a profile.
+    let general: String
+    /// A row's detail: what the app changes; nil while its profile changes nothing.
+    let detail: (Settings, String) -> String?
     /// The help of an app's switch while it is on, and while it is off.
     let switchOffHelp: LocalizedStringKey
     let switchOnHelp: LocalizedStringKey
@@ -50,6 +52,9 @@ struct AppProfilesCardText {
     /// Said when the excluded list is full.
     let excludedLimit: String
     let addSwitchedOffHelp: LocalizedStringKey
+    /// What the confirmations say about removing a profile and about replacing one with a copy.
+    let removal: LocalizedStringKey
+    let replacement: LocalizedStringKey
     /// Accessibility identifiers start with it ("trackpad", "mouse-buttons").
     let identifierPrefix: String
 }
@@ -62,7 +67,7 @@ struct AppProfilesCard<Owner: ObservableObject, Settings: AppProfileSettings & E
     @ObservedObject var owner: Owner
     let settings: ReferenceWritableKeyPath<Owner, Settings>
     let undo: SettingsSnapshotUndo<Owner, Settings>
-    let text: AppProfilesCardText
+    let text: AppProfilesCardText<Settings>
     @Binding var application: String?
     @ObservedObject private var lastUsed = LastUsedApplication.shared
     @Environment(\.undoManager) private var undoManager
@@ -106,13 +111,13 @@ struct AppProfilesCard<Owner: ObservableObject, Settings: AppProfileSettings & E
             Button("Profili Kaldır", role: .destructive) { if let removing { remove(removing) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Bu uygulamaya özel atamalar silinir; uygulama genel atamaları kullanır. Atamaları saklayıp yalnızca durdurmak için uygulamanın anahtarını kapat.")
+            Text(text.removal)
         }
         .alert(Text(verbatim: replaceTitle), isPresented: Binding(get: { copyTarget != nil }, set: { if !$0 { copyTarget = nil } })) {
             Button("Değiştir", role: .destructive) { if let copyTarget { copy(to: copyTarget, window: NSApp.keyWindow) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("O uygulamanın kendi atamaları, kopyalanan profille değiştirilir.")
+            Text(text.replacement)
         }
     }
 
@@ -235,11 +240,9 @@ struct AppProfilesCard<Owner: ObservableObject, Settings: AppProfileSettings & E
     }
 
     private func rowDetail(_ id: String?, enabled: Bool) -> String {
-        guard let id else { return String(localized: "Genel atamalar") }
+        guard let id else { return text.general }
         if !enabled { return String(localized: "Dokunulmuyor") }
-        if current.profiles[id] == nil { return String(localized: "Genel atamalar") }
-        let count = current.overriddenCount(for: id)
-        return count == 0 ? String(localized: "Henüz değişiklik yok") : text.overriddenCount(count)
+        return text.detail(current, id) ?? (current.profiles[id] == nil ? text.general : String(localized: "Henüz değişiklik yok"))
     }
 
     private func setEnabled(_ enabled: Bool, in id: String) {
@@ -388,28 +391,92 @@ private struct RunningAppsMenu: View {
     }
 }
 
-extension AppProfilesCardText {
-    @MainActor static let trackpad = AppProfilesCardText(
-        empty: "Bir uygulamada hareketlerin başka bir şey yapmasını istersen ona bir profil ekle; hiç dokunulmamasını istersen kapalı olarak ekle.",
-        switchedOff: "Bu uygulamada hareketler kapalı; kayıtlı atamalar saklanır ama uygulanmaz.",
-        inheritance: "Değiştirmediğin hareketler genel atamayı kullanır. Hassasiyet, parmak sayısı ve hareket türü tüm uygulamalarda aynıdır.",
-        overriddenCount: { String(localized: "\($0) hareket bu uygulamaya özel") },
-        switchOffHelp: "Bu uygulamada hareketleri kapat",
-        switchOnHelp: "Bu uygulamada hareketleri aç",
-        switchLabel: { String(localized: "\($0) için hareketler") },
-        excludedLimit: String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."),
-        addSwitchedOffHelp: "Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları.",
-        identifierPrefix: "trackpad")
+extension AppProfilesCardText where Settings == TrackpadGestureSettings {
+    static var trackpad: Self {
+        Self(empty: "Bir uygulamada hareketlerin başka bir şey yapmasını istersen ona bir profil ekle; hiç dokunulmamasını istersen kapalı olarak ekle.",
+             switchedOff: "Bu uygulamada hareketler kapalı; kayıtlı atamalar saklanır ama uygulanmaz.",
+             inheritance: "Değiştirmediğin hareketler genel atamayı kullanır. Hassasiyet, parmak sayısı ve hareket türü tüm uygulamalarda aynıdır.",
+             general: String(localized: "Genel atamalar"),
+             detail: { settings, id in
+                 let count = settings.overriddenCount(for: id)
+                 return count == 0 ? nil : String(localized: "\(count) hareket bu uygulamaya özel")
+             },
+             switchOffHelp: "Bu uygulamada hareketleri kapat",
+             switchOnHelp: "Bu uygulamada hareketleri aç",
+             switchLabel: { String(localized: "\($0) için hareketler") },
+             excludedLimit: String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."),
+             addSwitchedOffHelp: "Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları.",
+             removal: "Bu uygulamaya özel atamalar silinir; uygulama genel atamaları kullanır. Atamaları saklayıp yalnızca durdurmak için uygulamanın anahtarını kapat.",
+             replacement: "O uygulamanın kendi atamaları, kopyalanan profille değiştirilir.",
+             identifierPrefix: "trackpad")
+    }
+}
 
-    @MainActor static let mouseButtons = AppProfilesCardText(
-        empty: "Bir uygulamada tuşların başka bir şey yapmasını istersen ona bir profil ekle; tuşlara hiç dokunulmamasını istersen kapalı olarak ekle.",
-        switchedOff: "Bu uygulamada tuş atamaları kapalı; kayıtlı atamalar saklanır ama uygulanmaz.",
-        inheritance: "Değiştirmediğin tuşlar genel atamayı kullanır.",
-        overriddenCount: { String(localized: "\($0) tuş bu uygulamaya özel") },
-        switchOffHelp: "Bu uygulamada tuş atamalarını kapat",
-        switchOnHelp: "Bu uygulamada tuş atamalarını aç",
-        switchLabel: { String(localized: "\($0) için tuş atamaları") },
-        excludedLimit: String(localized: "En fazla 256 uygulamada tuş atamaları kapatılabilir."),
-        addSwitchedOffHelp: "Seçtiğin uygulamalarda tuşlar hep kendi işini yapar; örneğin kendi tuş ayarları olan oyunlar.",
-        identifierPrefix: "mouse-buttons")
+/// The mouse's two tabs list the same apps with the same profiles; only the switches and what they stop differ.
+extension AppProfilesCardText where Settings == MouseProfileSettings {
+    static var mouseButtons: Self {
+        Self(empty: "Bir uygulamada tuşların başka bir şey yapmasını istersen ona bir profil ekle; tuşlara hiç dokunulmamasını istersen kapalı olarak ekle.",
+             switchedOff: "Bu uygulamada tuş atamaları kapalı; kayıtlı atamalar saklanır ama uygulanmaz.",
+             inheritance: "Değiştirmediğin tuşlar genel atamayı kullanır. Uygulamanın kaydırma ayarları Kaydırma bölümündedir.",
+             general: String(localized: "Genel ayarlar"),
+             detail: mouseDetail,
+             switchOffHelp: "Bu uygulamada tuş atamalarını kapat",
+             switchOnHelp: "Bu uygulamada tuş atamalarını aç",
+             switchLabel: { String(localized: "\($0) için tuş atamaları") },
+             excludedLimit: String(localized: "En fazla 256 uygulamada tuş atamaları kapatılabilir."),
+             addSwitchedOffHelp: "Seçtiğin uygulamalarda tuşlar hep kendi işini yapar; örneğin kendi tuş ayarları olan oyunlar.",
+             removal: mouseRemoval, replacement: mouseReplacement, identifierPrefix: "mouse-buttons")
+    }
+
+    static var mouseScrolling: Self {
+        Self(empty: "Bir uygulamada kaydırmanın farklı çalışmasını istersen ona bir profil ekle; kaydırmaya hiç dokunulmamasını istersen kapalı olarak ekle.",
+             switchedOff: "Bu uygulamada kaydırma yönü ve tekerlek ayarları uygulanmaz; kayıtlı ayarlar saklanır.",
+             inheritance: "Değiştirmediğin ayarlar genel ayarı kullanır. Uygulamanın tuş atamaları Tuşlar bölümündedir.",
+             general: String(localized: "Genel ayarlar"),
+             detail: mouseDetail,
+             switchOffHelp: "Bu uygulamada kaydırma ayarlarını kapat",
+             switchOnHelp: "Bu uygulamada kaydırma ayarlarını aç",
+             switchLabel: { String(localized: "\($0) için kaydırma ayarları") },
+             excludedLimit: String(localized: "En fazla 256 uygulamada kaydırma ayarları kapatılabilir."),
+             addSwitchedOffHelp: "Seçtiğin uygulamalarda kaydırma macOS’in ayarıyla çalışır; örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları.",
+             removal: mouseRemoval, replacement: mouseReplacement, identifierPrefix: "mouse-scrolling")
+    }
+
+    /// What the profile changes on both tabs, and whether the other tab's part is switched off.
+    private static func mouseDetail(_ settings: MouseProfileSettings, _ id: String) -> String? {
+        let buttons = settings.buttons.overriddenCount(for: id), scrolling = settings.scrolling.overriddenCount(for: id)
+        var parts: [String] = []
+        if buttons > 0 { parts.append(String(localized: "\(buttons) özel tuş")) }
+        if scrolling > 0 { parts.append(String(localized: "\(scrolling) özel kaydırma ayarı")) }
+        switch settings.area {
+        case .buttons: if !settings.scrolling.appEnabled(in: id) { parts.append(String(localized: "Kaydırmaya dokunulmuyor")) }
+        case .scrolling: if !settings.buttons.appEnabled(in: id) { parts.append(String(localized: "Tuşlara dokunulmuyor")) }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private static var mouseRemoval: LocalizedStringKey {
+        "Bu uygulamaya özel tuş atamaları ve kaydırma ayarları silinir; uygulama genel ayarları kullanır. Saklayıp yalnızca durdurmak için Tuşlar ve Kaydırma bölümlerinde uygulamanın anahtarını kapat."
+    }
+    private static var mouseReplacement: LocalizedStringKey {
+        "O uygulamanın kendi tuş atamaları ve kaydırma ayarları, kopyalanan profille değiştirilir."
+    }
+}
+
+/// Names the profile the settings below the list belong to.
+struct EditedProfileLabel: View {
+    let application: String?
+
+    var body: some View {
+        if let application {
+            Label { Text(verbatim: InstalledApp.named(application).name) } icon: {
+                PocketAppIcon(url: InstalledApp.named(application).url, size: 16)
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+            .accessibilityLabel(Text("Düzenlenen profil: \(InstalledApp.named(application).name)"))
+        } else {
+            Text("Tüm uygulamalar").font(.subheadline).foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Düzenlenen profil: Tüm uygulamalar"))
+        }
+    }
 }

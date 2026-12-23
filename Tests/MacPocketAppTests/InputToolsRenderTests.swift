@@ -67,9 +67,48 @@ final class InputToolsRenderTests: XCTestCase {
                         PageRenderHarness.Variant(name: "dark", width: 900, height: 1_400, dark: true),
                         PageRenderHarness.Variant(name: "narrow", width: 640, height: 1_600, dark: false)]
         for (name, application) in [("all", nil), ("safari", "com.apple.Safari"), ("terminal", "com.apple.Terminal")] as [(String, String?)] {
-            try PageRenderHarness.render(MouseButtonsView(service: buttons, initialApplication: application),
+            try PageRenderHarness.render(MouseButtonsView(application: .constant(application)),
                                          name: "mouse-buttons-profiles-\(name)", into: directory, variants: variants)
         }
+    }
+
+    /// Fare › Kaydırma with the same app list as Tuşlar: Safari has a button and three scroll settings of its own,
+    /// Notes only a button, and scrolling in Terminal is left alone.
+    func testMouseScrollProfilesRender() throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        PageRenderHarness.withPlainChrome(self)
+        let buttons = MouseButtonService.shared, scroll = MouseScrollService.shared
+        let saved = (buttons.settings, scroll.settings)
+        addTeardownBlock { @MainActor in
+            buttons.settings = saved.0
+            scroll.settings = saved.1
+            LastUsedApplication.shared.showForRendering(nil)
+        }
+        let back = try XCTUnwrap(MouseButtonInput(rawValue: 3))
+        var buttonSettings = MouseButtonSettings()
+        buttonSettings.enabled = true
+        buttonSettings.set(.init(.nextTab), for: back, application: "com.apple.Safari")
+        buttonSettings.set(.init(.copy), for: back, application: "com.apple.Notes")
+        buttons.settings = buttonSettings
+        var scrolling = MouseScrollSettings()
+        scrolling.enabled = true
+        scrolling.verticalSpeed = 1.5
+        scrolling.excludedBundleIDs = ["com.apple.Terminal"]
+        scrolling.profiles["com.apple.Safari"] = .init()
+        scrolling.profiles["com.apple.Safari"]?.mouseDirection = .standard
+        scrolling.profiles["com.apple.Safari"]?.verticalSpeed = 2.5
+        scrolling.profiles["com.apple.Safari"]?.smooth = true
+        scroll.settings = scrolling
+        LastUsedApplication.shared.showForRendering("com.apple.Safari")
+        let variants = [PageRenderHarness.Variant(name: "light", width: 900, height: 1_350, dark: false),
+                        PageRenderHarness.Variant(name: "dark", width: 900, height: 1_350, dark: true),
+                        PageRenderHarness.Variant(name: "narrow", width: 640, height: 1_450, dark: false)]
+        for (name, application) in [("all", nil), ("safari", "com.apple.Safari"), ("terminal", "com.apple.Terminal")] as [(String, String?)] {
+            try PageRenderHarness.render(MouseScrollView(application: .constant(application)),
+                                         name: "mouse-scroll-profiles-\(name)", into: directory, variants: variants)
+        }
+        try PageRenderHarness.render(MouseButtonsView(application: .constant("com.apple.Safari")),
+                                     name: "mouse-scroll-profiles-buttons-tab", into: directory, variants: variants)
     }
 
     /// Fare › Tuşlar with a Logitech mouse and keyboard: the mouse's extra buttons join the assignments, the card lists
@@ -102,9 +141,9 @@ final class InputToolsRenderTests: XCTestCase {
         buttons.logitech.showForRendering(.init(
             devices: [keyboard, mouse], unread: [.init(hid: .init(id: 9, productID: 0xC548, productName: "USB Receiver", transport: .usb),
                                                        reason: "a receiver without a paired device that answers")]), vendorSoftwareName: "Logi Options+")
-        try PageRenderHarness.render(MouseButtonsView(service: buttons), name: "mouse-buttons-logitech", into: directory, variants: variants)
+        try PageRenderHarness.render(MouseButtonsView(), name: "mouse-buttons-logitech", into: directory, variants: variants)
         buttons.logitech.showForRendering(.init(needsAccess: true))
-        try PageRenderHarness.render(MouseButtonsView(service: buttons), name: "mouse-buttons-logitech-access", into: directory, variants: variants)
+        try PageRenderHarness.render(MouseButtonsView(), name: "mouse-buttons-logitech-access", into: directory, variants: variants)
         try PageRenderHarness.render(LogitechDeviceInformation(deviceText: mouse.profile.diagnosticText), name: "mouse-logitech-information", into: directory,
                                      variants: [.init(name: "light", width: 560, height: 520, dark: false),
                                                 .init(name: "dark", width: 560, height: 520, dark: true)])

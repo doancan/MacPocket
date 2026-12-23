@@ -7,13 +7,16 @@ import UniformTypeIdentifiers
 struct MouseButtonsView: View {
     @ObservedObject private var service: MouseButtonService
     @ObservedObject private var logitech: LogitechDeviceService
-    @State private var application: String?
+    private let profiles: MouseAppProfiles
+    @Binding private var application: String?
     @State private var extra = MouseButtonInput(rawValue: 5)!
     @Environment(\.undoManager) private var undoManager
-    init(service: MouseButtonService = .shared, initialApplication: String? = nil) {
-        self.service = service
-        logitech = service.logitech
-        _application = State(initialValue: initialApplication)
+    /// `application` is the profile being edited, shared with the Kaydırma tab.
+    init(profiles: MouseAppProfiles = .shared, application: Binding<String?> = .constant(nil)) {
+        self.profiles = profiles
+        service = profiles.buttons
+        logitech = profiles.buttons.logitech
+        _application = application
     }
 
     private var inputs: [MouseButtonInput] {
@@ -37,7 +40,7 @@ struct MouseButtonsView: View {
                 }
             }
             Group {
-                AppProfilesCard(owner: service, settings: \.settings, undo: SettingsUndo.mouseButtons, text: .mouseButtons,
+                AppProfilesCard(owner: profiles, settings: \.forButtons, undo: SettingsUndo.mouseButtons, text: .mouseButtons,
                                 application: $application)
                 assignments
             }
@@ -45,8 +48,8 @@ struct MouseButtonsView: View {
             LogitechDevicesCard(service: logitech)
             MouseClickFilterCard()
         }
-        .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(service, undoManager: undoManager) }
-        .onChange(of: service.settings.listedApplications) { _, listed in
+        .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(profiles, undoManager: undoManager) }
+        .onChange(of: profiles.forButtons.listedApplications) { _, listed in
             // An undo or an import may remove the app being edited; its rows would otherwise bring the profile back.
             if let application, !listed.contains(application) { self.application = nil }
         }
@@ -55,7 +58,7 @@ struct MouseButtonsView: View {
             service.pageVisible = false
             service.stopCapture()
             service.recordingShortcut = false
-            SettingsUndo.mouseButtons.pageLeft(service, undoManager: undoManager)
+            SettingsUndo.mouseButtons.pageLeft(profiles, undoManager: undoManager)
         }
     }
 
@@ -95,16 +98,7 @@ struct MouseButtonsView: View {
         HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
             PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
             Spacer(minLength: PocketSpacing.s)
-            if let application {
-                Label { Text(verbatim: InstalledApp.named(application).name) } icon: {
-                    PocketAppIcon(url: InstalledApp.named(application).url, size: 16)
-                }
-                .font(.subheadline).foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Düzenlenen profil: \(InstalledApp.named(application).name)"))
-            } else {
-                Text("Tüm uygulamalar").font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("Düzenlenen profil: Tüm uygulamalar"))
-            }
+            EditedProfileLabel(application: application)
         }
     }
 
