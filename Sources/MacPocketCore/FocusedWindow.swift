@@ -57,7 +57,8 @@ public struct FocusedWindow {
     }
 
     /// Size, then position, then size again: apps that clamp a size to the current screen accept the full
-    /// size only after the window has moved. Returns false when the app refuses the change.
+    /// size only after the window has moved. Returns false when the app refuses the change; one that moves the window
+    /// and only keeps its size (a window of fixed size refuses every other) has taken it.
     @discardableResult
     public func setFrame(_ frame: CGRect) -> Bool {
         // With enhanced user interface on (VoiceOver, some assistive apps), an app animates each change and the
@@ -66,12 +67,17 @@ public struct FocusedWindow {
         let enhanced = Self.enhancedUserInterface(application)
         if enhanced { AXUIElementSetAttributeValue(application, Self.enhancedUserInterfaceAttribute as CFString, kCFBooleanFalse) }
         defer { if enhanced { AXUIElementSetAttributeValue(application, Self.enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue) } }
+        return Self.apply(frame) { AXUIElementSetAttributeValue(element, $0 as CFString, $1) }
+    }
+
+    /// `set` writes one attribute of the window.
+    static func apply(_ frame: CGRect, set: (String, AXValue) -> AXError) -> Bool {
         var size = frame.size, origin = frame.origin
         guard let sizeValue = AXValueCreate(.cgSize, &size), let originValue = AXValueCreate(.cgPoint, &origin) else { return false }
-        AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
-        let moved = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, originValue)
-        let resized = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, sizeValue)
-        return moved == .success && resized == .success
+        _ = set(kAXSizeAttribute, sizeValue)
+        let moved = set(kAXPositionAttribute, originValue)
+        _ = set(kAXSizeAttribute, sizeValue)
+        return moved == .success
     }
 
     private static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
