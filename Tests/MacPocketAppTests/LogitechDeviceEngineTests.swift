@@ -55,9 +55,12 @@ private final class FakeLink: LogitechLink, @unchecked Sendable {
     var slots: [UInt8: FakeMouse]
     let onClose: () -> Void
     init(slots: [UInt8: FakeMouse], onClose: @escaping () -> Void) { self.slots = slots; self.onClose = onClose }
-    func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? {
+    func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? { exchange(request, timeout: timeout, unless: { false }) }
+    func exchange(_ request: HIDPPMessage, timeout: TimeInterval, unless stopped: () -> Bool) -> HIDPPReply? {
+        guard !stopped() else { return nil }
         timeouts.append(timeout)
         whileWaiting?()
+        if request.isShort, unansweredShortReports > 0 { unansweredShortReports -= 1; return nil }
         if shortOnlyReceiver, request.deviceIndex == 0xFF, !request.isShort { return nil }
         // A receiver answers for itself and for its empty slots with HID++ 1.0 errors.
         return slots[request.deviceIndex].map { $0.answer(request) } ?? .error(.v1(request.deviceIndex == 0xFF ? 1 : 8))
@@ -65,6 +68,7 @@ private final class FakeLink: LogitechLink, @unchecked Sendable {
     func cancelPending() { cancels += 1 }
     var timeouts: [TimeInterval] = []
     var cancels = 0
+    var unansweredShortReports = 0
     var shortOnlyReceiver = false
     /// Runs inside every exchange, on the engine's queue.
     var whileWaiting: (() -> Void)?
@@ -338,7 +342,19 @@ final class LogitechDeviceEngineTests: XCTestCase {
         XCTAssertEqual(LogitechDivertLedger(file: file, bootSession: "new").diverts(for: "device"), .init())
         old.set(.init(), for: "device")
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "nothing is left once everything was given back")
-        XCTAssertFalse(LogitechDivertLedger.currentBootSession().isEmpty)
+        XCTAssertNotEqual(LogitechDivertLedger.currentBootSession() ?? "", "")
+    }
+
+    /// Without the boot's identifier a record could be from an earlier one, about other devices.
+    func testWithoutABootIdentifierNothingIsWrittenOrTrusted() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).appending(path: "record.json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let ledger = LogitechDivertLedger(file: file, bootSession: nil)
+        ledger.set(.init(controls: [0xC3]), for: "device")
+        XCTAssertEqual(ledger.diverts(for: "device"), .init(controls: [0xC3]), "still known while MacPocket runs")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        LogitechDivertLedger(file: file, bootSession: "").set(.init(controls: [0xC4]), for: "device")
+        XCTAssertEqual(LogitechDivertLedger(file: file, bootSession: nil).diverts(for: "device"), .init())
     }
 
     /// Options+ gives its buttons back when it quits; they can be assigned here from then on.
@@ -481,6 +497,65 @@ final class LogitechDeviceEngineTests: XCTestCase {
         XCTAssertEqual(hardware.links[2]?.cancels, 1)
         XCTAssertEqual(ready.diverted, [])
         XCTAssertEqual(slow.closed, 1)
+    }
+
+    /// Quitting while a silent device is asked about the buttons another program holds: one question at most is open.
+    func testStoppingEndsTheQuestionsAboutHeldButtons() {
+        let mouse = FakeMouse()
+        mouse.diverted = [0xC3, 0xC4]
+        mouse.wheelDiverted = true
+        hardware.mice = [1: [0xFF: mouse]]
+        let engine = engine()
+        engine.start()
+        settle()
+        XCTAssertEqual(exchangesWhileStopping(engine, on: 1) { engine.refresh() }, 1)
+        XCTAssertEqual(mouse.writes, [])
+        XCTAssertEqual(mouse.closed, 1)
+    }
+
+    /// The same while two devices are being told about a new assignment: the second is not asked any more.
+    func testStoppingEndsTheDivertingOfTheOtherDevices() {
+        let first = FakeMouse(), second = FakeMouse()
+        hardware.transport = .usb
+        hardware.mice = [1: [1: first, 2: second]]
+        let engine = engine()
+        engine.start()
+        settle()
+        first.silentRequests = 1
+        second.silentRequests = 1
+        XCTAssertLessThanOrEqual(exchangesWhileStopping(engine, on: 1) { engine.setRequest(self.only([0xC3, 0xC4])) }, 3,
+                                 "the open question, and giving back what that device may have taken")
+        XCTAssertEqual(first.diverted.union(second.diverted), [])
+    }
+
+    /// Stops the engine while the first exchange `work` causes is still waiting; how many there were in the end.
+    private func exchangesWhileStopping(_ engine: LogitechDeviceEngine, on id: UInt64, _ work: () -> Void) -> Int {
+        let waiting = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        var exchanges = 0
+        hardware.links[id]?.whileWaiting = {
+            exchanges += 1
+            if exchanges == 1 { waiting.signal(); release.wait() }
+        }
+        hardware.mice[id]?.values.forEach { $0.silentRequests = max($0.silentRequests, 1) }
+        work()
+        waiting.wait()
+        engine.stop()
+        release.signal()
+        settle()
+        return exchanges
+    }
+
+    /// Its refusal comes too late for the short question, and answers the long one.
+    func testAReceiverThatAnswersLateIsStillAReceiver() {
+        let mouse = FakeMouse()
+        hardware.transport = .usb
+        hardware.mice = [1: [2: mouse]]
+        hardware.prepare = { $0.unansweredShortReports = 1 }
+        let engine = engine()
+        engine.start()
+        settle()
+        XCTAssertEqual(recorder.states.last?.devices.map(\.profile.deviceIndex), [2])
+        XCTAssertEqual(mouse.closed, 0)
     }
 
     func testTheFirstQuestionMayTakeLongerToAnswer() throws {
@@ -644,5 +719,37 @@ final class LogitechDivertRequestTests: XCTestCase {
         XCTAssertTrue(snapshot([gesture: .copy]).settings.usesLogitechControls)
         XCTAssertFalse(snapshot([gesture: .native]).settings.usesLogitechControls)
         XCTAssertTrue(snapshot([:], profile: ["100": .copy, "101": .copy]).settings.usesLogitechControls)
+    }
+}
+
+/// Waiting for an answer, without a device.
+final class HIDPPExchangeTests: XCTestCase {
+    private let ping = HIDPPMessage(deviceIndex: 0xFF, featureIndex: 0, function: 1, softwareID: 0xB, parameters: [0, 0, 0x5A])
+    private var answer: HIDPPMessage { HIDPPMessage(deviceIndex: 0xFF, featureIndex: 0, function: 1, softwareID: 0xB, parameters: [4, 5, 0x5A]) }
+
+    func testAnAnswerEndsTheWait() {
+        let exchange = HIDPPExchange()
+        let reply = exchange.run(ping, timeout: 5, unless: { false }) { _ in exchange.accept(self.answer) }
+        guard case .answer(let bytes) = reply else { return XCTFail("no answer") }
+        XCTAssertEqual(Array(bytes.prefix(3)), [4, 5, 0x5A])
+        XCTAssertFalse(exchange.accept(answer), "nobody waits any more")
+    }
+
+    /// Quitting can begin after the last look at it and before the request counts as in flight.
+    func testAStopWhileARequestBeginsIsNotMissed() {
+        let exchange = HIDPPExchange()
+        let started = ContinuousClock.now
+        XCTAssertNil(exchange.run(ping, timeout: 3, unless: { exchange.cancel(); return false }) { _ in true })
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(1))
+    }
+
+    func testNothingIsSentOnceStoppedOrClosed() {
+        let exchange = HIDPPExchange()
+        var sent = 0
+        XCTAssertNil(exchange.run(ping, timeout: 3, unless: { true }) { _ in sent += 1; return true })
+        XCTAssertTrue(exchange.close())
+        XCTAssertFalse(exchange.close())
+        XCTAssertNil(exchange.run(ping, timeout: 3, unless: { false }) { _ in sent += 1; return true })
+        XCTAssertEqual(sent, 0)
     }
 }
