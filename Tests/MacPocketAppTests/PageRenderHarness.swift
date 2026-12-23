@@ -19,6 +19,7 @@ enum PageRenderHarness {
 
         static let standard = [
             Variant(name: "narrow", width: 720, height: 900, dark: false),
+            Variant(name: "narrow-dark", width: 720, height: 900, dark: true),
             Variant(name: "medium", width: 1_000, height: 900, dark: false),
             Variant(name: "wide", width: 1_400, height: 900, dark: false),
             Variant(name: "medium-dark", width: 1_000, height: 900, dark: true),
