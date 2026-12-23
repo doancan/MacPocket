@@ -226,6 +226,8 @@ struct ClipboardPanelView: View {
                 }
                 .padding(PocketSpacing.s)
             }
+            // The list is built again after a search or the preview, with the selection anywhere in it.
+            .onAppear { if let item = state.selectedItem { reader.scrollTo(item.id) } }
             .onChange(of: state.selectedIndex) { _, index in
                 guard items.indices.contains(index) else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { reader.scrollTo(items[index].id) }
