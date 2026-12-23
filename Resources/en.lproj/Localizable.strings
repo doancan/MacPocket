@@ -3066,7 +3066,11 @@
 "Sonuçlar yükleniyor" = "Loading results";
 "Uygulamaları ara" = "Search apps";
 "İşlemler" = "Actions";
-"↑↓ gezin · ↩ çalıştır · esc kapat" = "↑↓ navigate · ↩ run · esc close";
+"↑↓ gezin · ↩ çalıştır · ⌘1–9 hızlı seç · esc kapat" = "↑↓ navigate · ↩ run · ⌘1–9 quick pick · esc close";
+"↩ yapıştır · ⌥↩ düz metin · ⌘1–9 hızlı seç · esc kapat" = "↩ paste · ⌥↩ plain text · ⌘1–9 quick pick · esc close";
+"↩ yapıştır · ⌘1–9 hızlı seç · esc kapat" = "↩ paste · ⌘1–9 quick pick · esc close";
+"↩ aç · ⌘↩ Finder’da göster · ⌘1–9 hızlı seç · esc kapat" = "↩ open · ⌘↩ show in Finder · ⌘1–9 quick pick · esc close";
+"esc kapat" = "esc close";
 
 "Pano öğesi kopyalanamadı. Kaynak dosya silinmiş veya erişilemez olabilir." = "The clipboard item could not be copied. Its source file may have been removed or may be inaccessible.";
 
