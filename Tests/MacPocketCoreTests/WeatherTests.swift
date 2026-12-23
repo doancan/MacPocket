@@ -73,6 +73,18 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(name("Izmir İzmir Türkiye"), "İzmir Türkiye")
     }
 
+    func testACityWhoseOwnNameRepeatsAWordKeepsIt() throws {
+        for (name, city) in [("Walla Walla, WA, United States", "Walla Walla"), ("Bora Bora, French Polynesia", "Bora Bora")] {
+            let location = WeatherLocation(name: name, latitude: 1, longitude: 1, city: city)
+            XCTAssertEqual(location.displayName, name)
+            XCTAssertEqual(location.cityName, city)
+            XCTAssertEqual(try JSONDecoder().decode(WeatherLocation.self, from: JSONEncoder().encode(location)), location)
+        }
+        XCTAssertEqual(WeatherLocation(name: "Ankara Ankara, Türkiye", latitude: 1, longitude: 1, city: "Ankara").displayName, "Ankara, Türkiye")
+        let saved = Data(#"{"name":"Ankara Ankara, Türkiye","latitude":39.93,"longitude":32.86,"timeZone":"Europe/Istanbul"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(WeatherLocation.self, from: saved).displayName, "Ankara, Türkiye")
+    }
+
     func testCityNameUsesTheCatalogSpellingNearItsCoordinate() {
         func city(_ value: String, _ latitude: Double, _ longitude: Double) -> String {
             WeatherLocation(name: value, latitude: latitude, longitude: longitude).cityName

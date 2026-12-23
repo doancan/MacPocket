@@ -256,7 +256,8 @@ enum WeatherLocationSearch {
             let coordinate = item.location.coordinate
             let location = WeatherLocation(name: item.address?.fullAddress ?? item.name ?? query,
                                            latitude: coordinate.latitude, longitude: coordinate.longitude,
-                                           timeZone: item.timeZone?.identifier ?? TimeZone.current.identifier)
+                                           timeZone: item.timeZone?.identifier ?? TimeZone.current.identifier,
+                                           city: item.addressRepresentations?.cityName)
             return location.isValid && seen.insert(location.id).inserted ? location : nil
         }.prefix(6).map { $0 }
     }
