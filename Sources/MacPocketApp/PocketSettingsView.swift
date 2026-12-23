@@ -660,6 +660,8 @@ private struct PocketAdvancedSettings: View {
     var model: PocketModel
     @State private var message: PocketSettingsMessage?
     @State private var confirmReset = false
+    /// A chosen and validated settings file, waiting for the person's yes.
+    @State private var pendingImport: Data?
     @State private var confirmClearHistory = false
     @State private var needsRelaunch = false
     @State private var filePanel: NSSavePanel?
@@ -727,10 +729,18 @@ private struct PocketAdvancedSettings: View {
             panel?.cancel(nil)
             panel?.orderOut(nil)
         }
+        .confirmationDialog("Ayarlar içe aktarılsın mı?",
+                            isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
+                            presenting: pendingImport) { data in
+            Button("İçe Aktar", role: .destructive) { applyImport(data) }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { _ in
+            Text("Mevcut ayarların yerine dosyadakiler geçer; eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da buna dahildir. Dosyada olmayanlar silinir ya da varsayılana döner.")
+        }
         .confirmationDialog("Tüm ayarlar sıfırlansın mı?", isPresented: $confirmReset) {
             Button("Ayarları Sıfırla", role: .destructive, action: resetSettings)
         } message: {
-            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi, geçmişler ve kurulum bilgileri korunur.")
+            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Eklediğin AI Kullanımı hesapları, İnternet Kontrolü kuralları, özel LAN aralıkları, Simülatör’ün kayıtlı push içerikleri ve son bağlantıları da silinir. Saklamak istiyorsan önce ayarları dışa aktar (API anahtarları dosyaya yazılmaz). Dil seçimi, ölçüm geçmişleri ve kurulum bilgileri korunur.")
         }
         .confirmationDialog("Güç geçmişi temizlensin mi?", isPresented: $confirmClearHistory) {
             Button("Geçmişi Temizle", role: .destructive) {
@@ -781,12 +791,22 @@ private struct PocketAdvancedSettings: View {
             guard let url = panel.url else { return }
             do {
                 let data = try SettingsTransfer.readImportData(from: url)
-                try SettingsTransfer.importAndApply(data,to: .standard,domain: PocketDefaults.domain,policy: .app)
-                settingsDidChange()
-                message = PocketSettingsMessage(key: "Ayarlar içe aktarıldı.", tone: .success)
+                _ = try SettingsTransfer.importValues(from: data, policy: .app)
+                message = nil
+                pendingImport = data
             } catch {
                 message = PocketSettingsMessage(verbatim: error.localizedDescription, tone: .critical)
             }
+        }
+    }
+
+    private func applyImport(_ data: Data) {
+        do {
+            try SettingsTransfer.importAndApply(data, to: .standard, domain: PocketDefaults.domain, policy: .app)
+            settingsDidChange()
+            message = PocketSettingsMessage(key: "Ayarlar içe aktarıldı.", tone: .success)
+        } catch {
+            message = PocketSettingsMessage(verbatim: error.localizedDescription, tone: .critical)
         }
     }
 

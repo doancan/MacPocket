@@ -48,6 +48,14 @@ final class SettingsLocalStateTests: XCTestCase {
         }
     }
 
+    /// The Reset and Import dialogs name this data as deleted or replaced, and tell the person to export it first.
+    func testTheDataTheResetDialogNamesTravelsWithTheSettings() {
+        for key in ["MacPocket.aiUsage.settings.v1", "MacPocket.internetControl.policy", "MacPocket.lan.customRanges",
+                    "MacPocket.developer.simulators.savedPushPayloads", "MacPocket.developer.simulators.recentURLs"] {
+            XCTAssertTrue(SettingsTransfer.isTransferable(key, policy: .app), key)
+        }
+    }
+
     func testTheLocalStateKeysAreUnchanged() {
         XCTAssertEqual(SettingsTransferPolicy.app.localStateKeys, Self.frozenLocalStateKeys)
     }
