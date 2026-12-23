@@ -815,28 +815,35 @@ private struct LANMapView: View {
 
 // MARK: - Inspector
 
+/// Live latency, open ports and page titles of the selected device.
 @MainActor
-private final class LANDeviceProbe: ObservableObject {
-    @Published private(set) var samples: [(date: Date, latency: TimeInterval?)] = []
+final class LANDeviceProbe: ObservableObject {
+    /// The last minute of pings, one a second while the window is visible; nil is a lost one.
+    @Published private(set) var samples: [TimeInterval?] = []
     @Published private(set) var ports: [LANPort]?
     @Published private(set) var titles: [UInt16: String] = [:]
     @Published private(set) var scanningPorts = false
-    private var pinging: Task<Void, Never>?
+    private static let maximumSamples = 60
+    private let ping: @MainActor (String) async -> TimeInterval?
+    private let interval: Duration
 
-    func start(_ ip: String, isSelf: Bool) {
-        guard pinging == nil, !isSelf else { return }
-        pinging = Task { [weak self] in
-            while !Task.isCancelled {
-                let latency = await LANScanner.ping(ip, timeout: 1)
-                guard let self else { return }
-                self.samples.append((Date(), latency))
-                if self.samples.count > 60 { self.samples.removeFirst(self.samples.count - 60) }
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
+    init(ping: @escaping @MainActor (String) async -> TimeInterval? = { await LANScanner.ping($0, timeout: 1) },
+         interval: Duration = .seconds(1)) {
+        self.ping = ping
+        self.interval = interval
     }
 
-    func stop() { pinging?.cancel(); pinging = nil }
+    /// Pings until the task is cancelled. The samples are kept, so the chart goes on where it stopped.
+    func run(_ ip: String, isSelf: Bool, visible: Bool) async {
+        guard visible, !isSelf else { return }
+        while !Task.isCancelled {
+            let latency = await ping(ip)
+            guard !Task.isCancelled else { return }
+            samples.append(latency)
+            if samples.count > Self.maximumSamples { samples.removeFirst(samples.count - Self.maximumSamples) }
+            do { try await Task.sleep(for: interval) } catch { return }
+        }
+    }
 
     func scanPorts(_ ip: String) async {
         guard !scanningPorts else { return }
@@ -849,7 +856,7 @@ private final class LANDeviceProbe: ObservableObject {
         }
     }
 
-    var statistics: PingStatistics { PingStatistics(samples: samples.map(\.latency)) }
+    var statistics: PingStatistics { PingStatistics(samples: samples) }
 }
 
 private struct LANDeviceInspector: View {
@@ -859,6 +866,7 @@ private struct LANDeviceInspector: View {
     let rename: () -> Void
     let close: () -> Void
     @StateObject private var probe = LANDeviceProbe()
+    @State private var windowVisible = false
     @State private var wakeSent: Bool?
 
     var body: some View {
@@ -887,8 +895,8 @@ private struct LANDeviceInspector: View {
             }
             .padding(PocketSpacing.l)
         }
-        .onAppear { probe.start(device.ip, isSelf: device.isSelf) }
-        .onDisappear { probe.stop() }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .task(id: windowVisible) { await probe.run(device.ip, isSelf: device.isSelf, visible: windowVisible) }
         .task { await probe.scanPorts(device.isSelf ? "127.0.0.1" : device.ip) }
     }
 
@@ -914,14 +922,15 @@ private struct LANDeviceInspector: View {
                     Text(String(localized: "\(stats.sent) ping"))
                 }
                 Chart {
-                    ForEach(Array(probe.samples.enumerated()), id: \.offset) { _, sample in
-                        if let latency = sample.latency {
-                            LineMark(x: .value("Zaman", sample.date), y: .value("ms", latency * 1000))
+                    // By position, not by time: the time the window was hidden would squeeze the line to the edges.
+                    ForEach(Array(probe.samples.enumerated()), id: \.offset) { position, latency in
+                        if let latency {
+                            LineMark(x: .value("Zaman", position), y: .value("ms", latency * 1000))
                                 .interpolationMethod(.monotone).foregroundStyle(PocketTheme.brand)
-                            AreaMark(x: .value("Zaman", sample.date), y: .value("ms", latency * 1000))
+                            AreaMark(x: .value("Zaman", position), y: .value("ms", latency * 1000))
                                 .interpolationMethod(.monotone).foregroundStyle(PocketTheme.brand.opacity(0.12))
                         } else {
-                            RuleMark(x: .value("Zaman", sample.date)).foregroundStyle(.red.opacity(0.5))
+                            RuleMark(x: .value("Zaman", position)).foregroundStyle(.red.opacity(0.5))
                         }
                     }
                 }
