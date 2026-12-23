@@ -5,6 +5,7 @@ import SwiftUI
 /// The modules, in menu bar order. Rows reorder by dragging (or with the VoiceOver actions and the context
 /// menu), switch on and off in place, and select the module whose options the inspector shows.
 struct MenuBarModuleList: View {
+    @PocketReduceMotion private var reduceMotion
     @Binding var pane: MenuBarPane
     @ObservedObject var store: MenuBarSettingsStore
     let provider: MenuBarImageProvider
@@ -43,8 +44,8 @@ struct MenuBarModuleList: View {
         }
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
-        .animation(.snappy(duration: 0.22), value: store.preferences.order)
-        .animation(.snappy(duration: 0.22), value: store.preferences.enabled)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: store.preferences.order)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: store.preferences.enabled)
         .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous).strokeBorder(PocketTheme.line) }
         .clipShape(RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous))
