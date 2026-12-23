@@ -309,7 +309,7 @@ struct PowerEnergyPanel: View {
                 Button("Daha az göster") { visibleCount = Self.pageSize }
                     .buttonStyle(.pocketSecondary).frame(maxWidth: .infinity)
             }
-            PocketMessage("Güç, çekirdeğin süreç başına tuttuğu enerji sayacından (ri_energy_nj) hesaplanır. Sistem süreçlerinin \(sample.unreadableCount) tanesi yönetici izni gerektirdiği için okunamadı; yalnızca senin süreçlerin gösterilir.",
+            PocketMessage("Güç, çekirdeğin süreç başına tuttuğu enerji sayacından (ri_energy_nj) hesaplanır. Sistem süreçlerinin \(sample.unreadableCount) tanesi yönetici izni gerektirdiği için okunamadı; yalnızca senin süreçlerin gösterilir. Başlayıp hemen biten programların gücü ölçülemez; CPU payları Görev Yöneticisi’nde görünür.",
                           tone: .neutral)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
