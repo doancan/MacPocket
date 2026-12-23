@@ -151,6 +151,15 @@ enum Messages {
         }
     }
 
+    /// What a finished SSH backup holds, and by name what it lacks.
+    static func text(for result: SSHExportResult, folder: String) -> String {
+        let count = String(result.files.count)
+        let done = String(localized: "SSH.export.done.message %@ %@", defaultValue: "\(count) dosya şuraya kopyalandı: \(folder). Yeni Mac’te SSH Ayarları → “Yedekten Geri Yükle…” ile geri yükle.")
+        guard !result.skipped.isEmpty else { return done }
+        let names = result.skipped.joined(separator: ", ")
+        return done + "\n\n" + String(localized: "SSH.export.done.skipped %@", defaultValue: "Yedekte olmayanlar (kopyalanamadı): \(names)")
+    }
+
     static func text(for error: any Error) -> String {
         if let error = error as? ConfigStoreError { return text(for: error) }
         if let error = error as? ConfigEditError { return text(for: error) }
