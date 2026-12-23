@@ -160,6 +160,13 @@ package final class ScreenshotService: ObservableObject {
 
     package func dismissMessage() { message = nil }
 
+    /// Tells why a capture or its saving did not work: on the page, and over the screen, since most captures start
+    /// from a shortcut with the page closed.
+    private func report(_ text: String) {
+        message = text
+        host.notify(text, "exclamationmark.triangle")
+    }
+
     // MARK: Capturing
 
     /// Starts a capture. `delay` is for this capture only (`.off` starts at once); without it the setting decides.
@@ -169,7 +176,7 @@ package final class ScreenshotService: ObservableObject {
         guard moduleRunning, !busy, overlay == nil, !ScreenshotSelectionOverlay.isOpen else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
-            message = String(localized: "Ekran görüntüsü almak için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
+            report(String(localized: "Ekran görüntüsü almak için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene."))
             return
         }
         let seconds = Self.effectiveDelay(requested: delay, setting: settings.captureDelay)
@@ -237,8 +244,7 @@ package final class ScreenshotService: ObservableObject {
         } catch is CancellationError {
         } catch {
             guard moduleRunning, !Task.isCancelled else { return }
-            message = String(localized: "Ekran görüntüsü alınamadı: \(error.localizedDescription)")
-            host.notify(message ?? error.localizedDescription, "exclamationmark.triangle")
+            report(String(localized: "Ekran görüntüsü alınamadı: \(error.localizedDescription)"))
         }
     }
 
@@ -285,9 +291,10 @@ package final class ScreenshotService: ObservableObject {
 
     private func performScrolling(_ session: ScrollingScreenshotSession, frame: CGRect, source: @escaping ScrollingScreenshotSession.FrameSource, scale: CGFloat) async throws {
         guard let result = try await session.run(frame: frame, source: source) else { return }
-        try await finish(result.image, mode: .scrolling, scale: scale)
-        if result.partial { message = String(localized: "Son hareket eşleşmedi; yalnız doğrulanmış bölümler kaydedildi.") }
-        else if result.limited { message = String(localized: "Yakalama sınırına ulaşıldı; şimdiye kadarki bölümler kaydedildi.") }
+        let shortened: String? = if result.partial { String(localized: "Son hareket eşleşmedi; yalnız doğrulanmış bölümler kaydedildi.") }
+            else if result.limited { String(localized: "Yakalama sınırına ulaşıldı; şimdiye kadarki bölümler kaydedildi.") }
+            else { nil }
+        try await finish(result.image, mode: .scrolling, scale: scale, notice: shortened)
     }
 
     private func select(on screens: [FrozenScreen], mode: ScreenshotMode) async throws -> ScreenshotSelection? {
@@ -306,7 +313,7 @@ package final class ScreenshotService: ObservableObject {
 
     private func capturePreviousArea(frozen: [FrozenScreen]? = nil) async throws {
         guard let previous = loadPreviousArea() else {
-            message = String(localized: "Henüz önceki bir alan yok; önce bir alan seç.")
+            report(String(localized: "Henüz önceki bir alan yok; önce bir alan seç."))
             return
         }
         let image: CGImage
@@ -323,7 +330,8 @@ package final class ScreenshotService: ObservableObject {
 
     // MARK: After capture
 
-    func finish(_ image: CGImage, mode: ScreenshotMode, scale: CGFloat) async throws {
+    /// `notice` tells what the picture lacks. A failed save is told instead of it, so one capture shows one notice.
+    func finish(_ image: CGImage, mode: ScreenshotMode, scale: CGFloat, notice: String? = nil) async throws {
         try Task.checkCancellation()
         guard moduleRunning else { return }
         let settings = settings
@@ -339,9 +347,13 @@ package final class ScreenshotService: ObservableObject {
         if plan.preview == .thumbnail { thumbnail.show(capture) }
         // The picture is taken: a display change or sleep that interrupts saving leaves it unsaved, as cancelling the
         // panel does. Only stopping the tool discards it.
+        var problem = notice
         do {
             capture.fileURL = try await save(capture, to: plan.destination, settings: settings, encodedPNG: png)
-        } catch is CancellationError {}
+        } catch is CancellationError {
+        } catch {
+            problem = String(localized: "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)")
+        }
         guard moduleRunning else { return }
         let outcome = plan.outcome(savedFile: capture.fileURL)
         if let url = outcome.savedFile {
@@ -352,30 +364,23 @@ package final class ScreenshotService: ObservableObject {
             latestSaved = nil
         }
         if plan.preview == .card { quickAccess.show(capture) }
+        if let problem { report(problem) }
     }
 
-    /// The saved file, or nil when the destination saves nothing, the save panel was cancelled or the write
-    /// failed (the failure is shown on the page).
+    /// The saved file, or nil when the destination saves nothing or the save panel was cancelled.
     private func save(_ capture: ScreenshotCapture, to destination: ScreenshotSaveDestination, settings: ScreenshotSettings,
                       encodedPNG: Data?) async throws -> URL? {
-        do {
-            switch destination {
-            case .none:
-                return nil
-            case .folder:
-                return try await saveAsync(capture, encodedData: settings.format == .png ? encodedPNG : nil)
-            case .ask:
-                let chosen = if let chooseSaveLocation { try await chooseSaveLocation(capture) } else { try await askSaveLocation(for: capture, format: settings.format) }
-                guard let url = chosen else { return nil }
-                try await ScreenshotAsyncOutput.write(capture.image, to: url, format: settings.format, quality: settings.quality, scale: Double(capture.scale))
-                if moduleRunning { noteSaved(url, image: capture.image, mode: capture.mode) }
-                return url
-            }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            message = String(localized: "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)")
+        switch destination {
+        case .none:
             return nil
+        case .folder:
+            return try await saveAsync(capture, encodedData: settings.format == .png ? encodedPNG : nil)
+        case .ask:
+            let chosen = if let chooseSaveLocation { try await chooseSaveLocation(capture) } else { try await askSaveLocation(for: capture, format: settings.format) }
+            guard let url = chosen else { return nil }
+            try await ScreenshotAsyncOutput.write(capture.image, to: url, format: settings.format, quality: settings.quality, scale: Double(capture.scale))
+            if moduleRunning { noteSaved(url, image: capture.image, mode: capture.mode) }
+            return url
         }
     }
 
@@ -449,7 +454,7 @@ package final class ScreenshotService: ObservableObject {
             pin(capture)
         } catch is CancellationError {
         } catch {
-            message = String(localized: "Son çekim sabitlenemedi: \(error.localizedDescription)")
+            report(String(localized: "Son çekim sabitlenemedi: \(error.localizedDescription)"))
         }
     }
 
@@ -478,11 +483,11 @@ package final class ScreenshotService: ObservableObject {
     private struct PreviousArea: Codable { var display: CGDirectDisplayID; var rect: CGRect }
 
     private func savePreviousArea(display: CGDirectDisplayID, rect: CGRect) {
-        if let data = try? JSONEncoder().encode(PreviousArea(display: display, rect: rect)) { UserDefaults.standard.set(data, forKey: Self.previousAreaKey) }
+        if let data = try? JSONEncoder().encode(PreviousArea(display: display, rect: rect)) { defaults.set(data, forKey: Self.previousAreaKey) }
     }
 
     private func loadPreviousArea() -> PreviousArea? {
-        guard let area = UserDefaults.standard.data(forKey: Self.previousAreaKey).flatMap({ try? JSONDecoder().decode(PreviousArea.self, from: $0) }),
+        guard let area = defaults.data(forKey: Self.previousAreaKey).flatMap({ try? JSONDecoder().decode(PreviousArea.self, from: $0) }),
               NSScreen.screens.contains(where: { $0.displayID == area.display }) else { return nil }
         return area
     }

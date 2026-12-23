@@ -81,7 +81,11 @@ struct ScreenshotView: View {
             if !permission {
                 HStack(spacing: PocketSpacing.m) {
                     PocketMessage("Ekran görüntüsü için MacPocket’e Ekran Kaydı izni gerekir.", tone: .warning)
-                    Button("İzin ver…") { CGRequestScreenCaptureAccess(); permission = CGPreflightScreenCaptureAccess() }
+                    Button("İzin ver…") {
+                        // Asking also lists MacPocket in System Settings; macOS shows its own prompt only once.
+                        guard !CGRequestScreenCaptureAccess() else { return permission = true }
+                        NSWorkspace.shared.open(OnboardingPermission.screenRecording.settingsURL())
+                    }
                 }
             }
             if let message = service.message {
