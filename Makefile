@@ -1,4 +1,4 @@
-.PHONY: build test probe verify build-app-tests test-app verify-app verify-app-one-thread verify-packages verify-localizations site site-changelog app app-release install-local dmg
+.PHONY: build test probe verify build-app-tests test-app verify-app verify-app-one-thread verify-packages verify-localized-keys verify-scripts verify-localizations site site-changelog app app-release install-local dmg
 
 build:
 	swift build
@@ -7,8 +7,8 @@ test:
 	swift test
 
 # Single verification entry point. The parts are independent: `make -j3 verify` starts them together, plain
-# `make verify` one after another. CI runs the app tests in one job and the other two
-# together in another.
+# `make verify` one after another. CI runs the app tests and the localizable keys, which come out of the same build,
+# in one job, and the packages and script checks in another.
 verify: verify-app verify-packages verify-localizations
 
 verify-app: build-app-tests
@@ -37,8 +37,12 @@ verify-app-one-thread:
 verify-packages:
 	for package in Packages/*/; do swift test --package-path "$$package" || exit 1; done
 
-verify-localizations:
+verify-localizations: verify-localized-keys verify-scripts
+
+verify-localized-keys:
 	./scripts/check/localizations.sh
+
+verify-scripts:
 	./scripts/check/installer-strings.sh
 	./scripts/check/site.sh
 	./scripts/check/pr-rules.sh --self-test

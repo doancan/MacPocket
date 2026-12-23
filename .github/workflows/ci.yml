@@ -58,8 +58,8 @@ jobs:
         run: |
           # The compiler decides whether cached objects are usable; runner images change more often than it does.
           compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
-          echo "compiler=build-app-v4-${compiler}" >> "$GITHUB_OUTPUT"
-          echo "prefix=build-app-v4-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+          echo "compiler=build-app-v5-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-app-v5-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
       # A change to the package manifests (a new target, a dependency bump) falls back to the newest cache of the
       # same compiler: SwiftPM rebuilds what the change affects instead of the whole app.
       - name: Restore build cache
@@ -75,7 +75,14 @@ jobs:
       - name: Keep unchanged files unchanged for the build system
         run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
       # Also fails on a compiler warning. It must stay before the save: a file compiled from the cache prints nothing.
-      - run: make verify-app
+      - id: build
+        run: make build-app-tests
+      - name: Run the app tests
+        run: make test-app
+      # Reads the keys the build above wrote. Runs even when a test failed, so one run reports both.
+      - name: Check that every text is translated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: make verify-localized-keys
       - name: Save build cache
         if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -89,52 +96,21 @@ jobs:
         if: github.event_name == 'push'
         timeout-minutes: 5
         run: make verify-app-one-thread
-  # The package tests and the localization checks share one macOS runner: together they take less time than the
-  # app tests, so the run is not longer, and runners are the scarce resource that pull requests queue for.
+  # The package tests and the script checks share one macOS runner: together they take a fraction of the app job's
+  # time, and runners are the scarce resource that pull requests queue for. No build cache: the packages are small,
+  # and an entry for them would crowd out the app's.
   checks:
-    name: Packages and localizations
+    name: Packages and scripts
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The key extraction compiles the app with its own flags in its own build directory, and each local package
-      # builds in its own `.build`. One cache holds all of them, like the app job's, so only changed files are
-      # compiled again. One entry, because the record of file contents next to it must describe every build in it.
-      - name: Name the build cache
-        id: image
-        env:
-          DEPENDENCIES: ${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/*/Package.swift') }}
-        run: |
-          compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
-          echo "compiler=build-checks-v1-${compiler}" >> "$GITHUB_OUTPUT"
-          echo "prefix=build-checks-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
-      - name: Restore build cache
-        id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-            Packages/*/.build
-          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
-          restore-keys: |
-            ${{ steps.image.outputs.prefix }}-
-            ${{ steps.image.outputs.compiler }}-
-      - name: Keep unchanged files unchanged for the build system
-        run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
-      - run: make verify-localizations
-      # Runs even when the localization checks failed, so one run reports both.
+      - run: make verify-scripts
+      # Runs even when a script check failed, so one run reports both.
       - if: ${{ !cancelled() }}
         run: make verify-packages
-      - name: Save build cache
-        if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-            Packages/*/.build
-          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
   # one skipped, and a skipped required check counts as passing. The two jobs may be skipped only when
   # `changes` succeeded and said nothing needs building; any other combination fails.

@@ -25,12 +25,12 @@ supported, the app falls back to English (`CFBundleDevelopmentRegion` in `Resour
 
 1. Write the Turkish string in code.
 2. Add the English translation to `Resources/en.lproj/Localizable.strings`.
-3. Run `scripts/check/localizations.sh`. It compiles the project, extracts every
-   localizable literal the compiler sees and reports keys without an English
+3. Run `scripts/check/localizations.sh`. It builds the app, reads every
+   localizable literal the compiler saw and reports keys without an English
    translation, plus format-specifier mismatches.
 4. `make verify` runs the same check.
 
-Useful options: `--clean` re-extracts from scratch (drops keys of deleted files);
+The keys come out of the ordinary debug build, so the check takes seconds after a build or a test run.
 `--stub FILE` writes the missing keys as an English stub to translate.
 
 ## Release notes
