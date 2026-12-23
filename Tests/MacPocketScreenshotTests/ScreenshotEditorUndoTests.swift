@@ -7,15 +7,16 @@ import XCTest
 @MainActor
 final class ScreenshotEditorUndoTests: XCTestCase {
     func testEditsStayUndoableAfterASave() async throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketScreenshotTests-\(UUID().uuidString).png")
-        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
-        let model = try editor(fileURL: file)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketScreenshotTests-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let model = try editor(fileURL: folder.appendingPathComponent("capture.png"))
         let clean = try pixel(of: model.rendered)
         model.add(.highlight(CGRect(x: 0, y: 0, width: 60, height: 60), color: .red))
         let marked = try pixel(of: model.rendered)
         XCTAssertNotEqual(marked, clean)
         try await save(model)
         XCTAssertFalse(model.dirty)
+        let file = try XCTUnwrap(model.capture.fileURL)
         XCTAssertEqual(try pixel(of: saved(file)), marked)
 
         XCTAssertTrue(model.canUndo)

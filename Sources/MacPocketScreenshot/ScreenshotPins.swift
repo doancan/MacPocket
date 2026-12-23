@@ -249,6 +249,16 @@ package enum ScreenshotAsyncOutput {
         return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
     }
 
+    /// Writes an edited copy beside `original` and returns its place.
+    static func writeEditedCopy(_ image: CGImage, of original: URL, suffix: String, format: ScreenshotFormat, quality: Double, scale: Double) async throws -> URL {
+        let worker = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            let data = try ScreenshotEncoder.encode(image, as: format, quality: quality, scale: scale)
+            return try ScreenshotFileWriter.writeEditedCopy(data, of: original, suffix: suffix, format: format)
+        }
+        return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+    }
+
     static func write(_ image: CGImage, to url: URL, format: ScreenshotFormat, quality: Double, scale: Double) async throws {
         let worker = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()

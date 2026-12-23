@@ -72,12 +72,13 @@ final class ScreenshotEditorCropTests: XCTestCase {
 
     /// What the canvas shows as cut away is not in the saved file.
     func testSavingAppliesADrawnCrop() async throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketScreenshotTests-\(UUID().uuidString).png")
-        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
-        let model = try editor(fileURL: file)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketScreenshotTests-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let model = try editor(fileURL: folder.appendingPathComponent("capture.png"))
         model.selectCrop(from: CGPoint(x: 20, y: 10), to: CGPoint(x: 60, y: 50))
         model.save()
         await model.outputTask?.value
+        let file = try XCTUnwrap(model.capture.fileURL)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(file as CFURL, nil))
         XCTAssertEqual(size(try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))), CGSize(width: 40, height: 40))
         XCTAssertNil(model.cropSelection)
