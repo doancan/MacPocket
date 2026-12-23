@@ -21,9 +21,10 @@ public struct WiFiNetworkObservation: Equatable, Sendable {
     public let rssi: Int
     public let channel: Int
     public let band: WiFiBand
-    public let widthMHz: Int
+    /// Nil when macOS does not say how wide the channel is.
+    public let widthMHz: Int?
 
-    public init(ssid: String?, bssid: String?, rssi: Int, channel: Int, band: WiFiBand, widthMHz: Int) {
+    public init(ssid: String?, bssid: String?, rssi: Int, channel: Int, band: WiFiBand, widthMHz: Int?) {
         self.ssid = ssid
         self.bssid = bssid
         self.rssi = rssi
@@ -97,14 +98,16 @@ public enum WiFiAnalysis {
     /// 20 MHz channels a network occupies. 2.4 GHz channels are 5 MHz apart, so a 20 MHz signal spills
     /// into its neighbours; on 5/6 GHz a wide channel covers its whole aligned block.
     static func occupied(_ network: WiFiNetworkObservation) -> [(channel: Int, share: Double)] {
+        // At least 20 MHz: every network has its primary channel.
+        let width = network.widthMHz ?? 20
         switch network.band {
         case .ghz2_4:
-            let spread = network.widthMHz >= 40 ? 6 : 4
+            let spread = width >= 40 ? 6 : 4
             return (max(1, network.channel - spread)...min(14, network.channel + spread)).map { channel in
                 (channel, 1 - Double(abs(channel - network.channel)) / Double(spread + 1))
             }
         case .ghz5, .ghz6:
-            let blockChannels = max(1, network.widthMHz / 20)
+            let blockChannels = max(1, width / 20)
             guard blockChannels > 1 else { return [(network.channel, 1)] }
             // 5 GHz blocks start at 36 (and 149 for the upper band); 6 GHz blocks start at 1.
             let base = network.band == .ghz6 ? 1 : (network.channel >= 149 ? 149 : 36)
@@ -143,7 +146,7 @@ public enum WiFiAnalysis {
     /// stands in.
     public static func advice(networks: [WiFiNetworkObservation], current: WiFiNetworkObservation) -> WiFiChannelAdvice? {
         let others = excludingOwn(networks, current: current)
-        if current.band != .ghz2_4, current.widthMHz > 20 { return blockAdvice(others, current: current) }
+        if current.band != .ghz2_4, (current.widthMHz ?? 20) > 20 { return blockAdvice(others, current: current) }
         let loads = channelLoads(others, band: current.band)
         guard let best = loads.min(by: { $0.load < $1.load || ($0.load == $1.load && $0.channel < $1.channel) }) else { return nil }
         let currentScore = loadAt(current.channel, others, band: current.band)
