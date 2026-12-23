@@ -22,7 +22,7 @@ struct BannerStack: View {
         }
         .padding(.bottom, banners.isEmpty ? 0 : 6)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: banners)
-        .confirmationDialog(String(localized: "SSH.banner.external.reload.confirm.title", defaultValue: "Dosya yeniden yüklensin ve değişiklikleriniz atılsın mı?"), isPresented: $confirmReload) {
+        .confirmationDialog(String(localized: "SSH.banner.external.reload.confirm.title", defaultValue: "Dosya yeniden yüklensin ve değişikliklerin atılsın mı?"), isPresented: $confirmReload) {
             Button(String(localized: "SSH.banner.external.reload.confirm.action", defaultValue: "Yeniden Yükle ve At"), role: .destructive) { reload() }
         }
     }

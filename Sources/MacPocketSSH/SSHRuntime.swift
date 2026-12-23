@@ -170,7 +170,7 @@ public final class SSHRuntime {
             if model.hasBlockedFormEdits || model.hasPendingGroupDraft {
                 open(.servers)
                 if model.hasBlockedFormEdits {
-                    model.errorMessage = String(localized: "SSH.quit.pendingForm", defaultValue: "Önce formdaki hataları düzeltin; değişiklikler kaydedilmedi.")
+                    model.errorMessage = String(localized: "SSH.quit.pendingForm", defaultValue: "Önce formdaki hataları düzelt; değişiklikler kaydedilmedi.")
                 }
                 return .terminateCancel
             }

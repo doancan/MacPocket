@@ -41,7 +41,7 @@ struct ConnectionBar: View {
         VStack(alignment: .leading, spacing: 4) {
             buttons
             if showsSaveHint {
-                Text(String(localized: "SSH.connect.saveToConnect", defaultValue: "Bu host'a bağlanmak ya da test etmek için dosyayı kaydedin."))
+                Text(String(localized: "SSH.connect.saveToConnect", defaultValue: "Bu host'a bağlanmak ya da test etmek için dosyayı kaydet."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

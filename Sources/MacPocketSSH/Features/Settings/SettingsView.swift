@@ -31,7 +31,7 @@ struct SettingsView: View {
                 if AppLog.isUserCancel(error) { return }
                 AppLog.error(.settings, error)
                 switch lastImportTarget {
-                case .config: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seçin.")
+                case .config: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seç.")
                 case .knownHosts: knownHostsInvalid = true
                 case nil: break
                 }
@@ -53,7 +53,7 @@ struct SettingsView: View {
                 Task {
                     switch await model.saveThenSwitchConfig(to: path) {
                     case .switched: invalidMessage = nil
-                    case .invalid: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seçin.")
+                    case .invalid: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seç.")
                     case .failed(let message): invalidMessage = message
                     }
                 }
@@ -96,7 +96,7 @@ struct SettingsView: View {
                 Text(verbatim: invalidMessage).font(.footnote).foregroundStyle(.red)
             }
             if !model.commandBuilder.usesDefaultConfig {
-                Text(String(localized: "SSH.settings.configFile.customNote", defaultValue: "Terminalde doğrudan “ssh host” yazarsanız bu dosya kullanılmaz; uygulama -F ile bağlanır."))
+                Text(String(localized: "SSH.settings.configFile.customNote", defaultValue: "Terminalde doğrudan “ssh host” yazarsan bu dosya kullanılmaz; uygulama -F ile bağlanır."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -121,10 +121,10 @@ struct SettingsView: View {
                 RevealInFinderButton(url: model.knownHosts.fileURL, exists: model.knownHosts.loadState != .missing)
             }
             if knownHostsInvalid {
-                Text(String(localized: "SSH.settings.knownHostsFile.invalid", defaultValue: "Bu yol kullanılamaz. Mutlak bir yol seçin.")).font(.footnote).foregroundStyle(.red)
+                Text(String(localized: "SSH.settings.knownHostsFile.invalid", defaultValue: "Bu yol kullanılamaz. Mutlak bir yol seç.")).font(.footnote).foregroundStyle(.red)
             }
             if model.settings.knownHostsPath != AppSettings.defaultKnownHostsPath {
-                Text(String(localized: "SSH.settings.knownHostsFile.customNote", defaultValue: "ssh, config'inizde UserKnownHostsFile ayarlı değilse yine ~/.ssh/known_hosts okur."))
+                Text(String(localized: "SSH.settings.knownHostsFile.customNote", defaultValue: "ssh, config'inde UserKnownHostsFile ayarlı değilse yine ~/.ssh/known_hosts okur."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -137,13 +137,13 @@ struct SettingsView: View {
                 ExportButton(model: model)
             } label: {
                 Text(String(localized: "SSH.export.title", defaultValue: "SSH yedeği"))
-                Text(String(localized: "SSH.export.detail", defaultValue: "config, Include dosyaları, anahtarlar ve known_hosts tek bir klasöre kopyalanır. Klasör özel anahtarlarınızı içerir; yalnızca sizin erişebildiğiniz bir yerde saklayın."))
+                Text(String(localized: "SSH.export.detail", defaultValue: "config, Include dosyaları, anahtarlar ve known_hosts tek bir klasöre kopyalanır. Klasör özel anahtarlarını içerir; yalnızca senin erişebildiğin bir yerde sakla."))
             }
             LabeledContent {
                 ImportButton(model: model, title: String(localized: "SSH.restore.choose", defaultValue: "Yedekten Geri Yükle…"))
             } label: {
                 Text(String(localized: "SSH.restore.title", defaultValue: "Geri yükle"))
-                Text(String(localized: "SSH.import.section.footer", defaultValue: "Bir SSH yedeğini, başka bir Mac’ten kopyalanmış .ssh klasörünü ya da tek bir config veya known_hosts dosyasını seçin. Mevcut hiçbir dosyanın üzerine yazılmaz."))
+                Text(String(localized: "SSH.import.section.footer", defaultValue: "Bir SSH yedeğini, başka bir Mac’ten kopyalanmış .ssh klasörünü ya da tek bir config veya known_hosts dosyasını seç. Mevcut hiçbir dosyanın üzerine yazılmaz."))
             }
         } header: {
             Text(String(localized: "SSH.backupRestore.section", defaultValue: "Yedekle ve Geri Yükle"))
@@ -163,7 +163,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "SSH.settings.backups", defaultValue: "Kayıt Geçmişi"))
         } footer: {
-            Text(String(localized: "SSH.settings.backups.footer", defaultValue: "Her kaydetmeden önce config ve known_hosts dosyasının eski hâli saklanır; geri almak içindir. Yeni bir Mac’e taşınmak için “SSH Yedeği Al…” kullanın."))
+            Text(String(localized: "SSH.settings.backups.footer", defaultValue: "Her kaydetmeden önce config ve known_hosts dosyasının eski hâli saklanır; geri almak içindir. Yeni bir Mac’e taşınmak için “SSH Yedeği Al…” kullan."))
         }
     }
 
@@ -175,7 +175,7 @@ struct SettingsView: View {
         invalidMessage = nil
         switch model.switchConfig(to: path) {
         case .needsConfirmation: pendingPath = path
-        case .invalid: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seçin.")
+        case .invalid: invalidMessage = String(localized: "SSH.settings.configFile.invalid", defaultValue: "Mutlak yolu olan bir dosya seç.")
         case .switched, .unchanged: break
         }
     }
@@ -235,7 +235,7 @@ private struct ExportButton: View {
             } message: { result in
                 let count = String(result.files.count)
                 let folder = model.settings.displayPath(for: result.folder)
-                Text(String(localized: "SSH.export.done.message %@ %@", defaultValue: "\(count) dosya şuraya kopyalandı: \(folder). Yeni Mac’te SSH Ayarları → “Yedekten Geri Yükle…” ile geri yükleyin."))
+                Text(String(localized: "SSH.export.done.message %@ %@", defaultValue: "\(count) dosya şuraya kopyalandı: \(folder). Yeni Mac’te SSH Ayarları → “Yedekten Geri Yükle…” ile geri yükle."))
             }
     }
 }

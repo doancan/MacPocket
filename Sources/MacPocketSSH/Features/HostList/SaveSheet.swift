@@ -32,7 +32,7 @@ struct SaveSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 200)
             case .conflict:
                 Text(String(localized: "SSH.conflict.title", defaultValue: "Dosya Diskte Değişti")).font(.headline)
-                Text(String(localized: "SSH.conflict.message", defaultValue: "Dosya açıldıktan sonra başka bir program tarafından değiştirildi. Hangi sürümün kalacağını seçin."))
+                Text(String(localized: "SSH.conflict.message", defaultValue: "Dosya açıldıktan sonra başka bir program tarafından değiştirildi. Hangi sürümün kalacağını seç."))
                 if let unreadable = flow.conflictUnreadableMessage {
                     Text(unreadable)
                         .textSelection(.enabled)

@@ -102,7 +102,7 @@ final class KeysModel {
     func generate(type: SSHKeyType, fileName: String, comment: String, passphrase: String, assignTo alias: String?) async -> Bool {
         guard let app else { return false }
         guard Self.isValidFileName(fileName) else {
-            errorMessage = String(localized: "SSH.keys.error.invalidFileName", defaultValue: "“/” içermeyen ve nokta ile başlamayan düz bir dosya adı kullanın.")
+            errorMessage = String(localized: "SSH.keys.error.invalidFileName", defaultValue: "“/” içermeyen ve nokta ile başlamayan düz bir dosya adı kullan.")
             return false
         }
         let url = app.sshDirectory.appending(path: fileName)
@@ -147,10 +147,10 @@ final class KeysModel {
             notice = String(localized: "SSH.connect.fellBack %@", defaultValue: "\(name) açılamadığı için bunun yerine Terminal kullanıldı.")
             noticeIsAutomationDenied = false
         case .failed(.automationDenied):
-            notice = String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin verin ve tekrar deneyin.")
+            notice = String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin ver ve tekrar dene.")
             noticeIsAutomationDenied = true
         case .failed(.notSaved):
-            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin.")
+            errorMessage = String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet.")
         case .failed(.invalidCommand):
             errorMessage = String(localized: "SSH.connect.invalidCommand", defaultValue: "Bu host açılamıyor çünkü bağlantı komutu geçersiz karakterler içeriyor.")
         case .failed(let error):
