@@ -50,4 +50,12 @@ import XCTest
         XCTAssertEqual(command(126, []), .move(-1))
         XCTAssertEqual(command(53, []), .close)
     }
+
+    /// A clipboard row is searched by its whole text, a credential's too; neither that nor the masked title is spoken.
+    func testVoiceOverHearsNothingOfACredential() {
+        let row = CommandBarService.Entry(search: .init(id: "clipboard:1", title: "Token · ghp_…9f3e", keywords: "ghp_wholeSecret", kind: .clipboard),
+                                          symbol: "key", target: .clipboard(UUID()), spokenTitle: "Token")
+        XCTAssertTrue(row.spoken.hasPrefix("Token, "))
+        XCTAssertFalse(row.spoken.contains("wholeSecret") || row.spoken.contains("9f3e"))
+    }
 }
