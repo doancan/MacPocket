@@ -1,7 +1,7 @@
 #!/bin/bash
-# Called by build-app.sh before the app is signed. Builds the Disk Röntgeni widget and embeds it as a WidgetKit
-# extension. The widget is sandboxed and can only read the one file the app writes after a scan, so it needs no
-# provisioning profile. A failure here only means the app ships without the widget.
+# Called by build-app.sh before the app is signed. Builds the System Data and Mac Status widgets and embeds them as one
+# WidgetKit extension. It is sandboxed and can only read the two files the app writes for it, so it needs no
+# provisioning profile.
 set -euo pipefail
 macpocket_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$macpocket_root"
@@ -41,6 +41,29 @@ for macpocket_widget_lproj in Resources/Widget/*.lproj; do
         plutil -convert binary1 -o "$macpocket_widget_lproj_dest/$(basename "$macpocket_widget_table")" "$macpocket_widget_table"
     done
 done
+# What Edit Widget offers comes from this metadata, including its localized names.
+./scripts/build/app-intents-metadata.sh "$macpocket_widget_configuration" MacPocketWidgetUI "$macpocket_widget_bundle/Contents/Resources" \
+    SystemStatusConfigurationIntent
+python3 -I - "$macpocket_widget_bundle/Contents/Resources" <<'PY'
+import json, pathlib, plistlib, sys
+resources = pathlib.Path(sys.argv[1])
+metadata = json.loads((resources / "Metadata.appintents/extract.actionsdata").read_text())
+if not metadata["actions"]["SystemStatusConfigurationIntent"].get("parameters"):
+    sys.exit("error: the Mac Status widget's configuration has no parameters")
+def titles(node):
+    if isinstance(node, dict):
+        if isinstance(node.get("key"), str):
+            yield node["key"]
+        for value in node.values():
+            yield from titles(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from titles(value)
+english = plistlib.loads((resources / "en.lproj/Localizable.strings").read_bytes())
+untranslated = sorted({title for title in titles([metadata["actions"], metadata["enums"]]) if title and title not in english})
+if untranslated:
+    sys.exit("error: Edit Widget texts without an English translation: " + ", ".join(untranslated))
+PY
 macpocket_widget_flags=(--force --sign "$macpocket_widget_identity" --entitlements "$macpocket_widget_entitlements")
 if [ "$macpocket_widget_configuration" = release ]; then macpocket_widget_flags+=(--options runtime); fi
 if [ "$macpocket_widget_configuration" = release ] && [ "$macpocket_widget_identity" != "-" ]; then macpocket_widget_flags+=(--timestamp); fi

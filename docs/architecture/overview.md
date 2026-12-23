@@ -87,7 +87,7 @@ MacPocketWidget        ──► MacPocketWidgetUI ──► MacPocketShared
 | App (`MacPocket`) | User | UI, menu bar, all unprivileged features |
 | Helper (`MacPocketFanHelper`) | root, launch daemon | SMC fan writes and LAN MAC discovery; validates every request and returns fans to macOS if the app stops responding or the machine runs hot. Talks to the app over XPC (`MacPocketHelperProtocol`) |
 | Network filter | system extension | Allows or blocks new connections by signed app identity |
-| Widget | sandboxed extension | Shows disk usage on the desktop |
+| Widget | sandboxed extension | Shows disk usage and the chosen Mac readings on the desktop, from two files the app writes ([ADR 0039](../decisions/0039-the-mac-status-widget-reads-a-snapshot.md)) |
 
 State that outlives a process is stored in the app's support folder and `UserDefaults`
 ([Data on this Mac](security-and-privacy.md#data-on-this-mac)); the helper holds no persistent state and restores

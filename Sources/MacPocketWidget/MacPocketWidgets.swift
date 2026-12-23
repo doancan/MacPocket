@@ -6,5 +6,6 @@ import WidgetKit
 struct MacPocketWidgets: WidgetBundle {
     var body: some Widget {
         SystemDataWidget()
+        SystemStatusWidget()
     }
 }

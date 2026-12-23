@@ -688,7 +688,7 @@ final class PocketApplicationState: ObservableObject {
         WindowSwitcherRuntimeAudit.prepareIfRequested()
         AIUsageRuntimeAudit.prepareIfRequested()
         #endif
-        let model = PocketModel()
+        let model = PocketModel(systemStatus: SystemStatusPublisher())
         self.model = model
         loginItem = LoginItemController()
         statusItem = PocketStatusItemController(model: model)

@@ -35,12 +35,16 @@ MacPocket keeps what it writes for itself in its support folder (`PocketIdentity
 | Clipboard history, file shelf | `Clipboard/`, `Shelf/` |
 | Metric history and system events, benchmark, power, storage and screenshot history | `metric-history.json`, `system-events.json`, `benchmark-history.json`, `power-history.json`, `storage-overview.json`, `screenshot-history.json` |
 | Disk Cleaner history, last report, archive list and the widget's summary | `system-data-*.json` |
+| Latest readings and their last three hours for the Mac Status widget | `system-status.json` |
 | Developer storage location: every old setting it changed, and its moves | `developer-storage.json`, `developer-storage-history.json` |
 | AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/accounts.json`, `AIUsage/ClaudeProfiles/`, `AIUsage/Login/` (folders `0700`) |
 | SSH manager backups | `SSH/Backups/` |
 | Text snippets: triggers, texts, per-snippet excluded apps and usage counts (the on/off switch and the tool-wide exclusions are preferences) | `text-snippets.json` |
 
-The widget is sandboxed and may read only `system-data-summary.json`.
+The widgets are sandboxed and may read only `system-data-summary.json` and `system-status.json`. The second holds numbers
+and levels only, no names, addresses or processes, and is written only while a Mac Status widget is in use
+([ADR 0039](../decisions/0039-the-mac-status-widget-reads-a-snapshot.md)). A tap on that widget opens a page through a URL
+that can only navigate.
 
 The disk benchmark writes one temporary file (in the user's temporary folder for the startup disk, in a hidden
 `.MacPocketBenchmark` folder on other volumes) and deletes it when the test ends or is stopped; a file left by a
