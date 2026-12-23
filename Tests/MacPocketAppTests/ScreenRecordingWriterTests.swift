@@ -119,6 +119,18 @@ final class ScreenRecordingWriterTests: XCTestCase {
         XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? ScreenRecordingWriter.Failure, .notClosed) }
     }
 
+    /// AVFoundation answers after the stop was given up: the person was already told where the file is.
+    func testAFileGivenUpOnIsNotRemovedLater() async throws {
+        let writer = try await failedWriter(afterSeconds: 1)
+        try Data(contentsOf: writer.url).prefix(40).write(to: writer.url)
+        writer.queue.suspend()
+        let result = await writer.finish(stoppedAt: nil, pause: { await Task.yield() })
+        writer.queue.resume()
+        XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? ScreenRecordingWriter.Failure, .notClosed) }
+        for _ in 0..<50 where FileManager.default.fileExists(atPath: writer.url.path) { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: writer.url.path), "the late answer removed the file")
+    }
+
     /// The stream can take long to end and still send samples after the stop.
     func testASampleAfterTheStopIsIgnored() async throws {
         let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("late.mov"), codec: .h264, width: 64, height: 64,
