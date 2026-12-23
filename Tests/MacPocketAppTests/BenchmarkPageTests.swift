@@ -1,6 +1,7 @@
 @testable import MacPocketBenchmark
 import XCTest
 @testable import MacPocketApp
+import MacPocketCore
 
 @MainActor
 final class BenchmarkPageTests: XCTestCase {
@@ -28,7 +29,7 @@ final class BenchmarkPageTests: XCTestCase {
         let titles = runs.map { BaselineChoice.title($0, among: runs) }
         XCTAssertEqual(Set(titles).count, 3, "\(titles)")
         XCTAssertTrue(titles[0].contains(BenchmarkScoreGroup.gpu.title), "a partial run names what it measured")
-        XCTAssertEqual(titles[2], runs[2].date.formatted(date: .abbreviated, time: .shortened) + " · " + BenchmarkScoreGroup.gpu.title + " "
+        XCTAssertEqual(titles[2], runs[2].date.dayAndTime(date: .abbreviated, time: .shortened) + " · " + BenchmarkScoreGroup.gpu.title + " "
                        + BenchmarkFormat.score(BenchmarkScoring.scores(for: runs[2]).groups[.gpu]), "a run alone in its minute shows no seconds")
     }
 

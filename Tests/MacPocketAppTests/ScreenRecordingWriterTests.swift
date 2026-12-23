@@ -209,17 +209,17 @@ final class ScreenRecordingWriterTests: XCTestCase {
             let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("drift.mov"), codec: .h264, width: 64, height: 64,
                                                    framesPerSecond: 30, systemAudio: false, microphone: true) { XCTFail($0) }
             var buffer = 0, seconds = 0.0
-            for index in 0..<61 * 30 {
-                let frame = try Self.frame(at: CMTime(value: CMTimeValue(30_000 + index), timescale: 30), pixelFormat: kCVPixelFormatType_32BGRA)
-                writer.queue.sync { writer.append(frame, to: .video) }
-                while seconds < Double(index + 1) / 30 {
+            let frames = Self.framesPerSecondFed
+            for index in 0..<61 * frames {
+                let frame = try Self.frame(at: CMTime(value: CMTimeValue(1_000 * frames + index), timescale: CMTimeScale(frames)), pixelFormat: kCVPixelFormatType_32BGRA)
+                try await handOver(frame, to: .video, of: writer)
+                while seconds < Double(index + 1) / Double(frames) {
                     // Loud only from the sixtieth second on.
                     let sample = try Self.sound(at: CMTime(seconds: start + seconds, preferredTimescale: 48_000), levels: [seconds >= 60 ? 0.5 : 0])
-                    if !skips(buffer) { writer.queue.sync { writer.append(sample, to: .microphone) } }
+                    if !skips(buffer) { try await handOver(sample, to: .microphone, of: writer) }
                     buffer += 1
                     seconds += 1_024 / 48_000 * clock
                 }
-                try await Task.sleep(for: .milliseconds(1))
             }
             try await writer.finish(stoppedAt: CMTime(seconds: start + 61, preferredTimescale: 600)).get()
             let heard = try await firstSound(in: writer.url)
@@ -241,7 +241,7 @@ final class ScreenRecordingWriterTests: XCTestCase {
         XCTAssertTrue(reader.startReading())
         while let sample = output.copyNextSampleBuffer() {
             guard let values = try sample.dataBuffer?.dataBytes().withUnsafeBytes({ Array($0.bindMemory(to: Float.self)) }) else { continue }
-            if let index = values.firstIndex(where: { abs($0) > 0.1 }) { return sample.presentationTimeStamp.seconds + Double(index) / 48_000 }
+            if let index = stride(from: 0, to: values.count, by: 8).first(where: { abs(values[$0]) > 0.1 }) { return sample.presentationTimeStamp.seconds + Double(index) / 48_000 }
         }
         return nil
     }
@@ -274,9 +274,11 @@ final class ScreenRecordingWriterTests: XCTestCase {
         while let sample = output.copyNextSampleBuffer() {
             guard let block = sample.dataBuffer else { continue }
             let values = try block.dataBytes().withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-            for (index, value) in values.enumerated() {
-                let time = sample.presentationTimeStamp.seconds + Double(index / 2) / 48_000
-                if abs(value) > 0.1, (0.1...0.9).contains(time.truncatingRemainder(dividingBy: 1)) { loud[index % 2].insert(Int(time)) }
+            // A loud moment lasts far longer than eight frames.
+            for frame in stride(from: 0, to: values.count / 2, by: 8) {
+                let time = sample.presentationTimeStamp.seconds + Double(frame) / 48_000
+                guard (0.1...0.9).contains(time.truncatingRemainder(dividingBy: 1)) else { continue }
+                for channel in 0..<2 where abs(values[frame * 2 + channel]) > 0.1 { loud[channel].insert(Int(time)) }
             }
         }
         return loud.map { $0.sorted() }
@@ -295,6 +297,9 @@ final class ScreenRecordingWriterTests: XCTestCase {
         return kept
     }
 
+    /// Few pictures for tests about sound: encoding them is slow on a Mac without a hardware encoder, such as CI's.
+    private static let framesPerSecondFed = 6
+
     /// Hands samples over in capture order without closing any track, as ScreenCaptureKit leaves one that falls silent.
     /// `microphoneSpeaks` says whether the microphone delivers at a moment, in seconds after the start; `system` and
     /// `voice` are the levels of the channels.
@@ -302,28 +307,41 @@ final class ScreenRecordingWriterTests: XCTestCase {
                          voiceRate: Int = 48_000, planar: Bool = false, layout: AudioChannelLayoutTag? = nil, systemPlays: (Double) -> Bool = { _ in true },
                          microphoneSpeaks: (Double) -> Bool) async throws {
         var soundBuffers = 0, voiceBuffers = 0
-        for index in 0..<seconds * 30 {
-            let frame = try Self.frame(at: CMTime(value: CMTimeValue(30_000 + index), timescale: 30), pixelFormat: kCVPixelFormatType_32BGRA)
-            writer.queue.sync { writer.append(frame, to: .video) }
-            while soundBuffers * 1_024 < (index + 1) * 1_600 {
+        let frames = Self.framesPerSecondFed
+        for index in 0..<seconds * frames {
+            let frame = try Self.frame(at: CMTime(value: CMTimeValue(1_000 * frames + index), timescale: CMTimeScale(frames)), pixelFormat: kCVPixelFormatType_32BGRA)
+            try await handOver(frame, to: .video, of: writer)
+            while soundBuffers * 1_024 < (index + 1) * 48_000 / frames {
                 let time = CMTime(value: CMTimeValue(48_000_000 + soundBuffers * 1_024), timescale: 48_000)
                 let plays = systemAudio && systemPlays(Double(soundBuffers * 1_024) / 48_000)
                 soundBuffers += 1
                 guard plays else { continue }
                 let systemSound = try Self.sound(at: time, levels: system, planar: planar)
-                writer.queue.sync { writer.append(systemSound, to: .systemAudio) }
+                try await handOver(systemSound, to: .systemAudio, of: writer)
             }
-            while voiceBuffers * 1_024 * 30 < (index + 1) * voiceRate {
+            while voiceBuffers * 1_024 * frames < (index + 1) * voiceRate {
                 let offset = voiceBuffers * 1_024
                 voiceBuffers += 1
                 guard microphoneSpeaks(Double(offset) / Double(voiceRate)) else { continue }
                 let spoken = try Self.sound(at: CMTime(value: CMTimeValue(1_000 * voiceRate + offset), timescale: CMTimeScale(voiceRate)),
                                             levels: voice, rate: voiceRate, planar: planar, layout: layout)
-                writer.queue.sync { writer.append(spoken, to: .microphone) }
+                try await handOver(spoken, to: .microphone, of: writer)
             }
-            // Leaves the encoder time to keep up; a capture is far slower than this.
-            try await Task.sleep(for: .milliseconds(2))
         }
+    }
+
+    /// Appends a sample, and again a moment later while the encoder is behind: these tests feed far faster than a capture does.
+    private func handOver(_ sample: CMSampleBuffer, to track: ScreenRecordingWriter.Track, of writer: ScreenRecordingWriter) async throws {
+        for _ in 0..<1_000 {
+            let taken = writer.queue.sync {
+                let dropped = writer.droppedSamples
+                writer.append(sample, to: track)
+                return writer.droppedSamples == dropped
+            }
+            if taken { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("the encoder never caught up")
     }
 
     /// The stream can take long to end and still send samples after the stop.
@@ -635,8 +653,23 @@ final class ScreenRecordingWriterTests: XCTestCase {
 
     /// 1,024 frames of float sound like a capture's buffers: a tone of each channel's level, 0 for silence. Without a
     /// `layout` nothing says what the channels are for, as an audio interface may leave it.
+    private struct SoundShape: Hashable {
+        let levels: [Float], rate: Int, planar: Bool, layout: AudioChannelLayoutTag?
+    }
+    /// The same few sounds are fed thousands of times; making each again took much of these tests' time.
+    /// Not guarded: the tests of a class run one after another.
+    nonisolated(unsafe) private static var madeSounds: [SoundShape: (data: CMBlockBuffer, format: CMFormatDescription)] = [:]
+
     private static func sound(at time: CMTime, levels: [Float] = [0], rate: Int = 48_000, planar: Bool = false,
                               layout: AudioChannelLayoutTag? = nil) throws -> CMSampleBuffer {
+        let shape = SoundShape(levels: levels, rate: rate, planar: planar, layout: layout)
+        let made = try madeSounds[shape] ?? makeSound(shape)
+        madeSounds[shape] = made
+        return try CMSampleBuffer(dataBuffer: made.data, formatDescription: made.format, numSamples: 1_024, presentationTimeStamp: time, packetDescriptions: [])
+    }
+
+    private static func makeSound(_ shape: SoundShape) throws -> (data: CMBlockBuffer, format: CMFormatDescription) {
+        let (levels, rate, planar, layout) = (shape.levels, shape.rate, shape.planar, shape.layout)
         let bytes = MemoryLayout<Float>.size, channels = levels.count, bytesPerFrame = UInt32(planar ? bytes : bytes * channels)
         let description = AudioStreamBasicDescription(
             mSampleRate: Float64(rate), mFormatID: kAudioFormatLinearPCM,
@@ -650,6 +683,6 @@ final class ScreenRecordingWriterTests: XCTestCase {
             : (0..<1_024).flatMap { frame in levels.map { tone($0, frame) } }
         let data = try CMBlockBuffer(length: values.count * bytes)
         try values.withUnsafeBytes { try data.replaceDataBytes(with: $0) }
-        return try CMSampleBuffer(dataBuffer: data, formatDescription: format, numSamples: 1_024, presentationTimeStamp: time, packetDescriptions: [])
+        return (data, format)
     }
 }
