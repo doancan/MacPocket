@@ -119,21 +119,13 @@ private struct ToolchainXcodeRow: View {
             }
             Spacer(minLength: PocketSpacing.m)
             sizeText
-            Menu {
+            PocketMoreMenu("Diğer işlemler") {
                 Button("Finder’da Göster", systemImage: "folder") { model.reveal(xcode.path) }
                 Button("Seçme Komutunu Kopyala", systemImage: "terminal") {
                     model.copy(xcode.selectCommand, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır; parolanı sorar."))
                 }
                 .disabled(isSelected)
-            } label: {
-                Label("Diğer işlemler", systemImage: "ellipsis")
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .labelStyle(.iconOnly)
-            .controlSize(.small)
-            .fixedSize()
-            .help("Diğer işlemler")
         }
         .padding(.vertical, PocketSpacing.s)
         .accessibilityElement(children: .contain)

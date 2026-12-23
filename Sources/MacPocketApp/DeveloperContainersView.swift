@@ -201,17 +201,12 @@ private struct ContainerGroupHeader: View {
                             Button("Tümünü Durdur") { change(.stop, group.stoppable, project) }
                                 .accessibilityLabel(Text("\(project) projesinin tüm konteynerlerini durdur"))
                         }
-                        Menu {
+                        PocketMoreMenu("Proje işlemleri") {
                             Button(String(localized: "Containers.restartAll", defaultValue: "Çalışanları Yeniden Başlat…"), systemImage: "arrow.clockwise") {
                                 change(.restart, group.stoppable, project)
                             }
                             .disabled(group.stoppable.isEmpty)
-                        } label: { Label("Proje işlemleri", systemImage: "ellipsis") }
-                            .menuStyle(.button)
-                            .menuIndicator(.hidden)
-                            .labelStyle(.iconOnly)
-                            .fixedSize()
-                            .help("Proje işlemleri")
+                        }
                             .accessibilityLabel(Text("\(project) projesi için diğer işlemler"))
                     }
                     .controlSize(.small)
@@ -272,13 +267,7 @@ private struct ContainerRow: View {
                     .disabled(isBusy)
                     .accessibilityLabel(Text("\(container.name) başlat"))
             }
-            Menu { menuItems } label: { Label("Diğer işlemler", systemImage: "ellipsis") }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
-                .labelStyle(.iconOnly)
-                .controlSize(.small)
-                .fixedSize()
-                .help("Diğer işlemler")
+            PocketMoreMenu("Diğer işlemler") { menuItems }
                 .accessibilityLabel(Text("\(container.name) için diğer işlemler"))
         }
         .padding(.vertical, PocketSpacing.s)
