@@ -554,6 +554,20 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertFalse(shelf.shakeToOpen)
     }
 
+    func testCommandBarKeepsImportedPinsAndShortcutAfterTheNextPin() throws {
+        let bar = CommandBarService(defaults: defaults)
+        let shortcut = KeyCombo(keyCode: 2, modifiers: [.control, .shift])
+        defaults.set(["tool:clipboard"], forKey: "MacPocket.commandBar.pinned")
+        defaults.set(["tool:shelf"], forKey: "MacPocket.commandBar.recent")
+        defaults.set(try JSONEncoder().encode(shortcut), forKey: "MacPocket.commandBar.shortcut")
+        XCTAssertEqual(bar.shortcut, shortcut)
+        XCTAssertEqual(bar.recent, ["tool:shelf"])
+
+        bar.togglePin(CommandBarService.Entry(search: .init(id: "tool:awake", title: "Awake", kind: .tool), symbol: "cup.and.saucer", target: .tool("awake")))
+        XCTAssertEqual(defaults.stringArray(forKey: "MacPocket.commandBar.pinned"), ["tool:awake", "tool:clipboard"],
+                       "pinning one more row must not drop the imported pins")
+    }
+
     func testLauncherKeepsImportedFavoritesAfterTheNextChange() throws {
         let store = LauncherStore(defaults: defaults)
         let imported = [LauncherItem(url: URL(fileURLWithPath: "/Applications/Safari.app"))]
