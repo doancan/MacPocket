@@ -93,6 +93,34 @@ final class VolumeMixerPollingTests: XCTestCase {
         XCTAssertEqual(service.moduleDiagnosticResources["underruns"], 0)
     }
 
+    /// Every app launch and audio change asks for a read; with no view open and nothing changed nobody uses it.
+    func testNothingIsReadUntilAViewOpensOrAnAppIsChanged() async throws {
+        let reads = Mutex(0)
+        let inventory = MixerInventory(apps: [player], devices: [speakers], defaultUID: speakers.device.uid)
+        let service = VolumeMixerService(defaults: temporaryDefaults(), observesHardware: false, readInventory: { _ in
+            reads.withLock { $0 += 1 }
+            return inventory
+        }, buildPath: { _, gain, _ in PollingStubPath(gain) })
+        addTeardownBlock { @MainActor in service.stopForModule() }
+        service.start()
+        XCTAssertEqual(service.moduleDiagnosticResources["inventoryRead"], 0)
+        XCTAssertFalse(service.refreshing)
+        XCTAssertEqual(reads.withLock { $0 }, 0)
+
+        // What an import of the settings does, with every view closed.
+        service.settings.entries[player.id] = .init(volume: 0.5)
+        let active = try await eventually { service.states[self.player.id] == .active }
+        XCTAssertTrue(active, "a changed app was not tapped")
+        service.reset(player.id)
+        let released = try await eventually { service.moduleDiagnosticResources["releasing"] == 0 && service.moduleDiagnosticResources["inventoryRead"] == 0 }
+        XCTAssertTrue(released)
+
+        let before = reads.withLock { $0 }
+        service.setViewVisible(true)
+        let read = try await eventually { reads.withLock { $0 } > before }
+        XCTAssertTrue(read, "opening the page did not read")
+    }
+
     func testThePageKeepsTheTimerUntilItCloses() async throws {
         let service = service(apps: [player], entries: [:])
         service.start()
@@ -169,9 +197,9 @@ final class VolumeMixerPollingTests: XCTestCase {
     func testBackgroundReadsLeaveTheRefreshStateAlone() async throws {
         let service = service(apps: [player], entries: [:])
         service.start()
+        service.setViewVisible(true)
         let loaded = try await eventually { !service.apps.isEmpty && !service.refreshing }
         XCTAssertTrue(loaded)
-        service.setViewVisible(true)
         _ = try await eventually { !service.refreshing }
         let changed = ChangeFlag()
         withObservationTracking { _ = service.refreshing } onChange: { changed.set() }
@@ -182,6 +210,7 @@ final class VolumeMixerPollingTests: XCTestCase {
     func testRefreshFromTheButtonShowsItIsReading() async throws {
         let service = service(apps: [player], entries: [:])
         service.start()
+        service.setViewVisible(true)
         let loaded = try await eventually { !service.apps.isEmpty && !service.refreshing }
         XCTAssertTrue(loaded)
         service.refresh()
