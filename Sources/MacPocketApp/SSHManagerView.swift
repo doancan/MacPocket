@@ -4,7 +4,9 @@ import SwiftUI
 import AppKit
 
 struct SSHManagerView: View {
-    @State private var runtime = SSHRuntime.shared
+    @State private var runtime: SSHRuntime
+
+    init(runtime: SSHRuntime = .shared) { _runtime = State(initialValue: runtime) }
 
     var body: some View {
         GeometryReader { bounds in

@@ -32,10 +32,27 @@ enum PageRenderHarness {
         guard let path = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"] else {
             throw XCTSkip("Set MACPOCKET_RENDER_DIR to write page images.")
         }
+        keepPreferences(for: test)
         try matchLanguage(for: test)
         let url = URL(fileURLWithPath: path, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+
+    /// Pages save their tab, page and settings as they are drawn. The test runner's own preferences outlive the run, so
+    /// what `test` changed in them is put back when it ends.
+    private static func keepPreferences(for test: XCTestCase) {
+        let before = storedPreferences()
+        test.addTeardownBlock { @MainActor in
+            let after = storedPreferences()
+            for key in Set(before.keys).union(after.keys) where before[key] != after[key] {
+                UserDefaults.standard.set(before[key], forKey: key)
+            }
+        }
+    }
+
+    private static func storedPreferences() -> [String: NSObject] {
+        CFPreferencesCopyMultiple(nil, kCFPreferencesCurrentApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: NSObject] ?? [:]
     }
 
     /// Language a dedicated image run asked for, installed for the rest of the process.
