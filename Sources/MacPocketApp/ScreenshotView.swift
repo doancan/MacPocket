@@ -640,6 +640,7 @@ private struct HistoryTile: View {
     @ViewBuilder private var fileActions: some View {
         Button("Aç") { open() }
         Button("Finder’da Göster") { reveal() }
+        ShareLink("Paylaş…", item: URL(fileURLWithPath: entry.path))
         Divider()
         Button("Ekranda sabitle") { pin() }.disabled(ScreenshotService.shared.busy || outputBusy)
         Button("Geçmişten Kaldır") { ScreenshotService.shared.removeFromHistory(entry.id) }

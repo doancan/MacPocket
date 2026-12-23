@@ -1560,6 +1560,7 @@
 "Kısayol" = "Shortcut";
 "Kısayola bas" = "Press Keys";
 "Paylaş" = "Share";
+"Paylaş…" = "Share…";
 "Sil…" = "Delete…";
 "Uygulama aç" = "Open App";
 "ms" = "ms";
@@ -1720,7 +1721,6 @@
 "Kaydı sürdür" = "Resume the recording";
 "Kayıt duraklatıldı" = "Recording paused";
 "Sistem sesi ve mikrofon tek ses kanalında birleştirilemedi; dosyada ayrı kanallarda: %@" = "System audio and the microphone couldn’t be mixed into one sound track; they are separate tracks in the file: %@";
-"Paylaş…" = "Share…";
 "Dosya türü" = "File type";
 "GIF sessizdir: ses ve mikrofon kaydedilmez. Kayıt bitince en fazla %lld piksel genişlikte, saniyede %lld kareyle hazırlanır ve sürekli döner." = "A GIF has no sound: system audio and the microphone aren’t recorded. It’s made when the recording ends, at most %lld pixels wide and %lld frames a second, and loops forever.";
 "GIF hazırlanıyor" = "Making the GIF";

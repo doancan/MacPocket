@@ -26,7 +26,7 @@ final class ScreenshotEditorRenderTests: XCTestCase {
         try await PageRenderHarness.capture(ScreenshotEditorView(model: cropping), name: "screenshot-editor-crop", into: directory,
                                             variants: variants(1_000, 640))
         try await PageRenderHarness.capture(ScreenshotEditorView(model: cropping), name: "screenshot-editor-smallest", into: directory,
-                                            variants: variants(760, 520))
+                                            variants: variants(820, 520))
     }
 
     func testCardRenders() async throws {

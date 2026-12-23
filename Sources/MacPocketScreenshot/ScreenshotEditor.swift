@@ -367,6 +367,20 @@ package final class ScreenshotEditorModel: ObservableObject {
         _ = service.pin(current)
     }
 
+    /// What the share menu hands over: the file while it is what the canvas shows, else the picture as shown. Sharing
+    /// saves nothing, so edits stay unsaved.
+    func itemToShare() -> (any NSPasteboardWriting)? {
+        guard !outputBusy, !closed, commitPending() else { return nil }
+        guard !dirty, let url = capture.fileURL else {
+            return NSImage(cgImage: rendered, size: NSSize(width: CGFloat(rendered.width) / capture.scale, height: CGFloat(rendered.height) / capture.scale))
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            showOutputError(CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path]))
+            return nil
+        }
+        return url as NSURL
+    }
+
     /// Overwrites the capture's file, or saves a new one in the screenshot folder when it has none.
     func save() {
         guard !outputBusy, !closed else { return }
@@ -454,6 +468,7 @@ struct ScreenshotEditorView: View {
     @State private var dragStart: CGPoint?
     @State private var dragCurrent: CGPoint?
     @FocusState private var textFocused: Bool
+    @State private var sharePicker = SharePicker()
     private static let imageCornerRadius: CGFloat = 6
     /// Names of the model's three weights, thinnest first.
     static let weightTitles: [LocalizedStringKey] = ["İnce", "Orta kalınlık", "Kalın"]
@@ -499,7 +514,7 @@ struct ScreenshotEditorView: View {
             }
             .disabled(model.outputBusy)
         }
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: 820, minHeight: 520)
         .background { KeyCommands(model: model) }
         .onChange(of: model.hasUnsavedWork) { model.window?.isDocumentEdited = model.hasUnsavedWork }
     }
@@ -528,6 +543,9 @@ struct ScreenshotEditorView: View {
             Button("Kopyala") { model.copy() }
             Button("Metni Kopyala") { model.copyText() }
             Button("Sabitle") { model.pin() }
+            Button { if let item = model.itemToShare() { sharePicker.show(item) } } label: { Image(systemName: "square.and.arrow.up") }
+                .disabled(model.renderFailed).help("Paylaş").accessibilityLabel("Paylaş")
+                .background { SharePickerAnchor(picker: sharePicker) }
             Button("Farklı Kaydet…") { model.saveAs() }
             Button("Kaydet") { model.save() }
                 .buttonStyle(.pocketPrimary)
@@ -770,6 +788,31 @@ private struct ArrowShape: Shape {
         path.closeSubpath()
         return path
     }
+}
+
+/// macOS's share menu, opened below the view its anchor fills.
+@MainActor
+private final class SharePicker {
+    weak var anchor: NSView?
+    private var picker: NSSharingServicePicker?
+
+    func show(_ item: any NSPasteboardWriting) {
+        guard let anchor else { return }
+        let picker = NSSharingServicePicker(items: [item])
+        self.picker = picker
+        picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+    }
+}
+
+private struct SharePickerAnchor: NSViewRepresentable {
+    let picker: SharePicker
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        picker.anchor = view
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) {}
 }
 
 /// ⌘Z / ⇧⌘Z and Esc for the editor window.
