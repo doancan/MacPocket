@@ -202,6 +202,50 @@ final class ScreenRecordingWriterTests: XCTestCase {
         }
     }
 
+    /// Small gaps, or a sound clock that is not quite the picture's, must not add up: the voice stays where it was spoken.
+    func testSmallTimeErrorsOfTheSoundDoNotAddUp() async throws {
+        let dropped = { (buffer: Int) in buffer % 47 < 2 }, none = { (_: Int) in false }
+        for (name, skips, clock) in [("a 40 ms gap each second", dropped, 1.0), ("slow clock", none, 1.005), ("fast clock", none, 0.995)] {
+            let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("drift.mov"), codec: .h264, width: 64, height: 64,
+                                                   framesPerSecond: 30, systemAudio: false, microphone: true) { XCTFail($0) }
+            var buffer = 0, seconds = 0.0
+            for index in 0..<61 * 30 {
+                let frame = try Self.frame(at: CMTime(value: CMTimeValue(30_000 + index), timescale: 30), pixelFormat: kCVPixelFormatType_32BGRA)
+                writer.queue.sync { writer.append(frame, to: .video) }
+                while seconds < Double(index + 1) / 30 {
+                    // Loud only from the sixtieth second on.
+                    let sample = try Self.sound(at: CMTime(seconds: start + seconds, preferredTimescale: 48_000), levels: [seconds >= 60 ? 0.5 : 0])
+                    if !skips(buffer) { writer.queue.sync { writer.append(sample, to: .microphone) } }
+                    buffer += 1
+                    seconds += 1_024 / 48_000 * clock
+                }
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            try await writer.finish(stoppedAt: CMTime(seconds: start + 61, preferredTimescale: 600)).get()
+            let heard = try await firstSound(in: writer.url)
+            XCTAssertEqual(try XCTUnwrap(heard), 60, accuracy: 0.1, name)
+            try FileManager.default.removeItem(at: writer.url)
+        }
+    }
+
+    /// When the only sound track gets loud, in seconds.
+    private func firstSound(in file: URL) async throws -> Double? {
+        let asset = AVURLAsset(url: file)
+        let track = try await asset.loadTracks(withMediaType: .audio).first
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: try XCTUnwrap(track), outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
+        ])
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+        while let sample = output.copyNextSampleBuffer() {
+            guard let values = try sample.dataBuffer?.dataBytes().withUnsafeBytes({ Array($0.bindMemory(to: Float.self)) }) else { continue }
+            if let index = values.firstIndex(where: { abs($0) > 0.1 }) { return sample.presentationTimeStamp.seconds + Double(index) / 48_000 }
+        }
+        return nil
+    }
+
     /// A stereo microphone after a mono one: the track stays mono, with the sound of both channels in it.
     func testBothChannelsStayAudibleInAMonoTrack() throws {
         let format = ScreenRecordingSoundFormat()
