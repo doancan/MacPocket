@@ -179,6 +179,7 @@ import SwiftUI
             && NSDictionary(dictionary: beforeCancel).isEqual(to: SettingsTransfer.currentValues(defaults,domain: domain,policy: .app))
         let imported = await drivePanel(button: "İçe Aktar…",in: settings,url: url,kind: .open,cancel: false)
         evidence.append(imported.evidence)
+        checks["transferRealImportAsksBeforeReplacing"] = await confirmImport(in: settings)
         checks["transferRealOpenPanelSelectsOneJSONFile"] = imported.observed && !imported.timedOut && imported.jsonOnly && imported.selectedURL == url && imported.singleFile
         checks["transferRealImportRestoresAllNineProfilesAndHoldSemantics"] = defaults.data(forKey: SwitcherShortcutStore.key) == profiles && SwitcherShortcutStore.load(defaults) == shortcuts
         checks["transferRealImportRestoresActionsExceptionsAndDisabledGlobalKeys"] = defaults.data(forKey: SwitcherActionBindings.key) == actions
@@ -217,6 +218,19 @@ import SwiftUI
         }
         driver.stop()
         return driver
+    }
+    /// The chosen file is applied only after the confirmation it brings up.
+    private static func confirmImport(in settings: NSWindow) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(3)
+        repeat {
+            if let sheet = settings.attachedSheet,
+               SwitcherAppearanceRuntimeAudit.press(String(localized: "İçe Aktar"),in: sheet,role: .button) {
+                await settle()
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < deadline
+        return false
     }
     private static func settle() async { try? await Task.sleep(for: .milliseconds(140)) }
 }
