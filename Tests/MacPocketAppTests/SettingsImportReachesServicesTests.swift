@@ -462,6 +462,17 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertFalse(model.policyReadable, "unreadable data blocks edits again")
     }
 
+
+    func testDiskCleanerKeepsTheImportedHiddenRowsAfterTheNextHide() {
+        let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
+        defaults.set(["pkg.homebrew"], forKey: SystemDataViewModel.hiddenKey)
+        XCTAssertEqual(page.hiddenIDs, ["pkg.homebrew"])
+        page.hide(SystemDataItem(id: "logs.user", group: .logs, title: "Logs", detail: "", safety: .safe, regeneration: .notNeededAgain,
+                                 paths: [], sizeBytes: 1, action: .removeContents))
+        XCTAssertEqual(Set(defaults.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? []), ["pkg.homebrew", "logs.user"],
+                       "hiding one more row must not bring the imported ones back")
+    }
+
     func testLANScannerKeepsImportedRangesAfterTheNextChange() throws {
         let model = LANScannerModel(defaults: defaults)
         let kept = LANScannerModel.CustomRange(cidr: "10.0.30.0/24", name: "Lab")

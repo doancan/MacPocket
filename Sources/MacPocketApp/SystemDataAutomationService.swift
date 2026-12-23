@@ -50,15 +50,14 @@ final class SystemDataAutomationService {
     }
 
     private func runScan(settings: SystemDataAutomationSettings) async {
-        let hidden = Set(defaults.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? [])
         let scanner = SystemDataScanner(environment: SystemDataViewModel.liveEnvironment)
         var finished: SystemDataReport?
-        let kept = SystemDataViewModel.keptPaths(in: defaults)
-        for await event in scanner.scan(hidden: hidden, keptPaths: kept) { if case .finished(let report) = event { finished = report } }
-        guard let report = finished, report.complete else {
+        for await event in scanner.scan(hidden: SystemDataViewModel.storedHiddenIDs(in: defaults), keptPaths: SystemDataViewModel.keptPaths(in: defaults)) { if case .finished(let report) = event { finished = report } }
+        guard let finished, finished.complete else {
             await tellIncompleteLowSpaceScan(settings: settings)
             return
         }
+        let (report, settings) = Self.wanted(finished, in: defaults)
         SystemDataSummary(report: report).publish(to: defaults, file: SystemDataSummary.fileURL)
 
         var history = await store.load()
@@ -69,6 +68,13 @@ final class SystemDataAutomationService {
                                                         watching: false, now: Date())
         for action in actions { await perform(action, report: report, state: &state) }
         state.save(to: defaults)
+    }
+
+    /// The report and settings as the person wants them now. The scan took minutes: a row hidden or cleaning switched
+    /// off meanwhile must not be cleaned by what was read before it.
+    static func wanted(_ report: SystemDataReport, in defaults: UserDefaults) -> (report: SystemDataReport, settings: SystemDataAutomationSettings) {
+        (report.leavingOut(hidden: SystemDataViewModel.storedHiddenIDs(in: defaults), keptPaths: SystemDataViewModel.keptPaths(in: defaults)),
+         SystemDataAutomationSettings.load(from: defaults))
     }
 
     /// A low-space clean waits for a complete scan. When the scan could not finish, say so once per episode and
