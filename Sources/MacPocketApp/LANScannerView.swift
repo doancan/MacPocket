@@ -587,27 +587,42 @@ struct LANScannerView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: PocketSpacing.m) {
-            GlassTabBar(tabs: LANLayout.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: $layout,
-                        label: "Yerleşim")
-                .frame(maxWidth: 220)
-            if layout == .list {
-                GlassTabBar(tabs: LANFilter.allCases.map { GlassTab(id: $0, title: $0.title) }, selection: $filter,
-                            label: "Filtre").frame(maxWidth: 330)
-                PocketSearchField("Ad, üretici, IP veya MAC ara", text: $search)
-            } else {
-                if model.results.count > 1 {
-                    Picker("Ağ", selection: Binding(get: { mapNetwork ?? model.results.first?.network.id }, set: { mapNetwork = $0 })) {
-                        ForEach(model.results) { result in
-                            Text(verbatim: "\(networkTitle(result.network)) · \(result.network.subnet.description)").tag(Optional(result.network.id))
-                        }
-                    }
-                    .fixedSize()
-                        .pocketMenuPicker()
-                }
-                Spacer()
-                Text("Bir cihaza tıklayarak ayrıntılarını aç.").font(.callout).foregroundStyle(.secondary)
+        // The filter titles and the search prompt stay whole: when they do not fit in one row, the search field gets its own.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.m) {
+                layoutControls
+                if layout == .list { searchField.frame(minWidth: 240) }
             }
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                HStack(spacing: PocketSpacing.m) { layoutControls }
+                if layout == .list { searchField }
+            }
+        }
+    }
+
+    private var searchField: some View {
+        PocketSearchField("Ad, üretici, IP veya MAC ara", text: $search)
+    }
+
+    @ViewBuilder private var layoutControls: some View {
+        GlassTabBar(tabs: LANLayout.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) }, selection: $layout,
+                    label: "Yerleşim")
+            .frame(minWidth: 180, maxWidth: 220)
+        if layout == .list {
+            GlassTabBar(tabs: LANFilter.allCases.map { GlassTab(id: $0, title: $0.title) }, selection: $filter,
+                        label: "Filtre").frame(minWidth: 300, maxWidth: 330)
+        } else {
+            if model.results.count > 1 {
+                Picker("Ağ", selection: Binding(get: { mapNetwork ?? model.results.first?.network.id }, set: { mapNetwork = $0 })) {
+                    ForEach(model.results) { result in
+                        Text(verbatim: "\(networkTitle(result.network)) · \(result.network.subnet.description)").tag(Optional(result.network.id))
+                    }
+                }
+                .fixedSize()
+                    .pocketMenuPicker()
+            }
+            Spacer()
+            Text("Bir cihaza tıklayarak ayrıntılarını aç.").font(.callout).foregroundStyle(.secondary)
         }
     }
 
