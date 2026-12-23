@@ -6,6 +6,24 @@ import XCTest
 final class PowerInspectorTests: XCTestCase {
     // MARK: energy math
 
+    /// A compiler that started after the last sample was missing from the energy list until the next one.
+    func testAProcessThatStartedSinceTheLastSampleIsMeasuredFromZero() throws {
+        let current = counters(start: 500, energy: 4_000_000_000, cpu: 2_000_000_000)
+        let baseline = try XCTUnwrap(ProcessEnergyMath.baseline(for: current, previous: nil, previousSampleAt: 400))
+        let usage = try XCTUnwrap(ProcessEnergyMath.usage(previous: baseline, current: current, interval: 2, name: "", path: ""))
+        XCTAssertEqual(usage.joules, 4, accuracy: 0.0001)
+        XCTAssertEqual(usage.cpuPercent, 100, accuracy: 0.0001)
+        let reused = counters(start: 100, energy: 9_000_000_000, cpu: 9_000_000_000)
+        XCTAssertEqual(ProcessEnergyMath.baseline(for: current, previous: reused, previousSampleAt: 400), baseline, "a reused PID starts from zero")
+    }
+
+    func testAProcessThatWasRunningButNotReadHasNoBaseline() {
+        let current = counters(start: 300, energy: 9, cpu: 9)
+        XCTAssertNil(ProcessEnergyMath.baseline(for: current, previous: nil, previousSampleAt: 400))
+        XCTAssertNil(ProcessEnergyMath.baseline(for: current, previous: nil, previousSampleAt: 0), "the first sample")
+        XCTAssertEqual(ProcessEnergyMath.baseline(for: current, previous: current, previousSampleAt: 400), current)
+    }
+
     private func counters(pid: Int32 = 10, start: UInt64 = 1, energy: UInt64, cpu: UInt64, wakeups: UInt64 = 0) -> ProcessEnergyCounters {
         ProcessEnergyCounters(pid: pid, startAbsoluteTime: start, energyNanojoules: energy, billedEnergy: 0,
                               cpuNanoseconds: cpu, wakeups: wakeups)

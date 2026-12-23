@@ -65,6 +65,15 @@ public enum ProcessEnergyMath {
                                   joules: joules)
     }
 
+    /// The counters a process's usage since the last sample is measured from: its own at that sample, or zero when it
+    /// started after it (a build tool that is gone a few seconds later). Nil when it was running but could not be read.
+    static func baseline(for current: ProcessEnergyCounters, previous: ProcessEnergyCounters?, previousSampleAt: UInt64) -> ProcessEnergyCounters? {
+        if let previous, previous.startAbsoluteTime == current.startAbsoluteTime { return previous }
+        guard previousSampleAt > 0, current.startAbsoluteTime >= previousSampleAt else { return nil }
+        return ProcessEnergyCounters(pid: current.pid, startAbsoluteTime: current.startAbsoluteTime, energyNanojoules: 0, billedEnergy: 0,
+                                     cpuNanoseconds: 0, wakeups: 0)
+    }
+
     /// Converts mach absolute units to nanoseconds without overflowing for large values.
     public static func nanoseconds(fromAbsolute value: UInt64, numer: UInt32, denom: UInt32) -> UInt64 {
         guard denom > 0 else { return value }
@@ -100,7 +109,7 @@ public actor ProcessEnergySampler {
         for pid in Self.listPIDs() where pid > 0 {
             guard let counters = counters(pid: pid) else { unreadable += 1; continue }
             fresh[pid] = counters
-            guard let old = previous[pid],
+            guard let old = ProcessEnergyMath.baseline(for: counters, previous: previous[pid], previousSampleAt: previousAt),
                   let usage = ProcessEnergyMath.usage(previous: old, current: counters, interval: interval, name: "", path: ""),
                   usage.milliwatts > 0 || usage.cpuPercent > 0 else { continue }
             ranked.append((usage, old, counters))
