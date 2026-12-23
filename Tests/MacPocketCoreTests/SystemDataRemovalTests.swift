@@ -194,7 +194,7 @@ import Testing
         // The question matches the button: a mixed plan does not ask whether everything goes to the Trash.
         #expect(mixed.question == "Bazı öğeler kalıcı silinecek")
         #expect(trashOnly.question == "Seçilen öğeler kalıcı olarak silinsin mi?")
-        #expect(cacheOnly.question == "Seçilen öğeler Çöp’e taşınsın mı?")
+        #expect(cacheOnly.question == "Seçilen öğeler Çöp Sepeti’ne taşınsın mı?")
     }
 
     /// Commands delete for good whatever the mode. In Trash mode a plan holding one may not be confirmed with

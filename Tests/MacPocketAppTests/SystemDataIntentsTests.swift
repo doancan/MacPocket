@@ -229,7 +229,7 @@ final class SystemDataExperienceTests: XCTestCase {
 
     // MARK: Fix list A
 
-    /// The Trash is emptied for good even in "Çöp’e taşı" mode: it is not one of the items "moved to the Trash".
+    /// The Trash is emptied for good even in "Çöp Sepeti’ne taşı" mode: it is not one of the items "moved to the Trash".
     func testEmptyingTheTrashWithOtherRowsInTrashModeIsNotCountedAsMovedToTheTrash() async throws {
         let (root, environment, _) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -247,7 +247,7 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertEqual(moved.value.map(\.lastPathComponent), ["pkg.tar"], "only the cache went to the Trash")
         XCTAssertFalse(FileManager.default.fileExists(atPath: environment.home.appending(path: ".Trash/old.bin").path))
         let movedText = ByteCountFormatter.string(fromByteCount: try XCTUnwrap(preview.lines.first { $0.id == "pkg.homebrew" }).sizeBytes, countStyle: .file)
-        XCTAssertTrue(try XCTUnwrap(page.statusMessage).hasPrefix(String(localized: "\(1) öğe Çöp’e taşındı (\(movedText)); alan Çöp boşaltılınca geri gelir.")),
+        XCTAssertTrue(try XCTUnwrap(page.statusMessage).hasPrefix(String(localized: "\(1) öğe Çöp Sepeti’ne taşındı (\(movedText)); alan Çöp Sepeti boşaltılınca geri gelir.")),
                       page.statusMessage ?? "")
     }
 

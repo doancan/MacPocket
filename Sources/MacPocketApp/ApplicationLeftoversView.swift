@@ -198,9 +198,9 @@ struct ApplicationLeftoversSection: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
         .onDisappear { model.leave() }
-        .pocketConfirmation(Text("Seçili adaylar Çöp’e taşınsın mı?"), isPresented: $confirm, skip: .deleteLeftovers) {
+        .pocketConfirmation(Text("Seçili adaylar Çöp Sepeti’ne taşınsın mı?"), isPresented: $confirm, skip: .deleteLeftovers) {
             Button("Vazgeç", role: .cancel) {}
-            Button("Çöp’e Taşı", role: .destructive) { model.trash() }
+            Button("Çöp Sepeti’ne Taşı", role: .destructive) { model.trash() }
         } message: {
             Text(confirmationMessage)
         }
@@ -216,7 +216,7 @@ struct ApplicationLeftoversSection: View {
     }
 
     private var recoveryNote: String {
-        String(localized: "Gerekirse Çöp Kutusu’ndan geri koyabilirsin.")
+        String(localized: "Gerekirse Çöp Sepeti’nden geri koyabilirsin.")
     }
 
     private var infoPopover: some View {
@@ -225,7 +225,7 @@ struct ApplicationLeftoversSection: View {
             Label("Taşınmış veya başka diskteki uygulamaların verileri de aday olarak görünebilir.", systemImage: "externaldrive.badge.questionmark")
             Label("“Üretici uygulaması kurulu” işaretli öğeler aynı üreticinin başka bir uygulaması tarafından kullanılıyor olabilir.", systemImage: "building.2")
             Label("Kullanıcı Library içindeki yedi konumun her birinde en fazla 10.000 doğrudan öğe incelenir; erişilemeyen klasörler atlanır.", systemImage: "folder.badge.questionmark")
-            Label("Taşımadan önce envanter yeniden doğrulanır. Öğeler Çöp Kutusu’na gider; Çöp Kutusu boşaltılana kadar geri koyabilirsin.", systemImage: "trash")
+            Label("Taşımadan önce envanter yeniden doğrulanır. Öğeler Çöp Sepeti’ne gider; Çöp Sepeti boşaltılana kadar geri koyabilirsin.", systemImage: "trash")
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
@@ -285,7 +285,7 @@ struct ApplicationLeftoversSection: View {
                 }
                 .disabled(model.selection.isEmpty)
                 .help("Seçili öğeleri Finder’da göster")
-                Button("Çöp’e Taşı", role: .destructive) {
+                Button("Çöp Sepeti’ne Taşı", role: .destructive) {
                     if PocketConfirmation.deleteLeftovers.isSkipped { model.trash() } else { confirm = true }
                 }
                     .keyboardShortcut(.delete, modifiers: .command)

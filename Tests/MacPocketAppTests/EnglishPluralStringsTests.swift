@@ -35,7 +35,7 @@ final class EnglishPluralStringsTests: XCTestCase {
         let deleted = "%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz."
         XCTAssertEqual(english(deleted, 1, "2 MB"), "Permanently deleted 1 item (2 MB). The space is free now; this cannot be undone.")
         XCTAssertTrue(english(deleted, 4, "2 MB").hasPrefix("Permanently deleted 4 items (2 MB)."))
-        let trashed = "%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır."
+        let trashed = "%lld öğe Çöp Sepeti’ne taşındı (%@). Finder’daki Çöp Sepeti’nden geri alabilirsin; alan Çöp Sepeti boşaltılınca açılır."
         XCTAssertTrue(english(trashed, 1, "2 MB").hasPrefix("Moved to Trash: 1 item (2 MB)."))
         XCTAssertTrue(english(trashed, 4, "2 MB").hasPrefix("Moved to Trash: 4 items (2 MB)."))
     }

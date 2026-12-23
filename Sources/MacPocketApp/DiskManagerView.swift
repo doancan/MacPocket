@@ -17,7 +17,7 @@ extension DiskManagerTab {
     var detail: String {
         switch self {
         case .overview: String(localized: "Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler")
-        case .systemData: String(localized: "Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu")
+        case .systemData: String(localized: "Önbellek, günlük, geliştirici artıkları ve Çöp Sepeti")
         case .lens: String(localized: "Klasörlerin alanını haritada gör; büyük, eski ve yinelenen dosyaları bul")
         }
     }

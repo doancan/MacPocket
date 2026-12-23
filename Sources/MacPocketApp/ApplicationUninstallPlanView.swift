@@ -263,7 +263,7 @@ struct UninstallPlanView: View {
                 files += "\n\n" + String(localized: "Ada göre eşleşen ya da başka bir kopyanın kullandığı \(kept) öğe silinmez.")
             }
         } else if removesHomebrewApplication {
-            files = String(localized: "\(plan.application.name) ve paket kaydı Homebrew tarafından kaldırılır. Uygulamanın kendisi Çöp’e gitmeyebilir; geri almak için yeniden kurman gerekir. Seçili ilişkili dosyalar \(String(localized: "kalıcı olarak silinir")).")
+            files = String(localized: "\(plan.application.name) ve paket kaydı Homebrew tarafından kaldırılır. Uygulamanın kendisi Çöp Sepeti’ne gitmeyebilir; geri almak için yeniden kurman gerekir. Seçili ilişkili dosyalar \(String(localized: "kalıcı olarak silinir")).")
         } else {
             files = String(localized: "\(plan.application.name) için \(confirmedSelection.count) öğe seçildi. Seçili kullanıcı verileri de dahil kalıcı olarak silinir; geri alınamaz.")
         }

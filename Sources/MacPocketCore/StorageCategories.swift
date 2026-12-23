@@ -21,7 +21,7 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .media: String(localized: "Müzik ve Filmler")
         case .otherUser: String(localized: "Diğer Kullanıcı Dosyaları")
         case .systemLibrary: String(localized: "Sistem Kitaplığı")
-        case .trash: String(localized: "Çöp Kutusu")
+        case .trash: String(localized: "Çöp Sepeti")
         case .system: String(localized: "Sistem ve Diğer")
         }
     }
@@ -40,7 +40,7 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .media: String(localized: "Müzik ve Filmler klasörleri, Müzik ve TV arşivleri.")
         case .otherUser: String(localized: "Ev klasöründeki diğer klasörler: projeler, gizli klasörler ve araç verileri (~/Library hariç).")
         case .systemLibrary: String(localized: "/Library, /opt, /usr/local ve /Users/Shared: tüm kullanıcılar için kurulan bileşenler ve paylaşılan dosyalar.")
-        case .trash: String(localized: "Çöp Kutusu’ndaki öğeler; Çöp boşaltılana kadar yer kaplar.")
+        case .trash: String(localized: "Çöp Sepeti’ndeki öğeler; Çöp Sepeti boşaltılana kadar yer kaplar.")
         case .system: String(localized: "macOS, sanal bellek, APFS anlık görüntüleri ve ölçülmeyen diğer veriler.")
         }
     }
