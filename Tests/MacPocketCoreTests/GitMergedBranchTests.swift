@@ -47,6 +47,31 @@ struct GitMergedBranchTests {
 
     private struct ReadFailed: Error { let result: GitProjectResult? }
 
+    /// Commits made on a detached HEAD are on no branch, so a list of branches alone does not show them.
+    @Test func aDetachedHeadWithItsOwnCommitsIsNotPushed() async throws {
+        let repo = try await Repository()
+        defer { repo.remove() }
+        try await repo.publishMain()
+        try await repo.git("switch", "-q", "--detach", "main")
+        #expect(try await repo.read().isPushed, "the commit is on the remote")
+        try await repo.commit("w", "mine only")
+        let status = try await repo.read()
+        #expect(status.isClean)
+        #expect(!status.isPushed)
+        #expect(status.needsAttention)
+    }
+
+    /// A release tag often points at a commit that no branch has; checking it out leaves nothing unsaved.
+    @Test func aCheckedOutTagIsPushed() async throws {
+        let repo = try await Repository()
+        defer { repo.remove() }
+        try await repo.publishMain()
+        try await repo.git("switch", "-q", "--detach", "main")
+        try await repo.commit("v", "release")
+        try await repo.git("tag", "v1.0")
+        #expect(try await repo.read().isPushed)
+    }
+
     @Test func squashedAndRebasedBranchesAreMergedWhileRealWorkStaysUnpushed() async throws {
         let repo = try await Repository()
         defer { repo.remove() }
