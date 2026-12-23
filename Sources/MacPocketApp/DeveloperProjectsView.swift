@@ -139,18 +139,35 @@ struct DeveloperProjectsView: View {
         }
     }
 
+    /// On one row while everything fits; in a narrow window the summary goes under the search and the filter.
     private var controls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.m) {
+                searchAndFilter
+                Spacer(minLength: PocketSpacing.s)
+                summary
+            }
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                HStack(spacing: PocketSpacing.m) { searchAndFilter }
+                summary
+            }
+        }
+    }
+
+    @ViewBuilder private var searchAndFilter: some View {
+        PocketSearchField("Proje, yol veya dal ara…", text: Bindable(model).search, focus: $searchFocused).frame(width: 260)
+        Picker("Göster", selection: Bindable(model).filter) {
+            Text("Tümü").tag(ProjectsBoardModel.Filter.all)
+            Text("İlgi isteyenler").tag(ProjectsBoardModel.Filter.attention)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var summary: some View {
         let summary = model.summary
         return HStack(spacing: PocketSpacing.m) {
-            PocketSearchField("Proje, yol veya dal ara…", text: Bindable(model).search, focus: $searchFocused).frame(maxWidth: 260)
-            Picker("Göster", selection: Bindable(model).filter) {
-                Text("Tümü").tag(ProjectsBoardModel.Filter.all)
-                Text("İlgi isteyenler").tag(ProjectsBoardModel.Filter.attention)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Spacer(minLength: PocketSpacing.s)
             if model.reading { ProgressView().controlSize(.small).accessibilityLabel("Okunuyor") }
             Text("Proje: \(summary.projects) · Değişiklikli: \(summary.dirty) · Push bekleyen: \(summary.unpushed)")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
