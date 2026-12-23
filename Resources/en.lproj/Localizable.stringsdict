@@ -893,6 +893,22 @@
 			<string>%lld wakes</string>
 		</dict>
 	</dict>
+	<key>Şu an ses kullanmayan %lld uygulamanın da ayarı değiştirilmiş.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app that isn’t using sound now is changed too.</string>
+			<key>other</key>
+			<string>%lld apps that aren’t using sound now are changed too.</string>
+		</dict>
+	</dict>
 	<key>%lld uygulama</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

@@ -189,6 +189,28 @@ final class VolumeMixerPollingTests: XCTestCase {
         let finished = try await eventually { !service.refreshing }
         XCTAssertTrue(finished)
     }
+
+    func testResetAllClearsEveryChangedAppAlsoThoseNotInTheListAndStopsTheTimer() async throws {
+        let service = service(apps: [player], entries: [player.id: .init(volume: 0.5), "com.example.quit": .init(muted: true),
+                                                         "com.example.neutral": .init()])
+        service.start()
+        let active = try await eventually { service.states[self.player.id] == .active }
+        XCTAssertTrue(active)
+        XCTAssertTrue(service.hasChanges)
+        XCTAssertEqual(service.unlistedChangeCount, 1, "only the changed app missing from the list counts")
+        service.resetAll()
+        XCTAssertFalse(service.hasChanges)
+        XCTAssertEqual(service.unlistedChangeCount, 0)
+        XCTAssertTrue(service.settings.entries.isEmpty)
+        let released = try await eventually { service.moduleDiagnosticResources["releasing"] == 0 && service.states[self.player.id] == .native }
+        XCTAssertTrue(released)
+        XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
+    }
+
+    func testResetAllHasNothingToDoWhileEveryAppIsUnchanged() {
+        XCTAssertFalse(service(apps: [player], entries: [:]).hasChanges)
+        XCTAssertFalse(service(apps: [player], entries: [player.id: .init()]).hasChanges, "an app set back by hand is not a change")
+    }
 }
 
 private final class ChangeFlag: @unchecked Sendable {

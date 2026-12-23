@@ -3173,6 +3173,10 @@
 "Ses düzeyi" = "Volume";
 "Ses düzeyi veya çıkış tercihi değiştiğinde macOS sistem sesi izni isteyebilir. Ses bellekte işlenir; kaydedilmez. Seçili aygıt ayrılırsa sistem çıkışı kullanılır, yeniden bağlanınca tercih geri yüklenir." = "Changing a volume or output preference may prompt macOS for system audio permission. Audio is processed in memory and never recorded. If the selected device disconnects, the system output is used until it reconnects.";
 "Ses düzeyini ve çıkış tercihini sıfırla" = "Reset the volume and output preference";
+"Tümünü Sıfırla" = "Reset All";
+"Listede olmayanlar dahil, değiştirdiğin tüm uygulamaları sıfırla" = "Reset every app you changed, including those not in the list";
+"Tüm uygulamalar sıfırlansın mı?" = "Reset all apps?";
+"Değiştirdiğin ses düzeyleri, sessize almalar ve çıkış aygıtları silinir. Bu işlem geri alınamaz." = "The volumes, mutes and output devices you set are removed. This can’t be undone.";
 "Ses uygulamaları okunamadı. Yenileyerek tekrar dene." = "Audio apps could not be read. Refresh to try again.";
 "Ses uygulamaları okunuyor…" = "Reading audio apps…";
 "Ses yakalamayı başlatma" = "Starting audio capture";

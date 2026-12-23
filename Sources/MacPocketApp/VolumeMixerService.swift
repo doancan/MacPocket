@@ -184,6 +184,18 @@ final class VolumeMixerService {
         recoveries[id] = nil
         settings.entries[id] = nil
     }
+    /// Whether any app, listed or not, has a volume, mute or output of its own.
+    var hasChanges: Bool { settings.entries.values.contains { !$0.isNeutral } }
+    /// Changed apps the list does not show, as it holds only apps using sound now.
+    var unlistedChangeCount: Int {
+        let listed = Set(apps.map(\.id))
+        return settings.entries.count { !$0.value.isNeutral && !listed.contains($0.key) }
+    }
+    func resetAll() {
+        failures = [:]
+        recoveries = [:]
+        settings.entries = [:]
+    }
     func retry(_ id: String) {
         failures[id] = nil
         recoveries[id] = nil
