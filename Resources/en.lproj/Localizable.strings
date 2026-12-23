@@ -5799,6 +5799,7 @@
 "“Yalnız simgeler” açıkken sekmeler de yalnız simge gösterir." = "While “Icons only” is on, the tabs show only icons too.";
 "Menü çubuğundaki her öğe ve açılır paneldeki sekmeler (CPU, Bellek, Disk…) yalnızca simge gösterir. Kendi görünümleri saklanır; kapatınca geri gelir." = "Every menu bar item and the panel's tabs (CPU, Memory, Disk…) show only their icon. Their own looks are kept and come back when you turn this off.";
 "Şu saate kadar…" = "Until…";
+"Uyanık tutmayı durdur" = "Stop Keeping the Mac Awake";
 "Uyanık tutmayı başlat" = "Start keeping awake";
 "Tüm öğeler" = "All items";
 "Her öğeye birden uygulanır; bir modülün kendi ayarından sonra yine değiştirebilirsin." = "Applies to every item at once; you can still change it in a module's own settings afterwards.";
@@ -7762,6 +7763,10 @@
 "Dock’u Gizle veya Göster" = "Hide or Show the Dock";
 "Dosya Rafı’nı aç" = "Open File Shelf";
 "Ekran görüntüsü: %@" = "Screenshot: %@";
+"Ekran kaydını başlat" = "Start Screen Recording";
+"Ekran kaydını durdur" = "Stop Screen Recording";
+"Ekran kaydını duraklat" = "Pause Screen Recording";
+"Ekran kaydını sürdür" = "Resume Screen Recording";
 "Ekran kaydını başlat veya durdur" = "Start or stop screen recording";
 "Ekrandaki metni oku" = "Read text on screen";
 "Ekrandan renk al" = "Pick a color on screen";

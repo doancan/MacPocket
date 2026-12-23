@@ -16,6 +16,7 @@ final class CommandBarService: ObservableObject {
         enum Target {
             case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String, owner: pid_t)
             case clipboard(UUID), parameter(ParameterCommand), calculation(CalculatorAnswer), ssh(SSHSection), sshQuickConnect
+            case control(CommandBarControl)
             /// A setting by its Settings search id, with the modules its row belongs to.
             case setting(String, owners: Set<PocketModule>)
 
@@ -26,6 +27,7 @@ final class CommandBarService: ObservableObject {
                 case .ssh, .sshQuickConnect: [.ssh]
                 case .clipboard: [.clipboard]
                 case .setting(_, let owners): owners
+                case .control(let control): control.owners
                 case .practical, .quick, .application, .window, .parameter, .calculation: []
                 }
             }
@@ -241,6 +243,8 @@ final class CommandBarService: ObservableObject {
                                 subtitle: QuickActionService.asksFirst(action) ? String(localized: "Onaylamak için Hızlı İşlemler’i aç") : action.detail,
                                 kind: .action), symbol: action.symbol, target: .quick(action))
         }
+        let state = controlState
+        rows += CommandBarControl.offered(in: state).map { $0.entry(in: state) }
         rows += SSHSection.allCases.map { section in
             Entry(search: .init(id: "ssh:" + section.rawValue,
                                 title: section.localizedTitle, subtitle: String(localized: "SSH Yöneticisi"),
@@ -254,6 +258,12 @@ final class CommandBarService: ObservableObject {
             Entry(search: entry.search, symbol: entry.symbol, target: .setting(entry.id, owners: entry.item.owners))
         }
         return ModuleVisibility.visible(rows, available: PocketModuleRuntime.shared.available, owners: \.target.owners)
+    }
+
+    private var controlState: CommandBarControl.State {
+        let recorder = ScreenRecorderService.shared
+        return CommandBarControl.State(recorderRunning: recorder.moduleRunning, recording: recorder.isRecording, paused: recorder.isPaused,
+                                       recorderBusy: recorder.transitioning || recorder.isSaving, awake: model?.awakeSession)
     }
 
     /// Settings are found by name: an empty query lists tools and apps, and only the settings that were pinned or
@@ -359,11 +369,29 @@ final class CommandBarService: ObservableObject {
                 PocketToast.show(problem, symbol: "exclamationmark.triangle")
             }
         case .parameter(let command): executeParameter(command)
+        case .control(let control): run(control)
         case .calculation(let answer):
             // Copy only, whatever the modifier: pasting into the previous app would need Accessibility.
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(answer.copyValue, forType: .string)
             PocketToast.show(String(localized: "Panoya kopyalandı: \(answer.copyValue)"), symbol: "doc.on.doc")
+        }
+    }
+
+    /// The state may have changed while the bar was open (a recording ended, say); then the row does nothing.
+    private func run(_ control: CommandBarControl) {
+        guard control.isOffered(in: controlState) else { return }
+        let recorder = ScreenRecorderService.shared
+        switch control {
+        case .startRecording: Task { await recorder.begin() }
+        case .stopRecording: Task { await recorder.stop() }
+        case .pauseRecording, .resumeRecording: recorder.togglePause()
+        case .stopKeepingAwake:
+            guard let model else { return }
+            Task {
+                let outcome = await KeepAwakeIntentRunner.stop(model: model)
+                PocketToast.show(outcome.message, symbol: outcome.awake ? "exclamationmark.triangle" : "cup.and.saucer")
+            }
         }
     }
 
