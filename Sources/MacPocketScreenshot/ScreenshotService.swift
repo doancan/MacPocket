@@ -48,6 +48,9 @@ package final class ScreenshotService: ObservableObject {
     /// ends: the selection overlay and the save panel bring MacPocket forward.
     private var focusBeforeCapture: ScreenshotFocusReturn?
     private let countdown = ScreenshotCountdownHUD()
+    /// Tests replace the countdown and the freezing of the screens to see their order; nil uses the real ones.
+    var runCountdown: (@MainActor (Int) async -> Bool)?
+    var freeze: () async throws -> [FrozenScreen] = { try await ScreenshotService.freezeScreens() }
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
     /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
@@ -206,12 +209,14 @@ package final class ScreenshotService: ObservableObject {
         returnFocus(focus)
     }
 
-    private func run(_ mode: ScreenshotMode, after delaySeconds: Int?) async {
+    func run(_ mode: ScreenshotMode, after delaySeconds: Int?) async {
         do {
             if let delaySeconds {
                 // Before the screens freeze, so a menu opened during the wait is in the frozen picture. The person
                 // may have moved to another app meanwhile: the focus goes back to where they are when it ends.
-                guard await countdown.run(seconds: delaySeconds) else { return }
+                let completed: Bool
+                if let runCountdown { completed = await runCountdown(delaySeconds) } else { completed = await countdown.run(seconds: delaySeconds) }
+                guard completed else { return }
                 try Task.checkCancellation()
                 noteFocusBeforeCapture()
             }
@@ -223,7 +228,7 @@ package final class ScreenshotService: ObservableObject {
             case .previousArea:
                 try await capturePreviousArea()
             case .area, .window, .allInOne, .scrolling:
-                let screens = try await Self.freezeScreens()
+                let screens = try await freeze()
                 let selection = try await select(on: screens, mode: mode)
                 try await handle(selection, screens: screens, mode: mode)
             }

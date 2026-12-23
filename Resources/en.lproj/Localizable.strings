@@ -2026,7 +2026,8 @@
 "%lld sn gecikmeyle çek" = "Capture after %lld s";
 "Hemen çek" = "Capture now";
 "Çekim %lld sn sonra" = "Capture in %lld s";
-"İptal etmek için tıkla (Esc)" = "Click to cancel (Esc)";
+"İptal etmek için tıkla ya da Esc’e bas" = "Click to cancel or press Esc";
+"İptal etmek için tıkla" = "Click to cancel";
 "Çekim %lld saniye sonra. İptal etmek için tıkla." = "Capture in %lld seconds. Click to cancel.";
 "%lld sn sonra" = "After %lld s";
 "Deklanşör sesi" = "Shutter sound";

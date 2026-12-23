@@ -23,13 +23,15 @@ final class ScreenshotCountdownHUD {
         let panel = CountdownPanel(model: model)
         self.panel = panel
         model.remaining = seconds
+        model.escapeCancels = ScreenshotCountdown.escapeCancels(appIsActive: NSApp?.isActive ?? false,
+                                                                listensToOtherApps: CGPreflightListenEventAccess())
         place(panel)
         panel.orderFrontRegardless()
         watchForEscape()
         let ticker = Task { @MainActor [weak self] in
             await ScreenshotCountdown.run(seconds: seconds) { remaining in
                 self?.model.remaining = remaining
-                self?.announce(remaining, first: remaining == seconds)
+                if ScreenshotCountdown.announces(remaining: remaining, of: seconds) { self?.announce(remaining, first: remaining == seconds) }
             }
         }
         self.ticker = ticker
@@ -68,7 +70,7 @@ final class ScreenshotCountdownHUD {
         if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { escape($0); return $0 }) { keyMonitors.append(local) }
     }
 
-    /// VoiceOver cannot reach a panel that never takes the focus, so the start and every second are announced.
+    /// VoiceOver cannot reach a panel that never takes the focus, so the start and the last seconds are announced.
     private func announce(_ remaining: Int, first: Bool) {
         guard NSWorkspace.shared.isVoiceOverEnabled else { return }
         let text = first ? ScreenshotCountdownView.spokenText(remaining: remaining) : String(remaining)
@@ -80,6 +82,7 @@ final class ScreenshotCountdownHUD {
 @MainActor
 final class ScreenshotCountdownModel: ObservableObject {
     @Published var remaining = 0
+    @Published var escapeCancels = false
     var cancel: () -> Void = {}
 }
 
@@ -127,7 +130,7 @@ struct ScreenshotCountdownView: View {
         .adaptiveGlass(.regular, in: .capsule)
         .animation(reduceMotion ? nil : .default, value: model.remaining)
         .padding(12)
-        .help("İptal etmek için tıkla (Esc)")
+        .help(model.escapeCancels ? Text("İptal etmek için tıkla ya da Esc’e bas") : Text("İptal etmek için tıkla"))
         .accessibilityLabel(Self.spokenText(remaining: model.remaining))
     }
 }

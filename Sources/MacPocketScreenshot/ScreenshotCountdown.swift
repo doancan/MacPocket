@@ -13,4 +13,12 @@ enum ScreenshotCountdown {
         }
         return true
     }
+
+    /// VoiceOver hears the start and the last three seconds, not every second: a spoken tick per second would talk
+    /// over the menu being prepared.
+    static func announces(remaining: Int, of seconds: Int) -> Bool { remaining == seconds || remaining <= 3 }
+
+    /// Esc cancels only where the keystroke reaches MacPocket: while it is in front, or when macOS lets it listen to
+    /// keys in other apps (Input Monitoring). Otherwise only the click works.
+    static func escapeCancels(appIsActive: Bool, listensToOtherApps: Bool) -> Bool { appIsActive || listensToOtherApps }
 }

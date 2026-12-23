@@ -100,4 +100,48 @@ final class ScreenshotCaptureFlowTests: XCTestCase {
         XCTAssertNil(ScreenshotService.effectiveDelay(requested: nil, setting: .off))
         XCTAssertNil(ScreenshotService.effectiveDelay(requested: .off, setting: .seconds10), "a one-off immediate capture")
     }
+
+    func testTheDelayFinishesBeforeTheScreensFreeze() async {
+        var events: [String] = []
+        let service = makeService { _ in }
+        service.runCountdown = { seconds in events.append("countdown \(seconds)"); return true }
+        service.freeze = { events.append("freeze"); throw CancellationError() }
+
+        XCTAssertTrue(service.beginCapture { await service.run(.area, after: 5) })
+        await service.waitForCaptureToEnd()
+
+        XCTAssertEqual(events, ["countdown 5", "freeze"])
+        service.stopForModule()
+    }
+
+    func testACancelledCountdownCapturesNothingAndGivesTheFocusBack() async {
+        var events: [String] = []
+        var returned: [ScreenshotFocusReturn] = []
+        let service = makeService { returned.append($0) }
+        service.runCountdown = { _ in events.append("countdown"); return false }
+        service.freeze = { events.append("freeze"); throw CancellationError() }
+
+        XCTAssertTrue(service.beginCapture { await service.run(.area, after: 3) })
+        await service.waitForCaptureToEnd()
+
+        XCTAssertEqual(events, ["countdown"], "the screens are never frozen")
+        XCTAssertEqual(returned.count, 1)
+        XCTAssertNil(service.latestCapture)
+        service.stopForModule()
+    }
+
+    // MARK: Countdown announcements and Esc
+
+    func testVoiceOverHearsTheStartAndTheLastThreeSecondsOnly() {
+        let heard = (1...10).reversed().filter { ScreenshotCountdown.announces(remaining: $0, of: 10) }
+        XCTAssertEqual(heard, [10, 3, 2, 1])
+        XCTAssertEqual((1...3).reversed().filter { ScreenshotCountdown.announces(remaining: $0, of: 3) }, [3, 2, 1])
+        XCTAssertEqual((1...5).reversed().filter { ScreenshotCountdown.announces(remaining: $0, of: 5) }, [5, 3, 2, 1])
+    }
+
+    func testEscIsOnlyPromisedWhereItCanReachMacPocket() {
+        XCTAssertTrue(ScreenshotCountdown.escapeCancels(appIsActive: true, listensToOtherApps: false))
+        XCTAssertTrue(ScreenshotCountdown.escapeCancels(appIsActive: false, listensToOtherApps: true))
+        XCTAssertFalse(ScreenshotCountdown.escapeCancels(appIsActive: false, listensToOtherApps: false))
+    }
 }
