@@ -25,6 +25,7 @@ final class SettingsLocalStateTests: XCTestCase {
         "MacPocket.freezer.frozenProcesses", "MacPocket.freezer.frozen",
         "MacPocket.screenshot.tidyLastRun", "MacPocket.screenshot.tidyKeptBack", "MacPocket.night.nightShiftSnapshot",
         "MacPocket.screenshot.askFolder",
+        "MacPocket.developer.simulators.recentURLs", "MacPocket.developer.simulators.savedPushPayloads",
     ]
     private static let frozenValidatedKeys: Set<String> = ["switcher.shortcuts.v2", "switcher.actions.v1", "switcher.exceptions.v1"]
 
@@ -50,10 +51,26 @@ final class SettingsLocalStateTests: XCTestCase {
 
     /// The Reset and Import dialogs name this data as deleted or replaced, and tell the person to export it first.
     func testTheDataTheResetDialogNamesTravelsWithTheSettings() {
-        for key in ["MacPocket.aiUsage.settings.v1", "MacPocket.internetControl.policy", "MacPocket.lan.customRanges",
-                    "MacPocket.developer.simulators.savedPushPayloads", "MacPocket.developer.simulators.recentURLs"] {
+        for key in ["MacPocket.aiUsage.settings.v1", "MacPocket.internetControl.policy", "MacPocket.lan.customRanges"] {
             XCTAssertTrue(SettingsTransfer.isTransferable(key, policy: .app), key)
         }
+    }
+
+    /// Links and push payloads can hold tokens, so a settings file never carries them; one an older build wrote does
+    /// not replace this Mac's, and Reset keeps them, as its dialog says.
+    func testSimulatorLinksAndPayloadsStayOnThisMac() throws {
+        let store = temporaryDefaultsStore()
+        let own: [String: [String]] = ["MacPocket.developer.simulators.recentURLs": ["app://login?token=secret"],
+                                       "MacPocket.developer.simulators.savedPushPayloads": [#"{"token":"secret"}"#]]
+        for (key, value) in own { store.defaults.set(value, forKey: key) }
+        let exported = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(store.defaults, domain: store.suiteName, policy: .app),
+                                                       policy: .app)
+        XCTAssertFalse(String(decoding: exported, as: UTF8.self).contains("secret"))
+
+        try SettingsTransfer.importAndApply(file(own.mapValues { _ in ["other"] }), to: store.defaults, domain: store.suiteName, policy: .app)
+        for (key, value) in own { XCTAssertEqual(store.defaults.stringArray(forKey: key), value, "import: \(key)") }
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        for (key, value) in own { XCTAssertEqual(store.defaults.stringArray(forKey: key), value, "reset: \(key)") }
     }
 
     func testTheLocalStateKeysAreUnchanged() {

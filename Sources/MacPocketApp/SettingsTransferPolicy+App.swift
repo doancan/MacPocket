@@ -22,6 +22,8 @@ extension SettingsTransferPolicy {
             WindowArrangementStore.storageKey, AppFreezerController.recordKey, AppFreezerController.legacyRecordKey,
             DesktopTidyService.lastRunKey, DesktopTidyService.keptBackKey, NightModeService.nightShiftSnapshotKey,
             ScreenshotService.askFolderKey,
+            // Links and payloads the person sent to simulators; both can hold tokens.
+            SimulatorPanelModel.recentURLsKey, SimulatorPanelModel.savedPayloadsKey,
         ]).union(HomebrewSettingsTransfer.localStateKeys).union(ProcessesSettingsTransfer.localStateKeys)
             .union(AIUsageSettingsTransfer.localStateKeys),
         validators: WindowSwitcherSettingsTransfer.validators)
