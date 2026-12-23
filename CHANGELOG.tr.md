@@ -7,6 +7,41 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.6.0 — December 23, 2026
+
+### Features
+- Finder’da bir RAR arşivine çift tıkla ya da sağ tıklayıp Arşivi Çıkar’ı seç; dosyalar MacPocket açılmadan arşivin yanına çıkar.
+- Logitech farelerin hareket, kaydırma modu ve diğer ek tuşlarına, Logitech yazılımı olmadan eylem atanabilir.
+- Kaydırma yönü, hızı, yumuşaklığı ve diğer kaydırma ayarları uygulamaya göre değişebilir; fare tuşlarıyla aynı uygulama profillerinde.
+- Fare tuşu profilleri uygulamaları simgeleriyle listeler, şu an geçerli profili gösterir; kapatılabilir, kopyalanabilir, açık uygulamadan eklenebilir.
+- Ekran kayıtları tıkladığın yerde bir halka gösterebiliyor; alan, pencere ve tam ekran kayıtlarında çalışır.
+- Ekran kayıtları kayıt çubuğundan ya da sayfadan duraklatılıp sürdürülebiliyor; duraklatılan süre dosyaya girmez.
+- Ekran kayıtları sürekli dönen GIF olarak kaydedilebiliyor; GIF kayıttan sonra en fazla 960 piksel genişlikte, saniyede 15 kareyle ve sessiz hazırlanır.
+- Ekran görüntüsü çekmeden önce 3, 5 ya da 10 saniye beklenebilir; menüler ve üzerine gelinen durumlar önce açılabilir.
+- Ekran görüntüsünün önizleme kartındaki ve düzenleyicideki Metni Kopyala, görüntüdeki yazıyı panoya alır.
+- Ekran görüntüsü düzenleyicisi: dikdörtgen aracı bir alanı seçilen renk ve kalınlıkta çerçeveler.
+- Ekran görüntüsü düzenleyicisi: kırpma aracı yalnız sürüklediğin alanı bırakır; geri alınca kalanı geri gelir.
+- Ekran görüntüsünde hızlı kopyalama: her çekim panoya kopyalanır, önizleme kartı yerine köşede kısa süre görünür ve kendiliğinden kapanır.
+- Ekran görüntüleri seçili klasöre, her çekimden sonra sorulan bir yere kaydedilebiliyor ya da hiç kaydedilmeyebiliyor.
+- Ayarlar’daki arama, araç sayfalarındakiler dahil tek tek ayarları Türkçe ya da İngilizce adıyla bulur, açıp işaretler; Komut Çubuğu da bulur.
+- Kısayol kaydediciler artık diğer MacPocket araçlarının tuşlarını yakalıyor, onları kullanan aracı söylüyor ve macOS da kullanıyorsa uyarıyor.
+- Ekran görüntüsü kısayolları varsayılana döndürülebiliyor; yanındaki uyarı, tuşları macOS’un mu yoksa bir ekran görüntüsü uygulamasının mı tuttuğunu söylüyor.
+
+### Fixed
+- Fare sayfası fare bulamadığında, Bluetooth faresi gizliyken bağlı fare yok demek yerine Bluetooth izni ister.
+- Fare tuşları sen bir eylem seçene kadar değişmez; Geri ve İleri, uygulamanın kendi komutunu ya da farenin geri ve ileri tuşunu kullanır.
+- Ekran görüntüsünden sonra odak MacPocket’te kalmaz, kullandığın uygulamaya döner.
+- Ekrandan Al, 5K ekranın tamamı gibi büyük seçimlerde küçük yazının çoğunu atlamak yerine onu da okuyor.
+- Uyanık Tut, saatlerin değiştiği günlerde seçilen bitiş saatini doğru gösteriyor.
+- Hava durumu paneli son güncelleme saatini 24 saat biçiminde gösteriyor.
+- Otomasyon süre sınırı menüsü, içe aktarılan bir sınırı boş kalmak yerine gösteriyor.
+- Ayarları içe aktarmak veya sıfırlamak, diske kaydı kapatsa da kayıtlı pano geçmişini silmiyor; yalnız seçeneği kendin kapatınca siliniyor.
+- Fan hızları, ekran parlaklığı, hava durumu, İnternet Kontrolü, yerel ağ tarayıcısı ve diğer araçlar, içe aktarılan veya sıfırlanan ayarları artık korur.
+- Masaüstü Düzenleme’nin ayrılan dosyaları ve Night Shift’in kayıtlı durumu bu Mac’te kalır: dışa aktarma, içe aktarma ve Sıfırla onlara dokunmaz.
+- Hız testini başlatır başlatmaz iptal etmek artık testi durduruyor; kaydedilen ekran görüntüleri diğer dosyalar gibi okunabilir.
+- Benchmark, çekirdek etkinlik görünümü sıfır boyutta gösterildiğinde artık kapanma riski taşımıyor.
+- Başka programların çıktısını okuyan araçlar, Mac o anda çok meşgul ya da uykudaysa artık boş veya yarım sonuç göstermiyor.
+
 ## 1.5.9 — December 22, 2026
 
 ### Features

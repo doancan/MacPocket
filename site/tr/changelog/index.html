@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.9<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.6.0<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-0">1.6.0</a></li>
           <li><a href="#v1-5-9">1.5.9</a></li>
           <li><a href="#v1-5-8">1.5.8</a></li>
           <li><a href="#v1-5-7">1.5.7</a></li>
@@ -159,8 +160,46 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-0">
+          <h2>1.6.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-23">23 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Finder’da bir RAR arşivine çift tıkla ya da sağ tıklayıp Arşivi Çıkar’ı seç; dosyalar MacPocket açılmadan arşivin yanına çıkar.</li>
+            <li>Logitech farelerin hareket, kaydırma modu ve diğer ek tuşlarına, Logitech yazılımı olmadan eylem atanabilir.</li>
+            <li>Kaydırma yönü, hızı, yumuşaklığı ve diğer kaydırma ayarları uygulamaya göre değişebilir; fare tuşlarıyla aynı uygulama profillerinde.</li>
+            <li>Fare tuşu profilleri uygulamaları simgeleriyle listeler, şu an geçerli profili gösterir; kapatılabilir, kopyalanabilir, açık uygulamadan eklenebilir.</li>
+            <li>Ekran kayıtları tıkladığın yerde bir halka gösterebiliyor; alan, pencere ve tam ekran kayıtlarında çalışır.</li>
+            <li>Ekran kayıtları kayıt çubuğundan ya da sayfadan duraklatılıp sürdürülebiliyor; duraklatılan süre dosyaya girmez.</li>
+            <li>Ekran kayıtları sürekli dönen GIF olarak kaydedilebiliyor; GIF kayıttan sonra en fazla 960 piksel genişlikte, saniyede 15 kareyle ve sessiz hazırlanır.</li>
+            <li>Ekran görüntüsü çekmeden önce 3, 5 ya da 10 saniye beklenebilir; menüler ve üzerine gelinen durumlar önce açılabilir.</li>
+            <li>Ekran görüntüsünün önizleme kartındaki ve düzenleyicideki Metni Kopyala, görüntüdeki yazıyı panoya alır.</li>
+            <li>Ekran görüntüsü düzenleyicisi: dikdörtgen aracı bir alanı seçilen renk ve kalınlıkta çerçeveler.</li>
+            <li>Ekran görüntüsü düzenleyicisi: kırpma aracı yalnız sürüklediğin alanı bırakır; geri alınca kalanı geri gelir.</li>
+            <li>Ekran görüntüsünde hızlı kopyalama: her çekim panoya kopyalanır, önizleme kartı yerine köşede kısa süre görünür ve kendiliğinden kapanır.</li>
+            <li>Ekran görüntüleri seçili klasöre, her çekimden sonra sorulan bir yere kaydedilebiliyor ya da hiç kaydedilmeyebiliyor.</li>
+            <li>Ayarlar’daki arama, araç sayfalarındakiler dahil tek tek ayarları Türkçe ya da İngilizce adıyla bulur, açıp işaretler; Komut Çubuğu da bulur.</li>
+            <li>Kısayol kaydediciler artık diğer MacPocket araçlarının tuşlarını yakalıyor, onları kullanan aracı söylüyor ve macOS da kullanıyorsa uyarıyor.</li>
+            <li>Ekran görüntüsü kısayolları varsayılana döndürülebiliyor; yanındaki uyarı, tuşları macOS’un mu yoksa bir ekran görüntüsü uygulamasının mı tuttuğunu söylüyor.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Fare sayfası fare bulamadığında, Bluetooth faresi gizliyken bağlı fare yok demek yerine Bluetooth izni ister.</li>
+            <li>Fare tuşları sen bir eylem seçene kadar değişmez; Geri ve İleri, uygulamanın kendi komutunu ya da farenin geri ve ileri tuşunu kullanır.</li>
+            <li>Ekran görüntüsünden sonra odak MacPocket’te kalmaz, kullandığın uygulamaya döner.</li>
+            <li>Ekrandan Al, 5K ekranın tamamı gibi büyük seçimlerde küçük yazının çoğunu atlamak yerine onu da okuyor.</li>
+            <li>Uyanık Tut, saatlerin değiştiği günlerde seçilen bitiş saatini doğru gösteriyor.</li>
+            <li>Hava durumu paneli son güncelleme saatini 24 saat biçiminde gösteriyor.</li>
+            <li>Otomasyon süre sınırı menüsü, içe aktarılan bir sınırı boş kalmak yerine gösteriyor.</li>
+            <li>Ayarları içe aktarmak veya sıfırlamak, diske kaydı kapatsa da kayıtlı pano geçmişini silmiyor; yalnız seçeneği kendin kapatınca siliniyor.</li>
+            <li>Fan hızları, ekran parlaklığı, hava durumu, İnternet Kontrolü, yerel ağ tarayıcısı ve diğer araçlar, içe aktarılan veya sıfırlanan ayarları artık korur.</li>
+            <li>Masaüstü Düzenleme’nin ayrılan dosyaları ve Night Shift’in kayıtlı durumu bu Mac’te kalır: dışa aktarma, içe aktarma ve Sıfırla onlara dokunmaz.</li>
+            <li>Hız testini başlatır başlatmaz iptal etmek artık testi durduruyor; kaydedilen ekran görüntüleri diğer dosyalar gibi okunabilir.</li>
+            <li>Benchmark, çekirdek etkinlik görünümü sıfır boyutta gösterildiğinde artık kapanma riski taşımıyor.</li>
+            <li>Başka programların çıktısını okuyan araçlar, Mac o anda çok meşgul ya da uykudaysa artık boş veya yarım sonuç göstermiyor.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-9">
-          <h2>1.5.9 <span class="badge-latest">En yeni</span> <time datetime="2026-12-22">22 Aralık 2026</time></h2>
+          <h2>1.5.9 <time datetime="2026-12-22">22 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li>Komut Çubuğu hesapları, yüzdeleri ve uzunluk, ağırlık, sıcaklık, veri boyutu ve süre dönüşümlerini ilk satırda yanıtlar; Return sonucu kopyalar.</li>
@@ -1850,7 +1889,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.9<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.0<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
