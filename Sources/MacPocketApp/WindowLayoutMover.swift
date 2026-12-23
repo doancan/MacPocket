@@ -75,7 +75,12 @@ actor WindowLayoutMover {
         if action == .restore {
             guard let index = undo.lastIndex(where: { $0.window.identity == window.identity }) else { return .failed }
             guard !Task.isCancelled else { return .stopped }
-            let previous = undo.remove(at: index).frame
+            var previous = undo.remove(at: index).frame
+            // The display it was on may be gone; the window then keeps its size on the one it is on now.
+            if !WindowArrangementPlan.isReachable(WindowLayoutGeometry.flip(previous, primaryHeight: primaryHeight),
+                                                  on: screens.map { WindowLayoutGeometry.flip($0.frame, primaryHeight: primaryHeight) }) {
+                previous = WindowLayoutGeometry.sized(previous.size, from: previous, in: screen.visibleFrame, centered: false)
+            }
             _ = window.setFrame(WindowLayoutGeometry.flip(previous, primaryHeight: primaryHeight))
             lastPress = nil
             return .placed

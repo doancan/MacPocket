@@ -249,4 +249,24 @@ final class WindowLayoutMoverTests: XCTestCase {
         XCTAssertEqual(window.frame().size, size)
         XCTAssertTrue(small.visibleFrame.contains(window.frame()), "\(window.frame())")
     }
+
+    func testRestoreKeepsAWindowOnAConnectedDisplayAfterItsOwnWasUnplugged() async {
+        let start = CGRect(x: 2_900, y: 200, width: 600, height: 400)
+        let window = window(at: start)
+        let settings = WindowLayoutSettings()
+        _ = await window.mover.place(.previousDisplay, pressedAt: Date(), settings: settings, screens: [large, small])
+        let outcome = await window.mover.place(.restore, pressedAt: Date(), settings: settings, screens: [large])
+        XCTAssertEqual(outcome, .placed)
+        XCTAssertEqual(window.frame().size, start.size)
+        XCTAssertTrue(large.visibleFrame.contains(window.frame()), "\(window.frame())")
+    }
+
+    func testRestoreGoesBackToAnotherConnectedDisplay() async {
+        let start = CGRect(x: 2_900, y: 200, width: 600, height: 400)
+        let window = window(at: start)
+        let settings = WindowLayoutSettings()
+        _ = await window.mover.place(.previousDisplay, pressedAt: Date(), settings: settings, screens: [large, small])
+        _ = await window.mover.place(.restore, pressedAt: Date(), settings: settings, screens: [large, small])
+        XCTAssertEqual(window.frame(), start)
+    }
 }
