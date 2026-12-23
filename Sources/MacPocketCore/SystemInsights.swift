@@ -97,14 +97,22 @@ public enum SystemHealth {
         }
     }
 
+    /// One-minute load per logical CPU: above 1 the CPUs have more work than they can run.
+    private static func loadPerCPU(_ snapshot: SystemSnapshot) -> Double? {
+        snapshot.loadAverages?.first.map { $0 / Double(max(1, snapshot.logicalCPUCount)) }
+    }
+
+    /// How serious the "CPU is busy" issue is; nil while there is none.
+    public static func cpuSeverity(_ snapshot: SystemSnapshot) -> HealthIssue.Severity? {
+        guard let load = loadPerCPU(snapshot), load >= 1 else { return nil }
+        return load >= 1.5 ? .critical : .warning
+    }
+
     /// - Parameter busiestProcess: worked out only when the CPU is the problem.
     public static func evaluate(_ snapshot: SystemSnapshot, busiestProcess: @autoclosure () -> String? = nil, diskDaysLeft: Double? = nil) -> HealthReport {
         var issues: [HealthIssue] = []
-        // One-minute load per logical CPU: above 1 the CPUs have more work than they can run.
-        if let load = snapshot.loadAverages?.first {
-            let perCore = load / Double(max(1, snapshot.logicalCPUCount))
-            if perCore >= 1.5 { issues.append(HealthIssue(kind: .cpuBusy, severity: .critical, subject: busiestProcess(), value: perCore)) }
-            else if perCore >= 1 { issues.append(HealthIssue(kind: .cpuBusy, severity: .warning, subject: busiestProcess(), value: perCore)) }
+        if let load = loadPerCPU(snapshot), let severity = cpuSeverity(snapshot) {
+            issues.append(HealthIssue(kind: .cpuBusy, severity: severity, subject: busiestProcess(), value: load))
         }
         if let severity = Self.severity(StatusScale.memoryPressure(snapshot.memoryPressureLevel)) {
             issues.append(HealthIssue(kind: .memoryPressure, severity: severity))
