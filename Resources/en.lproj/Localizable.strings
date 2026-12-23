@@ -6005,6 +6005,7 @@
 "SSH.export.choose" = "Back Up SSH…";
 "SSH.export.detail" = "Copies config, Include files, keys and known_hosts into one folder. The folder contains your private keys; keep it somewhere only you can access.";
 "SSH.export.done.message %@ %@" = "%@ files copied to %@. On the new Mac, restore them with SSH Settings → “Restore from Backup…”.";
+"SSH.export.done.skipped %@" = "Not in the backup (could not be copied): %@";
 "SSH.export.done.title" = "SSH Backup Created";
 "SSH.export.error.inside" = "The backup can’t be saved inside ~/.ssh. Choose another location.";
 "SSH.export.error.missing %@" = "There is no folder to back up: %@";

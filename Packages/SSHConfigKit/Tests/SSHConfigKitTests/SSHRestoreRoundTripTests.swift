@@ -140,11 +140,24 @@ struct SSHRestoreRoundTripTests {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         let result = try SSHFolderExporter(source: ssh).export(into: destination)
         #expect(result.files == ["conf.d/work", "config"])
-        #expect(result.skipped == ["cm-fifo"])
+        #expect(result.skipped == [], "nothing in it to back up")
         #expect(try String(contentsOf: result.folder.appending(path: "config"), encoding: .utf8) == "Host a\n  HostName a\n")
         let attributes = try FileManager.default.attributesOfItem(atPath: result.folder.appending(path: "config").path)
         #expect(attributes[.type] as? FileAttributeType == .typeRegular)
         #expect(try mode(result.folder.appending(path: "conf.d")) == 0o700)
+    }
+
+    @Test func exportNamesEveryFileTheBackupLacks() throws {
+        let tmp = try TempDir()
+        try tmp.file(".ssh/id_work", "key", permissions: 0o000)
+        try tmp.file("dotfiles/conf.d/work", "Host w\n")
+        try FileManager.default.createSymbolicLink(at: tmp.url.appending(path: ".ssh/conf.d"),
+                                                   withDestinationURL: tmp.url.appending(path: "dotfiles/conf.d"))
+        let config = try tmp.file("dotfiles/ssh_config", "Host a\n", permissions: 0o000)
+        let result = try SSHFolderExporter(source: tmp.url.appending(path: ".ssh"), configFile: config,
+                                           knownHostsFile: tmp.url.appending(path: "dotfiles/none")).export(into: tmp.url)
+        #expect(result.files == [])
+        #expect(result.skipped == [config.path, "conf.d", "id_work"])
     }
 
     @Test func exportRefusesAFolderInsideTheSourceAndNeverReplacesAnEarlierBackup() throws {
