@@ -230,6 +230,7 @@ final class SystemDataViewModel {
         phase = .scanning(String(localized: "Taramaya hazırlanıyor…"))
         scanProgress = nil
         projectFolderExists = [:]
+        breakdowns = [:]
         beforeScan = (report, items)
         items = []
         let id = UUID()
@@ -552,7 +553,11 @@ final class SystemDataViewModel {
 
     func loadBreakdown(for item: SystemDataItem) async {
         guard breakdowns[item.id] == nil, !item.paths.isEmpty else { return }
-        breakdowns[item.id] = await SystemDataBreakdown.topEntries(of: item.paths)
+        let scan = scanID
+        let entries = await SystemDataBreakdown.topEntries(of: item.paths)
+        // Read before the scan that started meanwhile: the row shows what the scan found.
+        guard scan == scanID else { return }
+        breakdowns[item.id] = entries
     }
 
     func reveal(_ item: SystemDataItem) {
@@ -719,6 +724,7 @@ final class SystemDataViewModel {
             }
             if itemSaved > 0, let index = items.firstIndex(where: { $0.id == item.id }) {
                 items[index] = items[index].resized(to: max(0, items[index].sizeBytes - itemSaved))
+                breakdowns[item.id] = nil
                 saved += itemSaved
                 done += 1
             }
