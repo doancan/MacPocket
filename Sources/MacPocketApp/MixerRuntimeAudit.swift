@@ -68,6 +68,7 @@ enum MixerRuntimeAudit {
         })
         defer { gate.signal(); service.stopForModule(); store.remove() }
         service.start()
+        service.setViewVisible(true)
         checks["mixerInventoryLoaded"] = await eventually { service.apps.count == 1 && service.devices.count == 2 }
         checks["mixerNeutralHasNoCapture"] = state.withLock { $0.paths.isEmpty } && service.states[app.id] == .native
 
