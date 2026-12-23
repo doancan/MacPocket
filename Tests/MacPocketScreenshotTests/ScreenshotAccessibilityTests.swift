@@ -13,4 +13,10 @@ final class ScreenshotAccessibilityTests: XCTestCase {
         XCTAssertEqual(weights.count, 3)
         for (index, title) in weights.enumerated() { XCTAssertFalse(weights[..<index].contains(title)) }
     }
+
+    func testAPreviewCardAppearsInPlaceWithReduceMotion() {
+        let frame = NSRect(x: 16, y: 16, width: 236, height: 168)
+        XCTAssertEqual(QuickAccessCard.entranceFrame(for: frame, reduceMotion: true), frame)
+        XCTAssertEqual(QuickAccessCard.entranceFrame(for: frame, reduceMotion: false).maxX, frame.maxX - 40, "slides in from the left edge")
+    }
 }
