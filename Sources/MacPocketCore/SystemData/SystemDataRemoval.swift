@@ -603,14 +603,24 @@ public actor SystemDataRemover {
         case .removeContents, .removeContentsOlderThan, .removeContentsKeepingNested: break
         default: return nil
         }
-        return item.paths.first { path in
-            do {
-                _ = try FileManager.default.contentsOfDirectory(atPath: path)
-                return false
-            } catch {
-                let code = ((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code
-                return code != Int(ENOENT) && (error as NSError).code != CocoaError.fileReadNoSuchFile.rawValue
-            }
+        if let folder = item.paths.first(where: cannotBeListed) { return folder }
+        guard case .removeContentsKeepingNested = item.action else { return nil }
+        // What such a folder keeps is one level down; where that cannot be seen, it could be deleted with the rest.
+        for path in item.paths {
+            let children = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+            if let child = children.sorted().map({ path + "/" + $0 })
+                .first(where: { lstatIdentity($0)?.isDirectory == true && cannotBeListed($0) }) { return child }
+        }
+        return nil
+    }
+
+    private static func cannotBeListed(_ path: String) -> Bool {
+        do {
+            _ = try FileManager.default.contentsOfDirectory(atPath: path)
+            return false
+        } catch {
+            let code = ((error as NSError).userInfo[NSUnderlyingErrorKey] as? NSError)?.code
+            return code != Int(ENOENT) && (error as NSError).code != CocoaError.fileReadNoSuchFile.rawValue
         }
     }
 
