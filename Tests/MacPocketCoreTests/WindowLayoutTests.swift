@@ -63,6 +63,23 @@ final class WindowLayoutGeometryTests: XCTestCase {
         XCTAssertEqual(WindowLayoutGeometry.fit(CGSize(width: 1440, height: 600), toward: top, in: area).maxY, area.maxY)
     }
 
+    func testAPlacedWindowThatStaysLargerIsBroughtBackOnTheScreen() {
+        // The right third of a 1440-point screen, for a window that is never narrower than 800 points.
+        let area = CGRect(x: 0, y: 0, width: 1_440, height: 875)
+        var placed = CGRect(x: 100, y: 100, width: 900, height: 600)
+        let applied = WindowPlacement.place(at: CGRect(x: 960, y: 0, width: 480, height: 875), in: area, primaryHeight: 900, frame: { placed },
+                                            setFrame: { placed = $0; placed.size.width = max(800, $0.width); return true })
+        XCTAssertTrue(applied)
+        XCTAssertEqual(placed, CGRect(x: 640, y: 25, width: 800, height: 875), "Accessibility coordinates: the menu bar is above")
+    }
+
+    func testAWindowThatRefusesItsPlaceIsLeftAlone() {
+        var calls = 0
+        let area = CGRect(x: 0, y: 0, width: 1_440, height: 875)
+        XCTAssertFalse(WindowPlacement.place(at: area, in: area, primaryHeight: 900, frame: { nil }, setFrame: { _ in calls += 1; return false }))
+        XCTAssertEqual(calls, 1)
+    }
+
     func testAWindowLargerThanTheScreenStartsAtItsEdgeAndAFittingSideKeepsItsPlace() throws {
         let area = CGRect(x: 100, y: 50, width: 1000, height: 700)
         let right = try XCTUnwrap(WindowLayoutGeometry.frame(for: .rightHalf, in: area, gap: 10))

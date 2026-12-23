@@ -105,9 +105,10 @@ actor WindowLayoutMover {
         }
         guard let target else { return .failed }
         guard !Task.isCancelled else { return .stopped }
-        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else { return .refused }
+        guard WindowPlacement.place(at: target, in: area, primaryHeight: primaryHeight, frame: window.frame, setFrame: window.setFrame) else {
+            return .refused
+        }
         remember(window, frame)
-        keepOnScreen(window, target: target, area: area, primaryHeight: primaryHeight)
         return .placed
     }
 
@@ -120,20 +121,13 @@ actor WindowLayoutMover {
         let target = WindowLayoutGeometry.sized(size, from: frame, in: area, centered: centered)
         lastPress = nil
         guard !Task.isCancelled else { return .stopped }
-        guard window.setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else { return .refused }
+        guard WindowPlacement.place(at: target, in: area, primaryHeight: primaryHeight, frame: window.frame, setFrame: window.setFrame) else {
+            return .refused
+        }
         remember(window, frame)
-        keepOnScreen(window, target: target, area: area, primaryHeight: primaryHeight)
         guard let placed = window.frame().map({ WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight).size }),
               abs(placed.width - size.width) > 1 || abs(placed.height - size.height) > 1 else { return .placed }
         return .placedAtOtherSize(placed)
-    }
-
-    /// An app with a minimum size keeps a larger window than the target; it is moved against the edge the target
-    /// hugs, so no part of it ends up off the screen.
-    private func keepOnScreen(_ window: LayoutWindowHandle, target: CGRect, area: CGRect, primaryHeight: CGFloat) {
-        guard let placed = window.frame().map({ WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight) }),
-              placed.width > target.width + 1 || placed.height > target.height + 1 else { return }
-        _ = window.setFrame(WindowLayoutGeometry.flip(WindowLayoutGeometry.fit(placed.size, toward: target, in: area), primaryHeight: primaryHeight))
     }
 
     private func remember(_ window: LayoutWindowHandle, _ frame: CGRect) {

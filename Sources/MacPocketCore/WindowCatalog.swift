@@ -818,27 +818,31 @@ public actor WindowCatalog: WindowCatalogServing {
         guard let window = handle.window, let frame = Self.frame(of: window),
               Self.settable(window, kAXPositionAttribute), Self.settable(window, kAXSizeAttribute),
               !Self.boolean(window, "AXFullScreen") else { throw WindowCatalogError.unsupported }
-        let target = await MainActor.run { () -> CGRect? in
+        let destination = await MainActor.run { () -> (target: CGRect, area: CGRect, primaryHeight: CGFloat)? in
             let screens = NSScreen.screens.sorted { ($0.frame.minX, -$0.frame.maxY) < ($1.frame.minX, -$1.frame.maxY) }
             guard let primaryHeight = NSScreen.screens.first?.frame.maxY,
                   let source = screens.max(by: { $0.frame.intersection(WindowLayoutGeometry.flip(frame, primaryHeight: primaryHeight)).area
                       < $1.frame.intersection(WindowLayoutGeometry.flip(frame, primaryHeight: primaryHeight)).area }) else { return nil }
             let current = WindowLayoutGeometry.flip(frame, primaryHeight: primaryHeight)
             let target: CGRect?
+            var area = source.visibleFrame
             if action == .nextDisplay || action == .previousDisplay {
                 guard screens.count > 1, let index = screens.firstIndex(of: source) else { return nil }
                 let next = (index + (action == .nextDisplay ? 1 : screens.count - 1)) % screens.count
-                target = WindowLayoutGeometry.move(current, from: source.visibleFrame, to: screens[next].visibleFrame)
+                area = screens[next].visibleFrame
+                target = WindowLayoutGeometry.move(current, from: source.visibleFrame, to: area)
             } else {
-                target = WindowLayoutGeometry.frame(for: action, in: source.visibleFrame, gap: gap, current: current)
+                target = WindowLayoutGeometry.frame(for: action, in: area, gap: gap, current: current)
             }
-            return target.map { WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight) }
+            return target.map { ($0, area, primaryHeight) }
         }
-        guard let target else { throw WindowCatalogError.unsupported }
+        guard let destination else { throw WindowCatalogError.unsupported }
         _ = try await validatedHandle(id)
         try Task.checkCancellation()
         AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-        guard FocusedWindow(element: window, processID: handle.application.pid).setFrame(target) else { throw WindowCatalogError.focusFailed }
+        let moved = FocusedWindow(element: window, processID: handle.application.pid)
+        guard WindowPlacement.place(at: destination.target, in: destination.area, primaryHeight: destination.primaryHeight,
+                                    frame: { moved.frame }, setFrame: { moved.setFrame($0) }) else { throw WindowCatalogError.focusFailed }
     }
 
     private func validatedHandle(_ id: String) async throws -> Handle {
