@@ -6,15 +6,11 @@ import MacPocketCore
 /// caller may wait for an answer on any other thread. Opening needs Input Monitoring. The device is shared, never
 /// seized: the pointer keeps working and other programs keep their access.
 final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
-    // Safe to share: `request`, `reply`, `closed` and `cancelled` are only touched under `condition`; the rest never changes.
+    // Safe to share: nothing here changes after init; `exchange` guards itself.
     private let device: IOHIDDevice
     private let queue = DispatchQueue(label: "MacPocket.hidpp.reports", qos: .userInteractive)
     private let received: @Sendable (HIDPPMessage) -> Void
-    private let condition = NSCondition()
-    private var request: HIDPPMessage?
-    private var reply: HIDPPReply?
-    private var closed = false
-    private var cancelled = false
+    private let exchange = HIDPPExchange()
 
     private static let bufferLength = 64
 
@@ -38,7 +34,9 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
             // An open keyboard delivers its key presses here too: anything but HID++ is dropped before it is copied.
             guard let context, length > 0, report[0] == HIDPP.shortReportID || report[0] == HIDPP.longReportID,
                   let message = HIDPPMessage(report: Array(UnsafeBufferPointer(start: report, count: length))) else { return }
-            Unmanaged<Context>.fromOpaque(context).takeUnretainedValue().connection?.deliver(message)
+            guard let connection = Unmanaged<Context>.fromOpaque(context).takeUnretainedValue().connection,
+                  !connection.exchange.accept(message) else { return }
+            connection.received(message)
         }, retained.toOpaque())
         IOHIDDeviceSetDispatchQueue(device, queue)
         // The device may be released only after this handler ran, so it holds both.
@@ -53,31 +51,42 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
 
     /// Stops the reports and closes the device; a request in flight ends without an answer.
     func close() {
-        condition.lock()
-        let first = !closed
-        closed = true
-        condition.broadcast()
-        condition.unlock()
-        if first { IOHIDDeviceCancel(device) }
+        if exchange.close() { IOHIDDeviceCancel(device) }
     }
 
-    func cancelPending() {
-        condition.lock()
-        cancelled = request != nil
-        condition.broadcast()
-        condition.unlock()
-    }
+    func cancelPending() { exchange.cancel() }
 
-    /// One request at a time: callers use a connection from a single thread or serial queue.
     func exchange(_ request: HIDPPMessage, timeout: TimeInterval) -> HIDPPReply? {
+        exchange(request, timeout: timeout, unless: { false })
+    }
+
+    func exchange(_ request: HIDPPMessage, timeout: TimeInterval, unless stopped: () -> Bool) -> HIDPPReply? {
+        exchange.run(request, timeout: timeout, unless: stopped) { report in
+            IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(report[0]), report, report.count) == kIOReturnSuccess
+        }
+    }
+}
+
+/// Waits for the answer to one request at a time: callers use it from a single thread or serial queue, answers come from
+/// another.
+final class HIDPPExchange: @unchecked Sendable {
+    // Safe to share: every variable is only touched under `condition`.
+    private let condition = NSCondition()
+    private var request: HIDPPMessage?
+    private var reply: HIDPPReply?
+    private var closed = false
+    private var cancelled = false
+
+    /// `send` hands the report to the device; false when it could not. `stopped` is asked once the request counts as in
+    /// flight: whoever stops sets the flag `stopped` reads and then calls `cancel`, so one of the two always ends it.
+    func run(_ request: HIDPPMessage, timeout: TimeInterval, unless stopped: () -> Bool, send: ([UInt8]) -> Bool) -> HIDPPReply? {
         condition.lock()
         guard !closed else { condition.unlock(); return nil }
         self.request = request
         reply = nil
         cancelled = false
         condition.unlock()
-        let report = request.report
-        let sent = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(report[0]), report, report.count) == kIOReturnSuccess
+        let sent = !stopped() && send(request.report)
         condition.lock()
         defer {
             self.request = nil
@@ -91,16 +100,31 @@ final class HIDPPConnection: HIDPPLink, @unchecked Sendable {
         return reply
     }
 
-    private func deliver(_ message: HIDPPMessage) {
-        condition.lock()
-        if reply == nil, let answer = request?.reply(in: message) {
+    /// Whether `message` answers the request in flight, whose caller then gets it.
+    func accept(_ message: HIDPPMessage) -> Bool {
+        condition.withLock {
+            guard reply == nil, let answer = request?.reply(in: message) else { return false }
             reply = answer
             condition.signal()
-            condition.unlock()
-            return
+            return true
         }
-        condition.unlock()
-        received(message)
+    }
+
+    /// Ends the request in flight, if any, without an answer.
+    func cancel() {
+        condition.withLock {
+            cancelled = request != nil
+            condition.broadcast()
+        }
+    }
+
+    /// Ends the request in flight and refuses any other. False when it was closed already.
+    func close() -> Bool {
+        condition.withLock {
+            defer { closed = true }
+            condition.broadcast()
+            return !closed
+        }
     }
 }
 

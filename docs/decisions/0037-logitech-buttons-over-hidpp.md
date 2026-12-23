@@ -44,6 +44,8 @@ OpenLogi's documented findings were used to check control IDs and the thumb whee
 
 ## Consequences
 
+- The profile that acts is the frontmost app's, not that of the window under the pointer: a button pressed over a
+  background window still does what the frontmost app's profile says.
 - An app switch that changes the assignments sends one request per changed button. Requests run on their own queue, so a
   device that does not answer never blocks the pointer or the main thread.
 - A mouse that reports even its back button only over HID++ (MX Vertical, according to OpenLogi) gets no action for it.
