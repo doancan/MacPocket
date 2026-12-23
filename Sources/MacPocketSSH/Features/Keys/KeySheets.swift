@@ -170,13 +170,13 @@ struct UploadKeySheet: View {
         Form {
             Text(verbatim: row.displayPath).font(.headline)
             if app.connectableAliases.isEmpty {
-                Text(String(localized: "SSH.keys.upload.noHosts", defaultValue: "Önce config dosyasına bir host kaydedin.")).font(.footnote).foregroundStyle(.secondary)
+                Text(String(localized: "SSH.keys.upload.noHosts", defaultValue: "Önce config dosyasına bir host kaydet.")).font(.footnote).foregroundStyle(.secondary)
             } else {
                 Picker(String(localized: "SSH.keys.form.host", defaultValue: "Host"), selection: $alias) {
                     ForEach(app.connectableAliases, id: \.self) { Text(verbatim: $0).tag($0) }
                 }
             }
-            Text(String(localized: "SSH.keys.form.uploadNote", defaultValue: "ssh-copy-id terminalinizde açılır ve sunucu parolasını sorabilir.")).font(.footnote).foregroundStyle(.secondary)
+            Text(String(localized: "SSH.keys.form.uploadNote", defaultValue: "ssh-copy-id terminalinde açılır ve sunucu parolasını sorabilir.")).font(.footnote).foregroundStyle(.secondary)
             if row.key.publicURL == nil {
                 Text(String(localized: "SSH.keys.upload.noPublicKey", defaultValue: "Bu anahtarın yüklenecek .pub dosyası yok.")).font(.footnote).foregroundStyle(.red)
             }

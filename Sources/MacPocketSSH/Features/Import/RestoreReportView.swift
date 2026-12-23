@@ -13,7 +13,7 @@ struct RestoreReportView: View {
         Form {
             Section(String(localized: "SSH.restore.summary", defaultValue: "Geri Yüklenenler")) {
                 if report.configReplaced {
-                    Label(String(localized: "SSH.restore.configReplaced", defaultValue: "Config yedekten alındı; dosyaya yazmak için Kaydet’e basın"), systemImage: "doc.text")
+                    Label(String(localized: "SSH.restore.configReplaced", defaultValue: "Config yedekten alındı; dosyaya yazmak için Kaydet’e bas"), systemImage: "doc.text")
                 } else if !report.aliases.isEmpty {
                     let count = String(report.aliases.count)
                     Label(String(localized: "SSH.restore.hostsAdded %@", defaultValue: "\(count) host eklendi"), systemImage: "server.rack")

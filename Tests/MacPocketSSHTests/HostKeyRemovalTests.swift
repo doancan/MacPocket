@@ -84,7 +84,7 @@ struct HostKeyRemovalTests {
         model.knownHosts.load()
         model.confirmHostKeyRemoval()
         #expect(try tmp.read(".ssh/known_hosts").contains("web.example.com ssh-ed25519"))
-        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seçin."))
+        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seç."))
     }
 
     /// A background read still running when ssh -G answers: the lookup uses the file as it is now.
@@ -110,7 +110,7 @@ struct HostKeyRemovalTests {
         let model = make(tmp, sshG: "hostname x\nport 22\n")
         await model.requestHostKeyRemoval(alias: "not-in-file")
         #expect(model.hostKeyRemoval == nil)
-        #expect(model.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin."))
+        #expect(model.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet."))
     }
 
     @Test(.timeLimit(.minutes(1))) func cancellingWhileResolvingDropsTheLateAnswer() async throws {
@@ -160,7 +160,7 @@ struct HostKeyRemovalTests {
         model.confirmHostKeyRemoval()
         #expect(try tmp.read(".ssh/known_hosts") == Self.knownHosts)
         #expect(try String(contentsOf: otherURL, encoding: .utf8) == Self.knownHosts)
-        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seçin."))
+        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seç."))
     }
 
     @Test func anUnreadableKnownHostsFileIsAnErrorNotNothingFound() async throws {
@@ -177,7 +177,7 @@ struct HostKeyRemovalTests {
         let model = make(tmp, sshG: "hostname web.example.com\nport 22\ncheckhostip yes\nuserknownhostsfile ~/.ssh/known_hosts ~/.ssh/known_hosts2\n")
         await model.requestHostKeyRemoval(alias: "web")
         #expect(model.hostKeyRemoval?.checkHostIP == true)
-        #expect(model.hostKeyRemoval?.notes == [String(localized: "SSH.hostKeyRemoval.checkHostIPNote", defaultValue: "CheckHostIP açık: host'un IP adresine ait kayıtlar dahil değil. IP adresini Known Hosts'ta arayın.")])
+        #expect(model.hostKeyRemoval?.notes == [String(localized: "SSH.hostKeyRemoval.checkHostIPNote", defaultValue: "CheckHostIP açık: host'un IP adresine ait kayıtlar dahil değil. IP adresini Known Hosts'ta ara.")])
     }
 
     @Test func noNotesWhenSshReadsTheManagedFile() async throws {

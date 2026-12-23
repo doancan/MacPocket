@@ -47,7 +47,7 @@ struct BackupsView: View {
                     }
                     HStack {
                         if backups.fileKind == .config {
-                            Text(String(localized: "SSH.backups.restore.note", defaultValue: "Yedek kaydedilmemiş değişiklik olarak yüklenir; uygulamak için inceleyip kaydedin.")).font(.footnote).foregroundStyle(.secondary)
+                            Text(String(localized: "SSH.backups.restore.note", defaultValue: "Yedek kaydedilmemiş değişiklik olarak yüklenir; uygulamak için inceleyip kaydet.")).font(.footnote).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button(String(localized: "SSH.backups.restore", defaultValue: "Düzenleyiciye Yükle")) {
@@ -100,7 +100,7 @@ struct BackupsView: View {
             Text(String(localized: "SSH.backups.restore.knownHosts.message", defaultValue: "Dosya hemen yazılır. Mevcut dosyanın önce yedeği alınır."))
         }
         .confirmationDialog(
-            String(localized: "SSH.backups.restore.confirm.title", defaultValue: "Kaydedilmemiş değişiklikleriniz bu yedekle değiştirilsin mi?"),
+            String(localized: "SSH.backups.restore.confirm.title", defaultValue: "Kaydedilmemiş değişikliklerin bu yedekle değiştirilsin mi?"),
             isPresented: Binding(get: { confirmingRestore != nil }, set: { if !$0 { confirmingRestore = nil } }),
             presenting: confirmingRestore
         ) { backup in

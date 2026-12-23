@@ -100,7 +100,7 @@ struct KnownHostsModelTests {
         model.confirmRemoval()
         #expect(try tmp.read(".ssh/known_hosts").hasPrefix("new.example.com"))
         #expect(try tmp.read(".ssh/known_hosts").contains("web.example.com"))
-        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seçin."))
+        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seç."))
     }
 
     @Test func cancelKeepsTheFile() throws {
@@ -123,7 +123,7 @@ struct KnownHostsModelTests {
         model.confirmRemoval()
         #expect(try tmp.read(".ssh/known_hosts") == Self.file)
         #expect(try String(contentsOf: otherURL, encoding: .utf8) == Self.file)
-        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seçin."))
+        #expect(model.errorMessage == String(localized: "SSH.knownHosts.staleSelection", defaultValue: "known_hosts dosyası değişti. Liste yenilendi; kayıtları yeniden seç."))
         #expect(model.selection.isEmpty)
     }
 

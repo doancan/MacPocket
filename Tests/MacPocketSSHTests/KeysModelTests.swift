@@ -49,7 +49,7 @@ struct KeysModelTests {
         for bad in ["", "  ", " k", "k ", "../x", "a/b", ".hidden", "x.pub", "x-cert"] {
             model.keys.errorMessage = nil
             #expect(await model.keys.generate(type: .ed25519, fileName: bad, comment: "c", passphrase: "", assignTo: nil) == false)
-            #expect(model.keys.errorMessage == String(localized: "SSH.keys.error.invalidFileName", defaultValue: "“/” içermeyen ve nokta ile başlamayan düz bir dosya adı kullanın."))
+            #expect(model.keys.errorMessage == String(localized: "SSH.keys.error.invalidFileName", defaultValue: "“/” içermeyen ve nokta ile başlamayan düz bir dosya adı kullan."))
         }
     }
 
@@ -75,7 +75,7 @@ struct KeysModelTests {
         #expect(!editor.commit())
         #expect(model.hasPendingFormEdits)
         #expect(await model.keys.generate(type: .ed25519, fileName: "deploy", comment: "c", passphrase: "", assignTo: "web") == false)
-        #expect(model.keys.errorMessage == String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygulayın ya da vazgeçin."))
+        #expect(model.keys.errorMessage == String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygula ya da vazgeç."))
         #expect(!FileManager.default.fileExists(atPath: tmp.url.appending(path: ".ssh/deploy").path))
         #expect(model.hasPendingFormEdits)
         #expect(model.editor(for: item) === editor)
@@ -136,7 +136,7 @@ struct KeysModelTests {
 
         launcher.error = .automationDenied
         #expect(await model.keys.upload(row, alias: "web") == .failed(.automationDenied))
-        #expect(model.keys.notice == String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin verin ve tekrar deneyin."))
+        #expect(model.keys.notice == String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin ver ve tekrar dene."))
         #expect(model.keys.errorMessage == nil)
         #expect(!model.automationDenied && model.errorMessage == nil && model.fallbackNotice == nil)
 
@@ -152,7 +152,7 @@ struct KeysModelTests {
         let model = makeTestModel(tmp, config: "Host web\n", launcher: RecordingLauncher())
         let row = try await keyRow(model)
         #expect(await model.keys.upload(row, alias: "other") == .failed(.notSaved))
-        #expect(model.keys.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin."))
+        #expect(model.keys.errorMessage == String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet."))
         #expect(model.errorMessage == nil)
     }
 
@@ -214,7 +214,7 @@ struct KeysModelTests {
         #expect(await task.value == true)
         let privateKey = tmp.url.appending(path: ".ssh/deploy").path
         let prefix = String(localized: "SSH.keys.error.createdNotAssigned %@", defaultValue: "Anahtar \("~/.ssh/deploy") konumunda oluşturuldu ancak atanmadı: ")
-        #expect(keys.notice == prefix + String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygulayın ya da vazgeçin."))
+        #expect(keys.notice == prefix + String(localized: "SSH.keys.error.pendingFormEdits", defaultValue: "Önce host formundaki değişiklikleri uygula ya da vazgeç."))
         #expect(FileManager.default.fileExists(atPath: privateKey))
         #expect(keys.suggestedFileName(for: .ed25519) == "id_ed25519")   // a fresh name, so Create again cannot hit "file exists"
         #expect(!model.store.hasUnsavedChanges)
@@ -245,7 +245,7 @@ struct KeysModelTests {
         _ = await model.keys.generate(type: .ed25519, fileName: "k", comment: "c", passphrase: "", assignTo: nil)
         await model.keys.refresh()
         _ = await model.keys.upload(try #require(model.keys.rows.first), alias: "web")
-        #expect(model.keys.notice == String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin verin ve tekrar deneyin."))
+        #expect(model.keys.notice == String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin ver ve tekrar dene."))
         #expect(model.keys.noticeIsAutomationDenied)
         #expect(model.automationDenied == false)
     }

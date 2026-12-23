@@ -41,7 +41,7 @@ enum LaunchError: Error, Equatable {
         case .scriptWriteFailed: String(localized: "SSH.connect.error.scriptWrite", defaultValue: "başlatma betiği yazılamadı")
         case .appleScriptUnavailable: String(localized: "SSH.connect.error.appleScript", defaultValue: "AppleScript hazırlanamadı")
         case .openFailed(let status): Self.openMessage(status)
-        case .notSaved: String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerinizi kaydedin.")
+        case .notSaved: String(localized: "SSH.connect.notSaved", defaultValue: "Bu host henüz kaydedilmiş dosyada yok. Bağlanmak için değişikliklerini kaydet.")
         case .invalidCommand: String(localized: "SSH.connect.invalidCommand", defaultValue: "Bu host açılamıyor çünkü bağlantı komutu geçersiz karakterler içeriyor.")
         }
     }

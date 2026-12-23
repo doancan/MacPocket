@@ -68,7 +68,7 @@ struct DetailView: View {
         ContentUnavailableView(
             String(localized: "SSH.detail.empty.title", defaultValue: "Host Seçilmedi"),
             systemImage: "server.rack",
-            description: Text(String(localized: "SSH.detail.empty.message", defaultValue: "Listeden bir host seçin ya da yeni bir host ekleyin.")))
+            description: Text(String(localized: "SSH.detail.empty.message", defaultValue: "Listeden bir host seç ya da yeni bir host ekle.")))
     }
 }
 

@@ -116,7 +116,7 @@ struct ImportSheet: View {
                     }
                 }
                 Toggle(String(localized: "SSH.import.knownHosts.includeConflicts", defaultValue: "Çakışan anahtarları da ekle"), isOn: $includeConflicts)
-                Text(String(localized: "SSH.import.knownHosts.conflictNote", defaultValue: "Bu sunucular için bu Mac’te farklı bir anahtar kayıtlı. Sunucu anahtarı değişmiş olabilir; emin değilseniz eklemeyin. Mevcut kayıtlar hiçbir durumda silinmez."))
+                Text(String(localized: "SSH.import.knownHosts.conflictNote", defaultValue: "Bu sunucular için bu Mac’te farklı bir anahtar kayıtlı. Sunucu anahtarı değişmiş olabilir; emin değilsen ekleme. Mevcut kayıtlar hiçbir durumda silinmez."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if !plan.knownHostsToAdd.isEmpty || !plan.knownHostsConflicts.isEmpty {
@@ -186,9 +186,9 @@ struct ImportSheet: View {
         switch warning {
         case .noConfigFound: String(localized: "SSH.import.warn.noConfig", defaultValue: "Bu klasörde config dosyası ya da anahtar bulunamadı.")
         case .unreadable(let path): String(localized: "SSH.import.warn.unreadable %@", defaultValue: "Okunamadı: \(path)")
-        case .settingsSkipped(let count): String(localized: "SSH.import.warn.settings %lld", defaultValue: "Mevcut config korunduğu için kaynaktaki \(count) genel ayar ya da joker (Host *) bloğu aktarılmaz; gerekirse elle ekleyin.")
+        case .settingsSkipped(let count): String(localized: "SSH.import.warn.settings %lld", defaultValue: "Mevcut config korunduğu için kaynaktaki \(count) genel ayar ya da joker (Host *) bloğu aktarılmaz; gerekirse elle ekle.")
         case .notUTF8(let path): String(localized: "SSH.import.warn.notUTF8 %@", defaultValue: "UTF-8 olmayan dosya, içe aktarılamadı: \(path)")
-        case .matchBlocksSkipped(let count): String(localized: "SSH.import.warn.match %lld", defaultValue: "\(count) Match bloğu aktarılmaz; gerekirse elle ekleyin.")
+        case .matchBlocksSkipped(let count): String(localized: "SSH.import.warn.match %lld", defaultValue: "\(count) Match bloğu aktarılmaz; gerekirse elle ekle.")
         case .missingKey(let host, let path): String(localized: "SSH.import.warn.missingKey %@ %@", defaultValue: "“\(host)” için anahtar bulunamadı: \(path)")
         }
     }
@@ -261,7 +261,7 @@ struct SystemLinkSheet: View {
             .formStyle(.grouped)
             Divider()
             HStack {
-                Text(String(localized: "SSH.systemLink.backup", defaultValue: "Değişen dosyaların yedeği önce alınır; Kayıt Geçmişi sekmesinden geri yükleyebilirsiniz."))
+                Text(String(localized: "SSH.systemLink.backup", defaultValue: "Değişen dosyaların yedeği önce alınır; Kayıt Geçmişi sekmesinden geri yükleyebilirsin."))
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { model.systemLinkPlan = nil }

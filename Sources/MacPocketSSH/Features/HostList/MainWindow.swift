@@ -146,7 +146,7 @@ struct MainWindow: View {
         ) {
             Button(String(localized: "SSH.action.delete", defaultValue: "Sil"), role: .destructive) { model.confirmPendingDelete() }
         } message: {
-            Text(String(localized: "SSH.delete.confirm.message", defaultValue: "Host, kaydettiğinizde dosyadan kaldırılır."))
+            Text(String(localized: "SSH.delete.confirm.message", defaultValue: "Host, kaydettiğinde dosyadan kaldırılır."))
         }
         .confirmationDialog(
             String(localized: "SSH.discardChanges.title", defaultValue: "Kaydedilmemiş değişiklikler atılsın mı?"), isPresented: $confirmDiscard
@@ -194,7 +194,7 @@ struct MainWindow: View {
             }
             Button(String(localized: "SSH.action.close", defaultValue: "Kapat"), role: .cancel) {}
         } message: {
-            Text(String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin verin ve tekrar deneyin."))
+            Text(String(localized: "SSH.connect.automationDenied.message", defaultValue: "Gizlilik ve Güvenlik → Otomasyon altında MacPocket’a izin ver ve tekrar dene."))
         }
         .alert(
             String(localized: "SSH.connect.fellBack.title", defaultValue: "Terminal'de Açıldı"),

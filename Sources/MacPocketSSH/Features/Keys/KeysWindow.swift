@@ -27,8 +27,8 @@ struct KeysWindow: View {
                 HStack(spacing: 4) {
                     if row.key.unreadable {
                         Image(systemName: "lock.slash").foregroundStyle(.orange)
-                            .help(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol edin)"))
-                            .accessibilityLabel(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol edin)"))
+                            .help(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol et)"))
+                            .accessibilityLabel(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol et)"))
                     } else if !row.key.hasPrivateKey {
                         Image(systemName: "key.slash").foregroundStyle(.secondary)
                             .help(String(localized: "SSH.keys.noPrivateKey", defaultValue: "Özel anahtar yok"))
@@ -183,8 +183,8 @@ struct KeysWindow: View {
                 .help(String(localized: "SSH.keys.passphrase.noHelp", defaultValue: "Bu özel anahtarın parolası yok. Dosyayı kopyalayan herkes kullanabilir."))
         case .unknown where row.key.unreadable:
             Image(systemName: "lock.slash").foregroundStyle(.orange)
-                .help(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol edin)"))
-                .accessibilityLabel(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol edin)"))
+                .help(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol et)"))
+                .accessibilityLabel(String(localized: "SSH.keys.unreadable", defaultValue: "Özel anahtar okunamıyor (izinlerini kontrol et)"))
         case .unknown:
             Text(verbatim: "—").foregroundStyle(.secondary)
         }
