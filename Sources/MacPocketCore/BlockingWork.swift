@@ -6,8 +6,9 @@ import Foundation
 enum BlockingWork {
     /// Runs `work` on `queue` and resumes the caller when it finishes. For a device that must be touched one
     /// transaction at a time: the serial queue is the lock, and no Swift task thread waits on it.
+    /// The work is in the queue before the caller is suspended, so what the caller's actor queues next comes after it.
     @discardableResult
-    static func run<T: Sendable>(on queue: DispatchQueue, _ work: @escaping @Sendable () -> T) async -> T {
+    nonisolated(nonsending) static func run<T: Sendable>(on queue: DispatchQueue, _ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: work()) }
         }
