@@ -48,10 +48,13 @@ public struct AppNetworkPolicy: Codable, Equatable, Sendable {
         guard let hash = rule.codeHash, !hash.isEmpty else { return false }
         return hash == identity.codeHash
     }
+    /// More rules than this are refused when a policy is read.
+    public static let maximumRules = 512
+
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= 262_144 else { throw PolicyError.invalid }
         let policy = try JSONDecoder().decode(Self.self, from: data)
-        guard policy.rules.count <= 512, policy.rules.allSatisfy({ rule in
+        guard policy.rules.count <= maximumRules, policy.rules.allSatisfy({ rule in
             !rule.identity.identifier.isEmpty && rule.identity.identifier.utf8.count <= 512 && rule.name.utf8.count <= 1024 &&
             (rule.identity.teamIdentifier?.isEmpty == false || rule.identity.codeHash?.isEmpty == false)
         }) else { throw PolicyError.invalid }
