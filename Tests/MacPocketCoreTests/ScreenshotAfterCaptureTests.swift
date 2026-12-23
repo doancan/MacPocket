@@ -80,6 +80,59 @@ final class ScreenshotAfterCaptureTests: XCTestCase {
         }
     }
 
+    // MARK: Capture delay
+
+    func testCaptureDelayIsOffByDefaultAndEachChoiceSurvivesSavingAndLoading() {
+        XCTAssertEqual(ScreenshotSettings().captureDelay, .off)
+        XCTAssertNil(ScreenshotDelay.off.seconds)
+        for delay in ScreenshotDelay.allCases {
+            var settings = ScreenshotSettings()
+            settings.captureDelay = delay
+            settings.save(to: defaults)
+
+            XCTAssertEqual(ScreenshotSettings.load(from: defaults).captureDelay, delay, "\(delay)")
+        }
+        XCTAssertEqual(ScreenshotDelay.allCases.compactMap(\.seconds), [3, 5, 10])
+    }
+
+    func testSettingsStoredBeforeTheDelayExistedLoadWithItOff() throws {
+        var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(ScreenshotSettings())) as? [String: Any])
+        stored.removeValue(forKey: "captureDelay")
+        stored["format"] = "jpg"
+        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: ScreenshotSettings.storageKey)
+
+        let settings = ScreenshotSettings.load(from: defaults)
+
+        XCTAssertEqual(settings.captureDelay, .off)
+        XCTAssertEqual(settings.format, .jpg, "the other stored values are kept")
+    }
+
+    func testADelayFromANewerVersionFallsBackToOffAndKeepsTheRest() throws {
+        var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(ScreenshotSettings())) as? [String: Any])
+        stored["captureDelay"] = 30
+        stored["format"] = "heic"
+        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: ScreenshotSettings.storageKey)
+
+        let settings = ScreenshotSettings.load(from: defaults)
+
+        XCTAssertEqual(settings.captureDelay, .off)
+        XCTAssertEqual(settings.format, .heic)
+    }
+
+    func testTheDelayTravelsThroughSettingsExportAndImport() throws {
+        var settings = ScreenshotSettings()
+        settings.captureDelay = .seconds5
+        settings.save(to: defaults)
+        let policy = SettingsTransferPolicy(localStateKeys: [], validators: [:])
+        let stored = try XCTUnwrap(defaults.data(forKey: ScreenshotSettings.storageKey))
+        let archive = try SettingsTransfer.exportData(from: [ScreenshotSettings.storageKey: stored], policy: policy)
+
+        let store = temporaryDefaultsStore()
+        try SettingsTransfer.importAndApply(archive, to: store.defaults, domain: store.suiteName, policy: policy)
+
+        XCTAssertEqual(ScreenshotSettings.load(from: try store.reopen()).captureDelay, .seconds5)
+    }
+
     // MARK: After a capture
 
     private func plan(quickCopy: Bool, destination: ScreenshotSaveDestination, copy: Bool, card: Bool = true) -> ScreenshotAfterCapture {
