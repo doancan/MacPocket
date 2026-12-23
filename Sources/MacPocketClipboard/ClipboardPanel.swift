@@ -128,6 +128,11 @@ package final class ClipboardPanelController {
         case 16: // ⌘Y, as Quick Look in Finder
             if state.previewing || state.selectedItem != nil { state.previewing.toggle() }
             return true
+        case 31: // ⌘O
+            guard let item = state.selectedItem, item.webLink != nil else { return true }
+            close()
+            service.openLink(item)
+            return true
         case 35: // ⌘P
             if let item = state.selectedItem { service.setPinned(!item.pinned, item) }
             return true
@@ -251,6 +256,8 @@ struct ClipboardPanelView: View {
         Group {
             if service.pause != nil {
                 Label(ClipboardPauseMenu.status(of: service.pause), systemImage: "pause.circle.fill")
+            } else if state.previewing, state.selectedItem?.webLink != nil {
+                Text("↑↓ önceki / sonraki · ↩ yapıştır · ⌘O bağlantıyı aç · ⌘Y veya esc listeye dön")
             } else if state.previewing {
                 Text("↑↓ önceki / sonraki · ↩ yapıştır · ⌘Y veya esc listeye dön")
             } else {

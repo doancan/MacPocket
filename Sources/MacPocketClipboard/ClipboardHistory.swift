@@ -98,6 +98,18 @@ package struct ClipboardItem: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+extension ClipboardItem {
+    /// The address Open Link opens: only the web, and never a link that holds a credential.
+    var webLink: URL? {
+        guard secret == nil, case let .link(url) = content, let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    /// Whether Copy Text is offered.
+    var hasReadableImage: Bool { secret == nil && content.kind == .image }
+}
+
 // MARK: - Capture
 
 /// What the pasteboard held at one change, already reduced to the best representation.
