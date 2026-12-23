@@ -4,8 +4,8 @@ import MacPocketCore
 
 /// Shared asynchronous search and selection for the browser and the floating panel.
 @MainActor package final class ClipboardSearchModel: ObservableObject {
-    @Published package var query = "" { didSet { if query != oldValue { restart(debounce: true) } } }
-    @Published package var kind: ClipboardContent.Kind? { didSet { if kind != oldValue { restart(debounce: false) } } }
+    @Published package var query = "" { didSet { if query != oldValue { restart(.query) } } }
+    @Published package var kind: ClipboardContent.Kind? { didSet { if kind != oldValue { restart(.kind) } } }
     @Published package var selectedIndex = 0
     /// The panel shows the selected item in full instead of the list (⌘Y).
     @Published package var previewing = false
@@ -19,6 +19,10 @@ import MacPocketCore
     private var task: Task<Void, Never>?
     private var request: UInt64 = 0
     private var snapshot: ClipboardHistory
+    /// The list and the selected row from before a history change, held until the search for the new list is done.
+    private var selectionToKeep: (ids: [ClipboardItem.ID], index: Int)?
+
+    private enum Change { case query, kind, history }
 
     package init(service: ClipboardService, delay: Duration = .milliseconds(120),
                  search: (@MainActor (String, ClipboardContent.Kind?) async throws -> [ClipboardItem])? = nil) {
@@ -35,7 +39,7 @@ import MacPocketCore
         subscription = service.$history.sink { [weak self] history in
             guard let self else { return }
             self.snapshot = history
-            self.restart(debounce: false)
+            self.restart(.history)
         }
     }
 
@@ -48,33 +52,39 @@ import MacPocketCore
         subscription = nil
         items = []
         selectedIndex = 0
+        selectionToKeep = nil
         isSearching = false
     }
 
-    private func restart(debounce: Bool) {
+    /// A new query or kind starts at the first row; a history change (a delete, a pin, a new copy) keeps the selection.
+    private func restart(_ change: Change) {
         guard active else { return }
+        if change != .history {
+            selectionToKeep = nil
+        } else if !items.isEmpty {
+            // Empty while a search is pending: the selection of the list it replaces is already held.
+            selectionToKeep = (items.map(\.id), selectedIndex)
+        }
         request &+= 1
         let current = request, query = query, kind = kind
         task?.cancel()
         task = nil
-        selectedIndex = 0
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
-            items = snapshot.search("", kind: kind)
-            isSearching = false
+            show(snapshot.search("", kind: kind))
             return
         }
         // Never let Enter, digit shortcuts or a stale row paste a result from the previous request.
         items = []
+        selectedIndex = 0
         isSearching = true
         task = Task { [weak self, search, delay] in
             do {
-                if debounce { try await Task.sleep(for: delay) }
+                if change == .query { try await Task.sleep(for: delay) }
                 try Task.checkCancellation()
                 let result = try await search(query, kind)
                 try Task.checkCancellation()
                 guard let self, self.request == current else { return }
-                self.items = result
-                self.isSearching = false
+                self.show(result)
                 self.task = nil
             } catch {
                 guard let self, self.request == current else { return }
@@ -82,6 +92,22 @@ import MacPocketCore
                 self.task = nil
             }
         }
+    }
+
+    private func show(_ result: [ClipboardItem]) {
+        let index = indexToSelect(in: result)
+        items = result
+        selectedIndex = index
+        selectionToKeep = nil
+        isSearching = false
+    }
+
+    /// The row of the item that was selected; when it is gone, of the nearest item after it, else before it.
+    private func indexToSelect(in result: [ClipboardItem]) -> Int {
+        guard let (ids, index) = selectionToKeep else { return 0 }
+        let rows = Dictionary(result.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        return ids.dropFirst(index).lazy.compactMap { rows[$0] }.first
+            ?? ids.prefix(index).reversed().lazy.compactMap { rows[$0] }.first ?? 0
     }
 
     package var selectedItem: ClipboardItem? {
