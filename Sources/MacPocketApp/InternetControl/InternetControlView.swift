@@ -38,8 +38,13 @@ struct InternetControlView: View {
                     Button("Uygulama Ekle…", action: model.addApplication).disabled(model.busy || !model.policyReadable)
                 }
                 if !model.policyReadable { Button("Ağ Kurallarını Sıfırla", role: .destructive) { confirmReset = true } }
-                if !model.policy.rules.isEmpty && !model.policyApplied { Text("Bu kurallar henüz filtreye uygulanmadı.").foregroundStyle(.secondary) }
-                if model.policy.rules.isEmpty { Text("Kural yok. Kuralı olmayan uygulamalara izin verilir.").foregroundStyle(.secondary) }
+                if model.filterKeepsOlderRules {
+                    Text("Filtre hâlâ önceki kuralları uyguluyor. Buradaki hali göndermek için Kuralları Uygula’yı kullan.")
+                        .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
+                } else if !model.policy.rules.isEmpty && !model.policyApplied {
+                    Text("Bu kurallar henüz filtreye uygulanmadı.").foregroundStyle(.secondary)
+                }
+                if model.policy.rules.isEmpty && !model.filterKeepsOlderRules { Text("Kural yok. Kuralı olmayan uygulamalara izin verilir.").foregroundStyle(.secondary) }
                 ForEach(model.policy.rules) { rule in
                     if rule.id != model.policy.rules.first?.id { Divider() }
                     HStack(spacing: PocketSpacing.m) {

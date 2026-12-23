@@ -462,6 +462,24 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertFalse(model.policyReadable, "unreadable data blocks edits again")
     }
 
+    /// The filter runs outside the app with the rules it was last given; a reset only empties the list.
+    func testInternetControlSaysTheFilterKeepsItsRulesAfterAReset() throws {
+        let store = temporaryDefaultsStore(), key = "MacPocket.internetControl.policy"
+        let rule = AppNetworkRule(identity: AppNetworkIdentity(identifier: "com.example.updater", teamIdentifier: "TEAM123456"),
+                                  name: "Updater", action: .deny)
+        let applied = try JSONEncoder().encode(AppNetworkPolicy(rules: [rule]))
+        store.defaults.set(applied, forKey: key)
+        let model = InternetControlModel(defaults: store.defaults)
+        model.show(filterEnabled: true, rules: applied)
+        XCTAssertFalse(model.filterKeepsOlderRules)
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(model.policy.rules, [])
+        XCTAssertTrue(model.filterKeepsOlderRules)
+        let reopened = InternetControlModel(defaults: store.defaults)
+        reopened.show(filterEnabled: true, rules: applied)
+        XCTAssertTrue(reopened.filterKeepsOlderRules, "also when the page is opened later")
+    }
 
     func testDiskCleanerKeepsTheImportedHiddenRowsAfterTheNextHide() {
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: temporaryFile("history.json")), summaryFile: nil)
