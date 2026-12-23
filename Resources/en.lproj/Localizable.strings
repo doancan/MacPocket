@@ -175,6 +175,7 @@
 "Bayt" = "Bytes";
 "Bazı ayarlar MacPocket yeniden başlatılınca uygulanır." = "Some settings take effect after MacPocket relaunches.";
 "Bağlantı" = "Connection";
+"clipboard.kind.link" = "Link";
 "Bağlantı ya da bağlantı üzerinden erişilen öğe taşınmaz." = "Links, and items reached through a link, can’t be moved.";
 "Bağlantı yok" = "Not connected";
 "Bağlanınca otomatik başlat" = "Start automatically when connected";

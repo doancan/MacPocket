@@ -396,7 +396,7 @@ extension ClipboardContent.Kind {
     package var title: String {
         switch self {
         case .text: String(localized: "Metin")
-        case .link: String(localized: "Bağlantı")
+        case .link: String(localized: "clipboard.kind.link", defaultValue: "Bağlantı")
         case .image: String(localized: "Görsel")
         case .files: String(localized: "Dosya")
         }
