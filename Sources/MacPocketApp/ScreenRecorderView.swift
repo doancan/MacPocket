@@ -821,8 +821,20 @@ private struct RecordingHUDView: View {
     @ObservedObject var service: ScreenRecorderService
 
     var body: some View {
+        RecordingHUDContent(clock: service.clock, togglePause: service.togglePause) { Task { await service.stop() } }
+    }
+}
+
+struct RecordingHUDContent: View {
+    let clock: RecordingClock?
+    let togglePause: () -> Void
+    let stop: () -> Void
+
+    private var paused: Bool { clock?.isPaused ?? false }
+
+    var body: some View {
         HStack(spacing: PocketSpacing.m) {
-            if let clock = service.clock {
+            if let clock {
                 HStack(spacing: PocketSpacing.m) {
                     RecordingStateMark(paused: clock.isPaused)
                     RecordingTimer(clock: clock).font(.callout.weight(.semibold))
@@ -833,14 +845,14 @@ private struct RecordingHUDView: View {
             }
             Spacer(minLength: 0)
             // Plain on the glass HUD: a glass button here would be glass on glass.
-            Button { service.togglePause() } label: {
-                Image(systemName: service.isPaused ? "play.fill" : "pause.fill")
+            Button(action: togglePause) {
+                Image(systemName: paused ? "play.fill" : "pause.fill")
             }
             .buttonStyle(.borderless)
             .font(.callout.weight(.semibold))
-            .help(service.isPaused ? "Kaydı sürdür" : "Kaydı duraklat")
-            .accessibilityLabel(service.isPaused ? "Sürdür" : "Duraklat")
-            Button("Durdur") { Task { await service.stop() } }
+            .help(paused ? "Kaydı sürdür" : "Kaydı duraklat")
+            .accessibilityLabel(paused ? "Sürdür" : "Duraklat")
+            Button("Durdur", action: stop)
                 .buttonStyle(.borderless).foregroundStyle(.red).font(.callout.weight(.semibold))
         }
         .padding(.horizontal, PocketSpacing.l)

@@ -66,6 +66,17 @@ final class ScreenRecorderRenderTests: XCTestCase {
                                                 .init(name: "dark", width: 1_000, height: 900, dark: true)])
     }
 
+    func testTheHUDRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        var paused = RecordingClock(startedAt: Date(timeIntervalSinceNow: -754))
+        paused.pause(at: Date())
+        for (name, clock) in [("recording", RecordingClock(startedAt: Date(timeIntervalSinceNow: -754))), ("paused", paused)] {
+            try await PageRenderHarness.capture(RecordingHUDContent(clock: clock, togglePause: {}, stop: {}), name: "recorder-hud-\(name)", into: directory,
+                                                variants: [.init(name: "light", width: 260, height: 60, dark: false, scale: 2),
+                                                           .init(name: "dark", width: 260, height: 60, dark: true, scale: 2)])
+        }
+    }
+
     func testTheRecordingNoticesRender() throws {
         let directory = try PageRenderHarness.outputDirectory(for: self)
         let action = PocketToast.Action(title: String(localized: "Finder’da Göster")) {}
