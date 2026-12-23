@@ -25,6 +25,15 @@ final class EnglishPluralStringsTests: XCTestCase {
         XCTAssertEqual(english("%lld görev seçili", 3), "3 tasks selected")
     }
 
+    func testCountsBesideAHeadingAgreeWithTheCount() {
+        for (key, one, other) in [("%lld olay", "1 event", "2 events"), ("%lld cihaz", "1 device", "2 devices"), ("%lld ping", "1 ping", "2 pings"),
+                                  ("%lld farklı üretici", "1 manufacturer", "2 manufacturers"), ("%lld süreç", "1 process", "2 processes"),
+                                  ("%lld öğe kaldırılamadı:", "1 item couldn’t be removed:", "2 items couldn’t be removed:")] {
+            XCTAssertEqual(english(key, 1), one)
+            XCTAssertEqual(english(key, 2), other)
+        }
+    }
+
     func testOpenFilesWarningAgreesWithTheCount() {
         let key = "Önce diski çıkar: %lld açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir."
         XCTAssertEqual(english(key, 1), "Eject the disk first: 1 file is open. Unplugging now can lose unsaved data.")

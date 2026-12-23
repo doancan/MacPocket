@@ -807,5 +807,229 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld arşiv çıkarılamadı</string>
 	</dict>
+	<key>Bu hızla disk yaklaşık %lld günde dolabilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Bu hızla disk yaklaşık %lld günde dolabilir</string>
+			<key>other</key>
+			<string>Bu hızla disk yaklaşık %lld günde dolabilir</string>
+		</dict>
+	</dict>
+	<key>Son 30 gün · %lld çekim</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Son 30 gün · %lld çekim</string>
+			<key>other</key>
+			<string>Son 30 gün · %lld çekim</string>
+		</dict>
+	</dict>
+	<key>ve %lld süreç daha</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ve %lld süreç daha</string>
+			<key>other</key>
+			<string>ve %lld süreç daha</string>
+		</dict>
+	</dict>
+	<key>ve %lld dosya daha</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ve %lld dosya daha</string>
+			<key>other</key>
+			<string>ve %lld dosya daha</string>
+		</dict>
+	</dict>
+	<key>%lld öğe kaldırılamadı:</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld öğe kaldırılamadı:</string>
+			<key>other</key>
+			<string>%lld öğe kaldırılamadı:</string>
+		</dict>
+	</dict>
+	<key>%lld öğe durdurulduğu için taşınmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld öğe durdurulduğu için taşınmadı.</string>
+			<key>other</key>
+			<string>%lld öğe durdurulduğu için taşınmadı.</string>
+		</dict>
+	</dict>
+	<key>%lld komut başarılı oldu ama diskte yer açmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld komut başarılı oldu ama diskte yer açmadı.</string>
+			<key>other</key>
+			<string>%lld komut başarılı oldu ama diskte yer açmadı.</string>
+		</dict>
+	</dict>
+	<key>%lld olay</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld olay</string>
+			<key>other</key>
+			<string>%lld olay</string>
+		</dict>
+	</dict>
+	<key>%lld farklı üretici</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld farklı üretici</string>
+			<key>other</key>
+			<string>%lld farklı üretici</string>
+		</dict>
+	</dict>
+	<key>%lld ping</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ping</string>
+			<key>other</key>
+			<string>%lld ping</string>
+		</dict>
+	</dict>
+	<key>%lld cihaz</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cihaz</string>
+			<key>other</key>
+			<string>%lld cihaz</string>
+		</dict>
+	</dict>
+	<key>%lld satır</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld satır</string>
+			<key>other</key>
+			<string>%lld satır</string>
+		</dict>
+	</dict>
+	<key>%lld süreç</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld süreç</string>
+			<key>other</key>
+			<string>%lld süreç</string>
+		</dict>
+	</dict>
+	<key>%lld ekran</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ekran</string>
+			<key>other</key>
+			<string>%lld ekran</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -2078,7 +2078,6 @@
 "Kalite" = "Quality";
 "Klasörü aç" = "Open folder";
 "Saydam pencere gölgeleri PNG ve HEIC’te korunur; JPG’de beyaz zemine basılır." = "Transparent window shadows are kept in PNG and HEIC; JPG flattens them onto white.";
-"Son 30 gün · %lld çekim" = "Last 30 days · %lld captures";
 "Henüz kaydedilmiş ekran görüntüsü yok." = "No saved screenshots yet.";
 "Geçmişten Kaldır" = "Remove from History";
 "Alan, pencere ya da tam ekran çek; önizlemeden kopyala, kaydet, sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle." = "Capture an area, a window or the full screen; copy, save or drag from the preview; mark up with arrow, highlighter, pixelate and text.";
@@ -2188,7 +2187,6 @@
 "Süreçleri gizle" = "Hide processes";
 "Süreçleri göster" = "Show processes";
 "Uygulamayı kapat" = "Quit app";
-"%lld süreç" = "%lld processes";
 
 /* Hottest sensor */
 "En sıcak sensör" = "Hottest sensor";
@@ -2202,7 +2200,6 @@
 "%@ bandında kanal %lld kalabalık. Modem/router ayarlarından kanal %lld seçmek paraziti azaltabilir." = "Channel %2$lld on %1$@ is crowded. Choosing channel %3$lld in your router settings may reduce interference.";
 "%@ saat" = "%@ hours";
 "%lld ağ · %@" = "%lld networks · %@";
-"%lld satır" = "%lld lines";
 "%lld · %@ · %lld MHz" = "%lld · %@ · %lld MHz";
 "0.0.0.0 adresi, alan adına hiçbir yerden ulaşılamamasını sağlar" = "The 0.0.0.0 address makes the domain unreachable";
 "2,4 GHz" = "2.4 GHz";
@@ -2581,7 +2578,6 @@
 "Sürüm listesi okunamadı. Biraz sonra yeniden dene." = "The release list couldn’t be read. Try again in a little while.";
 
 /* Local network and power schedule */
-"%lld olay" = "%lld events";
 "%lld tanesi yanıt verdi" = "%lld responded";
 "AirPlay ses" = "AirPlay audio";
 "Akıllı ev" = "Smart home";
@@ -2666,8 +2662,6 @@
 " (özel)" = " (private)";
 "%@ cihazı" = "%@ device";
 "%lld açık" = "%lld open";
-"%lld farklı üretici" = "%lld manufacturers";
-"%lld ping" = "%lld pings";
 "Ad, üretici, IP veya MAC ara" = "Search name, manufacturer, IP or MAC";
 "Adlandır" = "Rename";
 "Ana makine adı" = "Host name";
@@ -2715,7 +2709,6 @@
 
 /* Local network: multiple networks */
 "%lld ağ" = "%lld networks";
-"%lld cihaz" = "%lld devices";
 "Ad (isteğe bağlı), örneğin Misafir ağı" = "Name (optional), e.g. Guest network";
 "Aralık ekle" = "Add Range";
 "Aralığı kaldır" = "Remove range";
@@ -4501,7 +4494,6 @@
 /* Menu bar: brightness and night mode module */
 " (%lld ekran)" = " (%lld displays)";
 "%@’de yeniden başlar" = "Resumes at %@";
-"%lld ekran" = "%lld displays";
 ", gece modu açık" = ", night mode on";
 ", gece modu duraklatıldı" = ", night mode paused";
 "Bir istisna nedeniyle duraklatıldı" = "Paused by an exception";
@@ -5767,7 +5759,6 @@
 "İlk %lld satırı göster" = "Show the first %lld rows";
 "Listeyi en çok kaynak kullanan satırlarla sınırla" = "Limit the list to the rows using the most resources";
 "Tüm süreçleri listele; çok sayıda satır listeyi yavaşlatabilir" = "List every process; a large number of rows can slow the list down";
-"ve %lld süreç daha" = "and %lld more processes";
 "Ortak bellek sayfaları her süreçte yeniden sayıldığı için toplam bellek gerçek kullanımdan büyük görünebilir." = "Shared memory pages are counted again in every process, so the total can look larger than what the application really uses.";
 "Sonlandırma uygulamanın ana sürecine gider; yardımcı süreçleri onunla birlikte kapanır." = "Terminating goes to the application’s main process; its helper processes close with it.";
 "Performans çekirdeği" = "Performance core";
@@ -5975,7 +5966,6 @@
 "Bu hızla disk bir günde dolabilir" = "At this rate the disk could fill within a day";
 "1.1.1.1 ping’e yanıt vermedi ama alan adları çözülüyor; bu ağ ping’i engelliyor olabilir." = "1.1.1.1 didn’t answer ping but names resolve; this network may block ping.";
 "Ayrıca macOS’un kendisinin boşaltabileceği tahmini %@ boşaltılabilir alan var" = "macOS can also free about %@ of purgeable space on its own";
-"Bu hızla disk yaklaşık %lld günde dolabilir" = "At this rate the disk could fill in about %lld days";
 "Modem ping’e yanıt vermiyor ama trafik üzerinden geçiyor; birçok modem ping’i bilerek yanıtsız bırakır." = "The router doesn’t answer ping but traffic passes through it; many routers ignore ping on purpose.";
 "Ping’e kapalı" = "Ignores ping";
 "SMC (PDTR) değeri. Neyi ölçtüğü modele göre değişir; Sistem gücüyle doğrudan karşılaştırılamaz." = "SMC (PDTR) value. What it measures varies by model; it can’t be compared directly with System power.";
@@ -6669,7 +6659,6 @@
 "Taşıma bitene kadar beklemelisin. Sonucu Geliştirici › Depolama Yeri’nde görebilirsin." = "Wait until the move finishes. You can see the result in Developer › Storage Location.";
 "Başarısız" = "Failed";
 "%@: komut başarılı oldu ama diskte yer açılmadı." = "%@: the command succeeded but freed no space on the disk.";
-"%lld komut başarılı oldu ama diskte yer açmadı." = "%lld commands succeeded but freed no space on the disk.";
 "Atlandı: %@: %@" = "Skipped: %1$@: %2$@";
 "%lld öğe atlandı. İlki: %@: %@" = "%1$lld items were skipped. First: %2$@: %3$@";
 "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
@@ -7624,7 +7613,6 @@
 "Taşıma durduruldu; bu araca dokunulmadı." = "The move was stopped; this tool was left alone.";
 "klasörde önceden veri vardı" = "the folder already held data";
 "Taşıma durduruldu ve ayar değiştirilmedi, ama diskteki kopya silinemedi (%@). Kendin silebilirsin: %@" = "The move was stopped and the setting was not changed, but the copy on the drive could not be removed (%1$@). You can delete it yourself: %2$@";
-"%lld öğe kaldırılamadı:" = "%lld items couldn’t be removed:";
 "… ve %lld öğe daha" = "… and %lld more";
 "Seçim değiştiği için hiçbir şey silinmedi." = "Nothing was removed because the selection changed.";
 "Kaldırılamayanlar seçili kaldı." = "The items that couldn’t be removed are still selected.";
@@ -8024,12 +8012,10 @@
 "%@ sessize al" = "Mute %@";
 "MenuBar.shortLabel.sound" = "SOUND";
 "Ses çıkışı" = "Sound output";
-"%lld öğe durdurulduğu için taşınmadı." = "%lld items weren’t moved because the removal was stopped.";
 "Liste onaydan sonra değişti; hiçbir şey silinmedi. Yeniden seçip onayla." = "The list changed after you confirmed; nothing was deleted. Select and confirm again.";
 "Başka bir temizlik bu öğeyi şu an kaldırıyor; bitince sonucu Geçmiş’te görünür." = "Another clean is removing this item right now; its result shows in History when it is done.";
 "%@ okunamadı; oradaki dosyalar listede yok." = "%@ couldn’t be read; files there aren’t listed.";
 "Bağlı disk görüntüleri okunamadığı için .dmg dosyaları listelenmedi." = "Disk images (.dmg) aren’t listed because the mounted ones couldn’t be read.";
-"ve %lld dosya daha" = "and %lld more files";
 "Listelenecek dosya yok" = "Nothing to list";
 "Okunabilen yerlerde listelenecek disk görüntüsü veya paket bulunamadı." = "No disk images or packages to list were found in the places that could be read.";
 "Bağlı disk görüntüleri okunamadı; silinmedi." = "Couldn’t tell which disk images are mounted; not deleted.";
