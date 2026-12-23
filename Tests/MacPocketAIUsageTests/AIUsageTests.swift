@@ -239,6 +239,35 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertEqual(service.settings.accounts.map(\.name), ["Personal"])
         service.stop()
     }
+    /// Tracking is turned off while the look for accounts runs, and on again right after.
+    func testAccountsAreLookedForAgainWhenTrackingWasTurnedOffMeanwhile() async throws {
+        let found = [account("Work")]
+        let looking = AsyncStream<Void>.makeStream()
+        let gate = DispatchSemaphore(value: 0)
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        let service = AIUsageService(defaults: defaults, cacheURL: nil, factory: { _, _ in UsageFixtureProvider(20) }, discover: {
+            if looks.withLock({ $0 += 1; return $0 }) == 1 {
+                looking.continuation.finish()
+                gate.wait()
+            }
+            return found
+        })
+        service.setEnabled(true)
+        for await _ in looking.stream {}
+        service.setEnabled(false)
+        gate.signal()
+        // The first look ends with tracking off, and what it found is dropped.
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(service.settings.accounts.isEmpty)
+
+        service.setEnabled(true)
+        for _ in 0..<200 where service.settings.accounts.isEmpty {
+            await service.discoverAccounts()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(service.settings.accounts.map(\.name), ["Work"])
+        service.stop()
+    }
     /// The Mac's clock was ahead and is corrected: readings and looks taken "in the future" hold nothing back.
     func testAClockSetBackDoesNotStopTheRefresh() async {
         let entry = account("Work")
