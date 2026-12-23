@@ -7858,6 +7858,7 @@
 "Bu ekranlar için henüz kayıt yok" = "Nothing saved for these displays yet";
 "Bu ekranlar için kayıtlı: %@, %@" = "Saved for these displays: %@, %@";
 "Kaydedildi: %@." = "Saved: %@.";
+"Ekranlar değişti, kaydedilmedi. Yeniden dene." = "Displays changed, nothing was saved. Try again.";
 "Yerine kondu: %@." = "Put back: %@.";
 "Ekranlar değişti; yerine kondu: %@." = "Displays changed; put back: %@.";
 "Pencereyi ekranda ortala" = "Center the window on the screen";
