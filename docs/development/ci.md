@@ -63,7 +63,7 @@ for a commit when
 
 So a green run on `main` always means that the content of its commit passed every part, once. The one-thread pass
 belongs to `main` only: it needs the same test build that `main` makes for the cache anyway, and pull requests do
-not wait for it.
+not wait for it. Why trees and artifacts: [ADR 0036](../decisions/0036-main-does-not-repeat-passed-tests.md).
 
 ### Build cache
 

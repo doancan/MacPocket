@@ -12,6 +12,7 @@ Every listed test has to report a result. A test that is listed and does not rep
 class the runner did not find) fails the run by name, and so does a result for a test that was not listed; the exit
 status of each process counts as well. Build the tests first: this script does not.
 """
+import collections
 import concurrent.futures
 import os
 import re
@@ -29,6 +30,8 @@ ISOLATED_CLASSES = {}
 SLOWEST_SHOWN = 10
 
 LISTED = re.compile(r"^(\w+)\.(\w+)/(\w+)$")
+# A test that skips where it used to run is lost coverage, so the reasons are part of the summary.
+SKIP_REASON = re.compile(r"Test skipped - (.+)")
 # Anywhere in the line: what a test prints without a newline ends up in front of the runner's own message.
 REPORTED = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed|skipped) \((\d+\.\d+) seconds\)")
 
@@ -180,7 +183,7 @@ def main():
     workers = os.cpu_count() or 1
     print(f"{len(tests)} XCTest tests in {len(batches)} batches, {workers} at a time", flush=True)
     started = time.monotonic()
-    problems, reported, skipped, durations = [], set(), 0, []
+    problems, reported, skipped, reasons, durations = [], set(), 0, collections.Counter(), []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         running = {}
         for module, filters, members in batches:
@@ -193,6 +196,7 @@ def main():
                 reported.add(tuple(test))
                 skipped += result == "skipped"
                 durations.append((float(duration), f"{test[0]}.{test[1]}/{test[2]}"))
+            reasons.update(SKIP_REASON.findall(output))
             print(f"[{number}/{len(batches)}] {module}: {len(members)} tests in {seconds:.1f} s"
                   + (f", {len(found)} problem(s)" if found else ""), flush=True)
             if found:
@@ -200,6 +204,8 @@ def main():
                 print(output, flush=True)
     slowest = sorted(durations, reverse=True)[:SLOWEST_SHOWN]
     print("Slowest tests: " + ", ".join(f"{name} {seconds:.1f} s" for seconds, name in slowest))
+    for reason, count in reasons.most_common():
+        print(f"Skipped {count}: {reason}")
     missing = set(tests) - reported
     print(f"{len(tests) - len(missing)} of {len(tests)} listed XCTest tests reported a result ({skipped} skipped) in "
           f"{time.monotonic() - started:.0f} s, {len(problems)} problem(s)", flush=True)
