@@ -27,6 +27,8 @@ gh pr merge <number> --squash --auto
 - A new push from someone with write access keeps auto-merge on; GitHub waits for the new commit's checks.
 - A failing check does not merge anything. Push a fix and the pull request merges when the new run passes.
 - `gh pr merge <number> --disable-auto` turns it off again, for example to hold a change back.
+- A pull request that is up to date with `main` when it runs and merges is not tested a second time on `main`
+  ([What a push to `main` skips](../development/ci.md#what-a-push-to-main-skips)).
 - A documentation-only pull request skips the build ([What a pull request skips](../development/ci.md#what-a-pull-request-skips)),
   so it merges about a minute after it is opened.
 
@@ -44,7 +46,8 @@ time would go to re-running unchanged work.
 With `strict` off, a pull request merges on the result of its own run. The risk is two pull requests that pass on
 their own but break together. That is covered after the merge, not before it:
 
-- every push to `main` runs the full CI;
+- a push to `main` runs the full CI unless exactly that content already passed on the pull request. Two pull requests
+  merged one after the other make a combination nobody tested, so the second one runs everything;
 - a release only starts from a commit whose own CI run on `main` passed ([Releasing](../development/releasing.md));
 - a broken `main` is fixed forward with a pull request like any other change.
 

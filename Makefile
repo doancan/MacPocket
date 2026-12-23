@@ -1,4 +1,4 @@
-.PHONY: build test probe verify verify-app verify-app-one-thread verify-packages verify-localizations site site-changelog app app-release install-local dmg
+.PHONY: build test probe verify build-app-tests test-app verify-app verify-app-one-thread verify-packages verify-localized-keys verify-scripts verify-localizations site site-changelog app app-release install-local dmg
 
 build:
 	swift build
@@ -6,16 +6,25 @@ build:
 test:
 	swift test
 
-# Single verification entry point. The three parts are independent: `make -j3 verify` runs them in parallel,
-# plain `make verify` one after another. CI runs the app tests in one job and the other two together in another.
+# Single verification entry point. The parts are independent: `make -j3 verify` starts them together, plain
+# `make verify` one after another. CI runs the app tests and the localizable keys, which come out of the same build,
+# in one job, and the packages and script checks in another.
 verify: verify-app verify-packages verify-localizations
 
-# XCTest classes run in parallel processes (Swift Testing already runs in parallel): same tests, about half the time.
-# `swift test` builds what it runs: a separate `swift build --build-tests` then `--skip-build` can leave a new test
-# file out of the bundle and run the old one without a word. Its compiler output goes through
-# scripts/ci/compiler-warnings.sh, so a warning fails the job before CI saves the build cache.
-verify-app:
-	./scripts/ci/compiler-warnings.sh swift test --parallel
+verify-app: build-app-tests
+	$(MAKE) test-app
+
+# `swift test` builds what it runs, also when it only lists: a separate `swift build --build-tests` can leave a new
+# test file out of the bundle, and `--skip-build` then runs the old one without a word. The compiler output goes
+# through scripts/ci/compiler-warnings.sh, so a warning fails the job before CI saves the build cache.
+build-app-tests:
+	./scripts/ci/compiler-warnings.sh swift test --disable-xctest --list-tests
+
+# Runs what build-app-tests built: the XCTest classes in parallel batches, then the Swift Testing suites, which run in
+# parallel by themselves. The second runs even when the first failed, so one run reports both.
+test-app:
+	status=0; python3 -I scripts/ci/xctest-batches.py || status=1; \
+	swift test --skip-build --disable-xctest || status=1; exit $$status
 
 # Swift tasks share a pool of one thread per core. Code or a test that parks one of those threads (a semaphore, a
 # synchronous wait for a process) only starves the others on a loaded runner, as a slow, flaky test; with one thread
@@ -28,14 +37,21 @@ verify-app-one-thread:
 verify-packages:
 	for package in Packages/*/; do swift test --package-path "$$package" || exit 1; done
 
-verify-localizations:
+verify-localizations: verify-localized-keys verify-scripts
+
+verify-localized-keys:
 	./scripts/check/localizations.sh
+
+verify-scripts:
 	./scripts/check/installer-strings.sh
 	./scripts/check/site.sh
 	./scripts/check/pr-rules.sh --self-test
 	./scripts/release/prepare.sh --self-test
 	./scripts/ci/needs-build.sh --self-test
 	./scripts/ci/compiler-warnings.sh --self-test
+	python3 -I scripts/ci/plan-jobs.py --self-test
+	python3 -I scripts/ci/xctest-batches.py --self-test
+	python3 -I scripts/ci/restore-source-times.py --self-test
 	python3 -I scripts/ci/release-bump-only.py --self-test
 	python3 -I scripts/site/build-changelog.py --self-test
 	./scripts/release/release-checks.sh --self-test

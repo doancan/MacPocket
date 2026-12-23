@@ -93,6 +93,7 @@ struct ScreenshotView: View {
                     CaptureModeTile(mode: mode, service: service)
                 }
             }
+            captureDelayRow
             if let app = service.conflictingApp {
                 ScreenshotNotice(symbol: PocketTone.warning.symbol,
                                  text: Text("\(app) açık: ⇧⌘3/4/5 gibi kısayollara o da yanıt verir. MacPocket’i kullanacaksan \(app)’in kısayollarını kapat ya da uygulamadan çık."))
@@ -116,6 +117,23 @@ struct ScreenshotView: View {
             }
         }
         .overlay { RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous).strokeBorder(PocketTheme.line) }
+    }
+
+    /// Also reachable per capture: a tile's context menu starts one delayed capture.
+    private var captureDelayRow: some View {
+        HStack(spacing: PocketSpacing.s) {
+            Image(systemName: "timer").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text("Çekim gecikmesi")
+            Spacer()
+            Picker("Çekim gecikmesi", selection: $service.settings.captureDelay) {
+                ForEach(ScreenshotDelay.allCases, id: \.self) { delay in
+                    if let seconds = delay.seconds { Text("\(seconds) sn").tag(delay) } else { Text("Kapalı").tag(delay) }
+                }
+            }
+            .labelsHidden().fixedSize()
+            .pocketMenuPicker()
+        }
+        .help("Menü ya da üzerine gelinen öğe gibi bir durumu çekmek için çekimden önce bekler.")
     }
 
     // MARK: Settings
@@ -316,6 +334,12 @@ private struct CaptureModeTile: View {
         }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .onHover { hovering = $0 }
+        .contextMenu {
+            ForEach(ScreenshotDelay.allCases.filter { $0 != .off }, id: \.self) { delay in
+                if let seconds = delay.seconds { Button("\(seconds) sn gecikmeyle çek") { service.capture(mode, delay: delay) } }
+            }
+            if service.settings.captureDelay != .off { Button("Hemen çek") { service.capture(mode, delay: .off) } }
+        }
     }
 }
 
