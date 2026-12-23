@@ -346,6 +346,7 @@ private struct DayChips: View {
                         .background(on ? AnyShapeStyle(PocketTheme.brand) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: day.title()))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Menu {

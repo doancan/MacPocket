@@ -38,6 +38,15 @@ public struct PowerWeekdays: OptionSet, Hashable, Sendable {
         }
     }
 
+    /// The whole day name ("Pazartesi"), for VoiceOver: a short one is read as letters or as another word.
+    public func title(locale: Locale = AppLocale.current) -> String {
+        guard let index = Self.ordered.firstIndex(of: self) else { return "" }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        // The calendar's list starts on Sunday, this one on Monday.
+        return calendar.standaloneWeekdaySymbols[(index + 1) % 7]
+    }
+
     public var summary: String {
         switch self {
         case .everyDay: String(localized: "her gün")
