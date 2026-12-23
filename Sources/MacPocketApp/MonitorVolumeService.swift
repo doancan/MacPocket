@@ -49,10 +49,14 @@ final class MonitorVolumeService: ObservableObject {
     @Published private(set) var tapActive = false
     @Published private(set) var detecting = false
 
-    private var channel: (serviceID: UInt64, channel: DDCChannel)?
+    /// The monitor's registry entry and how to write to it. Values still waiting for a monitor that is gone are dropped.
+    private var connection: (serviceID: UInt64, send: MonitorWriter.Send)? {
+        didSet {
+            if let old = oldValue?.serviceID, old != connection?.serviceID { writer.cancel(old) }
+        }
+    }
     private var maximum: UInt16 = 100
     private var keyTap: VolumeKeyTap?
-    private var pendingWrite: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var started = false
     private var detectionGeneration = UUID()
@@ -60,11 +64,13 @@ final class MonitorVolumeService: ObservableObject {
     private var refreshAgain = false
 
     private let defaults: UserDefaults
+    private let writer: MonitorWriter
     private var settingsObserver: AnyCancellable?
 
-    /// `shared` in the app; tests pass their own preferences.
-    init(defaults: UserDefaults = .standard) {
+    /// `shared` in the app; tests pass their own preferences and writer.
+    init(defaults: UserDefaults = .standard, writer: MonitorWriter = MonitorWriter()) {
         self.defaults = defaults
+        self.writer = writer
         settings = Settings.stored(in: defaults, key: Settings.storageKey)
         // Follows Settings › Import and Reset, so the next change does not save the older copy over them. A new value
         // sets up or drops the key tap like one the person changed here.
@@ -94,14 +100,12 @@ final class MonitorVolumeService: ObservableObject {
     func stopForModule() {
         started = false
         detectionGeneration = UUID()
-        pendingWrite?.cancel()
-        pendingWrite = nil
         audioObservers.removeAll()
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         keyTap?.stop()
         keyTap = nil
-        channel = nil
+        connection = nil
         route = .none
         tapActive = false
     }
@@ -126,12 +130,12 @@ final class MonitorVolumeService: ObservableObject {
         guard let outputID = AudioOutputSystem.defaultOutput,
               let device = AudioOutputSystem.outputDevices().first(where: { $0.objectID == outputID }) else {
             route = .none
-            channel = nil
+            connection = nil
             return
         }
         guard MonitorVolumeRouting.controlsOutput(kind: device.kind, systemVolumeSettable: AudioOutputSystem.isVolumeSettable(outputID)) else {
             route = .system(name: device.name)
-            channel = nil
+            connection = nil
             return
         }
         let screens = NSScreen.screens.compactMap { screen -> (id: UInt32, name: String)? in
@@ -142,20 +146,16 @@ final class MonitorVolumeService: ObservableObject {
               let serviceID = DisplayMatcher.match([(id: display, vendor: CGDisplayVendorNumber(display), product: CGDisplayModelNumber(display),
                                                      serial: CGDisplaySerialNumber(display))], registry: DisplayRegistry.scan())[display] else {
             route = .unsupported(name: device.name)
-            channel = nil
+            connection = nil
             return
         }
-        let opened: DDCChannel
-        if let existing = channel, existing.serviceID == serviceID {
-            opened = existing.channel
-        } else if let fresh = DDCChannel.shared(registryID: serviceID) {
-            opened = fresh
-        } else {
+        // `connection` keeps its channel alive, so an unchanged monitor gets the same one back.
+        guard let opened = DDCChannel.shared(registryID: serviceID) else {
             route = .unsupported(name: device.name)
-            channel = nil
+            connection = nil
             return
         }
-        channel = (serviceID, opened)
+        connection = (serviceID, { await opened.send($0, value: $1) })
         // DDC reads block for ~50 ms per attempt: off the main thread.
         var reading = (await opened.fetch(.volume), await opened.fetch(.audioMute, attempts: 2))
         guard started, generation == detectionGeneration else { return }
@@ -211,20 +211,13 @@ final class MonitorVolumeService: ObservableObject {
                                  kind: .volume(muted: monitor.state.muted, name: monitor.name))
     }
 
-    /// Coalesces key repeats and slider drags: only the latest value is written, at most every 40 ms.
     private func write(_ monitor: Monitor, muteChanged: Bool) {
-        guard let channel = channel?.channel else { return }
-        let maximum = maximum
-        let fraction = min(1, max(0, monitor.nativeMute ? monitor.state.level : monitor.state.effectiveLevel))
-        let volume = UInt16((fraction * Double(maximum)).rounded())
-        let mute: UInt16? = monitor.nativeMute && muteChanged ? (monitor.state.muted ? 1 : 2) : nil
-        pendingWrite?.cancel()
-        pendingWrite = Task.detached {
-            try? await Task.sleep(for: .milliseconds(40))
-            guard !Task.isCancelled else { return }
-            if let mute { await channel.send(.audioMute, value: mute) }
-            await channel.send(.volume, value: volume)
+        guard let connection else { return }
+        if monitor.nativeMute, muteChanged {
+            writer.write(.audioMute, value: monitor.state.muted ? 1 : 2, to: connection.serviceID, send: connection.send)
         }
+        let fraction = min(1, max(0, monitor.nativeMute ? monitor.state.level : monitor.state.effectiveLevel))
+        writer.write(.volume, value: UInt16((fraction * Double(maximum)).rounded()), to: connection.serviceID, send: connection.send)
     }
 
     private static func displayUnderPointer() -> CGDirectDisplayID? {
@@ -297,6 +290,12 @@ final class VolumeKeyTap: @unchecked Sendable {
 
 #if DEBUG
 extension MonitorVolumeService {
-    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count + audioObservers.count, "tap": tapActive ? 1 : 0, "write": pendingWrite == nil ? 0 : 1] }
+    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count + audioObservers.count, "tap": tapActive ? 1 : 0, "write": writer.pendingCount] }
+
+    /// Stands in for detection: a monitor whose writes go to `send` instead of a real one.
+    func diagnosticConnect(_ monitor: Monitor, serviceID: UInt64, send: @escaping MonitorWriter.Send) {
+        connection = (serviceID, send)
+        route = .monitor(monitor)
+    }
 }
 #endif
