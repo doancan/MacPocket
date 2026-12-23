@@ -181,7 +181,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             guard self.writer === writer else { return }
             clock = RecordingClock(startedAt: Date())
             // A failure while the capture was starting found no recording to stop then.
-            if writer.hasFailed { Task { await stop() } }
+            if await writer.hasFailed() { Task { await stop() } }
             message = settings.recordsMicrophone && microphone == .missing
                 ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
             hud.show(for: self)
@@ -313,9 +313,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         hud.hide()
         hideIndicator()
         do {
-            try await stream.stopCapture()
+            nonisolated(unsafe) let stopping = stream
+            try await withStallLimit(Self.streamStopLimit, progress: { 0 }) { try await stopping.stopCapture() }
         } catch {
-            // The stream may already have ended (with its window, say), so stopping it fails. What was captured up
+            // The stream may already have ended (with its window, say), so stopping it fails, or never answer. What was captured up
             // to the stop is in the writer either way, and its result decides what the person is told.
         }
         await recordingFinished(writer, stoppedAt: stoppedAt)
@@ -333,6 +334,9 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
         self.clock = clock
     }
+
+    /// How long the stream gets to stop before the file is closed without its answer.
+    private static let streamStopLimit = Duration.seconds(10)
 
     /// The clock ScreenCaptureKit stamps its samples with.
     private static func captureClockNow() -> CMTime {
@@ -412,7 +416,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         switch outcome {
         case .failed(let reason):
             message = String(localized: "Kayıt tamamlanamadı: \(reason)")
-            if gifFile != nil, let kept { lastFile = kept }
+            if fileExists, let kept { lastFile = kept }
         case .saved(let stopReason):
             let notes = [Self.endNote(windowClosed: windowClosed, stopReason: stopReason), mixNote].compactMap { $0 }
             message = notes.isEmpty ? nil : notes.joined(separator: " ")
@@ -441,7 +445,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
         let export = Task.detached(priority: .userInitiated) { () -> Result<Void, any Error> in
             do {
-                try await ScreenRecordingGIFExport.export(video: video, to: gif, progress: report)
+                let frames = ProgressCount()
+                try await withStallLimit(ScreenRecordingGIFExport.stallLimit, progress: { frames.count }) {
+                    try await ScreenRecordingGIFExport.export(video: video, to: gif) { fraction in
+                        frames.add()
+                        report(fraction)
+                    }
+                }
                 return .success(())
             } catch {
                 return .failure(error)

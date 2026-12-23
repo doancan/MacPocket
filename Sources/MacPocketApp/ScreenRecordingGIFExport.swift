@@ -14,6 +14,9 @@ enum ScreenRecordingGIFExport {
         }
     }
 
+    /// How long the export may go without finishing a frame before it is given up.
+    static let stallLimit = Duration.seconds(30)
+
     /// Writes the GIF to `destination`; on failure or cancellation nothing is left there. `progress` gets 0…1 from a
     /// background thread. Runs off the main actor.
     static func export(video: URL, to destination: URL, progress: @escaping @Sendable (Double) -> Void) async throws {

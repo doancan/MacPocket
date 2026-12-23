@@ -12,8 +12,15 @@ final class ScreenRecordingWriter: @unchecked Sendable {
 
     enum Failure: Error, LocalizedError {
         case nothingRecorded
+        /// AVFoundation stopped answering while the file was being closed.
+        case notClosed
 
-        var errorDescription: String? { String(localized: "Kayıtta görüntü yok.") }
+        var errorDescription: String? {
+            switch self {
+            case .nothingRecorded: String(localized: "Kayıtta görüntü yok.")
+            case .notClosed: String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
+            }
+        }
     }
 
     let queue = DispatchQueue(label: "MacPocket.screenRecording.writer", qos: .userInitiated)
@@ -23,6 +30,9 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private let systemAudio: AVAssetWriterInput?
     private let microphone: AVAssetWriterInput?
     private let failed: @Sendable (String) -> Void
+    private let frameLength: CMTime
+    /// How long closing the file may go without writing a byte before it is given up.
+    static let stallLimit = Duration.seconds(20)
 
     // Touched only on `queue`.
     private var timeline = RecordingPauseTimeline()
@@ -30,9 +40,9 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     private var sessionStart: CMTime?
     /// Where the last written sample ends in file time, for a stop that names no time.
     private var lastSampleEnd: CMTime?
+    /// The last written frame, at its file time. ScreenCaptureKit sends no frames while the screen doesn't change.
+    private var lastFrame: CMSampleBuffer?
     private var failure: (any Error)?
-    /// Whether writing already failed; read from the main actor right after the capture starts.
-    var hasFailed: Bool { queue.sync { failure != nil } }
     private var result: Result<Void, any Error>?
     private var waitingForResult: [@Sendable (Result<Void, any Error>) -> Void] = []
     /// Samples the encoder wasn't ready for; real-time capture drops them instead of falling behind.
@@ -45,6 +55,7 @@ final class ScreenRecordingWriter: @unchecked Sendable {
          systemAudio: Bool, microphone: Bool, realTime: Bool = true, failed: @escaping @Sendable (String) -> Void) throws {
         self.url = url
         self.failed = failed
+        frameLength = CMTime(value: 1, timescale: CMTimeScale(max(1, framesPerSecond)))
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         video = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
@@ -79,7 +90,8 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     /// Call on `queue`.
     func append(_ sample: CMSampleBuffer, to track: Track) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard result == nil, failure == nil, sample.isValid,
+        // A sample can still arrive after the stop, when the stream takes long to end; the tracks are closed by then.
+        guard result == nil, waitingForResult.isEmpty, failure == nil, sample.isValid,
               let time = timeline.outputTime(start: sample.presentationTimeStamp, duration: sample.duration) else { return }
         switch track {
         case .video:
@@ -104,8 +116,16 @@ final class ScreenRecordingWriter: @unchecked Sendable {
             return fail(error)
         }
         guard input.append(retimed) else { return fail(writer.error) }
+        if track == .video { lastFrame = retimed }
         let end = time + (sample.duration.isNumeric ? sample.duration : .zero)
         lastSampleEnd = lastSampleEnd.map { max($0, end) } ?? end
+    }
+
+    /// Whether writing already failed, for a capture that has just started.
+    func hasFailed() async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: self.failure != nil) }
+        }
     }
 
     /// `time` is on the capture clock, the host time clock that stamps the samples.
@@ -118,10 +138,18 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     }
 
     /// Closes the file. `stoppedAt` is on the capture clock; nil ends the file after the last sample, for a stream
-    /// that macOS stopped. Every later call gets the same result.
-    func finish(stoppedAt: CMTime?) async -> Result<Void, any Error> {
-        await withCheckedContinuation { continuation in
-            queue.async { self.finish(stoppedAt: stoppedAt) { continuation.resume(returning: $0) } }
+    /// that macOS stopped. Every later call gets the same result. Always returns: an encoder or a disk that stops
+    /// answering ends in `Failure.notClosed`, and the file is left as it is.
+    func finish(stoppedAt: CMTime?, pause: (@Sendable () async throws -> Void)? = nil) async -> Result<Void, any Error> {
+        do {
+            return try await withStallLimit(Self.stallLimit, pause: pause,
+                                            progress: { [url] in FileManager.default.writtenSize(of: url) }) {
+                await withCheckedContinuation { continuation in
+                    self.queue.async { self.finish(stoppedAt: stoppedAt) { continuation.resume(returning: $0) } }
+                }
+            }
+        } catch {
+            return .failure(Failure.notClosed)
         }
     }
 
@@ -129,7 +157,8 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         if let result { return reply(result) }
         waitingForResult.append(reply)
         guard waitingForResult.count == 1 else { return }
-        if let failure {
+        // The writer can also fail by itself, after the last sample it took.
+        if let failure = failure ?? (writer.status == .failed ? writer.error ?? CocoaError(.fileWriteUnknown) : nil) {
             writer.cancelWriting()
             // A file the writer gave up on has no index and won't play; nothing of it can be kept.
             try? FileManager.default.removeItem(at: url)
@@ -141,13 +170,24 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         }
         let requestedEnd = stoppedAt.map { timeline.outputEnd(stoppedAt: $0) } ?? lastSampleEnd ?? sessionStart
         // A file needs some length; a stop in the same instant as the first frame shows that frame briefly.
-        writer.endSession(atSourceTime: max(requestedEnd, sessionStart + CMTime(value: 1, timescale: 60)))
+        let end = max(requestedEnd, sessionStart + CMTime(value: 1, timescale: 60))
+        holdLastFrame(until: end)
+        writer.endSession(atSourceTime: end)
         for input in [video, systemAudio, microphone].compactMap({ $0 }) { input.markAsFinished() }
         writer.finishWriting { [self] in
             queue.async {
                 self.complete(self.writer.status == .completed ? .success(()) : .failure(self.writer.error ?? CocoaError(.fileWriteUnknown)))
             }
         }
+    }
+
+    /// Shows the last frame again just before `end`: a track ends with its last sample, so the time the screen stood
+    /// still before the stop would be missing from the file.
+    private func holdLastFrame(until end: CMTime) {
+        let time = end - frameLength
+        guard let lastFrame, time > lastFrame.presentationTimeStamp, video.isReadyForMoreMediaData,
+              let held = try? Self.retimed(lastFrame, earlierBy: lastFrame.presentationTimeStamp - time) else { return }
+        video.append(held)
     }
 
     private func complete(_ result: Result<Void, any Error>) {
@@ -172,11 +212,13 @@ final class ScreenRecordingWriter: @unchecked Sendable {
         guard let input = input(for: track) else { return done() }
         let fed = FeedState()
         input.requestMediaDataWhenReady(on: queue) { [self] in
-            // AVFoundation keeps asking while the input is ready, also after the last sample.
             guard !fed.ended, let input = self.input(for: track) else { return }
             while input.isReadyForMoreMediaData {
                 guard let sample = next() else {
                     fed.ended = true
+                    // Without this AVFoundation asks again at once, over and over, and on a busy or small machine
+                    // the other tracks never get their turn on `queue`.
+                    input.markAsFinished()
                     return done()
                 }
                 append(sample, to: track)
