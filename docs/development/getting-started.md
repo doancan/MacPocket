@@ -13,7 +13,7 @@
 | `make build` | Debug build of every target |
 | `make test` | Run the unit and integration tests |
 | `make verify` | `verify-app`, `verify-packages` and `verify-localizations` below. **Run before every push**. `make -j3 verify` runs the three parts in parallel |
-| `make verify-app` | The app and module tests, XCTest classes in parallel processes |
+| `make verify-app` | The app and module tests, batches of XCTest classes in parallel processes |
 | `make verify-app-one-thread` | The Swift Testing suites again on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
 | `make verify-packages` | Each local package's own tests |
 | `make verify-localizations` | Translations, installer strings, the site, and the scripts' self-tests ([CI](ci.md#adding-a-script-check)) |
