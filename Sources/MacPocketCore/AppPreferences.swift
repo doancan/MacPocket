@@ -492,7 +492,7 @@ public enum ProcessCPUScale: String, CaseIterable, Identifiable, Sendable {
     /// The Task Manager footer line.
     public func footerNote(logicalCPUCount: Int) -> String {
         switch self {
-        case .wholeMac: String(localized: "CPU: tüm Mac’e göre (\(max(1, logicalCPUCount)) çekirdek) · Bellek: RSS")
+        case .wholeMac: String(localized: "CPU: tüm Mac’e göre (\(max(1, logicalCPUCount)) çekirdek; dolu bir çekirdek \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount))) · Bellek: RSS")
         case .perCore: String(localized: "CPU: tek çekirdeğe göre · Bellek: RSS")
         }
     }
@@ -501,9 +501,9 @@ public enum ProcessCPUScale: String, CaseIterable, Identifiable, Sendable {
     public func footerHelp(logicalCPUCount: Int) -> String {
         switch self {
         case .wholeMac:
-            String(localized: "CPU yüzdesi Mac’in toplam işlemci gücünün payıdır: bir çekirdeği tamamen dolduran süreç yaklaşık \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount)) görünür. Sistem süreçleri (örneğin kernel_task) tek tek okunamadığı için satırların toplamı üstteki Mac geneli değerden küçük çıkabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
+            String(localized: "CPU yüzdesi Mac’in toplam işlemci gücünün payıdır: bir çekirdeği tamamen dolduran süreç yaklaşık \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount)) görünür. Hemen başlayıp biten programlar (derleyiciler, testler) onları başlatan sürecin satırında sayılır; hiçbir satıra ait olmayan kısım tablonun altında ayrıca gösterilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
         case .perCore:
-            String(localized: "CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100’ü aşabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
+            String(localized: "CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100’ü aşabilir. Satırların toplamı en çok çekirdek sayısı × %100 olur. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
         }
     }
 
@@ -518,9 +518,9 @@ public enum ProcessCPUScale: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Added to the title of the menu bar's top-CPU list.
-    public var menuBarListNote: String {
+    public func menuBarListNote(logicalCPUCount: Int) -> String {
         switch self {
-        case .wholeMac: String(localized: "Mac’in tamamına göre")
+        case .wholeMac: String(localized: "dolu bir çekirdek \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount))")
         case .perCore: String(localized: "çekirdek başına")
         }
     }

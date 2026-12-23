@@ -33,7 +33,7 @@ final class PerformanceRenderTests: XCTestCase {
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
         await model.refresh(includeProcesses: true)
-        let snapshot = try await model.processMonitor.snapshot(includingOtherUsers: true)
+        let snapshot = try await model.processMonitor.snapshotAccountingForCPU(systemCPUPercent: nil)
         model.otherUserProcesses = snapshot.otherUserProcesses
         XCTAssertFalse(model.otherUserProcesses.isEmpty)
         let forgottenGuard: ForgottenGuardService? = PocketModuleRuntime.shared.available.contains(.forgottenProcesses) ? .shared : nil

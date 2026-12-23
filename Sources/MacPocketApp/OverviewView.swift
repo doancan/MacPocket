@@ -125,7 +125,7 @@ private struct OverviewHealthBadge: View {
     var report: HealthReport?
 
     var body: some View {
-        let verdict = OverviewVerdict.make(report: report ?? model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
+        let verdict = OverviewVerdict.make(report: report ?? model.system.map { MenuBarInsights.shared.health($0, model: model) })
         Button { navigation.open(PerformanceTab.overview) } label: {
             PocketStatusBadge(text: verdict.title, systemImage: verdict.symbol, tone: verdict.tone)
                 .font(.callout)

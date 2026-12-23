@@ -613,7 +613,7 @@ final class PocketStatusItemController: NSObject {
             return MenuBarFormatter.clockReading(value: settings.value, zoneID: settings.timeZoneID, now: now, formatters: clockFormatters)
         case .overview, .health:
             guard let snapshot = model.system else { return nil }
-            let report = MenuBarInsights.shared.health(snapshot, processes: model.processes)
+            let report = MenuBarInsights.shared.health(snapshot, model: model)
             let count = report.issues.count
             return MenuBarReading(lines: ["\(count)"], reserve: ["9"], fraction: nil, magnitude: Double(count),
                                   accessibility: count == 0 ? String(localized: "Sağlık: her şey yolunda")

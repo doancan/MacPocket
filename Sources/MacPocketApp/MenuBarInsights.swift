@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketProcesses
 import Observation
 import os
 import MacPocketShared
@@ -59,9 +60,9 @@ final class MenuBarInsights {
         DiskForecast.daysUntilFull(history.points.compactMap { point in point.diskFree.map { (point.date, $0) } })
     }
 
-    func health(_ snapshot: SystemSnapshot, processes: [ProcessEntry]) -> HealthReport {
-        let busiest = processes.filter(\.cpuSampleAvailable).max { $0.cpuPercent < $1.cpuPercent }
-        return SystemHealth.evaluate(snapshot, busiestProcess: busiest.map(\.name), diskDaysLeft: diskDaysLeft)
+    func health(_ snapshot: SystemSnapshot, model: PocketModel) -> HealthReport {
+        SystemHealth.evaluate(snapshot, busiestProcess: ProcessCPUUsers.busiestName(own: model.processes, otherUsers: model.otherUserProcesses),
+                              diskDaysLeft: diskDaysLeft)
     }
 
     func save(now: Date = Date()) {

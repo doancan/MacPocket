@@ -366,8 +366,8 @@ final class ProcessCPUScaleTests: XCTestCase {
     }
 
     func testEveryScaleHasADistinctMenuBarNote() {
-        XCTAssertNotEqual(ProcessCPUScale.wholeMac.menuBarListNote, ProcessCPUScale.perCore.menuBarListNote)
-        XCTAssertFalse(ProcessCPUScale.wholeMac.menuBarListNote.isEmpty)
-        XCTAssertFalse(ProcessCPUScale.perCore.menuBarListNote.isEmpty)
+        XCTAssertNotEqual(ProcessCPUScale.wholeMac.menuBarListNote(logicalCPUCount: 16), ProcessCPUScale.perCore.menuBarListNote(logicalCPUCount: 16))
+        XCTAssertTrue(ProcessCPUScale.wholeMac.menuBarListNote(logicalCPUCount: 16).contains(ProcessCPUScale.oneCoreShareText(logicalCPUCount: 16)))
+        XCTAssertFalse(ProcessCPUScale.perCore.menuBarListNote(logicalCPUCount: 16).isEmpty)
     }
 }

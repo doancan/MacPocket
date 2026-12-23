@@ -55,7 +55,7 @@ struct OverviewMenuDetail: View {
         let system = model.system
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let system {
-                HealthSummary(report: MenuBarInsights.shared.health(system, processes: model.processes),
+                HealthSummary(report: MenuBarInsights.shared.health(system, model: model),
                               open: navigation.canOpen(.health) ? { navigation.open(.health) } : nil)
                 Grid(horizontalSpacing: PocketSpacing.s, verticalSpacing: PocketSpacing.s) {
                     GridRow {
@@ -231,7 +231,7 @@ struct HealthMenuDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let system = model.system {
-                let report = MenuBarInsights.shared.health(system, processes: model.processes)
+                let report = MenuBarInsights.shared.health(system, model: model)
                 HStack(spacing: PocketSpacing.m) {
                     HealthMark(report: report).font(.largeTitle)
                     VStack(alignment: .leading, spacing: 2) {
@@ -306,7 +306,7 @@ extension HealthReport {
 extension MenuBarAttention {
     /// The dot for the current readings: the Health report Overview shows, and the battery alert threshold.
     @MainActor static func current(model: PocketModel) -> MenuBarAttention {
-        MenuBarAttention(health: model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) },
+        MenuBarAttention(health: model.system.map { MenuBarInsights.shared.health($0, model: model) },
                          snapshot: model.system, batteryThreshold: ResourceAlertSettings.load(from: .standard).batteryPercent)
     }
 

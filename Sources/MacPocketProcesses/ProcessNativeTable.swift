@@ -16,6 +16,8 @@ struct ProcessNativeTable: NSViewRepresentable {
     let showFolder: Bool
     /// The change of memory since the list was first shown, per row PID.
     let growth: [Int32: Int64]
+    /// Which processes started a row's process.
+    let origin: ProcessOrigin
     /// The icon of an application's process; other processes get a generic one.
     let icon: (ProcessEntry) -> NSImage?
     /// Application, background or system, for the "Tür" column.
@@ -320,11 +322,10 @@ struct ProcessNativeTable: NSViewRepresentable {
             cell.barFraction = 0
             switch key {
             case "name":
-                label.stringValue = entry.name
-                // Reverse-DNS names differ at the end ("com.apple.appkit.xpc.openAndSavePanelService").
-                label.lineBreakMode = .byTruncatingMiddle
-                label.textColor = .labelColor
-                cell.toolTip = entry.command.isEmpty ? entry.name : "\(entry.name)\n\(entry.command)"
+                let details = ShortLivedCPUText.help(entry, origin: parent.origin.path(to: entry))
+                cell.name = ProcessCellView.Name(text: entry.name, note: ShortLivedCPUText.note(entry))
+                cell.toolTip = [entry.name, entry.command, details ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+                label.setAccessibilityLabel([entry.name, details ?? ""].filter { !$0.isEmpty }.joined(separator: ". "))
                 let appIcon = applicationIcon(entry)
                 cell.imageView?.image = appIcon ?? Self.genericIcon
                 cell.imageView?.contentTintColor = appIcon == nil ? .tertiaryLabelColor : nil
@@ -427,7 +428,38 @@ final class ProcessCellView: NSTableCellView {
     /// Set by a column whose value can stand out; nil leaves the label's own color.
     var valueTone: PocketTone? { didSet { colorValue() } }
     /// AppKit changes it with the row's selection, without asking for the cell again.
-    override var backgroundStyle: NSView.BackgroundStyle { didSet { colorValue() } }
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            colorValue()
+            showName()
+        }
+    }
+
+    /// The name column's text: the process's name and a quieter note after it.
+    struct Name: Equatable {
+        let text: String
+        let note: String?
+    }
+    var name: Name? { didSet { showName() } }
+
+    private func showName() {
+        guard let name else { return }
+        textField?.attributedStringValue = Self.nameText(name, selected: backgroundStyle == .emphasized)
+    }
+
+    static func nameText(_ name: Name, selected: Bool) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        // Reverse-DNS names differ at the end ("com.apple.appkit.xpc.openAndSavePanelService"); a note gives way first.
+        style.lineBreakMode = name.note == nil ? .byTruncatingMiddle : .byTruncatingTail
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        func color(_ normal: NSColor) -> NSColor { selected ? .alternateSelectedControlTextColor : normal }
+        let text = NSMutableAttributedString(string: name.text, attributes: [.font: font, .paragraphStyle: style, .foregroundColor: color(.labelColor)])
+        if let note = name.note {
+            text.append(NSAttributedString(string: " " + note, attributes: [.font: font, .paragraphStyle: style,
+                                                                            .foregroundColor: color(.secondaryLabelColor)]))
+        }
+        return text
+    }
 
     private func colorValue() {
         guard let valueTone else { return }

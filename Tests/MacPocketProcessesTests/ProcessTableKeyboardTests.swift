@@ -55,7 +55,7 @@ final class ProcessTableKeyboardTests: XCTestCase {
         var asked: [(Int32, Bool)] = []
         let view = ProcessNativeTable(entries: [try entry(10, canTerminate: true), try entry(20, canTerminate: false)],
                                       selection: .constant(nil), showUser: true, showThreads: true, showGrowth: true, showFolder: false,
-                                      growth: [:], icon: { _ in nil }, sortKey: "cpu", sortAscending: false,
+                                      growth: [:], origin: ProcessOrigin(), icon: { _ in nil }, sortKey: "cpu", sortAscending: false,
                                       canSignal: \.canTerminate, requestTermination: { asked.append(($0.pid, $1)) }, sort: { _, _ in })
         let coordinator = ProcessNativeTable.Coordinator(view)
         coordinator.requestTermination(row: 0, force: true)
