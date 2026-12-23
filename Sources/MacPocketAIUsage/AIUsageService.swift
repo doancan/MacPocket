@@ -262,7 +262,11 @@ public final class AIUsageService: ObservableObject {
         lastDiscovery = now
         let discover = self.discover
         let found = await Task.detached(priority: .utility) { discover() }.value
-        guard active else { return }
+        guard active else {
+            // Nothing was added, so the next start looks again.
+            lastDiscovery = nil
+            return
+        }
         setSettings(settings.addingDiscovered(found))
     }
 
