@@ -1111,7 +1111,7 @@ private struct AwakeMenuDetail: View {
                         Text("Durdurana kadar").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Text(session.keepDisplayAwake ? "Ekran da açık" : "Yalnız sistem").font(.caption2).foregroundStyle(.tertiary)
+                Text(session.keepDisplayAwake ? "Ekran da açık" : "Yalnız sistem").font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: PocketSpacing.xs) {
@@ -1436,7 +1436,7 @@ private struct NightModeSection: View {
                 HStack(spacing: PocketSpacing.m) {
                     Label(sunrise.dayAndTime(date: .omitted, time: .shortened), systemImage: "sunrise").help("Gün doğumu")
                     Label(sunset.dayAndTime(date: .omitted, time: .shortened), systemImage: "sunset").help("Gün batımı")
-                    if let name = settings.locationName { Text(verbatim: name).lineLimit(1).foregroundStyle(.tertiary) }
+                    if let name = settings.locationName { Text(verbatim: name).lineLimit(1).foregroundStyle(.secondary) }
                 }
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }

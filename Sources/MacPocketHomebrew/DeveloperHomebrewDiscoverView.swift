@@ -178,7 +178,7 @@ private struct HomebrewDiscoverTable: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text("Son \(model.popularPeriod.days) günde \(installs) kurulum"))
         } else {
-            Text(verbatim: "—").foregroundStyle(.tertiary).accessibilityLabel(Text("Kurulum sayısı yok"))
+            Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel(Text("Kurulum sayısı yok"))
         }
     }
 

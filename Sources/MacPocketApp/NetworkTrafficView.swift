@@ -286,7 +286,7 @@ struct TrafficStat: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
                 Text(verbatim: value).font(.title3.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
-                if let footnote { Text(verbatim: footnote).font(.caption2).foregroundStyle(.tertiary) }
+                if let footnote { Text(verbatim: footnote).font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
         }

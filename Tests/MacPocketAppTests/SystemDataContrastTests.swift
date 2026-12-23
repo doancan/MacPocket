@@ -130,9 +130,21 @@ final class SystemDataContrastTests: XCTestCase {
 
     /// `PocketTone.color` and the plain system colors are for symbols and fills; words use the readable variant.
     func testWordsNeverUseAPlainStatusColor() throws {
+        XCTAssertEqual(try wordsStyled(/foregroundStyle\([^\n]*?(\.(orange|red|green|yellow)\b(?!\.readableText)|[Tt]one(\.\w+)?\.color\b)/), [],
+                       "words in a color that is too faint in light mode")
+    }
+
+    /// The third label level is about 2:1 on a card: enough for a chevron, not for words.
+    func testWordsAreNotFainterThanSecondaryText() throws {
+        // Not covered yet: the menu bar panel's modules and the pmset names of the power settings.
+        let uncovered = ["MenuBarModules.swift", "PowerSettingsPanel.swift"]
+        XCTAssertEqual(try wordsStyled(/foregroundStyle\(\.(tertiary|quaternary)\)/).filter { place in !uncovered.contains { place.hasPrefix($0) } }, [])
+    }
+
+    /// Where the sources give a `Text` or `Label` a style that matches `plain`, as "File.swift:line".
+    private func wordsStyled<Output>(_ plain: Regex<Output>) throws -> [String] {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources")
-        let plain = /foregroundStyle\([^\n]*?(\.(orange|red|green|yellow)\b(?!\.readableText)|[Tt]one(\.\w+)?\.color\b)/
         let view = /\b(Text|Label|Image|Button|Toggle|Circle|Group|[HVZ]Stack)\b ?[\(\{]/
         var found: [String] = []
         let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
@@ -151,6 +163,6 @@ final class SystemDataContrastTests: XCTestCase {
                 if ["Text", "Label"].contains(base), !chain.contains(".iconOnly") { found.append("\(file.lastPathComponent):\(index + 1)") }
             }
         }
-        XCTAssertEqual(found, [], "words in a color that is too faint in light mode")
+        return found
     }
 }

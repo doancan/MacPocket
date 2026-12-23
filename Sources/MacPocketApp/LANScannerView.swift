@@ -741,7 +741,7 @@ private struct LANDeviceRow: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                if let detail { Text(detail).font(.caption).foregroundStyle(.tertiary).lineLimit(1) }
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: PocketSpacing.m)
             VStack(alignment: .trailing, spacing: 2) {

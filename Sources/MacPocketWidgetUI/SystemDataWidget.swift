@@ -85,7 +85,7 @@ public struct SystemDataWidgetView: View {
             Text("\(sizeText(summary.safeBytes)) güvenle boşaltılabilir").font(.caption2).foregroundStyle(Color.green.readableText).lineLimit(1).minimumScaleFactor(0.7)
             Text("\(sizeText(summary.freeBytes)) boş").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             // The small size has no room for a label; the date alone says how old the numbers are.
-            Text(verbatim: summary.date.formatted(.dateTime.day().month().hour().minute().locale(.current.withTwentyFourHourClock))).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+            Text(verbatim: summary.date.formatted(.dateTime.day().month().hour().minute().locale(.current.withTwentyFourHourClock))).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -100,7 +100,7 @@ public struct SystemDataWidgetView: View {
             }
             Spacer(minLength: 0)
             safeBar(summary)
-            Text(verbatim: summary.date.formatted(.dateTime.day().month().hour().minute().locale(.current.withTwentyFourHourClock))).font(.caption2).foregroundStyle(.tertiary)
+            Text(verbatim: summary.date.formatted(.dateTime.day().month().hour().minute().locale(.current.withTwentyFourHourClock))).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
