@@ -24,7 +24,7 @@ final class LANScannerModel {
     private(set) static var created: LANScannerModel?
     static let knownKey = "MacPocket.lan.known"
     private static let watchKey = "MacPocket.lan.watch"
-    private static let selectedKey = "MacPocket.lan.selectedNetworks"
+    static let selectedKey = "MacPocket.lan.selectedNetworks"
     private static let customKey = "MacPocket.lan.customRanges"
 
     struct CustomRange: Codable, Equatable, Hashable {
@@ -51,16 +51,19 @@ final class LANScannerModel {
     private(set) var oui: OUIDatabase?
     var watch: Bool {
         didSet {
-            defaults.set(watch, forKey: Self.watchKey)
+            // Only a change: following a reset must not store the default as a choice.
+            if watch != defaults.bool(forKey: Self.watchKey) { defaults.set(watch, forKey: Self.watchKey) }
             scheduleWatch()
             if watch { Task { _ = await PocketAlertNotifier.requestAuthorization() } }
         }
     }
     @ObservationIgnored private var timer: Timer?
+    /// An imported watch setting waits for the module.
+    @ObservationIgnored private var stoppedForModule = false
     @ObservationIgnored private var retried = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var editingRanges = false
-    @ObservationIgnored private var customObserver: AnyCancellable?
+    @ObservationIgnored private var settingObservers: [AnyCancellable] = []
 
     /// `shared` in the app; tests pass their own preferences.
     init(defaults: UserDefaults = .standard) {
@@ -72,13 +75,21 @@ final class LANScannerModel {
             known = LANKnownDevices()
         }
         watch = defaults.bool(forKey: Self.watchKey)
-        selected = Set(defaults.stringArray(forKey: Self.selectedKey) ?? [])
+        selected = Self.storedSelection(in: defaults)
         custom = Self.storedCustom(in: defaults)
         scheduleWatch()
         loadVendors()
-        // Follows Settings › Import and Reset, so the next range change does not save the older list over them.
-        customObserver = DefaultsKeyObserver.shared.follow([Self.customKey], in: defaults, into: self, \.custom,
-                                                           load: Self.storedCustom(in:))
+        // Follow Settings › Import and Reset, so the next change does not save the older values over them and a reset
+        // ends the watch.
+        settingObservers = [
+            DefaultsKeyObserver.shared.follow([Self.customKey], in: defaults, into: self, \.custom, load: Self.storedCustom(in:)),
+            DefaultsKeyObserver.shared.follow([Self.selectedKey], in: defaults, into: self, \.selected, load: Self.storedSelection(in:)),
+            DefaultsKeyObserver.shared.follow([Self.watchKey], in: defaults, into: self, \.watch) { $0.bool(forKey: Self.watchKey) },
+        ]
+    }
+
+    private static func storedSelection(in defaults: UserDefaults) -> Set<String> {
+        Set(defaults.stringArray(forKey: selectedKey) ?? [])
     }
 
     private static func storedCustom(in defaults: UserDefaults) -> [CustomRange] {
@@ -95,6 +106,7 @@ final class LANScannerModel {
     /// With the network tools module: the new-device watch stops, and the last scan and the vendor database are let
     /// go. Known devices and the settings stay.
     func stopForModule() {
+        stoppedForModule = true
         timer?.invalidate()
         timer = nil
         results = []
@@ -104,6 +116,7 @@ final class LANScannerModel {
     }
 
     func startForModule() {
+        stoppedForModule = false
         scheduleWatch()
         if oui == nil { loadVendors() }
     }
@@ -253,7 +266,7 @@ final class LANScannerModel {
     private func scheduleWatch() {
         timer?.invalidate()
         timer = nil
-        guard watch else { return }
+        guard watch, !stoppedForModule else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { _ in
             Task { @MainActor in await LANScannerModel.shared.scan(notify: true) }
         }
