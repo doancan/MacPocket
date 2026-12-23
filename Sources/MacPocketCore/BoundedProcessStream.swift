@@ -162,10 +162,25 @@ final class LineSplitter: @unchecked Sendable {
                 return Data(lines)
             }
             guard pending.count >= Self.maximumPendingBytes else { return nil }
-            defer { pending = Data() }
-            return pending
+            // A letter the chunk ends in the middle of waits for its other bytes.
+            let ready = pending.dropLast(Self.unfinishedLetterLength(pending))
+            pending = Data(pending.suffix(from: ready.endIndex))
+            return Data(ready)
         }
         if let ready { onText(String(decoding: ready, as: UTF8.self)) }
+    }
+
+    /// How many bytes at the end of `text` start a UTF-8 letter without completing it.
+    private static func unfinishedLetterLength(_ text: Data) -> Int {
+        let ending = text.suffix(4).reversed()
+        guard let position = ending.enumerated().first(where: { $0.element & 0xC0 != 0x80 }) else { return 0 }
+        let letterLength = switch position.element {
+        case 0xC2...0xDF: 2
+        case 0xE0...0xEF: 3
+        case 0xF0...0xF4: 4
+        default: 1
+        }
+        return position.offset + 1 < letterLength ? position.offset + 1 : 0
     }
 
     /// Passes on what is left when the output has ended.
