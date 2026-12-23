@@ -5,6 +5,64 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.6.2 — December 23, 2026
+
+### Improved
+- Task Manager’s columns and view choices are part of Reset All Settings and of the settings file.
+
+### Changed
+- The Turkish texts of the SSH pages address you informally, like the rest of MacPocket.
+
+### Fixed
+- A crash or a full disk no longer costs the whole screen recording when the microphone is silent or unplugged.
+- Shrinking a file over 128 MB in Disk Cleaner now compares the whole copy with the original before replacing it.
+- Resetting or importing settings also deletes the API keys of the AI Usage accounts it removes.
+- Disk Cleaner no longer lists or cleans a row you hid while a scan was running.
+- An SSH backup is no longer deleted at once when older backups carry a later date.
+- Saving SSH files works again when an old backup is locked and cannot be deleted.
+- Extracting a RAR archive no longer fails now and then while another copy of MacPocket extracts one too.
+- Undo in the screenshot editor still works after saving, so a wrong mark can be taken back.
+- Sound stays in sync in long screen recordings, also when the microphone skips now and then or its clock is slightly off.
+- Brightness and volume reach a monitor that is still waking, and night mode no longer takes its old brightness for the day level.
+- Homebrew’s automatic update skips an app you open, or a package you switch off, while it is running.
+- Warnings, errors, metric values and Task Manager growth are easy to read in light mode.
+- Every time of day is written on the 24-hour clock, such as 17:05, also on a Mac set to 12-hour time.
+- When something other than a RAR archive goes wrong, MacPocket says what it was instead of calling the archive damaged.
+- AI Usage writes percentages the way your region does, like the rest of the app.
+- The Command Bar names the keys that work on the selected row, such as plain text paste and Show in Finder.
+- Corrected English labels: Shut Down for simulators and scheduled power events, Not connected for sound devices.
+- A monitor that is slow to answer after wake is no longer dimmed a second time in software.
+- A monitor’s brightness is no longer left dimmed when MacPocket quits right after changing it.
+- Labels and controls line up across the cards of the Mouse page.
+- The badges of a project stay readable in a narrow window on the Developer page.
+- The pause and stop buttons of a screen recording are easier to read and to click.
+- A screen recording whose file could not be closed in time is no longer deleted afterwards.
+- With Reduce Motion on, detail panels and screenshot previews appear without sliding.
+- Unplugging headphones no longer turns up speakers that are already quieter than the chosen level.
+- The Task Manager summary shows every value in full in a narrow window.
+- The Type column of Task Manager shows “Background” in full.
+- The Turkish texts call the Trash by one name, the one Finder uses.
+- With VoiceOver, copy, pin and delete work on every row of the clipboard page.
+- VoiceOver reads the row you reach with the arrow keys in the clipboard panel and the Command Bar.
+- The weather keeps updating by itself after its API key could not be read once from a locked keychain.
+- The Mac Status widget no longer goes on showing MacPocket as running when it quits during an update.
+- A GIF of a recording that stays still for more than eleven minutes keeps its full length.
+- Internet Control says when the filter still uses the earlier rules after a settings reset or import.
+- Resetting or importing settings reaches the LAN Scanner at once, including its new-device watch.
+- Live tool output no longer shows broken characters in very long lines with Turkish letters.
+- Maintenance keeps an imported task selection when you change it afterwards.
+- Resetting settings turns off the option that stops Music from opening, without a relaunch.
+- Projects no longer calls a repository clean when its detached HEAD has commits that are on no branch.
+- Images pasted on the Shelf are no longer lost when the Library folder is a link to another disk.
+- Shrinking a folder no longer splits a file with several hard links when one of them is in a read-only folder.
+- Shrinking a folder keeps the original file when the compressed copy cannot be read back completely to compare it.
+- Simulator links and push payloads, which can hold tokens, are no longer written to the settings file.
+- Backing up SSH names the files that could not be copied into the backup.
+- SSH backups that cannot be read show the reason instead of a comparison with everything removed.
+- Plugging a display back in right after unplugging it puts the windows back and no longer loses their saved places.
+- Window Layout moves a window that cannot shrink to a smaller display instead of leaving it on the edge of its old one.
+- Restoring a window’s previous position keeps it in view when the display it was on is no longer connected.
+
 ## 1.6.1 — December 23, 2026
 
 ### Features
