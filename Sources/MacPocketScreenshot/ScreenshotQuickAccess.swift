@@ -204,7 +204,8 @@ final class QuickAccessModel: ObservableObject {
 
     func edit() {
         guard active, !working else { return }
-        ScreenshotEditor.open(capture, service: service) { [weak self] updated in self?.capture = updated }
+        // The card stays while a capture runs: it may be the only place the picture is.
+        guard ScreenshotEditor.open(capture, service: service, onSave: { [weak self] updated in self?.capture = updated }) else { return }
         close?()
     }
     func pin() { guard active, !working else { return }; if service.pin(capture) { close?() } }

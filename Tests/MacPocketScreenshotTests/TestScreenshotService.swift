@@ -16,6 +16,17 @@ extension XCTestCase {
         return service
     }
 
+    /// Asks where to save, and leaves the clipboard, the speakers and the screen alone.
+    func quietScreenshotSettings() -> ScreenshotSettings {
+        var settings = ScreenshotSettings()
+        settings.saveDestination = .ask
+        settings.copyToClipboard = false
+        settings.quickCopy = false
+        settings.showOverlay = false
+        settings.playSound = false
+        return settings
+    }
+
     /// A white picture.
     func testPicture(width: Int = 100, height: Int = 80) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
