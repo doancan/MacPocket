@@ -35,4 +35,18 @@ final class PageActionWordingTests: XCTestCase {
             XCTAssertNil(english[key], "use the one spelling of this action instead of “\(key)”")
         }
     }
+
+    /// Of two lines with one key only one is used, so the other is a translation nobody sees.
+    func testNoEnglishTableHoldsAKeyTwice() throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources")
+        for table in ["en.lproj/Localizable.strings", "Widget/en.lproj/Localizable.strings"] {
+            let text = try String(contentsOf: resources.appendingPathComponent(table), encoding: .utf8)
+            let keys = text.components(separatedBy: "\n").compactMap { line in
+                line.hasPrefix("\"") ? line.range(of: "\" = \"").map { String(line[..<$0.lowerBound]) } : nil
+            }
+            let twice = Dictionary(grouping: keys) { $0 }.filter { $0.value.count > 1 }.keys.sorted()
+            XCTAssertEqual(twice, [], table)
+        }
+    }
 }
