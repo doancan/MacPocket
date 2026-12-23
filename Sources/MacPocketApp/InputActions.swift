@@ -2,7 +2,7 @@ import AppKit
 import MacPocketClipboard
 import MacPocketCore
 
-/// Performs a button or gesture action. Mouse buttons and trackpad taps share one executor; tests and runtime
+/// Performs a button or gesture action. Mouse buttons and trackpad gestures share one implementation; tests and runtime
 /// audits inject a recorder instead of posting real input.
 @MainActor protocol InputActionPerforming: AnyObject {
     func isAvailable(_ action: MouseButtonAction) -> Bool
@@ -13,6 +13,8 @@ import MacPocketCore
 /// Every posted event carries `marker`, so MacPocket's own event taps let it through instead of acting on it again.
 @MainActor final class SystemInputActions: InputActionPerforming {
     static let shared = SystemInputActions()
+    /// For trackpad gestures: no back button to stand in for, so Back and Forward fall back to ⌘[ and ⌘].
+    static let trackpad = SystemInputActions(navigationFallback: .keys)
     nonisolated static let marker: Int64 = 0x4D50_4D42
     /// The Apps launcher that replaced Launchpad (macOS 26 and later).
     static let applicationsBundleID = "com.apple.apps.launcher"
@@ -25,7 +27,12 @@ import MacPocketCore
     }()
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    let navigationFallback: NavigationFallback
+
+    init(defaults: UserDefaults = .standard, navigationFallback: NavigationFallback = .mouseButton) {
+        self.defaults = defaults
+        self.navigationFallback = navigationFallback
+    }
 
     static var applicationsAvailable: Bool {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: applicationsBundleID) != nil
@@ -56,7 +63,7 @@ import MacPocketCore
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
         case .middleClick: for event in Self.middleClickEvents() { event.post(tap: .cgSessionEventTap) }
         case .optionClick: for event in Self.optionClickEvents() { event.post(tap: .cgSessionEventTap) }
-        case .appCommand(let command): AppCommandPerformer.shared.perform(command)
+        case .appCommand(let command): AppCommandPerformer.shared.perform(command, navigationFallback: navigationFallback)
         case .reopenOrNewTab: AppCommandPerformer.shared.reopenOrNewTab()
         case .commandBar: CommandBarService.shared.show()
         case .clipboard: ClipboardService.shared.togglePanel()

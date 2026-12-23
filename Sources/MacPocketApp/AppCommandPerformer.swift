@@ -19,6 +19,8 @@ struct AppCommandTarget: Equatable, Sendable {
     let bundleID: String?
     /// false for MacPocket itself, whose menus are never read this way.
     var readsMenus = true
+    /// What Back and Forward send when the app's menus have no item for them.
+    var navigationFallback = NavigationFallback.mouseButton
 }
 
 /// A key to post, with the character a built-in command forces on its key-down (see
@@ -120,7 +122,8 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         let scope = AppCommandCatalog.menuScope(for: command)
         // A scoped command (back, forward) whose item is there but disabled has nowhere to go now: no fallback.
         var foundDisabled = false
-        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { catalogTitles -> Access.Element? in
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID,
+                                                   navigationFallback: target.navigationFallback) { catalogTitles -> Access.Element? in
             guard let key else { return nil }
             // Folded once here rather than for every menu item the walk compares.
             let titles = AppCommandCatalog.normalizedTitles(catalogTitles)
@@ -145,7 +148,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
             }
         }
         switch resolution {
-        case .keys(let combo): return .keys(combo)
+        case .keys(let combo): return foundDisabled ? .nothing : .keys(combo)
         case .mouseButton(let number): return foundDisabled ? .nothing : .mouseButton(number)
         case .nothing: return .nothing
         case .menuItem(let item):
@@ -174,7 +177,8 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
     /// Accessibility, a timeout), so "not found" is said only after every read answered.
     func preview(_ command: AppCommand, on target: Target) -> AppCommandPreview {
         var incomplete = false
-        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> [String]? in
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID,
+                                                   navigationFallback: target.navigationFallback) { titles -> [String]? in
             guard target.readsMenus, let processID = target.processID else { return nil }
             switch findItem(titles: AppCommandCatalog.normalizedTitles(titles), processID: processID,
                             scope: AppCommandCatalog.menuScope(for: command)) {
@@ -352,7 +356,7 @@ final class AppCommandExecutor<Access: AppMenuAccess>: AppCommandExecuting {
             switch outcome {
             case .keys(let combo):
                 guard environment.frontmostProcessID() == target.processID else { return }
-                postUnlessTyping(KeyPost(combo: combo))
+                postUnlessTyping(KeyPost(combo: combo, character: AppCommandCatalog.keyCharacter(for: command)))
             case .mouseButton(let number):
                 guard environment.frontmostProcessID() == target.processID else { return }
                 environment.postMouseButton(number)
@@ -443,7 +447,11 @@ final class AppCommandPerformer: @unchecked Sendable {
     }
 
     /// Resolves the command for the app that was frontmost when the action fired.
-    @MainActor func perform(_ command: AppCommand) { submit(.command(command, Self.frontmostTarget())) }
+    @MainActor func perform(_ command: AppCommand, navigationFallback: NavigationFallback) {
+        var target = Self.frontmostTarget()
+        target.navigationFallback = navigationFallback
+        submit(.command(command, target))
+    }
 
     /// Reopens what the frontmost app closed last, or opens a new tab when it has nothing to reopen.
     @MainActor func reopenOrNewTab() { submit(.reopenOrNewTab(Self.frontmostTarget())) }

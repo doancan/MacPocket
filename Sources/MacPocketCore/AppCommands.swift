@@ -14,6 +14,10 @@ public enum AppCommandPreset: Equatable, Sendable {
     case menu([String])
 }
 
+/// What Back and Forward send to an app without a menu item for them. A mouse button stands in for the mouse's own
+/// back and forward buttons; a trackpad gesture has none and sends ⌘[ and ⌘].
+public enum NavigationFallback: Equatable, Sendable { case mouseButton, keys }
+
 public enum AppCommandResolution<Item> {
     case keys(KeyCombo)
     case menuItem(Item)
@@ -27,6 +31,8 @@ public enum AppCommandCatalog {
     private static let bKey: UInt16 = 11
     private static let leftArrowKey: UInt16 = 123
     private static let rightArrowKey: UInt16 = 124
+    private static let leftBracketKey: UInt16 = 33
+    private static let rightBracketKey: UInt16 = 30
 
     /// Standard AppKit and app menu titles, English and Turkish. Matching is exact after `normalizedTitle`, so a
     /// longer title that merely contains one of these never counts.
@@ -111,6 +117,24 @@ public enum AppCommandCatalog {
         }
     }
 
+    /// ⌘[ and ⌘], the back and forward keys of Safari, Finder and most browsers, whatever the language of their menus.
+    private static func navigationKeys(for command: AppCommand) -> KeyCombo? {
+        switch command {
+        case .back: KeyCombo(keyCode: leftBracketKey, modifiers: .command)
+        case .forward: KeyCombo(keyCode: rightBracketKey, modifiers: .command)
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
+        }
+    }
+
+    /// The character a posted fallback key carries: on a Turkish layout the bracket keys would type ğ and ü.
+    public static func keyCharacter(for command: AppCommand) -> String? {
+        switch command {
+        case .back: "["
+        case .forward: "]"
+        case .previousTab, .nextTab, .leftSidebar, .rightSidebar: nil
+        }
+    }
+
     /// The mouse button apps without a menu item still understand: the back (button 4, number 3) and forward
     /// (button 5, number 4) buttons, as a mouse that has them would send.
     public static func fallbackMouseButton(for command: AppCommand) -> Int? {
@@ -121,11 +145,11 @@ public enum AppCommandCatalog {
         }
     }
 
-    /// Preset, then an enabled menu item with a known title, then the fallback key or mouse button, then nothing. `findMenuItem`
-    /// returns only an enabled item and runs only when no key preset decides first. A disabled item does not stop
+    /// Preset, then an enabled menu item with a known title, then the fallback key or mouse button, then nothing.
+    /// `navigationFallback` chooses between the two for Back and Forward. `findMenuItem` returns only an enabled item and runs only when no key preset decides first. A disabled item does not stop
     /// resolution: AppKit adds a disabled "Show Next Tab" to windows without native tabs, while the app's own tabs
     /// may still answer ⌃⇥.
-    public static func resolve<Item>(_ command: AppCommand, bundleID: String?,
+    public static func resolve<Item>(_ command: AppCommand, bundleID: String?, navigationFallback: NavigationFallback = .mouseButton,
                                       findMenuItem: ([String]) -> Item?) -> AppCommandResolution<Item> {
         var titles = menuTitles(for: command)
         switch bundleID.flatMap({ presets[$0]?[command] }) {
@@ -135,6 +159,7 @@ public enum AppCommandCatalog {
         }
         if let item = findMenuItem(titles) { return .menuItem(item) }
         if let combo = fallbackKeys(for: command) { return .keys(combo) }
+        if navigationFallback == .keys, let combo = navigationKeys(for: command) { return .keys(combo) }
         return fallbackMouseButton(for: command).map { .mouseButton($0) } ?? .nothing
     }
 

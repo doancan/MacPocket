@@ -88,7 +88,7 @@ enum TrackpadCommandPreviewState: Equatable, Sendable {
         }
         guard !missing.isEmpty else { return result }
         let target = AppCommandTarget(processID: processID, bundleID: bundleID,
-                                      readsMenus: processID != ProcessInfo.processInfo.processIdentifier)
+                                      readsMenus: processID != ProcessInfo.processInfo.processIdentifier, navigationFallback: .keys)
         let resolve = resolve, wanted = missing
         let resolved: [(AppCommand, AppCommandPreview)] = await withCheckedContinuation { continuation in
             queue.async { continuation.resume(returning: wanted.map { ($0, resolve($0, target)) }) }

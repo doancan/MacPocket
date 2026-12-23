@@ -112,5 +112,8 @@ differences:
 
 - Their titles ("Back", "Forward", "Geri", "İleri" and the "Go …" forms) are common words, so they count only in the
   navigation menus (History, Go, Navigate, View and their Turkish names). Mail's Message › Forward never matches.
-- With no menu item, the fallback is the mouse's own back or forward button (Core Graphics buttons 3 and 4), posted
-  at the pointer and marked as MacPocket's, which apps that support mouse navigation understand.
+- With no menu item, a mouse button falls back to the mouse's own back or forward button (Core Graphics buttons 3
+  and 4), posted at the pointer and marked as MacPocket's, which apps that support mouse navigation understand.
+- A trackpad gesture has no such button to stand in for and falls back to ⌘[ and ⌘], as before. Titles are known only
+  in English and Turkish, so in a German Safari (Verlauf › Zurück) the keys are what makes the gesture work.
+- A menu item that is there but disabled means there is nowhere to go: neither fallback is sent.
