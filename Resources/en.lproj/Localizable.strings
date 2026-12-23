@@ -2420,7 +2420,6 @@
 "Kapalıysa MacPocket yalnız menü çubuğunda başlar." = "When off, MacPocket starts in the menu bar only.";
 "Hazırsın" = "You’re all set";
 "%lld / %lld izin verildi. Eksik izinleri buradan ya da onu kullanan aracın içinden sonra da verebilirsin." = "%lld of %lld permissions granted. You can grant the rest here, or later from the tool that uses them.";
-"Şimdi Ver" = "Grant Now";
 "Kurulum Sihirbazı…" = "Setup Wizard…";
 "İzinler ve kurulum" = "Permissions and setup";
 "Kurulum Sihirbazını Aç…" = "Open Setup Wizard…";
