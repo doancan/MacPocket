@@ -55,4 +55,19 @@ final class PageActionWordingTests: XCTestCase {
             XCTAssertEqual(twice, [], table)
         }
     }
+
+    /// One Turkish word can need several English ones: these places have a key of their own, and must not go back to
+    /// sharing the disk's “Not mounted” and “Eject” or a window's “Close”.
+    func testWordsWithSeveralMeaningsKeepTheirOwnEnglish() throws {
+        let english = try english(), sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources")
+        for (file, key, value) in [("MacPocketApp/AudioOutputView.swift", "AudioOutput.device.disconnected", "Not connected"),
+                                   ("MacPocketHomebrew/DeveloperHomebrewAutoUpdateView.swift", "Homebrew.autoUpdate.remove", "Remove"),
+                                   ("MacPocketApp/DeveloperSimulatorsView.swift", "Action.shutDown", "Shut Down"),
+                                   ("MacPocketCore/PowerSchedule.swift", "Action.shutDown", "Shut Down"),
+                                   ("MacPocketProcesses/ForgottenViews.swift", "Action.shutDown", "Shut Down")] {
+            XCTAssertEqual(english[key], value)
+            XCTAssertTrue(try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8).contains("\"\(key)\""), file)
+        }
+    }
 }
