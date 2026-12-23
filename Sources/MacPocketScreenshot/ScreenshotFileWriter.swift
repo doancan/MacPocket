@@ -10,10 +10,24 @@ enum ScreenshotFileWriter {
     private static let ordinaryFileMode: mode_t = 0o666
 
     static func write(_ data: Data, folder: URL, date: Date, prefix: String, format: ScreenshotFormat) throws -> URL {
-        try Task.checkCancellation()
         guard folder.isFileURL, !prefix.isEmpty, !prefix.contains("/"), !prefix.contains("\0"), prefix.utf8.count <= 128 else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
+        return try write(data, folder: folder) {
+            ScreenshotFiles.url(in: folder, at: date, prefix: prefix, format: format) { FileManager.default.fileExists(atPath: $0.path) }
+        }
+    }
+
+    /// Writes an edited copy beside `original`, which stays as it is.
+    static func writeEditedCopy(_ data: Data, of original: URL, suffix: String, format: ScreenshotFormat) throws -> URL {
+        try write(data, folder: original.deletingLastPathComponent()) {
+            ScreenshotFiles.editedURL(of: original, suffix: suffix, format: format) { FileManager.default.fileExists(atPath: $0.path) }
+        }
+    }
+
+    /// - Parameter freeName: a name in `folder` that is free now; asked again when another file takes it first.
+    private static func write(_ data: Data, folder: URL, freeName: () -> URL) throws -> URL {
+        try Task.checkCancellation()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let temporary = folder.appendingPathComponent(".MacPocket-\(UUID().uuidString).tmp")
         let descriptor = temporary.withUnsafeFileSystemRepresentation { path in path.map { Darwin.open($0, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, ordinaryFileMode) } ?? -1 }
@@ -34,7 +48,7 @@ enum ScreenshotFileWriter {
         opened = false
         for _ in 0..<100 {
             try Task.checkCancellation()
-            let destination = ScreenshotFiles.url(in: folder, at: date, prefix: prefix, format: format) { FileManager.default.fileExists(atPath: $0.path) }
+            let destination = freeName()
             let result = temporary.withUnsafeFileSystemRepresentation { from in
                 destination.withUnsafeFileSystemRepresentation { to in
                     guard let from, let to else { return Int32(-1) }

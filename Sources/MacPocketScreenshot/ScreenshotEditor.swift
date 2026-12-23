@@ -225,6 +225,16 @@ package final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var renderFailed = false
     private(set) var outputTask: Task<Void, Never>?
     private var closed = false
+    /// The file this editor wrote, which later saves update. The file it was opened with is never written.
+    private var ownFile: WrittenFile?
+
+    /// A file as this editor wrote it. Its path alone is not enough: the file can be moved and another take the name.
+    private struct WrittenFile {
+        let url: URL
+        let identity: FileIdentity?
+        init(_ url: URL) { self.url = url; identity = try? FileIdentity.read(url) }
+        var isStillThere: Bool { identity != nil && (try? FileIdentity.read(url)) == identity }
+    }
     private var undoStack: [ScreenshotDrawing] = []
     private var redoStack: [ScreenshotDrawing] = []
     private unowned let service: ScreenshotService
@@ -386,11 +396,38 @@ package final class ScreenshotEditorModel: ObservableObject {
         return url as NSURL
     }
 
-    /// Overwrites the capture's file, or saves a new one in the screenshot folder when it has none.
+    private enum SaveTarget {
+        case file(URL)
+        case copy(of: URL)
+        case screenshotFolder
+    }
+
+    /// Keeps the file the editor was opened with and writes an edited copy beside it; a capture without a file goes to
+    /// the screenshot folder. Saving again updates the file written first, unless it
+    /// was moved or changed since: then another copy is written.
     func save() {
         guard !outputBusy, !closed else { return }
         guard commitPending() else { return }
-        saveUpdated(to: capture.fileURL)
+        if let ownFile { return saveUpdated(to: ownFile.isStillThere ? .file(ownFile.url) : .copy(of: ownFile.url)) }
+        guard let original = capture.fileURL else { return saveUpdated(to: .screenshotFolder) }
+        guard dirty || !FileManager.default.fileExists(atPath: original.path) else {
+            service.host.notify(String(localized: "Kaydedildi"), "checkmark.circle")   // the file already holds the picture
+            return
+        }
+        saveUpdated(to: .copy(of: original))
+    }
+
+    /// What an edited copy adds to the name of its original.
+    static var editedSuffix: String { " " + String(localized: "düzenlendi") }
+
+    /// The name Save As starts with: this editor's own file, else that of the copy Save would write.
+    var suggestedFileName: String {
+        let format = service.settings.format
+        if let ownFile { return ownFile.url.deletingPathExtension().appendingPathExtension(format.fileExtension).lastPathComponent }
+        guard let original = capture.fileURL else {
+            return ScreenshotFiles.url(in: URL(fileURLWithPath: "/"), at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) { _ in false }.lastPathComponent
+        }
+        return ScreenshotFiles.editedURL(of: original, suffix: Self.editedSuffix, format: format) { FileManager.default.fileExists(atPath: $0.path) }.lastPathComponent
     }
 
     /// Saves what is unsaved, after an output still running. False when it could not be saved.
@@ -411,19 +448,18 @@ package final class ScreenshotEditorModel: ObservableObject {
         let panel = NSSavePanel()
         let format = service.settings.format
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .png]
-        panel.nameFieldStringValue = capture.fileURL?.lastPathComponent
-            ?? ScreenshotFiles.url(in: URL(fileURLWithPath: "/"), at: capture.date, prefix: String(localized: "Ekran Resmi"), format: format) { _ in false }.lastPathComponent
+        panel.nameFieldStringValue = suggestedFileName
         guard let window else { return }
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
             MainActor.assumeIsolated {
                 guard let self, !self.closed else { return }
-                self.saveUpdated(to: url)
+                self.saveUpdated(to: .file(url))
             }
         }
     }
 
-    private func saveUpdated(to url: URL?) {
+    private func saveUpdated(to target: SaveTarget) {
         guard !outputBusy, !closed, !renderFailed else { return }
         var updated = capture
         updated.image = rendered
@@ -434,17 +470,29 @@ package final class ScreenshotEditorModel: ObservableObject {
             guard let self else { return }
             defer { self.outputBusy = false; self.outputTask = nil }
             do {
-                if let url {
-                    let format = ScreenshotFormat.allCases.first { $0.fileExtension == url.pathExtension.lowercased() } ?? settings.format
-                    try await ScreenshotAsyncOutput.write(updated.image, to: url, format: format, quality: settings.quality, scale: Double(updated.scale))
-                    updated.fileURL = url
-                } else {
-                    updated.fileURL = try await self.service.saveAsync(updated)
+                func format(of url: URL) -> ScreenshotFormat {
+                    ScreenshotFormat.allCases.first { $0.fileExtension == url.pathExtension.lowercased() } ?? settings.format
                 }
+                let file: URL
+                var notice = String(localized: "Kaydedildi")
+                switch target {
+                case .file(let url):
+                    try await ScreenshotAsyncOutput.write(updated.image, to: url, format: format(of: url), quality: settings.quality, scale: Double(updated.scale))
+                    file = url
+                case .copy(let original):
+                    file = try await ScreenshotAsyncOutput.writeEditedCopy(updated.image, of: original, suffix: Self.editedSuffix, format: format(of: original),
+                                                                           quality: settings.quality, scale: Double(updated.scale))
+                    notice = String(localized: "Düzenlenmiş kopya kaydedildi: \(file.lastPathComponent)")
+                case .screenshotFolder:
+                    file = try await self.service.saveAsync(updated)
+                }
+                // A file written before the window closed still belongs in the history while the tool runs.
+                if !Task.isCancelled || self.service.moduleRunning { self.service.noteSaved(file, image: updated.image, mode: updated.mode) }
                 try Task.checkCancellation()
                 guard !self.closed else { return }
-                if let url = updated.fileURL { self.service.noteSaved(url, image: updated.image, mode: updated.mode) }
-                self.finishSave(updated, of: savedDrawing)
+                updated.fileURL = file
+                self.ownFile = WrittenFile(file)
+                self.finishSave(updated, of: savedDrawing, notice: notice)
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
     }
@@ -455,12 +503,12 @@ package final class ScreenshotEditorModel: ObservableObject {
         service.host.notify(String(localized: "Görüntü dışa aktarılamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
     }
 
-    private func finishSave(_ updated: ScreenshotCapture, of drawing: UUID) {
+    private func finishSave(_ updated: ScreenshotCapture, of drawing: UUID, notice: String) {
         capture = updated
         savedDrawing = drawing
         window?.title = updated.fileURL?.lastPathComponent ?? window?.title ?? ""
         onSave(updated)
-        service.host.notify(String(localized: "Kaydedildi"), "checkmark.circle")
+        service.host.notify(notice, "checkmark.circle")
     }
 }
 

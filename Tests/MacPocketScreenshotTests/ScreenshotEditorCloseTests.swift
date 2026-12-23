@@ -47,6 +47,7 @@ final class ScreenshotEditorCloseTests: XCTestCase {
         await window.closeTask?.value
         XCTAssertFalse(isOpen(window))
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(window.model.capture.fileURL, file, "no copy was made either")
     }
 
     func testSavingWritesTheTypedTextAndThenCloses() async throws {
@@ -57,7 +58,10 @@ final class ScreenshotEditorCloseTests: XCTestCase {
         XCTAssertFalse(window.windowShouldClose(window))
         await window.closeTask?.value
         XCTAssertFalse(isOpen(window))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        let copy = try XCTUnwrap(model.capture.fileURL)
+        addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+        XCTAssertNotEqual(copy, file)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
     }
 
     func testAFailedSaveKeepsTheWindow() async throws {

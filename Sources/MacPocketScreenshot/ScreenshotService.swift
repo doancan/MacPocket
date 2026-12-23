@@ -468,7 +468,7 @@ package final class ScreenshotService: ObservableObject {
         saveHistory()
     }
 
-    /// Re-saves the history after an edit overwrote or added a file.
+    /// Re-saves the history after an edit added or updated a file.
     func noteSaved(_ url: URL, image: CGImage, mode: ScreenshotMode) {
         history.add(ScreenshotHistoryEntry(path: url.path, date: Date(), mode: mode, pixelWidth: image.width, pixelHeight: image.height))
         saveHistory()
