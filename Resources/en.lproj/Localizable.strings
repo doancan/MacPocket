@@ -4995,6 +4995,10 @@
 "Sistem Verisi boyutu" = "System Data size";
 "Son taramanın değerlerini gösterir; kendiliğinden tarama yapmaz. Günlük tarama açıksa sayı kendini yeniler." = "Shows the numbers of the last scan; it never scans by itself. With the daily scan on, the number refreshes itself.";
 "Sıkıştırma aracı başarısız oldu: %@" = "The compression tool failed: %@";
+"Sıkıştırılmış kopya yerine konamadı; işlem durduruldu ve dosya olduğu gibi duruyor: %@ (%@)" = "The compressed copy could not be put in place; the run was stopped and the file is left as it was: %@ (%@)";
+"Birden fazla adı olan bir dosya yarıda kaldı ve geri alınamadı. İçeriği eksiksiz, ama şu adlar artık ayrı bir kopya: %@" = "A file with several names was left half done and could not be put back. Its content is complete, but these names are now a separate copy: %@";
+"Küçültme sırasında başka bir uygulama dosyayı kaydetti; işlem durduruldu. Onun kaydettiği sürüm burada duruyor: %@" = "Another app saved the file while it was being shrunk; the run was stopped. The version it saved is here: %@";
+"Bu sırada başka bir uygulamanın kaydettiği yeni sürüm burada duruyor: %@" = "The new version another app saved meanwhile is here: %@";
 "Sıkıştırılıyor…" = "Compressing…";
 
 /* Sistem Verisi: deneyim */

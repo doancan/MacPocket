@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import Testing
 @testable import MacPocketCore
 
@@ -22,9 +23,10 @@ import Testing
     /// A shrinker whose clock is two hours ahead, so freshly written fixture files count as old (the real
     /// quiet period is ten minutes).
     private func shrinker(available: Int64? = 1_000_000_000_000, busy: [String] = [], concurrency: Int = 3,
-                          run: SystemDataShrinker.CommandRunner? = nil) -> SystemDataShrinker {
+                          run: SystemDataShrinker.CommandRunner? = nil,
+                          swap: @escaping SystemDataShrinker.NameSwapper = SystemDataShrinker.liveSwap) -> SystemDataShrinker {
         SystemDataShrinker(run: run ?? SystemDataShrinker.liveRunner, availableBytes: { _ in available }, busyTools: { _ in busy },
-                           now: { Date().addingTimeInterval(7_200) }, concurrency: concurrency)
+                           now: { Date().addingTimeInterval(7_200) }, concurrency: concurrency, swapNames: swap)
     }
 
     private func leftovers(_ root: URL) -> [String] {
@@ -411,7 +413,7 @@ import Testing
         #expect(leftovers(root).isEmpty)
     }
 
-    @Test func largeFilesAreComparedByWindowsAcrossTheirWholeLength() throws {
+    @Test func largeFilesAreComparedOverTheirWholeLength() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let size = 150_000_000   // above the full-compare limit
@@ -488,6 +490,203 @@ import Testing
         #expect(inode(first) == inode(second), "still one file")
         #expect(!isCompressed(first))
         #expect(leftovers(root).isEmpty)
+    }
+
+    /// One file under three names; `failing` are the swaps, counted from 0, that do not work.
+    private func shrinkThreeNames(failing: Set<Int>, swap: @escaping SystemDataShrinker.NameSwapper = SystemDataShrinker.liveSwap) async throws -> (error: SystemDataShrinkError?, names: [String], original: UInt64, root: URL, content: Data) {
+        let root = try makeRoot()
+        let content = text(2)
+        let names = ["a.js", "b.js", "c.js"].map { root.appending(path: $0).path }
+        try content.write(to: URL(fileURLWithPath: names[0]))
+        for name in names.dropFirst() { try FileManager.default.linkItem(atPath: names[0], toPath: name) }
+        let original = inode(names[0])
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let service = shrinker(swap: { first, second in
+            let call = calls.withLock { count in defer { count += 1 }; return count }
+            return failing.contains(call) ? EIO : swap(first, second)
+        })
+        do {
+            _ = try await service.shrink(folder: root.path)
+            return (nil, names, original, root, content)
+        } catch let error as SystemDataShrinkError { return (error, names, original, root, content) }
+    }
+
+    @Test(arguments: [0, 1, 2]) func aNameThatCannotBeReplacedPutsTheWholeFileBack(step: Int) async throws {
+        let run = try await shrinkThreeNames(failing: [step])
+        defer { try? FileManager.default.removeItem(at: run.root) }
+        #expect(run.error == .notReplaced(path: run.names[step], reason: String(cString: strerror(EIO))))
+        for name in run.names {
+            #expect(inode(name) == run.original)
+            #expect(try Data(contentsOf: URL(fileURLWithPath: name)) == run.content)
+        }
+        #expect(leftovers(run.root).isEmpty)
+    }
+
+    /// The swaps go forward 0, 1, 2; after a failure they are undone from the last one back.
+    @Test(arguments: [([1, 2], [0]), ([2, 3], [1]), ([2, 4], [0]), ([2, 3, 4], [0, 1])] as [(Set<Int>, [Int])])
+    func aFailedUndoNamesTheFilesThatAreNowSeparate(failing: Set<Int>, split: [Int]) async throws {
+        let run = try await shrinkThreeNames(failing: failing)
+        defer { try? FileManager.default.removeItem(at: run.root) }
+        #expect(run.error == .split(split.map { run.names[$0] }))
+        for (index, name) in run.names.enumerated() {
+            #expect((inode(name) == run.original) == !split.contains(index))
+            #expect(try Data(contentsOf: URL(fileURLWithPath: name)) == run.content)
+        }
+        #expect(leftovers(run.root).isEmpty)
+    }
+
+    /// Another program saves a new file under one of the names just before its turn.
+    @Test func aNameSavedAnewMeanwhileKeepsItsNewContent() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = text(2), newer = Data("new version".utf8)
+        let first = root.appending(path: "a.js"), second = root.appending(path: "b.js")
+        try content.write(to: first)
+        try FileManager.default.linkItem(at: first, to: second)
+        let original = inode(first.path)
+        let service = shrinker(swap: { hidden, name in
+            if name == second.path, (try? Data(contentsOf: second)) == content { try? newer.write(to: second, options: .atomic) }
+            return SystemDataShrinker.liveSwap(hidden, name)
+        })
+        await #expect(throws: SystemDataShrinkError.self) { try await service.shrink(folder: root.path) }
+        #expect(try Data(contentsOf: second) == newer)
+        #expect(try Data(contentsOf: first) == content && inode(first.path) == original)
+        #expect(leftovers(root).isEmpty)
+    }
+
+    /// The new file came out in the swap and cannot go back: it stays on disk under a name the message gives.
+    @Test(arguments: [0, 1]) func aNameSavedAnewMeanwhileIsNeverDeleted(position: Int) async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = text(2), newer = Data("new version".utf8)
+        let names = ["a.js", "b.js"].map { root.appending(path: $0) }
+        try content.write(to: names[0])
+        try FileManager.default.linkItem(at: names[0], to: names[1])
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let service = shrinker(swap: { hidden, name in
+            let call = calls.withLock { count in defer { count += 1 }; return count }
+            if call == position { try? newer.write(to: names[position], options: .atomic) }
+            return call > position ? EIO : SystemDataShrinker.liveSwap(hidden, name)
+        })
+        var problem: SystemDataShrinkError?
+        do { _ = try await service.shrink(folder: root.path) } catch let error as SystemDataShrinkError { problem = error }
+        let kept = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            .first { try Data(contentsOf: root.appending(path: $0)) == newer }
+        let keptName = try #require(kept, "the other program's file is still on disk")
+        #expect(problem?.localizedDescription.contains(keptName) == true)
+        for name in names { #expect(try Data(contentsOf: name) == content) }
+        #expect(leftovers(root).isEmpty)
+    }
+
+    /// How a file with three names is changed by another program while its names are being put back.
+    enum MeanwhileChange: CaseIterable { case savedAnewDuringTheUndo, appendedBeforeTheUndo }
+
+    /// Putting the names back must not take another program's newer content with it.
+    @Test(arguments: MeanwhileChange.allCases, [true, false])
+    func contentSavedWhileTheNamesArePutBackIsKeptAndNamed(change: MeanwhileChange, volumeSwapsNames: Bool) async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = text(2), added = Data("newer version".utf8)
+        let names = ["a.js", "b.js", "c.js"].map { root.appending(path: $0) }
+        try content.write(to: names[0])
+        for name in names.dropFirst() { try FileManager.default.linkItem(at: names[0], to: name) }
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let service = shrinker(swap: { hidden, name in
+            switch (calls.withLock { count in defer { count += 1 }; return count }, change) {
+            case (1, .savedAnewDuringTheUndo): return EIO
+            case (1, .appendedBeforeTheUndo):
+                guard let file = try? FileHandle(forWritingTo: names[0]) else { return EIO }
+                defer { try? file.close() }
+                _ = try? file.seekToEnd()
+                try? file.write(contentsOf: added)
+                return EIO
+            case (2, .savedAnewDuringTheUndo): try? added.write(to: names[0], options: .atomic)
+            default: break
+            }
+            return volumeSwapsNames ? SystemDataShrinker.liveSwap(hidden, name) : Self.swapWithoutSupport(hidden, name)
+        })
+        var problem: SystemDataShrinkError?
+        do { _ = try await service.shrink(folder: root.path) } catch let error as SystemDataShrinkError { problem = error }
+
+        let newer = change == .savedAnewDuringTheUndo ? added : content + added
+        let kept = try FileManager.default.contentsOfDirectory(atPath: root.path).first { try Data(contentsOf: root.appending(path: $0)) == newer }
+        let keptName = try #require(kept, "the newer content is still on disk")
+        #expect(problem?.localizedDescription.contains(keptName) == true, "\(String(describing: problem))")
+        for name in names.dropFirst() { #expect(try Data(contentsOf: name) == content) }
+        #expect(leftovers(root).isEmpty)
+    }
+
+    /// Mac OS Extended drives cannot exchange two names in one step.
+    private static let swapWithoutSupport: SystemDataShrinker.NameSwapper = { first, second in
+        SystemDataShrinker.exchangeNames(first, second) { _, _ in ENOTSUP }
+    }
+
+    @Test func filesShrinkOnADriveThatCannotSwapNames() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = text(2)
+        let names = ["a.js", "b.js", "c.js"].map { root.appending(path: $0) }, single = root.appending(path: "single.js")
+        try content.write(to: names[0])
+        for name in names.dropFirst() { try FileManager.default.linkItem(at: names[0], to: name) }
+        try content.write(to: single)
+        let result = try await shrinker(swap: Self.swapWithoutSupport).shrink(folder: root.path)
+        #expect(result.filesCompressed == 2 && result.stoppedBy == nil)
+        #expect(Set(names.map { inode($0.path) }).count == 1, "still one file")
+        for name in names + [single] {
+            #expect(isCompressed(name.path))
+            #expect(try Data(contentsOf: name) == content)
+        }
+        #expect(leftovers(root).isEmpty)
+    }
+
+    @Test func aFileIsPutBackOnADriveThatCannotSwapNames() async throws {
+        let run = try await shrinkThreeNames(failing: [2], swap: Self.swapWithoutSupport)
+        defer { try? FileManager.default.removeItem(at: run.root) }
+        #expect(run.error == .notReplaced(path: run.names[2], reason: String(cString: strerror(EIO))))
+        for name in run.names { #expect(inode(name) == run.original) }
+        #expect(leftovers(run.root).isEmpty)
+    }
+
+    /// A newer file no numbered name was free for must not look like a copy a stopped run left behind.
+    @Test func aKeptFileIsNotTakenForALeftoverLater() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let content = text(2), newer = Data("newer version".utf8)
+        let names = ["a.js", "b.js"].map { root.appending(path: $0) }
+        try content.write(to: names[0])
+        try FileManager.default.linkItem(at: names[0], to: names[1])
+        for number in 2...99 { try Data("x".utf8).write(to: root.appending(path: "a (\(number)).js")) }
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let service = shrinker(swap: { hidden, name in
+            guard calls.withLock({ count in defer { count += 1 }; return count }) == 0 else { return EIO }
+            try? newer.write(to: names[0], options: .atomic)
+            return SystemDataShrinker.liveSwap(hidden, name)
+        })
+        _ = try? await service.shrink(folder: root.path)
+        #expect(leftovers(root).isEmpty)
+        _ = try? await shrinker().shrink(folder: root.path)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).contains { try Data(contentsOf: root.appending(path: $0)) == newer })
+    }
+
+    /// A file left split is reported even when another problem came first.
+    @Test func aSplitFileIsNamedAfterAnEarlierProblem() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try text(8).write(to: root.appending(path: "large.bin"))
+        let first = root.appending(path: "a.js").path
+        try text(2).write(to: URL(fileURLWithPath: first))
+        try FileManager.default.linkItem(atPath: first, toPath: root.appending(path: "b.js").path)
+        let largeFailed = OSAllocatedUnfairLock(initialState: false)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let service = shrinker(concurrency: 2, run: { executable, arguments in
+            if arguments.contains(where: { $0.hasSuffix("/large.bin") }) { largeFailed.withLock { $0 = true }; return (1, "disk on fire") }
+            while !largeFailed.withLock({ $0 }) { await Task.yield() }
+            try? await Task.sleep(for: .milliseconds(100))
+            return await SystemDataShrinker.liveRunner(executable, arguments)
+        }, swap: { hidden, name in
+            calls.withLock { count in defer { count += 1 }; return count } == 0 ? SystemDataShrinker.liveSwap(hidden, name) : EIO
+        })
+        await #expect(throws: SystemDataShrinkError.split([first])) { try await service.shrink(folder: root.path) }
     }
 
     /// The original is replaced after this check, so content that cannot be read is never taken for the same.

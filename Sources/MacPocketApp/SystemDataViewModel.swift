@@ -722,7 +722,7 @@ final class SystemDataViewModel {
         guard !chosen.isEmpty else { return }
         statusMessage = nil
         var saved: Int64 = 0, done = 0
-        var firstProblem: String?
+        var problems: [String] = []
         for item in chosen {
             guard !Task.isCancelled else { break }
             shrinkingID = item.id
@@ -732,9 +732,9 @@ final class SystemDataViewModel {
                     let result = try await shrinker.shrink(folder: path, guardRoot: item.projectPath)
                     itemSaved += result.savedBytes
                     if let stoppedBy = result.stoppedBy {
-                        firstProblem = firstProblem ?? String(localized: "\(item.title): bir kısmı sıkıştırıldı, sonra işlem durdu. \(stoppedBy.localizedDescription)")
+                        problems.append(String(localized: "\(item.title): bir kısmı sıkıştırıldı, sonra işlem durdu. \(stoppedBy.localizedDescription)"))
                     }
-                } catch { firstProblem = firstProblem ?? "\(item.title): \(error.localizedDescription)" }
+                } catch { problems.append("\(item.title): \(error.localizedDescription)") }
             }
             if itemSaved > 0, let index = items.firstIndex(where: { $0.id == item.id }) {
                 items[index] = items[index].resized(to: max(0, items[index].sizeBytes - itemSaved))
@@ -748,7 +748,7 @@ final class SystemDataViewModel {
         if done > 0 {
             statusMessage = String(localized: "\(done) öğe sıkıştırıldı; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.")
         }
-        if let firstProblem { errorMessage = firstProblem }
+        if !problems.isEmpty { errorMessage = problems.joined(separator: "\n") }
     }
 
     // MARK: Archives
