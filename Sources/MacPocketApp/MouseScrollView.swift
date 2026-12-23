@@ -7,6 +7,31 @@ import SwiftUI
 /// settings. While an app is selected every setting shows what acts there, and the app's own ones can go back to the
 /// general setting. The page supplies the heading, the scroll view and the module, permission and device states.
 struct MouseScrollView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        enabled, verticalSpeed, horizontalSpeed, reversesHorizontal, linear, lines, smooth, smoothDuration, optionKey, shiftKey
+    ] + ScrollDirectionCard.searchItems
+    private static let enabled = SettingsSearchItem("mouse.scroll.enabled", section: "", title: "Kaydırma ayarlarını kullan",
+                                                    keywords: "scroll wheel tekerlek")
+    private static let verticalSpeed = SettingsSearchItem("mouse.scroll.vertical", section: "Hız", title: "Dikey hız",
+                                                          keywords: "scroll speed")
+    private static let horizontalSpeed = SettingsSearchItem("mouse.scroll.horizontal", section: "Hız", title: "Yatay hız",
+                                                            keywords: "scroll speed")
+    private static let reversesHorizontal = SettingsSearchItem("mouse.scroll.reverseHorizontal", section: "Hız",
+                                                               title: "Yatay kaydırmayı ters çevir", keywords: "reverse horizontal")
+    private static let linear = SettingsSearchItem("mouse.scroll.linear", section: "Hız",
+                                                   title: "Doğrusal kaydırma (hızlı çevirince hızlanmasın)", keywords: "acceleration ivme")
+    private static let lines = SettingsSearchItem("mouse.scroll.lines", section: "Hız", title: "Çentik başına satır",
+                                                  keywords: "lines per notch")
+    private static let smooth = SettingsSearchItem("mouse.scroll.smooth", section: "Hız", title: "Yumuşak kaydırma",
+                                                   keywords: "smooth scrolling")
+    private static let smoothDuration = SettingsSearchItem("mouse.scroll.smoothDuration", section: "Hız", title: "Kayma süresi",
+                                                           keywords: "smooth duration")
+    private static let optionKey = SettingsSearchItem("mouse.scroll.option", section: "Değiştirici tuşlar", title: "⌥ basılıyken",
+                                                      keywords: "option alt fast scroll hızlı")
+    private static let shiftKey = SettingsSearchItem("mouse.scroll.shift", section: "Değiştirici tuşlar",
+                                                     title: "⇧ basılıyken yatay kaydır", keywords: "shift horizontal")
+
     @ObservedObject private var service: MouseScrollService
     /// Both tabs' settings: an app may leave the list through the other tab's part, such as by an import.
     @ObservedObject private var profiles: MouseAppProfiles
@@ -28,9 +53,10 @@ struct MouseScrollView: View {
             ScrollDirectionCard(application: application)
             // One switch for all apps: beside an app's settings it is shown only when they need it.
             if application == nil || !service.settings.enabled {
-                PocketFeatureSwitchCard(title: "Kaydırma ayarlarını kullan",
+                PocketFeatureSwitchCard(title: Self.enabled.titleKey,
                                         detail: "Farenin tekerleğini trackpad’den bağımsız ayarla. Trackpad ve Magic Mouse etkilenmez.",
                                         isOn: $service.settings.enabled)
+                    .settingsSearchAnchor(Self.enabled)
             }
             Group {
                 speed
@@ -71,25 +97,31 @@ struct MouseScrollView: View {
     private var speed: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             header("Hız", icon: "speedometer")
-            speedRow("Dikey hız", \.verticalSpeed, \.verticalSpeed)
-            speedRow("Yatay hız", \.horizontalSpeed, \.horizontalSpeed)
-            toggle("Yatay kaydırmayı ters çevir", \.reverseHorizontal, \.reverseHorizontal)
+            speedRow(Self.verticalSpeed.titleKey, \.verticalSpeed, \.verticalSpeed)
+                .settingsSearchAnchor(Self.verticalSpeed)
+            speedRow(Self.horizontalSpeed.titleKey, \.horizontalSpeed, \.horizontalSpeed)
+                .settingsSearchAnchor(Self.horizontalSpeed)
+            toggle(Self.reversesHorizontal.titleKey, \.reverseHorizontal, \.reverseHorizontal)
+                .settingsSearchAnchor(Self.reversesHorizontal)
             Divider()
-            toggle("Doğrusal kaydırma (hızlı çevirince hızlanmasın)", \.linear, \.linear)
-            setting("Çentik başına satır", \.linesPerNotch, \.linesPerNotch, describe: { $0.formatted(.number.locale(pocketLocale)) }) { lines in
+            toggle(Self.linear.titleKey, \.linear, \.linear)
+                .settingsSearchAnchor(Self.linear)
+            setting(Self.lines.titleKey, \.linesPerNotch, \.linesPerNotch, describe: { $0.formatted(.number.locale(pocketLocale)) }) { lines in
                 Stepper(value: lines, in: MouseScrollSettings.linesRange) {
                     Text("Çentik başına \(lines.wrappedValue) satır")
                 }
                 .disabled(!shown.linear)
             }
+            .settingsSearchAnchor(Self.lines)
             Divider()
-            toggle("Yumuşak kaydırma", \.smooth, \.smooth)
-            setting("Kayma süresi", \.smoothDurationMilliseconds, \.smoothDurationMilliseconds, describe: { String(localized: "\($0) ms") }) { duration in
+            toggle(Self.smooth.titleKey, \.smooth, \.smooth)
+                .settingsSearchAnchor(Self.smooth)
+            setting(Self.smoothDuration.titleKey, \.smoothDurationMilliseconds, \.smoothDurationMilliseconds, describe: { String(localized: "\($0) ms") }) { duration in
                 HStack {
-                    Text("Kayma süresi").frame(width: Self.labelWidth, alignment: .leading)
+                    Text(Self.smoothDuration.title).frame(width: Self.labelWidth, alignment: .leading)
                     Slider(value: Binding(get: { Double(duration.wrappedValue) }, set: { duration.wrappedValue = Int($0) }),
                            in: Double(MouseScrollSettings.durationRange.lowerBound)...Double(MouseScrollSettings.durationRange.upperBound), step: 20) {
-                        Text("Kayma süresi")
+                        Text(Self.smoothDuration.title)
                     }
                     .labelsHidden().frame(maxWidth: 240)
                     .accessibilityValue(Text("\(duration.wrappedValue) ms"))
@@ -98,6 +130,7 @@ struct MouseScrollView: View {
                 }
                 .disabled(!shown.smooth)
             }
+            .settingsSearchAnchor(Self.smoothDuration)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
@@ -128,18 +161,20 @@ struct MouseScrollView: View {
     private var modifiers: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             header("Değiştirici tuşlar", icon: "option")
-            setting("⌥ basılıyken", \.optionMultiplier, \.optionMultiplier, describe: Self.title(ofMultiplier:)) { selection in
+            setting(Self.optionKey.titleKey, \.optionMultiplier, \.optionMultiplier, describe: Self.title(ofMultiplier:)) { selection in
                 HStack {
-                    Text("⌥ basılıyken")
+                    Text(Self.optionKey.title)
                     Spacer(minLength: PocketSpacing.m)
-                    Picker("⌥ basılıyken", selection: selection) {
+                    Picker(Self.optionKey.title, selection: selection) {
                         ForEach(MouseScrollSettings.optionMultipliers, id: \.self) { Text(verbatim: Self.title(ofMultiplier: $0)) }
                     }
                     .labelsHidden().fixedSize()
                     .pocketMenuPicker()
                 }
             }
-            toggle("⇧ basılıyken yatay kaydır", \.shiftScrollsHorizontally, \.shiftScrollsHorizontally)
+            .settingsSearchAnchor(Self.optionKey)
+            toggle(Self.shiftKey.titleKey, \.shiftScrollsHorizontally, \.shiftScrollsHorizontally)
+                .settingsSearchAnchor(Self.shiftKey)
             Text("⇧ ile yatay kaydırma, bunu kendi yapan uygulamalarda iki kez uygulanmaz.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

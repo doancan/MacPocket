@@ -8041,6 +8041,8 @@
 "macOS bu kısayolu kaydetmedi; başka bir uygulama kullanıyor olabilir." = "macOS did not accept this shortcut; another app may be using it.";
 "Ayarlarda ara" = "Search Settings";
 "“%@” ile eşleşen ayar yok." = "No settings match “%@”.";
+"Dock" = "Dock";
+"Bu ayar şu anda gösterilmiyor; en yakın bölüm işaretlendi." = "This setting isn’t shown right now; the nearest section is marked.";
 "MacPocket penceresindeki kısayollar" = "Shortcuts in the MacPocket window";
 "Bluetooth fareleri görmek için Bluetooth izni gerekli. Ayarların kaydedilir ve fare görününce uygulanır." = "Bluetooth permission is needed to see Bluetooth mice. Your settings are saved and apply once the mouse appears.";
 "Farenin geri tuşu" = "The mouse’s back button";

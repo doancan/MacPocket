@@ -14,7 +14,7 @@ struct PocketSettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            PocketSettingsSidebar(navigation: navigation)
+            PocketSettingsSidebar(navigation: navigation) { model.show(setting: $0) }
         } detail: {
             page(navigation.section)
                 .navigationTitle(navigation.section.title)
@@ -69,10 +69,11 @@ struct PocketSettingsView: View {
                               announcement: String(localized: "\(module.localizedTitle) modülü kapalı; buradan açabilirsin."))
     }
 
-    /// Opens the page of a setting found by a search and marks the setting there. Unknown ids change nothing.
+    /// Asks the page of a setting found by a search to mark it; a setting of this window opens its page here, one on
+    /// a tool page is opened by `PocketModel.show(setting:)`. Unknown ids change nothing.
     func show(setting id: String) {
         guard let entry = PocketSettingsIndex.shared.entry(id: id) else { return }
-        section = entry.page
+        if let page = entry.settingsPage { section = page }
         highlight = Highlight(id: id, announcement: entry.spokenPath)
     }
 }

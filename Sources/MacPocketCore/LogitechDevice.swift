@@ -358,15 +358,21 @@ extension MouseButtonInput {
 
 /// Names of the assignable controls people meet on Logitech mice; the IDs are the same on every model.
 public enum LogitechControlName {
-    public static func title(for cid: UInt16) -> String {
+    /// One control ID for each name, for the Settings search: it finds a button before a mouse that has it is connected.
+    public static let named: [UInt16] = [0xBD, 0xCF, 0xC3, 0xC4, 0xED, 0x1A0]
+
+    public static func title(for cid: UInt16) -> String { String(localized: titleResource(for: cid)) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public static func titleResource(for cid: UInt16) -> LocalizedStringResource {
         switch cid {
-        case 0xBD, 0xCE, 0xDB: String(localized: "Geri tuşu")
-        case 0xCF: String(localized: "İleri tuşu")
-        case 0xC3, 0xD0: String(localized: "Hareket tuşu")
-        case 0xC4: String(localized: "Kaydırma modu tuşu")
-        case 0xED, 0xFD: String(localized: "DPI tuşu")
-        case 0x1A0: String(localized: "Dokunsal panel")
-        default: String(localized: "Tuş \("0x" + String(cid, radix: 16, uppercase: true))")
+        case 0xBD, 0xCE, 0xDB: "Geri tuşu"
+        case 0xCF: "İleri tuşu"
+        case 0xC3, 0xD0: "Hareket tuşu"
+        case 0xC4: "Kaydırma modu tuşu"
+        case 0xED, 0xFD: "DPI tuşu"
+        case 0x1A0: "Dokunsal panel"
+        default: "Tuş \("0x" + String(cid, radix: 16, uppercase: true))"
         }
     }
 }

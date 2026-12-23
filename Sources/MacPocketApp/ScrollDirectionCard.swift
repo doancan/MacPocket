@@ -6,6 +6,11 @@ import SwiftUI
 /// Scroll direction for trackpads and mice, each on its own. Shown at the top of Fare › Kaydırma and on the
 /// Trackpad page; both edit the same setting of the Fare Kaydırma ve İmleç module (ADR 0023).
 struct ScrollDirectionCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [direction]
+    private static let direction = SettingsSearchItem("mouse.scroll.direction", section: "", title: "Cihaza göre kaydırma yönü",
+                                                      keywords: "natural scrolling reverse doğal ters trackpad fare")
+
     /// The app whose own direction is edited; nil for all apps.
     var application: String?
     @ObservedObject private var service = MouseScrollService.shared
@@ -15,7 +20,8 @@ struct ScrollDirectionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-                PocketSectionHeader("Cihaza göre kaydırma yönü", icon: "arrow.up.arrow.down")
+                PocketSectionHeader(Self.direction.titleKey, icon: "arrow.up.arrow.down")
+                    .settingsSearchAnchor(Self.direction)
                 if application != nil {
                     Spacer(minLength: PocketSpacing.s)
                     EditedProfileLabel(application: application)

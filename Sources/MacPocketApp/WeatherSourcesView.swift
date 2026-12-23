@@ -4,6 +4,11 @@ import SwiftUI
 import MacPocketShared
 
 struct WeatherSourcePicker: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [sourceItem]
+    private static let sourceItem = SettingsSearchItem("menuBar.weather.source", section: "Veri", title: "Veri Kaynağı",
+                                                       keywords: "provider openmeteo weatherkit api key")
+
     var service: WeatherService = .shared
     @State private var expanded: Bool
     init(service: WeatherService = .shared, initiallyExpanded: Bool = false) {
@@ -12,9 +17,10 @@ struct WeatherSourcePicker: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            Picker("Veri Kaynağı", selection: Binding(get: { service.activeSource }, set: service.selectSource)) {
+            Picker(Self.sourceItem.title, selection: Binding(get: { service.activeSource }, set: service.selectSource)) {
                 ForEach(service.basket.orderedSources) { source in Text(source.localizedTitle).tag(source) }
             }.pocketMenuPicker().weatherAuditTarget("weather.source-picker")
+            .settingsSearchAnchor(Self.sourceItem)
             if service.activeSource.requiresAPIKey && !service.configuredKeys.contains(service.activeSource) {
                 Label("API anahtarı gerekiyor; Kaynak Sepeti’nden ekleyebilirsin.", systemImage: "key")
                     .font(.caption).foregroundStyle(.secondary)

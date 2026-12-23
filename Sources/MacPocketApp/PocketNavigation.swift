@@ -219,8 +219,9 @@ struct PocketModuleAccess {
 }
 
 /// Navigation changes are independent of the live monitoring publisher. A page, tool or tab that belongs only to
-/// modules that are off is never shown: asking for it opens Settings › Modules, and the page on screen when its
-/// module is switched off gives way to the overview.
+/// modules that are off is not shown: asking for it opens Settings › Modules, and the page on screen when its
+/// module is switched off gives way to the overview. Only a found setting opens such a page (`showingOffModules`),
+/// which then says that its module is off.
 @MainActor
 final class PocketNavigation: ObservableObject {
     /// Starts on the page chosen in Settings → General, or where the person left off.
@@ -242,6 +243,7 @@ final class PocketNavigation: ObservableObject {
 
     private let modules: PocketModuleAccess
     private var moduleChanges: AnyCancellable?
+    private var showsOffModules = false
 
     init(launch: LaunchDestination = .atLaunch(), modules: PocketModuleAccess = .live) {
         self.modules = modules
@@ -260,9 +262,16 @@ final class PocketNavigation: ObservableObject {
 
     /// True when a destination owned by `owners` may open; otherwise opens Settings › Modules on its module.
     func admits(_ owners: Set<PocketModule>) -> Bool {
-        guard let blocked = ModuleVisibility.blockingModule(owners: owners, available: modules.available()) else { return true }
+        guard !showsOffModules, let blocked = ModuleVisibility.blockingModule(owners: owners, available: modules.available()) else { return true }
         modules.show(blocked)
         return false
+    }
+
+    /// Lets `open` reach the page of a module that is off, where a card explains it and turns the module on.
+    func showingOffModules(_ open: () -> Void) {
+        showsOffModules = true
+        defer { showsOffModules = false }
+        open()
     }
 
     /// The page or tool on screen belongs only to modules that were just switched off: go to the overview.

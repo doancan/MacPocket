@@ -23,6 +23,9 @@ extension Color {
 }
 
 struct SystemDataView: View {
+    /// The rows Settings search finds, listed by the tabs that show them. The tabs appear after the first scan.
+    static let searchItems = SystemDataProjectsTab.searchItems + SystemDataHistoryTab.searchItems + SystemDataAutomationTab.searchItems
+
     @State private var model: SystemDataViewModel
     @FocusState private var searchFocused: Bool
     @PocketReduceMotion private var reduceMotion
@@ -98,6 +101,9 @@ struct SystemDataView: View {
         // not on screen.
         .onChange(of: removalMode, initial: true) { model.removalModeChanged() }
         .announcesScan(running: model.isScanning)
+        .onSettingsSearch(of: SystemDataProjectsTab.searchItems) { _ in model.tab = .projects }
+        .onSettingsSearch(of: SystemDataHistoryTab.searchItems) { _ in model.tab = .history }
+        .onSettingsSearch(of: SystemDataAutomationTab.searchItems) { _ in model.tab = .automation }
         .task {
             if let tab = SystemDataRouting.consumeRequestedTab() { model.tab = tab }
             await model.restoreLastReport()
@@ -562,6 +568,13 @@ private struct SystemDataRow: View {
 // MARK: - Projects
 
 private struct SystemDataProjectsTab: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [externalDrives, externalTrash]
+    private static let externalDrives = SettingsSearchItem("systemData.externalProjects", section: "Projeler",
+                                                           title: "Harici disklerdeki projeleri de ara", keywords: "external drives")
+    private static let externalTrash = SettingsSearchItem("systemData.externalTrash", section: "Projeler",
+                                                          title: "Harici APFS disklerin Çöp Kutusu’nu da göster", keywords: "external trash spotlight")
+
     let model: SystemDataViewModel
     @AppStorage(SystemDataExternalVolumes.defaultsKey) private var externalProjects = false
     @AppStorage(SystemDataExternalVolumes.cleanupDefaultsKey) private var externalCleanup = false
@@ -580,12 +593,14 @@ private struct SystemDataProjectsTab: View {
             }
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                    Toggle("Harici disklerdeki projeleri de ara", isOn: $externalProjects)
+                    Toggle(Self.externalDrives.title, isOn: $externalProjects)
+                        .settingsSearchAnchor(Self.externalDrives)
                     Text("Takılı disklerin en üstündeki Developer, Projects, Projeler, Code ve dev klasörlerine bakılır. Time Machine diskleri, ağ paylaşımları, salt okunur birimler ve Mac’in kendi diskleri taranmaz; diskin geri kalanına dokunulmaz. Değişiklik sonraki taramada geçerli olur.")
                         .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                    Toggle("Harici APFS disklerin Çöp Kutusu’nu da göster", isOn: $externalCleanup)
+                    Toggle(Self.externalTrash.title, isOn: $externalCleanup)
+                        .settingsSearchAnchor(Self.externalTrash)
                     Text("Açıksa APFS biçimli harici disklerin Çöp Kutusu ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz.")
                         .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -700,13 +715,19 @@ private struct SystemDataProjectsTab: View {
 // MARK: - History
 
 private struct SystemDataHistoryTab: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [remembers]
+    private static let remembers = SettingsSearchItem("systemData.remember", section: "Geçmiş", title: "Neyin değiştiğini hatırla",
+                                                      keywords: "history track changes")
+
     let model: SystemDataViewModel
     @Binding var rememberChanges: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                Toggle("Neyin değiştiğini hatırla", isOn: $rememberChanges)
+                Toggle(Self.remembers.title, isOn: $rememberChanges)
+                    .settingsSearchAnchor(Self.remembers)
                 Text("Her tarama ve silme bu Mac’te küçük bir dosyada tutulur; kalemlerin boyut değişimi, trend çizgisi ve “geri geldi” bildirimi bundan üretilir. Kapatırsan dosya silinir. Hiçbir şey Mac’inden çıkmaz.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -775,6 +796,34 @@ private struct SystemDataHistoryTab: View {
 // MARK: - Automation
 
 private struct SystemDataAutomationTab: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        dailyScan, lowSpaceAlert, alertThreshold, growthAlert, weeklySummary, autoClean, lowSpaceClean, cleanThreshold,
+        menuBarItem, simulatorShutdown, confirmsDeletion
+    ]
+    private static let dailyScan = SettingsSearchItem("systemData.dailyScan", section: "Otomasyon", title: "Günde bir kez arka planda tara",
+                                                      keywords: "daily background scan")
+    private static let lowSpaceAlert = SettingsSearchItem("systemData.lowSpaceAlert", section: "Otomasyon", title: "Boş alan azalınca uyar",
+                                                          keywords: "low disk space alert notification")
+    private static let alertThreshold = SettingsSearchItem("systemData.alertThreshold", section: "Otomasyon", title: "Uyarı eşiği",
+                                                           keywords: "low space threshold gb")
+    private static let growthAlert = SettingsSearchItem("systemData.growthAlert", section: "Otomasyon",
+                                                        title: "Bir grup olağandışı büyüyünce uyar", keywords: "growth alert notification")
+    private static let weeklySummary = SettingsSearchItem("systemData.weeklySummary", section: "Otomasyon", title: "Haftalık özet gönder",
+                                                          keywords: "weekly summary notification")
+    private static let autoClean = SettingsSearchItem("systemData.autoClean", section: "Otomasyon",
+                                                      title: "Her hafta Güvenli öğeleri otomatik temizle", keywords: "weekly auto clean")
+    private static let lowSpaceClean = SettingsSearchItem("systemData.lowSpaceClean", section: "Otomasyon",
+                                                          title: "Boş alan azalınca Güvenli öğeleri hemen temizle", keywords: "auto clean low space")
+    private static let cleanThreshold = SettingsSearchItem("systemData.cleanThreshold", section: "Otomasyon", title: "Temizlik eşiği",
+                                                           keywords: "low space threshold gb")
+    private static let menuBarItem = SettingsSearchItem("systemData.menuBar", section: "Otomasyon", title: "Menü çubuğunda göster",
+                                                        keywords: "menu bar size boyut")
+    private static let simulatorShutdown = SettingsSearchItem("systemData.simulators", section: "Otomasyon",
+                                                              title: "Mac kapanırken açık simülatörleri hemen kapat", keywords: "simulator shut down")
+    private static let confirmsDeletion = SettingsSearchItem("systemData.touchID", section: "Otomasyon",
+                                                             title: "Silmeden önce Touch ID veya parola iste", keywords: "authentication password doğrulama")
+
     let rememberChanges: Bool
     let showHistory: () -> Void
     @State private var settings = SystemDataAutomationSettings.load(from: .standard)
@@ -789,55 +838,66 @@ private struct SystemDataAutomationTab: View {
             Text("Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan güvenli temizliktir: haftada bir ya da boş alan azalınca.")
                 .font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                Toggle("Günde bir kez arka planda tara", isOn: $settings.dailyScan)
-                Toggle("Boş alan azalınca uyar", isOn: $settings.lowSpaceAlert)
+                Toggle(Self.dailyScan.title, isOn: $settings.dailyScan)
+                    .settingsSearchAnchor(Self.dailyScan)
+                Toggle(Self.lowSpaceAlert.title, isOn: $settings.lowSpaceAlert)
+                    .settingsSearchAnchor(Self.lowSpaceAlert)
                 if settings.lowSpaceAlert {
-                    Picker("Uyarı eşiği", selection: $settings.lowSpaceGigabytes) {
+                    Picker(Self.alertThreshold.title, selection: $settings.lowSpaceGigabytes) {
                         ForEach(SystemDataAutomationSettings.allowedLowSpaceGigabytes, id: \.self) { Text("\($0) GB").tag($0) }
                     }
                     .pickerStyle(.menu).fixedSize()
+                    .settingsSearchAnchor(Self.alertThreshold)
                     Text("Aşağı inerken bir kez uyarır; boş alan eşiğin üstüne çıkana kadar sessiz kalır.")
                         .font(.caption).foregroundStyle(Color.readableSecondary)
                 }
-                Toggle("Bir grup olağandışı büyüyünce uyar", isOn: $settings.growthAlert)
-                Toggle("Haftalık özet gönder", isOn: $settings.weeklySummary)
+                Toggle(Self.growthAlert.title, isOn: $settings.growthAlert)
+                    .settingsSearchAnchor(Self.growthAlert)
+                Toggle(Self.weeklySummary.title, isOn: $settings.weeklySummary)
+                    .settingsSearchAnchor(Self.weeklySummary)
                 Divider()
-                Toggle("Her hafta Güvenli öğeleri otomatik temizle", isOn: $settings.autoClean)
+                Toggle(Self.autoClean.title, isOn: $settings.autoClean)
+                    .settingsSearchAnchor(Self.autoClean)
                 Text("Yalnızca “Güvenli” olan, parola istemeyen ve sahibi uygulaması kapalı öğeler kaldırılır; “İncele” öğelerine hiç dokunulmaz. İzlediğin bir taramada çalışmaz.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
-                Toggle("Boş alan azalınca Güvenli öğeleri hemen temizle", isOn: $settings.lowSpaceClean)
+                Toggle(Self.lowSpaceClean.title, isOn: $settings.lowSpaceClean)
+                    .settingsSearchAnchor(Self.lowSpaceClean)
                 if settings.lowSpaceClean {
-                    Picker("Temizlik eşiği", selection: $settings.lowSpaceCleanGigabytes) {
+                    Picker(Self.cleanThreshold.title, selection: $settings.lowSpaceCleanGigabytes) {
                         ForEach(SystemDataAutomationSettings.allowedLowSpaceCleanGigabytes, id: \.self) { Text("\($0) GB").tag($0) }
                     }
                     .pickerStyle(.menu).fixedSize()
+                    .settingsSearchAnchor(Self.cleanThreshold)
                 }
                 Text("Boş alan eşiğin altına inince aynı güvenli temizlik çalışır ve onaylarsan ne kadar daha boşalabileceğini bildirir. Aşağı inerken bir kez çalışır.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .pocketCard(padding: PocketSpacing.m)
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                Picker("Menü çubuğunda göster", selection: $menuBarStyle) {
+                Picker(Self.menuBarItem.title, selection: $menuBarStyle) {
                     Text("Kapalı").tag(SystemDataMenuBarStyle.off.rawValue)
                     Text("Yalnız simge").tag(SystemDataMenuBarStyle.icon.rawValue)
                     Text("Sistem Verisi boyutu").tag(SystemDataMenuBarStyle.systemData.rawValue)
                     Text("Boş alan").tag(SystemDataMenuBarStyle.freeSpace.rawValue)
                 }
                 .pickerStyle(.menu).fixedSize()
+                .settingsSearchAnchor(Self.menuBarItem)
                 Text("Son taramanın değerlerini gösterir; kendiliğinden tarama yapmaz. Günlük tarama açıksa sayı kendini yeniler.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m)
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                Toggle("Mac kapanırken açık simülatörleri hemen kapat", isOn: $shutdownSimulators)
+                Toggle(Self.simulatorShutdown.title, isOn: $shutdownSimulators)
+                    .settingsSearchAnchor(Self.simulatorShutdown)
                 Text("Açık bir iOS simülatörü kapatma isteğini yok sayar ve macOS onu 33 saniye bekleyip sonlandırır. Kapanış başlayınca simülatörleri kapatmak bu beklemeyi kaldırır.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m)
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                Toggle("Silmeden önce Touch ID veya parola iste", isOn: $confirmDeleteWithAuthentication)
+                Toggle(Self.confirmsDeletion.title, isOn: $confirmDeleteWithAuthentication)
+                    .settingsSearchAnchor(Self.confirmsDeletion)
                 Text("Silmeyi onayladığında önce Touch ID, Apple Watch veya parola istenir; doğrulanmazsa hiçbir şey silinmez. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }

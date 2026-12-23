@@ -5,6 +5,13 @@ import SwiftUI
 /// Tools → Ekran Ayarları: resolution (including hidden HiDPI modes), refresh rate, main display and
 /// mirroring.
 struct DisplaySettingsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [lowResolution, mirroring] + DisplaySettingsCard.searchItems
+    private static let lowResolution = SettingsSearchItem("displays.lowResolution", section: "",
+                                                          title: "Düşük çözünürlüklü modları da göster", keywords: "low resolution modes")
+    private static let mirroring = SettingsSearchItem("displays.mirror", section: "", title: "Ekranları yansıt",
+                                                      keywords: "mirror displays")
+
     @ObservedObject private var service = DisplaySettingsService.shared
 
     var body: some View {
@@ -34,11 +41,13 @@ struct DisplaySettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
                     HStack(spacing: PocketSpacing.l) {
-                        Toggle("Düşük çözünürlüklü modları da göster", isOn: $service.showLowResolution)
+                        Toggle(Self.lowResolution.title, isOn: $service.showLowResolution)
+                            .settingsSearchAnchor(Self.lowResolution)
                         Spacer()
                         if service.displays.count > 1 {
-                            Toggle("Ekranları yansıt", isOn: Binding(get: { service.isMirroring }, set: { service.setMirroring($0) }))
+                            Toggle(Self.mirroring.title, isOn: Binding(get: { service.isMirroring }, set: { service.setMirroring($0) }))
                                 .disabled(service.pending != nil)
+                                .settingsSearchAnchor(Self.mirroring)
                         }
                     }
                     .pocketSwitch()
@@ -53,6 +62,13 @@ struct DisplaySettingsView: View {
 }
 
 private struct DisplaySettingsCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [resolution, refreshRate]
+    private static let resolution = SettingsSearchItem("displays.resolution", section: "", title: "Çözünürlük",
+                                                       keywords: "hidpi retina scale ölçek")
+    private static let refreshRate = SettingsSearchItem("displays.refresh", section: "", title: "Yenileme hızı",
+                                                        keywords: "hz hertz promotion")
+
     let display: DisplaySettingsService.Display
     @ObservedObject var service: DisplaySettingsService
     @Environment(\.pocketTint) private var tint
@@ -106,9 +122,9 @@ private struct DisplaySettingsCard: View {
         if resolutions.count > 1 {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 HStack {
-                    Text("Çözünürlük").font(.callout.weight(.semibold))
+                    Text(Self.resolution.title).font(.callout.weight(.semibold))
                     Spacer()
-                    Picker("Çözünürlük", selection: Binding(get: { current?.id ?? "" }, set: { id in
+                    Picker(Self.resolution.title, selection: Binding(get: { current?.id ?? "" }, set: { id in
                         if let resolution = resolutions.first(where: { $0.id == id }) { choose(resolution) }
                     })) {
                         ForEach(resolutions) { resolution in
@@ -122,7 +138,7 @@ private struct DisplaySettingsCard: View {
                 }
                 Slider(value: Binding(get: { sliderIndex ?? Double(currentIndex ?? 0) }, set: { sliderIndex = $0.rounded() }),
                        in: 0...Double(max(1, resolutions.count - 1)), step: 1) {
-                    Text("Çözünürlük")
+                    Text(Self.resolution.title)
                 } minimumValueLabel: {
                     Text("Daha büyük metin").font(.caption).foregroundStyle(.secondary)
                 } maximumValueLabel: {
@@ -141,6 +157,7 @@ private struct DisplaySettingsCard: View {
                         .buttonStyle(.link)
                 }
             }
+            .settingsSearchAnchor(Self.resolution)
         }
     }
 
@@ -148,9 +165,9 @@ private struct DisplaySettingsCard: View {
     private var refreshControl: some View {
         if let current, current.refreshRates.count > 1 {
             HStack {
-                Text("Yenileme hızı").font(.callout.weight(.semibold))
+                Text(Self.refreshRate.title).font(.callout.weight(.semibold))
                 Spacer()
-                Picker("Yenileme hızı", selection: Binding(get: { display.current.roundedRefresh }, set: { rate in
+                Picker(Self.refreshRate.title, selection: Binding(get: { display.current.roundedRefresh }, set: { rate in
                     if let mode = current.mode(refresh: rate) { service.apply(mode, to: display) }
                 })) {
                     ForEach(current.refreshRates, id: \.self) { rate in Text("\(rate) Hz").tag(rate) }
@@ -159,6 +176,7 @@ private struct DisplaySettingsCard: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            .settingsSearchAnchor(Self.refreshRate)
         }
     }
 

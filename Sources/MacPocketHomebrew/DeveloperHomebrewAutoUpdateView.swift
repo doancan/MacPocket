@@ -4,12 +4,21 @@ import SwiftUI
 
 /// Geliştirici › Homebrew › Güncellemeler: the packages kept up to date without asking, when, and what the runs did.
 struct HomebrewAutoUpdateSections: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [automatic, notifiesItem, frequency]
+    private static let automatic = SettingsSearchItem("homebrew.automatic", section: "", title: "Otomatik Güncelleme",
+                                                      keywords: "auto upgrade packages paket")
+    private static let notifiesItem = SettingsSearchItem("homebrew.notifies", section: "Otomatik Güncelleme", title: "Sonucu bildir",
+                                                         keywords: "notification result")
+    private static let frequency = SettingsSearchItem("homebrew.frequency", section: "Otomatik Güncelleme", title: "Sıklık",
+                                                      keywords: "daily weekly schedule günlük haftalık")
+
     let model: HomebrewModel
     let autoUpdater: HomebrewAutoUpdater
 
     var body: some View {
         let settings = autoUpdater.settings
-        HomebrewCard("Otomatik Güncelleme", icon: "arrow.triangle.2.circlepath",
+        HomebrewCard(Self.automatic.titleKey, icon: "arrow.triangle.2.circlepath",
                      footer: Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz.")) {
             if autoUpdater.running {
                 HStack(spacing: PocketSpacing.s) {
@@ -27,6 +36,7 @@ struct HomebrewAutoUpdateSections: View {
             addMenu
             if settings.isActive { controls(settings) }
         }
+        .settingsSearchAnchor(Self.automatic)
         if !autoUpdater.state.history.isEmpty {
             HomebrewCard("Geçmiş", icon: "clock.arrow.circlepath") {
                 Button("Temizle") { autoUpdater.clearHistory() }
@@ -94,18 +104,20 @@ struct HomebrewAutoUpdateSections: View {
 
     @ViewBuilder private func controls(_ settings: HomebrewAutoUpdateSettings) -> some View {
         LabeledContent {
-            Picker("Sıklık", selection: Binding(get: { settings.schedule }, set: { autoUpdater.setSchedule($0) })) {
+            Picker(Self.frequency.title, selection: Binding(get: { settings.schedule }, set: { autoUpdater.setSchedule($0) })) {
                 Text("Her gün").tag(HomebrewAutoUpdateSettings.Schedule.daily)
                 Text("Her hafta").tag(HomebrewAutoUpdateSettings.Schedule.weekly)
             }
             .labelsHidden()
             .fixedSize()
         } label: {
-            Text("Sıklık")
+            Text(Self.frequency.title)
         }
+        .settingsSearchAnchor(Self.frequency)
         Toggle(isOn: Binding(get: { settings.notifies }, set: { autoUpdater.setNotifies($0) })) {
-            HomebrewRowLabel("Sonucu bildir", detail: "Kapalıyken sessiz çalışır; sorunlar yine de burada, geçmişte görünür.")
+            HomebrewRowLabel(Self.notifiesItem.titleKey, detail: "Kapalıyken sessiz çalışır; sorunlar yine de burada, geçmişte görünür.")
         }
+        .settingsSearchAnchor(Self.notifiesItem)
         LabeledContent {
             Button("Şimdi Çalıştır") { autoUpdater.runNow() }
                 .disabled(autoUpdater.running || model.isRunning || !autoUpdater.isPermitted)

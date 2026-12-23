@@ -345,6 +345,13 @@ private struct ShelfShareButton: NSViewRepresentable {
 }
 
 struct ShelfSettingsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [shortcutItem, shake]
+    private static let shortcutItem = SettingsSearchItem("shelf.shortcut", section: "Erişim", title: "Klavye kısayolu",
+                                                         keywords: "shortcut hotkey")
+    private static let shake = SettingsSearchItem("shelf.shake", section: "Erişim", title: "Sürüklerken fareyi sallayınca rafı aç",
+                                                  keywords: "shake drag mouse")
+
     @ObservedObject private var service = ShelfService.shared
     var body: some View {
         ScrollView {
@@ -355,14 +362,16 @@ struct ShelfSettingsView: View {
                 Form {
                     Section("Erişim") {
                         HStack {
-                            Text("Klavye kısayolu")
+                            Text(Self.shortcutItem.title)
                             Spacer()
                             KeyComboRecorder(combo: $service.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 })
                         }
+                        .settingsSearchAnchor(Self.shortcutItem)
                         if service.shortcut != nil, !service.shortcutRegistered {
                             Text("Kısayol kaydedilemedi. Başka bir tuş birleşimi seç.").foregroundStyle(.orange)
                         }
-                        Toggle("Sürüklerken fareyi sallayınca rafı aç", isOn: $service.shakeToOpen)
+                        Toggle(Self.shake.title, isOn: $service.shakeToOpen)
+                            .settingsSearchAnchor(Self.shake)
                     }
                     Section("Kullanım") {
                         Text("Dosyaları, metinleri ve bağlantıları rafa bırak. Birden çok öğe seçip dışarı sürükle veya ⌘C ile kopyala.")

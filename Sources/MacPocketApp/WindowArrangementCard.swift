@@ -6,6 +6,13 @@ import SwiftUI
 /// Window Layout › windows per display setup: save and restore by hand, restore on its own when displays change,
 /// and apps left alone.
 struct WindowArrangementCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [restores, excluded]
+    private static let restores = SettingsSearchItem("windowLayout.arrangement.restores", section: "Ekran düzenine göre pencereler",
+                                                     title: "Ekranlar değişince pencereleri yerine koy", keywords: "display monitor restore")
+    private static let excluded = SettingsSearchItem("windowLayout.arrangement.excluded", section: "Ekran düzenine göre pencereler",
+                                                     title: "Dokunulmayan uygulamalar", keywords: "exclude ignore apps hariç yok say")
+
     @ObservedObject var layout: WindowLayoutService
     @ObservedObject var arrangements: WindowArrangementService
     let trusted: Bool
@@ -13,7 +20,8 @@ struct WindowArrangementCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Ekran düzenine göre pencereler", icon: "rectangle.on.rectangle")
-            Toggle("Ekranlar değişince pencereleri yerine koy", isOn: $layout.settings.restoresArrangement)
+            Toggle(Self.restores.title, isOn: $layout.settings.restoresArrangement)
+                .settingsSearchAnchor(Self.restores)
             Text("Bir ekran takılınca, çıkarılınca ya da Mac uyanınca pencereler bu ekranlarla en son görüldükleri yere döner. Yerler bu Mac’te kalır.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -41,7 +49,8 @@ struct WindowArrangementCard: View {
 
     private var excludedApps: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            Text("Dokunulmayan uygulamalar").font(.subheadline.weight(.semibold))
+            Text(Self.excluded.title).font(.subheadline.weight(.semibold))
+                .settingsSearchAnchor(Self.excluded)
             ForEach(layout.settings.arrangementExcludedBundleIDs, id: \.self) { bundleID in
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: Self.applicationName(bundleID))

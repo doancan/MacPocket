@@ -88,6 +88,11 @@ package final class ProcessListState {
 
 /// The Görev Yöneticisi tab of Sistem İzleme: every process, with details and termination. The page owns the heading.
 package struct ProcessesView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    package static let searchItems = [groupsByApp, columns]
+    private static let groupsByApp = SettingsSearchItem("processes.groupByApp", section: "", title: "Uygulamaya göre grupla",
+                                                        keywords: "group by app")
+
     var model: any ProcessListSource
     @Bindable var state: ProcessListState
     @Binding var focusSearch: Bool
@@ -267,10 +272,11 @@ package struct ProcessesView: View {
     }
 
     private var groupToggle: some View {
-        Toggle(isOn: $groupByApp) { Label("Uygulamaya göre grupla", systemImage: "square.stack.3d.up") }
+        Toggle(isOn: $groupByApp) { Label(Self.groupsByApp.title, systemImage: "square.stack.3d.up") }
             .toggleStyle(.button)
             .fixedSize()
             .help("Bir uygulamanın yardımcı süreçlerini tek satırda topla. Aramada liste her zaman düzdür.")
+            .settingsSearchAnchor(Self.groupsByApp)
     }
 
     /// Folds by application unless a search is typed: searching for a helper must find the helper itself. Other
@@ -329,6 +335,9 @@ package struct ProcessesView: View {
         .help("Tabloda seç")
     }
 
+    private static let columns = SettingsSearchItem("processes.columns", section: "", title: "Sütunlar",
+                                                    keywords: "columns user threads growth folder kullanıcı iş parçacığı büyüme klasör")
+
     private var columnsMenu: some View {
         Menu {
             Toggle("Kullanıcı", isOn: $showUser)
@@ -341,10 +350,11 @@ package struct ProcessesView: View {
                 regroup()
             }
         } label: {
-            Label("Sütunlar", systemImage: "rectangle.split.3x1")
+            Label(Self.columns.title, systemImage: "rectangle.split.3x1")
         }
         .fixedSize()
         .help("Tabloda gösterilecek isteğe bağlı sütunlar")
+        .settingsSearchAnchor(Self.columns)
     }
 
     private func processTable(_ visible: [ProcessEntry], selected: ProcessEntry?) -> some View {

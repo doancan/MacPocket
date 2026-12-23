@@ -112,6 +112,13 @@ final class HiddenSettingsModel: ObservableObject {
 
 /// Tools → Gizli Ayarlar: macOS preferences that exist only as Terminal `defaults` commands.
 struct HiddenSettingsView: View {
+    /// The rows Settings search finds: the whole catalog.
+    static let searchItems = HiddenSetting.catalog.map(item)
+    private nonisolated static func item(_ setting: HiddenSetting) -> SettingsSearchItem {
+        SettingsSearchItem("hidden." + setting.id, section: setting.group.titleResource, title: setting.titleResource,
+                           keywords: setting.key + " defaults write")
+    }
+
     @StateObject private var model = HiddenSettingsModel()
     @State private var group = HiddenSettingGroup.performance
     @PocketReduceMotion private var reduceMotion
@@ -138,6 +145,7 @@ struct HiddenSettingsView: View {
                     ForEach(Array(settings.enumerated()), id: \.element.id) { index, setting in
                         if index > 0 { Divider().padding(.vertical, PocketSpacing.m) }
                         HiddenSettingRow(setting: setting, model: model, motion: motion)
+                            .settingsSearchAnchor(Self.item(setting))
                     }
                 }
                 .pocketCard()
@@ -149,6 +157,9 @@ struct HiddenSettingsView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HiddenSettingsApplyBar(model: model, motion: motion)
                 .padding(.bottom, PocketSpacing.l)
+        }
+        .onSettingsSearch(of: Self.searchItems) { item in
+            if let setting = HiddenSetting.catalog.first(where: { Self.item($0).id == item.id }) { group = setting.group }
         }
         .onAppear { model.reload() }
     }

@@ -7,6 +7,15 @@ import SwiftUI
 
 /// Screenshot page → Masaüstü düzeni: the rule, what it would move now, and the last run with Undo.
 struct DesktopTidyGroup: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [tidy, tidyAge, tidyPlace]
+    private static let tidy = SettingsSearchItem("screenshot.tidy.enabled", section: "Masaüstü düzeni",
+                                                 title: "Eski çekimleri Masaüstü’nden kaldır", keywords: "cleanup temizle tidy desktop")
+    private static let tidyAge = SettingsSearchItem("screenshot.tidy.age", section: "Masaüstü düzeni", title: "Şundan eski olanlar",
+                                                    keywords: "days gün")
+    private static let tidyPlace = SettingsSearchItem("screenshot.tidy.place", section: "Masaüstü düzeni", title: "Nereye",
+                                                      keywords: "trash folder çöp klasör")
+
     @ObservedObject var service: ScreenshotService
     @ObservedObject private var tidy = DesktopTidyService.shared
     @State private var confirming = false
@@ -14,21 +23,23 @@ struct DesktopTidyGroup: View {
 
     var body: some View {
         SettingsGroup(title: "Masaüstü düzeni") {
-            SettingsRow(symbol: "sparkles.rectangle.stack.fill", color: .mint, title: "Eski çekimleri Masaüstü’nden kaldır") {
-                Toggle("Eski çekimleri Masaüstü’nden kaldır", isOn: $service.settings.tidyDesktop).labelsHidden()
+            SettingsRow(symbol: "sparkles.rectangle.stack.fill", color: .mint, title: Self.tidy.titleKey) {
+                Toggle(Self.tidy.title, isOn: $service.settings.tidyDesktop).labelsHidden()
             }
-            SettingsRow(symbol: "calendar", color: .orange, title: "Şundan eski olanlar") {
-                Picker("Şundan eski olanlar", selection: $service.settings.tidyAgeDays) {
+            .settingsSearchAnchor(Self.tidy)
+            SettingsRow(symbol: "calendar", color: .orange, title: Self.tidyAge.titleKey) {
+                Picker(Self.tidyAge.title, selection: $service.settings.tidyAgeDays) {
                     ForEach(DesktopTidy.ageChoices, id: \.self) { days in Text("\(days) gün").tag(days) }
                 }
                 .labelsHidden().fixedSize().pocketMenuPicker()
             }
             .disabled(!service.settings.tidyDesktop)
+            .settingsSearchAnchor(Self.tidyAge)
             SettingsRow(symbol: service.settings.tidyAction == .moveToTrash ? "trash.fill" : "folder.fill",
-                        color: service.settings.tidyAction == .moveToTrash ? .gray : .blue, title: "Nereye",
+                        color: service.settings.tidyAction == .moveToTrash ? .gray : .blue, title: Self.tidyPlace.titleKey,
                         detail: service.settings.tidyAction == .moveToFolder ? tidyFolderDetail : nil) {
                 HStack(spacing: PocketSpacing.xs) {
-                    Picker("Nereye", selection: $service.settings.tidyAction) {
+                    Picker(Self.tidyPlace.title, selection: $service.settings.tidyAction) {
                         Text("Aylık klasörlere").tag(DesktopTidyAction.moveToFolder)
                         Text("Çöp Sepeti’ne").tag(DesktopTidyAction.moveToTrash)
                     }
@@ -39,6 +50,7 @@ struct DesktopTidyGroup: View {
                 }
             }
             .disabled(!service.settings.tidyDesktop)
+            .settingsSearchAnchor(Self.tidyPlace)
             statusRow
         }
         .task(id: service.settings.tidyAgeDays) { await tidy.countDue() }

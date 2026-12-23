@@ -94,6 +94,15 @@ final class SpeedTestModel: ObservableObject {
 
 /// Tools → Ağ Hız Testi.
 struct SpeedTestView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [interface, timeLimit, privateRelay]
+    private static let interface = SettingsSearchItem("network.speedInterface", section: "Ölçüm seçenekleri", title: "Arayüz",
+                                                      keywords: "interface wifi ethernet")
+    private static let timeLimit = SettingsSearchItem("network.speedLimit", section: "Ölçüm seçenekleri", title: "Süre sınırı",
+                                                      keywords: "time limit seconds saniye")
+    private static let privateRelay = SettingsSearchItem("network.speedRelay", section: "Ölçüm seçenekleri",
+                                                         title: "iCloud Özel Geçiş üzerinden ölç", keywords: "private relay")
+
     @ObservedObject private var model = SpeedTestModel.shared
     @State private var interfaces = SpeedTestModel.interfaces()
     @State private var confirmClear = false
@@ -148,23 +157,26 @@ struct SpeedTestView: View {
                 .disabled(model.running)
             Text(model.options.mode.detail).font(.subheadline).foregroundStyle(.secondary)
             HStack(spacing: PocketSpacing.xl) {
-                Picker("Arayüz", selection: $model.options.interface) {
+                Picker(Self.interface.title, selection: $model.options.interface) {
                     Text("Otomatik").tag(String?.none)
                     ForEach(interfaces, id: \.name) { interface in Text(interface.title).tag(Optional(interface.name)) }
                 }
                 .frame(maxWidth: 300, alignment: .leading)
                     .pocketMenuPicker()
-                Picker("Süre sınırı", selection: $model.options.maximumSeconds) {
+                    .settingsSearchAnchor(Self.interface)
+                Picker(Self.timeLimit.title, selection: $model.options.maximumSeconds) {
                     ForEach(SpeedTestOptions.durationChoices, id: \.self) { seconds in
                         Text(seconds.map { "\($0) sn" as LocalizedStringKey } ?? "Otomatik").tag(seconds)
                     }
                 }
                 .frame(maxWidth: 220, alignment: .leading)
                     .pocketMenuPicker()
+                    .settingsSearchAnchor(Self.timeLimit)
             }
             .disabled(model.running)
-            Toggle("iCloud Özel Geçiş üzerinden ölç", isOn: $model.options.usePrivateRelay)
+            Toggle(Self.privateRelay.title, isOn: $model.options.usePrivateRelay)
                 .disabled(model.running)
+                .settingsSearchAnchor(Self.privateRelay)
             Text("Ölçüm Apple’ın test sunucularına bağlanır ve birkaç yüz megabayt veri aktarabilir; tarifeli bağlantılarda dikkat et.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }

@@ -4,11 +4,20 @@ import SwiftUI
 import MacPocketShared
 
 struct ApplicationUpdateSourcesView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [sources, country, prereleases]
+    private static let sources = SettingsSearchItem("applications.updateSources", section: "", title: "Güncelleme Kaynakları",
+                                                    keywords: "update sources app store homebrew sparkle uygulama içi")
+    private static let country = SettingsSearchItem("applications.storeCountry", section: "Güncelleme Kaynakları", title: "Mağaza ülke kodu",
+                                                    keywords: "app store country region bölge")
+    private static let prereleases = SettingsSearchItem("applications.prereleases", section: "Güncelleme Kaynakları",
+                                                        title: "Ön sürüm kanallarını dahil et", keywords: "beta prerelease")
+
     @Bindable var model: ApplicationWorkspaceModel
     let working: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Text("Güncelleme Kaynakları").font(.headline)
+            Text(Self.sources.title).font(.headline).settingsSearchAnchor(Self.sources)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), alignment: .topLeading)], alignment: .leading, spacing: PocketSpacing.m) {
                 ForEach(ApplicationUpdateSource.allCases) { source in
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
@@ -31,13 +40,15 @@ struct ApplicationUpdateSourcesView: View {
             }
             if model.updateSettings.sources.contains(.appStore) {
                 HStack {
-                    TextField("Mağaza ülke kodu", text: Binding(get: { model.updateSettings.country }, set: { model.updateSettings.country = $0.uppercased() }))
+                    TextField(Self.country.title, text: Binding(get: { model.updateSettings.country }, set: { model.updateSettings.country = $0.uppercased() }))
                         .pocketRoundedTextField().frame(width: 70).disabled(working)
                     Text("App Store ülkenin iki harfli kodu; örneğin TR veya US.").font(.caption).foregroundStyle(.secondary)
                 }
+                .settingsSearchAnchor(Self.country)
             }
             if model.updateSettings.sources.contains(.sparkle) {
-                Toggle("Ön sürüm kanallarını dahil et", isOn: $model.updateSettings.includePrereleases).disabled(working)
+                Toggle(Self.prereleases.title, isOn: $model.updateSettings.includePrereleases).disabled(working)
+                    .settingsSearchAnchor(Self.prereleases)
             }
             Text("App Store denetimi Apple’a uygulama kimliklerini gönderir. Uygulama içi denetim üreticinin güncelleme listesini okur. Denetim elle başlatılır; Homebrew ile yönetilen uygulamalar kendi kaynağında kalır.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

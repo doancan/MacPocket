@@ -73,44 +73,47 @@ public enum PMSettingKey: String, CaseIterable, Codable, Sendable {
     case destroyfvkeyonstandby, autorestartatconnect, sleepOnPowerButton = "Sleep On Power Button"
     case hibernatefile, lessbright, ring, sms, haltlevel, haltafter, haltremain
 
-    public var title: String {
+    public var title: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch self {
-        case .displaysleep: String(localized: "Ekranı kapat")
-        case .sleep: String(localized: "Sistem uykusu")
-        case .disksleep: String(localized: "Diskleri uyut")
-        case .womp: String(localized: "Ağ erişimiyle uyandır")
-        case .powernap: String(localized: "Power Nap")
-        case .autorestart: String(localized: "Elektrik kesintisinden sonra başlat")
-        case .lidwake: String(localized: "Kapak açılınca uyan")
-        case .acwake: String(localized: "Adaptör takılınca uyan")
-        case .proximitywake: String(localized: "Yakındaki aygıtlarla uyan")
-        case .halfdim: String(localized: "Kapatmadan önce ekranı karart")
-        case .lowpowermode: String(localized: "Düşük Güç Modu")
-        case .powermode: String(localized: "Enerji modu")
-        case .ttyskeepawake: String(localized: "Uzak oturumlar uyanık tutar")
-        case .tcpkeepalive: String(localized: "Uykuda ağ bağlantısını koru")
-        case .networkoversleep: String(localized: "Uykuda ağ hizmetleri")
-        case .hibernatemode: String(localized: "Hazırda bekletme modu")
-        case .standby: String(localized: "Bekleme (standby)")
-        case .standbydelay: String(localized: "Bekleme gecikmesi")
-        case .standbydelaylow: String(localized: "Bekleme gecikmesi (düşük pil)")
-        case .standbydelayhigh: String(localized: "Bekleme gecikmesi (yüksek pil)")
-        case .highstandbythreshold: String(localized: "Yüksek pil eşiği")
-        case .autopoweroff: String(localized: "Otomatik kapanma")
-        case .autopoweroffdelay: String(localized: "Otomatik kapanma gecikmesi")
-        case .gpuswitch: String(localized: "Grafik işlemci geçişi")
-        case .darkwakes: String(localized: "Arka planda uyanmalar")
-        case .disablesleep: String(localized: "Uyku tamamen kapalı")
-        case .destroyfvkeyonstandby: String(localized: "Beklemede FileVault anahtarını sil")
-        case .autorestartatconnect: String(localized: "Bağlanınca otomatik başlat")
-        case .sleepOnPowerButton: String(localized: "Güç düğmesiyle uyu")
-        case .hibernatefile: String(localized: "Uyku görüntüsü dosyası")
-        case .lessbright: String(localized: "Pilde ekranı hafif karart")
-        case .ring: String(localized: "Modem çağrısıyla uyan")
-        case .sms: String(localized: "Ani hareket sensörü")
-        case .haltlevel: String(localized: "UPS kapanma seviyesi")
-        case .haltafter: String(localized: "UPS kapanma süresi")
-        case .haltremain: String(localized: "UPS kalan süre eşiği")
+        case .displaysleep: "Ekranı kapat"
+        case .sleep: "Sistem uykusu"
+        case .disksleep: "Diskleri uyut"
+        case .womp: "Ağ erişimiyle uyandır"
+        case .powernap: "Power Nap"
+        case .autorestart: "Elektrik kesintisinden sonra başlat"
+        case .lidwake: "Kapak açılınca uyan"
+        case .acwake: "Adaptör takılınca uyan"
+        case .proximitywake: "Yakındaki aygıtlarla uyan"
+        case .halfdim: "Kapatmadan önce ekranı karart"
+        case .lowpowermode: "Düşük Güç Modu"
+        case .powermode: "Enerji modu"
+        case .ttyskeepawake: "Uzak oturumlar uyanık tutar"
+        case .tcpkeepalive: "Uykuda ağ bağlantısını koru"
+        case .networkoversleep: "Uykuda ağ hizmetleri"
+        case .hibernatemode: "Hazırda bekletme modu"
+        case .standby: "Bekleme (standby)"
+        case .standbydelay: "Bekleme gecikmesi"
+        case .standbydelaylow: "Bekleme gecikmesi (düşük pil)"
+        case .standbydelayhigh: "Bekleme gecikmesi (yüksek pil)"
+        case .highstandbythreshold: "Yüksek pil eşiği"
+        case .autopoweroff: "Otomatik kapanma"
+        case .autopoweroffdelay: "Otomatik kapanma gecikmesi"
+        case .gpuswitch: "Grafik işlemci geçişi"
+        case .darkwakes: "Arka planda uyanmalar"
+        case .disablesleep: "Uyku tamamen kapalı"
+        case .destroyfvkeyonstandby: "Beklemede FileVault anahtarını sil"
+        case .autorestartatconnect: "Bağlanınca otomatik başlat"
+        case .sleepOnPowerButton: "Güç düğmesiyle uyu"
+        case .hibernatefile: "Uyku görüntüsü dosyası"
+        case .lessbright: "Pilde ekranı hafif karart"
+        case .ring: "Modem çağrısıyla uyan"
+        case .sms: "Ani hareket sensörü"
+        case .haltlevel: "UPS kapanma seviyesi"
+        case .haltafter: "UPS kapanma süresi"
+        case .haltremain: "UPS kalan süre eşiği"
         }
     }
 

@@ -5,6 +5,11 @@ import SwiftUI
 
 /// Ses Mikseri → monitor speaker: lets the volume keys drive a monitor's speakers over DDC when macOS can't.
 struct MonitorVolumeCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [keys]
+    private static let keys = SettingsSearchItem("mixer.monitor.keys", section: "Monitör hoparlörü",
+                                                 title: "Ses tuşları monitör hoparlörünü kontrol etsin", keywords: "volume keys ddc hdmi displayport external display")
+
     @ObservedObject private var service = MonitorVolumeService.shared
     @State private var trusted = AXIsProcessTrusted()
     @Environment(\.pocketTint) private var tint
@@ -19,9 +24,10 @@ struct MonitorVolumeCard: View {
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: PocketSpacing.s)
-                Toggle("Ses tuşları monitör hoparlörünü kontrol etsin", isOn: $service.settings.keysEnabled)
+                Toggle(Self.keys.title, isOn: $service.settings.keysEnabled)
                     .pocketSwitch().labelsHidden()
-                    .help("Ses tuşları monitör hoparlörünü kontrol etsin")
+                    .help(Self.keys.title)
+                    .settingsSearchAnchor(Self.keys)
             }
             if service.settings.keysEnabled && !trusted {
                 HStack(spacing: PocketSpacing.m) {

@@ -1,9 +1,9 @@
 ## en
 
 ### Features
-- Search in Settings finds a single setting in Turkish or English, opens its page and marks it; the Command Bar finds settings too.
+- Search in Settings finds single settings, on tool pages too, in Turkish or English, opens and marks them; the Command Bar finds them too.
 
 ## tr
 
 ### Features
-- Ayarlar’daki arama tek bir ayarı Türkçe ya da İngilizce adıyla bulur, sayfasını açıp işaretler; Komut Çubuğu da ayarları bulur.
+- Ayarlar’daki arama, araç sayfalarındakiler dahil tek tek ayarları Türkçe ya da İngilizce adıyla bulur, açıp işaretler; Komut Çubuğu da bulur.

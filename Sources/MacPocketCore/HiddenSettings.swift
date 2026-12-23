@@ -83,14 +83,17 @@ public enum HiddenSettingGroup: String, CaseIterable, Identifiable, Sendable {
     case performance, dock, finder, screenshots, windows, files
     public var id: String { rawValue }
 
-    public var title: String {
+    public var title: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch self {
-        case .performance: String(localized: "Performans")
+        case .performance: "Performans"
         case .dock: "Dock"
         case .finder: "Finder"
-        case .screenshots: String(localized: "Ekran Görüntüleri")
-        case .windows: String(localized: "Pencereler ve Klavye")
-        case .files: String(localized: "Dosyalar ve Yedekleme")
+        case .screenshots: "Ekran Görüntüleri"
+        case .windows: "Pencereler ve Klavye"
+        case .files: "Dosyalar ve Yedekleme"
         }
     }
 
@@ -114,8 +117,11 @@ public struct HiddenSetting: Identifiable, Equatable, Sendable {
     public let key: String
     public let kind: HiddenSettingKind
     public let effect: HiddenSettingEffect
-    public let title: String
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public let titleResource: LocalizedStringResource
     public let detail: String
+
+    public var title: String { String(localized: titleResource) }
 
     public var systemDefault: HiddenSettingValue {
         switch kind {
@@ -201,73 +207,73 @@ extension HiddenSetting {
         // Performance: shorter or no animations, no App Nap
         HiddenSetting(id: "global.NSScrollAnimationEnabled", group: .performance, domain: .global, key: "NSScrollAnimationEnabled",
                       kind: .toggle(systemDefault: true), effect: .reopenApps,
-                      title: String(localized: "Yumuşak kaydırma animasyonu"),
+                      titleResource: "Yumuşak kaydırma animasyonu",
                       detail: String(localized: "Kapatınca Page Up/Down, boşluk tuşu ve kaydırma çubuğuna tıklama sayfayı kaydırarak değil, anında taşır.")),
         HiddenSetting(id: "global.QLPanelAnimationDuration", group: .performance, domain: .global, key: "QLPanelAnimationDuration",
                       kind: .seconds(range: 0...1, step: 0.05, systemDefault: 0.2), effect: .reopenApps,
-                      title: String(localized: "Quick Look açılış süresi"),
+                      titleResource: "Quick Look açılış süresi",
                       detail: String(localized: "Boşluk tuşuyla açılan önizleme penceresinin büyüme animasyonu; 0 anında açar.")),
         HiddenSetting(id: "global.NSToolbarFullScreenAnimationDuration", group: .performance, domain: .global,
                       key: "NSToolbarFullScreenAnimationDuration", kind: .seconds(range: 0...1, step: 0.05, systemDefault: 0.5),
                       effect: .reopenApps,
-                      title: String(localized: "Tam ekran araç çubuğu süresi"),
+                      titleResource: "Tam ekran araç çubuğu süresi",
                       detail: String(localized: "Tam ekranda araç çubuğunun görünüp kaybolma animasyonunun süresi.")),
         HiddenSetting(id: "global.NSAppSleepDisabled", group: .performance, domain: .global, key: "NSAppSleepDisabled",
                       kind: .toggle(systemDefault: false), effect: .reopenApps,
-                      title: String(localized: "App Nap’i kapat"),
+                      titleResource: "App Nap’i kapat",
                       detail: String(localized: "Görünmeyen uygulamalar yavaşlatılmaz; arka plandaki işler hızlı sürer ama enerji tüketimi artar.")),
         HiddenSetting(id: "dock.launchanim", group: .performance, domain: .dock, key: "launchanim",
                       kind: .toggle(systemDefault: true), effect: .restarts(.dock),
-                      title: String(localized: "Açılırken simge zıplasın"),
+                      titleResource: "Açılırken simge zıplasın",
                       detail: String(localized: "Kapatınca Dock’tan açılan uygulamaların simgesi zıplamaz.")),
         HiddenSetting(id: "dock.expose-animation-duration", group: .performance, domain: .dock, key: "expose-animation-duration",
                       kind: .seconds(range: 0...1, step: 0.05, systemDefault: 0.2), effect: .restarts(.dock),
-                      title: String(localized: "Mission Control animasyon süresi"),
+                      titleResource: "Mission Control animasyon süresi",
                       detail: String(localized: "Mission Control ve Uygulama Pencereleri açılıp kapanırken geçen süre.")),
         HiddenSetting(id: "dock.mineffect", group: .performance, domain: .dock, key: "mineffect",
                       kind: .choice(options: [HiddenSettingOption("genie", String(localized: "Cin")),
                                               HiddenSettingOption("scale", String(localized: "Ölçekle")),
                                               HiddenSettingOption("suck", String(localized: "Emiş"))], systemDefault: "genie"),
                       effect: .restarts(.dock),
-                      title: String(localized: "Küçültme efekti"),
+                      titleResource: "Küçültme efekti",
                       detail: String(localized: "“Ölçekle” en hafif efekttir; “Emiş” Sistem Ayarları’nda bulunmaz.")),
         // Dock
         HiddenSetting(id: "dock.autohide-delay", group: .dock, domain: .dock, key: "autohide-delay",
                       kind: .seconds(range: 0...2, step: 0.05, systemDefault: 0.5), effect: .restarts(.dock),
-                      title: String(localized: "Gizlenen Dock’un görünme gecikmesi"),
+                      titleResource: "Gizlenen Dock’un görünme gecikmesi",
                       detail: String(localized: "İmleç ekran kenarına geldikten sonra otomatik gizlenen Dock’un belirmesi için beklenen süre. 0: anında.")),
         HiddenSetting(id: "dock.autohide-time-modifier", group: .dock, domain: .dock, key: "autohide-time-modifier",
                       kind: .seconds(range: 0...2, step: 0.05, systemDefault: 0.5), effect: .restarts(.dock),
-                      title: String(localized: "Dock gizlenme animasyonu süresi"),
+                      titleResource: "Dock gizlenme animasyonu süresi",
                       detail: String(localized: "Dock’un kayarak açılıp kapanma animasyonunun süresi. 0: animasyonsuz.")),
         HiddenSetting(id: "dock.showhidden", group: .dock, domain: .dock, key: "showhidden",
                       kind: .toggle(systemDefault: false), effect: .restarts(.dock),
-                      title: String(localized: "Gizlenen uygulamaları soluk göster"),
+                      titleResource: "Gizlenen uygulamaları soluk göster",
                       detail: String(localized: "⌘H ile gizlenen uygulamaların Dock simgeleri yarı saydam görünür.")),
         HiddenSetting(id: "dock.static-only", group: .dock, domain: .dock, key: "static-only",
                       kind: .toggle(systemDefault: false), effect: .restarts(.dock),
-                      title: String(localized: "Yalnız açık uygulamaları göster"),
+                      titleResource: "Yalnız açık uygulamaları göster",
                       detail: String(localized: "Dock’ta sabitlenmiş ama çalışmayan uygulamalar gizlenir.")),
         HiddenSetting(id: "dock.scroll-to-open", group: .dock, domain: .dock, key: "scroll-to-open",
                       kind: .toggle(systemDefault: false), effect: .restarts(.dock),
-                      title: String(localized: "Simge üzerinde kaydırınca pencereleri göster"),
+                      titleResource: "Simge üzerinde kaydırınca pencereleri göster",
                       detail: String(localized: "Dock simgesinin üzerinde yukarı kaydırmak o uygulamanın pencerelerini açar.")),
         // Finder
         HiddenSetting(id: "finder.AppleShowAllFiles", group: .finder, domain: .finder, key: "AppleShowAllFiles",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
-                      title: String(localized: "Gizli dosya ve klasörleri her zaman göster"),
+                      titleResource: "Gizli dosya ve klasörleri her zaman göster",
                       detail: String(localized: "Nokta ile başlayan dosya ve klasörler ile Kitaplık gibi gizli klasörler tüm Finder pencerelerinde görünür (⇧⌘. kısayolunun kalıcı hâli).")),
         HiddenSetting(id: "finder._FXShowPosixPathInTitle", group: .finder, domain: .finder, key: "_FXShowPosixPathInTitle",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
-                      title: String(localized: "Pencere başlığında tam yolu göster"),
+                      titleResource: "Pencere başlığında tam yolu göster",
                       detail: String(localized: "Finder pencere başlığı klasör adı yerine /Users/… biçiminde tam yolu gösterir.")),
         HiddenSetting(id: "finder.QuitMenuItem", group: .finder, domain: .finder, key: "QuitMenuItem",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
-                      title: String(localized: "Finder’dan Çık menüsü"),
+                      titleResource: "Finder’dan Çık menüsü",
                       detail: String(localized: "Finder menüsüne Çık (⌘Q) eklenir; çıkınca masaüstü simgeleri de gizlenir.")),
         HiddenSetting(id: "finder.DisableAllAnimations", group: .finder, domain: .finder, key: "DisableAllAnimations",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
-                      title: String(localized: "Finder animasyonlarını kapat"),
+                      titleResource: "Finder animasyonlarını kapat",
                       detail: String(localized: "Bilgi Al penceresi ve klasör açma gibi Finder animasyonları atlanır.")),
         // Screenshots
         HiddenSetting(id: "screencapture.type", group: .screenshots, domain: .screenCapture, key: "type",
@@ -275,45 +281,45 @@ extension HiddenSetting {
                                               HiddenSettingOption("heic", "HEIC"), HiddenSettingOption("tiff", "TIFF"),
                                               HiddenSettingOption("pdf", "PDF")], systemDefault: "png"),
                       effect: .restarts(.systemUIServer),
-                      title: String(localized: "Dosya biçimi"),
+                      titleResource: "Dosya biçimi",
                       detail: String(localized: "⇧⌘3, ⇧⌘4 ve ⇧⌘5 ile alınan ekran görüntülerinin biçimi. JPEG ve HEIC daha küçük dosya üretir.")),
         HiddenSetting(id: "screencapture.disable-shadow", group: .screenshots, domain: .screenCapture, key: "disable-shadow",
                       kind: .toggle(systemDefault: false), effect: .restarts(.systemUIServer),
-                      title: String(localized: "Pencere görüntülerinde gölgeyi kaldır"),
+                      titleResource: "Pencere görüntülerinde gölgeyi kaldır",
                       detail: String(localized: "Tek pencere yakalarken (⇧⌘4, ardından Boşluk) çevresindeki gölge ve saydam kenar eklenmez.")),
         HiddenSetting(id: "screencapture.include-date", group: .screenshots, domain: .screenCapture, key: "include-date",
                       kind: .toggle(systemDefault: true), effect: .restarts(.systemUIServer),
-                      title: String(localized: "Dosya adında tarih ve saat"),
+                      titleResource: "Dosya adında tarih ve saat",
                       detail: String(localized: "Kapatınca dosyalar “Ekran Resmi 1”, “Ekran Resmi 2” gibi sıra numarasıyla adlandırılır.")),
         // Windows and keyboard
         HiddenSetting(id: "global.NSWindowResizeTime", group: .windows, domain: .global, key: "NSWindowResizeTime",
                       kind: .seconds(range: 0.001...1, step: 0.01, systemDefault: 0.2), effect: .reopenApps,
-                      title: String(localized: "Sayfa ve pencere animasyonu süresi"),
+                      titleResource: "Sayfa ve pencere animasyonu süresi",
                       detail: String(localized: "Kaydet panelleri gibi açılır sayfaların ve pencere yeniden boyutlandırma animasyonlarının süresi.")),
         HiddenSetting(id: "global.NSAutomaticWindowAnimationsEnabled", group: .windows, domain: .global,
                       key: "NSAutomaticWindowAnimationsEnabled", kind: .toggle(systemDefault: true), effect: .reopenApps,
-                      title: String(localized: "Yeni pencere açılış animasyonu"),
+                      titleResource: "Yeni pencere açılış animasyonu",
                       detail: String(localized: "Kapatınca yeni pencereler büyüyerek değil, doğrudan açılır.")),
         HiddenSetting(id: "global.ApplePressAndHoldEnabled", group: .windows, domain: .global, key: "ApplePressAndHoldEnabled",
                       kind: .toggle(systemDefault: true), effect: .reopenApps,
-                      title: String(localized: "Basılı tutunca aksanlı harf menüsü"),
+                      titleResource: "Basılı tutunca aksanlı harf menüsü",
                       detail: String(localized: "Kapatınca bir tuşa basılı tutmak harf seçenekleri yerine tuşu tekrarlar (kod yazarken ve oyunlarda kullanışlı).")),
         HiddenSetting(id: "global.NSDocumentSaveNewDocumentsToCloud", group: .windows, domain: .global,
                       key: "NSDocumentSaveNewDocumentsToCloud", kind: .toggle(systemDefault: true), effect: .reopenApps,
-                      title: String(localized: "Yeni belgeleri önce iCloud’a kaydet"),
+                      titleResource: "Yeni belgeleri önce iCloud’a kaydet",
                       detail: String(localized: "Kapatınca Kaydet paneli iCloud Drive yerine bu Mac’teki bir konumla açılır.")),
         // Files and backup
         HiddenSetting(id: "desktopservices.DSDontWriteNetworkStores", group: .files, domain: .desktopServices,
                       key: "DSDontWriteNetworkStores", kind: .toggle(systemDefault: false), effect: .nextLogin,
-                      title: String(localized: "Ağ sürücülerine .DS_Store yazma"),
+                      titleResource: "Ağ sürücülerine .DS_Store yazma",
                       detail: String(localized: "Finder, SMB ve diğer ağ paylaşımlarında görünüm bilgisini tutan .DS_Store dosyaları oluşturmaz.")),
         HiddenSetting(id: "desktopservices.DSDontWriteUSBStores", group: .files, domain: .desktopServices,
                       key: "DSDontWriteUSBStores", kind: .toggle(systemDefault: false), effect: .nextLogin,
-                      title: String(localized: "USB sürücülere .DS_Store yazma"),
+                      titleResource: "USB sürücülere .DS_Store yazma",
                       detail: String(localized: "Başka bilgisayarlarla paylaşılan USB disklerde .DS_Store dosyaları oluşmaz.")),
         HiddenSetting(id: "timemachine.DoNotOfferNewDisksForBackup", group: .files, domain: .timeMachine,
                       key: "DoNotOfferNewDisksForBackup", kind: .toggle(systemDefault: false), effect: .immediate,
-                      title: String(localized: "Yeni disklerde Time Machine sorma"),
+                      titleResource: "Yeni disklerde Time Machine sorma",
                       detail: String(localized: "Bir disk takıldığında “Time Machine ile yedeklemek için kullanılsın mı?” sorusu çıkmaz.")),
     ]
 

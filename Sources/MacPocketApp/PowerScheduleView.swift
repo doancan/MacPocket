@@ -131,6 +131,13 @@ final class PowerScheduleModel: ObservableObject {
 }
 
 struct PowerScheduleView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [startup, shutdown]
+    private static let startup = SettingsSearchItem("powerSchedule.on", section: "Tekrarlayan program", title: "Açılış",
+                                                    keywords: "wake start up uyandır aç schedule")
+    private static let shutdown = SettingsSearchItem("powerSchedule.off", section: "Tekrarlayan program", title: "Kapanış",
+                                                     keywords: "sleep shut down uyut kapat schedule")
+
     @StateObject private var model = PowerScheduleModel()
 
     var body: some View {
@@ -165,11 +172,13 @@ struct PowerScheduleView: View {
             PocketSectionHeader("Tekrarlayan program", icon: "repeat") {
                 Text(repeatingSummary)
             }
-            eventRow(title: "Açılış", detail: "Mac uyuyorsa uyanır, kapalıysa açılır.", symbol: "sunrise.fill", tint: PocketTheme.power,
+            eventRow(title: Self.startup.titleKey, detail: "Mac uyuyorsa uyanır, kapalıysa açılır.", symbol: "sunrise.fill", tint: PocketTheme.power,
                      enabled: $model.onEnabled, kind: $model.onKind, kinds: PowerEventKind.onKinds, time: $model.onTime, days: $model.onDays)
+                .settingsSearchAnchor(Self.startup)
             Divider()
-            eventRow(title: "Kapanış", detail: "Belirlenen saatte uyku veya kapatma.", symbol: "moon.stars.fill", tint: PocketTheme.brandSecondary,
+            eventRow(title: Self.shutdown.titleKey, detail: "Belirlenen saatte uyku veya kapatma.", symbol: "moon.stars.fill", tint: PocketTheme.brandSecondary,
                      enabled: $model.offEnabled, kind: $model.offKind, kinds: PowerEventKind.offKinds, time: $model.offTime, days: $model.offDays)
+                .settingsSearchAnchor(Self.shutdown)
             HStack {
                 if model.isMissingDays {
                     Label("Açık her olay için en az bir gün seç", systemImage: "exclamationmark.circle")

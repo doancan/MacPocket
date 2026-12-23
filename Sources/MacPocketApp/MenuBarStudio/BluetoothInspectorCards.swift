@@ -24,6 +24,13 @@ struct BluetoothModuleOffCard: View {
 
 /// The Data card's Bluetooth rows: the Logitech permission, the shown accessory and the charging bolt.
 struct BluetoothDataOptions: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [device, charging]
+    private static let device = SettingsSearchItem("menuBar.bluetooth.device", section: "Veri", title: "Gösterilen aygıt",
+                                                   keywords: "device accessory")
+    private static let charging = SettingsSearchItem("menuBar.bluetooth.charging", section: "Veri", title: "Şarj olurken şimşek göster",
+                                                     keywords: "charging bolt")
+
     @Binding var settings: MenuBarModuleSettings
     @ObservedObject private var service = BluetoothBatteryService.shared
 
@@ -37,8 +44,8 @@ struct BluetoothDataOptions: View {
                 Button("İzin Ver…") { service.requestLogitechAccess() }
             }
         }
-        StudioRow(title: "Gösterilen aygıt") {
-            Picker("Gösterilen aygıt", selection: deviceSelection) {
+        StudioRow(title: Self.device.titleKey) {
+            Picker(Self.device.title, selection: deviceSelection) {
                 Text("Pili en düşük olan").tag("")
                 if !settings.deviceID.isEmpty, !visible.contains(where: { $0.id == settings.deviceID }) {
                     Text(absentLabel).tag(settings.deviceID)
@@ -47,7 +54,9 @@ struct BluetoothDataOptions: View {
             }
             .labelsHidden().pocketMenuPicker().fixedSize()
         }
-        StudioToggle(title: "Şarj olurken şimşek göster", isOn: $settings.showCharging)
+        .settingsSearchAnchor(Self.device)
+        StudioToggle(title: Self.charging.titleKey, isOn: $settings.showCharging)
+            .settingsSearchAnchor(Self.charging)
         Text("Tıklayınca bütün aygıtlar listelenir.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
@@ -228,14 +237,20 @@ struct BluetoothLevelsText: View {
 
 /// The low-battery alert and its threshold, which also colors the item and the lists.
 struct BluetoothAlertCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [alert] + BluetoothThresholdPicker.searchItems
+    private static let alert = SettingsSearchItem("menuBar.bluetooth.alert", section: "Pil uyarısı", title: "Pil azalınca bildir",
+                                                  keywords: "low battery notification alert")
+
     @ObservedObject private var service = BluetoothBatteryService.shared
     @State private var notificationsDenied = false
 
     var body: some View {
         StudioCard(title: "Pil uyarısı", icon: "bell.badge") {
-            StudioToggle(title: "Pil azalınca bildir",
+            StudioToggle(title: Self.alert.titleKey,
                          detail: "Her aygıt için bir kez bildirilir; eşiğin \(BluetoothBatterySettings.rearmMargin) puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez.",
                          isOn: $service.settings.lowBatteryAlerts)
+                .settingsSearchAnchor(Self.alert)
             if service.settings.lowBatteryAlerts, notificationsDenied {
                 HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                     PocketMessage("MacPocket’ın bildirim izni kapalı.", tone: .warning)
@@ -262,6 +277,11 @@ struct BluetoothAlertCard: View {
 /// The Bluetooth threshold: the alert level, and the red and orange of the item and the lists. Laid out like a
 /// `StudioRow`, but its elements stay separate so VoiceOver can move between the segments.
 struct BluetoothThresholdPicker: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [thresholdItem]
+    private static let thresholdItem = SettingsSearchItem("menuBar.bluetooth.threshold", section: "Pil uyarısı", title: "Düşük pil eşiği",
+                                                          keywords: "low battery threshold percent")
+
     @ObservedObject private var service = BluetoothBatteryService.shared
 
     var body: some View {
@@ -273,7 +293,7 @@ struct BluetoothThresholdPicker: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: PocketSpacing.m)
-            Picker("Düşük pil eşiği", selection: $service.settings.threshold) {
+            Picker(Self.thresholdItem.title, selection: $service.settings.threshold) {
                 ForEach(BluetoothBatterySettings.thresholdChoices, id: \.self) { value in
                     Text(verbatim: MenuBarFormatter.percent(Double(value), decimals: false)).tag(value)
                 }
@@ -282,5 +302,6 @@ struct BluetoothThresholdPicker: View {
             .labelsHidden()
             .fixedSize()
         }
+        .settingsSearchAnchor(Self.thresholdItem)
     }
 }

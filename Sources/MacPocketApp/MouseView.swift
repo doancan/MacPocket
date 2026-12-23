@@ -86,6 +86,8 @@ struct MouseView: View {
             }
         }
         .pocketPage()
+        // The rows for all apps have every setting; an app's profile leaves some out.
+        .onSettingsSearch(of: MouseButtonsView.searchItems + MouseScrollView.searchItems) { _ in application = nil }
         .onAppear {
             trusted = AXIsProcessTrusted()
             bluetooth.refresh()

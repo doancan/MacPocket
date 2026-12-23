@@ -5,6 +5,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MouseButtonsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, assignmentsItem] + buttonItems
+    private static let enabled = SettingsSearchItem("mouse.buttons.enabled", section: "", title: "Tuş atamalarını kullan",
+                                                    keywords: "side buttons remap yan tuş")
+    private static let assignmentsItem = SettingsSearchItem("mouse.buttons.assignments", section: "", title: "Tuş atamaları",
+                                                            keywords: "remap actions eylem")
+    /// The buttons every mouse can have and the Logitech ones with a name of their own; a row that needs a connected
+    /// mouse is found without it, too.
+    private static let buttonItems = (MouseButtonInput.common + LogitechControlName.named.compactMap(MouseButtonInput.init(logitechControl:)))
+        .map { input in
+            SettingsSearchItem("mouse.buttons." + input.key, section: "Tuş atamaları", title: input.titleResource,
+                               keywords: input.logitechControl == nil ? "button action eylem" : "button action eylem logitech")
+        }
+
     @ObservedObject private var service: MouseButtonService
     @ObservedObject private var logitech: LogitechDeviceService
     /// Both tabs' settings: an app may leave the list through the other tab's part, such as by an import.
@@ -30,10 +44,11 @@ struct MouseButtonsView: View {
     /// device states.
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketFeatureSwitchCard(title: "Tuş atamalarını kullan",
+            PocketFeatureSwitchCard(title: Self.enabled.titleKey,
                                     detail: "Yan tuşlara ve yan tekere eylem ata; her uygulama için ayrı seçim yap. Sol ve sağ tıklama değişmez.",
                                     isOn: $service.settings.enabled)
                 .accessibilityIdentifier("mouse-buttons.enabled")
+                .settingsSearchAnchor(Self.enabled)
             if let failure = service.failure {
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
                     PocketMessage(failure, tone: .warning)
@@ -67,7 +82,8 @@ struct MouseButtonsView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             assignmentsHeader
             ForEach(inputs) { input in
-                bindingRow(input)
+                // By name: several Logitech controls are the same button to people.
+                bindingRow(input).settingsSearchAnchor(Self.buttonItems.first { $0.title == input.localizedTitle })
                 if input != inputs.last { Divider() }
             }
             HStack {
@@ -97,7 +113,8 @@ struct MouseButtonsView: View {
     /// Names the profile the rows below edit; the list above chooses it.
     private var assignmentsHeader: some View {
         HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-            PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
+            PocketSectionHeader(Self.assignmentsItem.titleKey, icon: "cursorarrow.click")
+                .settingsSearchAnchor(Self.assignmentsItem)
             Spacer(minLength: PocketSpacing.s)
             EditedProfileLabel(application: application)
         }

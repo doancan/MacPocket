@@ -5,6 +5,34 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct DockPreviewSettingsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        enabled, openDelay, closeDelay, currentSpace, previewSize, windowOrder, minimized, thumbnails, live, keyboardHints,
+        middleClick, excluded]
+    private static let enabled = SettingsSearchItem("dockPreview.enabled", section: "Davranış", title: "Dock pencere önizlemelerini aç",
+                                                    keywords: "window previews")
+    private static let openDelay = SettingsSearchItem("dockPreview.openDelay", section: "Davranış", title: "Açılma gecikmesi",
+                                                      keywords: "hover delay milliseconds")
+    private static let closeDelay = SettingsSearchItem("dockPreview.closeDelay", section: "Davranış", title: "Kapanma gecikmesi",
+                                                       keywords: "delay milliseconds")
+    private static let currentSpace = SettingsSearchItem("dockPreview.currentSpace", section: "Davranış",
+                                                         title: "Yalnız geçerli masaüstünün pencereleri", keywords: "space desktop")
+    private static let previewSize = SettingsSearchItem("dockPreview.size", section: "Görünüm", title: "Önizleme boyutu", keywords: "size")
+    private static let windowOrder = SettingsSearchItem("dockPreview.order", section: "Görünüm", title: "Pencere sırası",
+                                                        keywords: "sort sıralama")
+    private static let minimized = SettingsSearchItem("dockPreview.minimized", section: "Görünüm", title: "Küçültülmüş pencereleri göster",
+                                                      keywords: "minimized")
+    private static let thumbnails = SettingsSearchItem("dockPreview.thumbnails", section: "Pencere görselleri",
+                                                       title: "Pencere görsellerini göster", keywords: "thumbnails küçük resim")
+    private static let live = SettingsSearchItem("dockPreview.live", section: "Pencere görselleri",
+                                                 title: "Panel açıkken görselleri yenile", keywords: "live refresh canlı")
+    private static let keyboardHints = SettingsSearchItem("dockPreview.hints", section: "Klavye ve fare",
+                                                          title: "Kartlarda klavye ipuçlarını göster", keywords: "keyboard hints")
+    private static let middleClick = SettingsSearchItem("dockPreview.middleClick", section: "Klavye ve fare",
+                                                        title: "Orta tıklama pencereyi kapatır", keywords: "middle click close")
+    private static let excluded = SettingsSearchItem("dockPreview.excluded", section: "", title: "Hariç tutulan uygulamalar",
+                                                     keywords: "exclude ignore apps yok say")
+
     @ObservedObject private var service = DockPreviewService.shared
 
     var body: some View {
@@ -31,22 +59,26 @@ struct DockPreviewSettingsView: View {
 
     private var behavior: some View {
         Section {
-            Toggle("Dock pencere önizlemelerini aç", isOn: $service.settings.enabled)
-                .accessibilityLabel("Dock pencere önizlemelerini aç")
+            Toggle(Self.enabled.title, isOn: $service.settings.enabled)
+                .accessibilityLabel(Self.enabled.title)
                 .accessibilityIdentifier("dock-preview.enabled")
-            LabeledContent("Açılma gecikmesi") {
+                .settingsSearchAnchor(Self.enabled)
+            LabeledContent(Self.openDelay.title) {
                 Stepper("\(service.settings.hoverDelayMilliseconds) ms", value: $service.settings.hoverDelayMilliseconds,
                         in: DockPreviewSettings.delayRange, step: 50)
-                    .accessibilityLabel("Açılma gecikmesi")
+                    .accessibilityLabel(Self.openDelay.title)
                     .accessibilityValue("\(service.settings.hoverDelayMilliseconds) ms")
             }
-            LabeledContent("Kapanma gecikmesi") {
+            .settingsSearchAnchor(Self.openDelay)
+            LabeledContent(Self.closeDelay.title) {
                 Stepper("\(service.settings.hideDelayMilliseconds) ms", value: $service.settings.hideDelayMilliseconds,
                         in: DockPreviewSettings.delayRange, step: 50)
-                    .accessibilityLabel("Kapanma gecikmesi")
+                    .accessibilityLabel(Self.closeDelay.title)
                     .accessibilityValue("\(service.settings.hideDelayMilliseconds) ms")
             }
-            Toggle("Yalnız geçerli masaüstünün pencereleri", isOn: $service.settings.currentSpaceOnly)
+            .settingsSearchAnchor(Self.closeDelay)
+            Toggle(Self.currentSpace.title, isOn: $service.settings.currentSpaceOnly)
+            .settingsSearchAnchor(Self.currentSpace)
         } header: {
             Text("Davranış")
         } footer: {
@@ -56,19 +88,22 @@ struct DockPreviewSettingsView: View {
 
     private var appearance: some View {
         Section {
-            LabeledContent("Önizleme boyutu") {
-                Picker("Önizleme boyutu", selection: $service.settings.previewSize) {
+            LabeledContent(Self.previewSize.title) {
+                Picker(Self.previewSize.title, selection: $service.settings.previewSize) {
                     ForEach(DockPreviewSize.allCases, id: \.self) { size in Text(size.title).tag(size) }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
-            Picker("Pencere sırası", selection: $service.settings.windowOrder) {
+            .settingsSearchAnchor(Self.previewSize)
+            Picker(Self.windowOrder.title, selection: $service.settings.windowOrder) {
                 ForEach(DockPreviewWindowOrder.allCases, id: \.self) { order in Text(order.title).tag(order) }
             }
             .pocketMenuPicker()
-            Toggle("Küçültülmüş pencereleri göster", isOn: $service.settings.showMinimized)
+            .settingsSearchAnchor(Self.windowOrder)
+            Toggle(Self.minimized.title, isOn: $service.settings.showMinimized)
+            .settingsSearchAnchor(Self.minimized)
         } header: {
             Text("Görünüm")
         } footer: {
@@ -82,9 +117,11 @@ struct DockPreviewSettingsView: View {
 
     private var images: some View {
         Section {
-            Toggle("Pencere görsellerini göster", isOn: $service.settings.thumbnails)
-            Toggle("Panel açıkken görselleri yenile", isOn: $service.settings.live)
+            Toggle(Self.thumbnails.title, isOn: $service.settings.thumbnails)
+                .settingsSearchAnchor(Self.thumbnails)
+            Toggle(Self.live.title, isOn: $service.settings.live)
                 .disabled(!service.settings.thumbnails)
+                .settingsSearchAnchor(Self.live)
         } header: {
             Text("Pencere görselleri")
         } footer: {
@@ -94,8 +131,10 @@ struct DockPreviewSettingsView: View {
 
     private var keyboardAndMouse: some View {
         Section {
-            Toggle("Kartlarda klavye ipuçlarını göster", isOn: $service.settings.keyboardHints)
-            Toggle("Orta tıklama pencereyi kapatır", isOn: $service.settings.middleClickCloses)
+            Toggle(Self.keyboardHints.title, isOn: $service.settings.keyboardHints)
+                .settingsSearchAnchor(Self.keyboardHints)
+            Toggle(Self.middleClick.title, isOn: $service.settings.middleClickCloses)
+            .settingsSearchAnchor(Self.middleClick)
         } header: {
             Text("Klavye ve fare")
         } footer: {
@@ -126,7 +165,7 @@ struct DockPreviewSettingsView: View {
     }
 
     private var exclusions: some View {
-        Section("Hariç tutulan uygulamalar") {
+        Section {
             if service.settings.excludedPaths.isEmpty { Text("Tüm uygulamalar dahil.").foregroundStyle(.secondary) }
             ForEach(service.settings.excludedPaths, id: \.self) { path in
                 let url = URL(fileURLWithPath: path)
@@ -144,6 +183,8 @@ struct DockPreviewSettingsView: View {
                 }
             }
             Button("Uygulama Ekle…") { chooseApplication() }
+        } header: {
+            Text(Self.excluded.title).settingsSearchAnchor(Self.excluded)
         }
     }
 

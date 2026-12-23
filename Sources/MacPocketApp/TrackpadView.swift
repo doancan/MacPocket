@@ -7,6 +7,33 @@ import SwiftUI
 /// Pointer speed and acceleration stay in System Settings: trackpad services refuse those properties without an
 /// Apple entitlement.
 struct TrackpadView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        enabled, rotationSensitivity, repeatsRotation, pinchFingers, pinchDistance, blocksZoom, sideGesture, swipeDistance,
+        invertsSwipe, blocksSpaces
+    ]
+        + TrackpadGestureGroup.allCases.map(\.item) + TrackpadGeneralCard.searchItems
+    private static let enabled = SettingsSearchItem("trackpad.enabled", section: "", title: "Trackpad hareketlerini kullan",
+                                                    keywords: "gestures hareket")
+    private static let rotationSensitivity = SettingsSearchItem("trackpad.rotationSensitivity", section: "Döndürme", title: "Hassasiyet",
+                                                                keywords: "rotate sensitivity")
+    private static let repeatsRotation = SettingsSearchItem("trackpad.rotationRepeat", section: "Döndürme", title: "Döndürdükçe tekrarla",
+                                                            keywords: "rotate continuous")
+    private static let pinchFingers = SettingsSearchItem("trackpad.pinchFingers", section: "Kıstırma", title: "Parmak sayısı",
+                                                         keywords: "pinch fingers two three iki üç")
+    private static let pinchDistance = SettingsSearchItem("trackpad.pinchDistance", section: "Kıstırma", title: "Kıstırma mesafesi",
+                                                          keywords: "pinch distance")
+    private static let blocksZoom = SettingsSearchItem("trackpad.blockZoom", section: "Kıstırma",
+                                                       title: "macOS’in yakınlaştırmasını engelle", keywords: "zoom block")
+    private static let sideGesture = SettingsSearchItem("trackpad.side", section: "Dört parmakla sola ve sağa", title: "Hareket türü",
+                                                        keywords: "four finger swipe tap dokunma kaydırma")
+    private static let swipeDistance = SettingsSearchItem("trackpad.swipeDistance", section: "Dört parmakla sola ve sağa",
+                                                          title: "Kaydırma mesafesi", keywords: "swipe distance")
+    private static let invertsSwipe = SettingsSearchItem("trackpad.invert", section: "Dört parmakla sola ve sağa", title: "Yönü ters çevir",
+                                                         keywords: "invert reverse direction")
+    private static let blocksSpaces = SettingsSearchItem("trackpad.blockSpaces", section: "Dört parmakla sola ve sağa",
+                                                         title: "macOS’in masaüstü geçişini engelle", keywords: "spaces swipe block")
+
     @ObservedObject private var service: TrackpadGestureService
     @ObservedObject private var devices = PointerDeviceMonitor.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
@@ -55,6 +82,8 @@ struct TrackpadView: View {
             }
         }
         .pocketPage()
+        // The options are shown beside the assignments for all apps only.
+        .onSettingsSearch(of: Self.searchItems) { _ in application = nil }
         .onAppear {
             interest.begin()
             service.refreshEnvironment()
@@ -87,10 +116,11 @@ struct TrackpadView: View {
     }
 
     @ViewBuilder private var gestures: some View {
-        PocketFeatureSwitchCard(title: "Trackpad hareketlerini kullan",
+        PocketFeatureSwitchCard(title: Self.enabled.titleKey,
                                 detail: "Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, sıradan tıklamalar ve Pencere Geçişi hareketleri etkilenmez.",
                                 isOn: $service.settings.enabled)
             .accessibilityIdentifier("trackpad.enabled")
+            .settingsSearchAnchor(Self.enabled)
         if service.settings.enabled, !service.trusted { accessibilityWarning }
         if !service.isAvailable {
             PocketMessage("Bu Mac’te dokunma algılama kullanılamıyor; trackpad dokunuşları okunamadı.", tone: .warning)
@@ -122,7 +152,7 @@ struct TrackpadView: View {
 
     private func groupCard(_ group: TrackpadGestureGroup) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader(group.title, icon: group.icon)
+            PocketSectionHeader(group.item.titleKey, icon: group.icon).settingsSearchAnchor(group.item)
             if group == .tap { note("Parmakları kaydırmadan dokun ve kaldır.") }
             if application == nil { primaryOption(for: group) }
             let rows = rows(for: group)
@@ -147,37 +177,42 @@ struct TrackpadView: View {
         case .tap:
             EmptyView()
         case .rotation:
-            optionRow("Hassasiyet") {
-                Picker("Hassasiyet", selection: $service.settings.rotationSensitivity) {
+            optionRow(Self.rotationSensitivity.titleKey) {
+                Picker(Self.rotationSensitivity.title, selection: $service.settings.rotationSensitivity) {
                     ForEach(TrackpadRotationSensitivity.allCases) { Text($0.localizedTitle).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .help(Text("Her adım için \(Int(service.settings.rotationSensitivity.degreesPerStep))° döndür."))
             }
+            .settingsSearchAnchor(Self.rotationSensitivity)
         case .pinch:
-            optionRow("Parmak sayısı") {
-                Picker("Parmak sayısı", selection: $service.settings.pinchFingers) {
+            optionRow(Self.pinchFingers.titleKey) {
+                Picker(Self.pinchFingers.title, selection: $service.settings.pinchFingers) {
                     Text("İki parmak").tag(2)
                     Text("Üç parmak").tag(3)
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            optionRow("Kıstırma mesafesi") {
-                distancePicker("Kıstırma mesafesi", selection: $service.settings.pinchDistance)
+            .settingsSearchAnchor(Self.pinchFingers)
+            optionRow(Self.pinchDistance.titleKey) {
+                distancePicker(Self.pinchDistance.titleKey, selection: $service.settings.pinchDistance)
                     .help(Text("Parmakların ne kadar yaklaşıp uzaklaşınca kıstırma sayılacağı."))
             }
+            .settingsSearchAnchor(Self.pinchDistance)
         case .side:
-            optionRow("Hareket türü") {
-                Picker("Hareket türü", selection: $service.settings.sideGesture) {
+            optionRow(Self.sideGesture.titleKey) {
+                Picker(Self.sideGesture.title, selection: $service.settings.sideGesture) {
                     ForEach(TrackpadSideGesture.allCases) { Text($0.localizedTitle).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
+            .settingsSearchAnchor(Self.sideGesture)
             if service.settings.sideGesture == .swipe {
-                optionRow("Kaydırma mesafesi") {
-                    distancePicker("Kaydırma mesafesi", selection: $service.settings.swipeDistance)
+                optionRow(Self.swipeDistance.titleKey) {
+                    distancePicker(Self.swipeDistance.titleKey, selection: $service.settings.swipeDistance)
                         .help(Text("Dört parmağın ne kadar kayınca kaydırma sayılacağı."))
                 }
+                .settingsSearchAnchor(Self.swipeDistance)
             }
         }
     }
@@ -209,21 +244,25 @@ struct TrackpadView: View {
         switch group {
         case .rotation:
             Divider()
-            optionSwitch("Döndürdükçe tekrarla", isOn: $service.settings.continuousRotation, enabled: service.settings.isAssigned(.rotation))
+            optionSwitch(Self.repeatsRotation.titleKey, isOn: $service.settings.continuousRotation, enabled: service.settings.isAssigned(.rotation))
+                .settingsSearchAnchor(Self.repeatsRotation)
         case .pinch where service.settings.pinchFingers == 2:
             Divider()
-            optionSwitch("macOS’in yakınlaştırmasını engelle",
+            optionSwitch(Self.blocksZoom.titleKey,
                          detail: "İki yöne de eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS yakınlaştırır.",
                          isOn: $service.settings.blockSystemZoom, enabled: service.settings.isAssigned(.pinch))
+                .settingsSearchAnchor(Self.blocksZoom)
             motionTapNotice(.zoom)
         case .side where service.settings.sideGesture == .swipe:
             let swipes = service.settings.isAssigned(.swipeLeft) || service.settings.isAssigned(.swipeRight)
             Divider()
-            optionSwitch("Yönü ters çevir", isOn: $service.settings.invertSwipe, enabled: swipes)
+            optionSwitch(Self.invertsSwipe.titleKey, isOn: $service.settings.invertSwipe, enabled: swipes)
+                .settingsSearchAnchor(Self.invertsSwipe)
             Divider()
-            optionSwitch("macOS’in masaüstü geçişini engelle",
+            optionSwitch(Self.blocksSpaces.titleKey,
                          detail: "İki yöne de eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS masaüstü değiştirir.",
                          isOn: $service.settings.blockSystemSpacesSwipe, enabled: swipes)
+                .settingsSearchAnchor(Self.blocksSpaces)
             motionTapNotice(.spacesSwipe)
         default:
             EmptyView()
@@ -482,12 +521,13 @@ struct TrackpadView: View {
 }
 
 private extension TrackpadGestureGroup {
-    var title: LocalizedStringKey {
+    /// The group's card in Settings search: its rows, where an action is chosen, have changing names.
+    var item: SettingsSearchItem {
         switch self {
-        case .tap: "Dokunma"
-        case .rotation: "Döndürme"
-        case .pinch: "Kıstırma"
-        case .side: "Dört parmakla sola ve sağa"
+        case .tap: SettingsSearchItem("trackpad.tap", section: "", title: "Dokunma", keywords: "tap click three four fingers üç dört parmakla dokun tıkla eylem")
+        case .rotation: SettingsSearchItem("trackpad.rotation", section: "", title: "Döndürme", keywords: "rotate saat yönünde döndür eylem")
+        case .pinch: SettingsSearchItem("trackpad.pinch", section: "", title: "Kıstırma", keywords: "pinch parmakları birleştir ayır eylem")
+        case .side: SettingsSearchItem("trackpad.sideGestures", section: "", title: "Dört parmakla sola ve sağa", keywords: "swipe four fingers kaydır eylem")
         }
     }
 

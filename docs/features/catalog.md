@@ -5,15 +5,17 @@ source of truth for behavior is the code and its tests; this page is the map.
 
 ## Modules
 
-Settings › Modules switches 27 modules on and off, grouped by category, each with its summary, the permissions it
-uses and whether it runs in the background. A module that is off disappears from the whole app (sidebar, Tools hub,
-search, command bar, Overview, Stats Bar, main menu) and is not loaded: its shortcuts are unregistered and its
-services are not created, or are stopped and give back their memory. Links and App Intents to it open
-Settings › Modules with the module highlighted. Presets switch many at once and can be undone in one step: Her Şey
-(everything), Temel (monitoring, clipboard and files, windows and Dock) and Geliştirici (Temel plus developer,
-network and AI). Overview, System monitor, Power, Disk, Applications, the Stats Bar and Settings are always on
-([ADR 0021](../decisions/0021-modules-that-are-off-disappear-and-stop-loading.md)). Settings › General › About shows what
-MacPocket itself uses: its memory footprint, its processor use averaged since launch and how many modules are on.
+Settings › Modules switches 27 modules on and off, grouped by category, each with its summary, the permissions it uses
+and whether it runs in the background. A module that is off disappears from the whole app (sidebar, Tools hub, search,
+command bar, Overview, Stats Bar, main menu) and is not loaded: its shortcuts are unregistered and its services are
+not created, or are stopped and give back their memory. Links and App Intents to it open Settings › Modules with the
+module highlighted. Only the settings on its page stay findable (in the Settings search and the command bar); such a
+result opens the page, which says that the module is off and turns it on. Presets switch many at once and can be
+undone in one step: Her Şey (everything), Temel (monitoring, clipboard and files, windows and Dock) and Geliştirici
+(Temel plus developer, network and AI). Overview, System monitor, Power, Disk, Applications, the Stats Bar and
+Settings are always on ([ADR 0021](../decisions/0021-modules-that-are-off-disappear-and-stop-loading.md)). Settings ›
+General › About shows what MacPocket itself uses: its memory footprint, its processor use averaged since launch and
+how many modules are on.
 
 | Category | Modules |
 | --- | --- |

@@ -4,6 +4,14 @@ import MacPocketUI
 import SwiftUI
 
 struct ScreenCleaningView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [duration, color, locksInput]
+    private static let duration = SettingsSearchItem("screenCleaning.duration", section: "", title: "Süre",
+                                                     keywords: "seconds saniye timer")
+    private static let color = SettingsSearchItem("screenCleaning.color", section: "", title: "Renk", keywords: "black white siyah beyaz")
+    private static let locksInput = SettingsSearchItem("screenCleaning.lock", section: "", title: "Tüm klavye ve fare girişini kilitle",
+                                                       keywords: "keyboard lock")
+
     @ObservedObject private var controller = ScreenCleaningController.shared
     @State private var seconds = 30
     @State private var trusted = AXIsProcessTrusted()
@@ -28,7 +36,7 @@ struct ScreenCleaningView: View {
                     }
                     Divider()
                     HStack(spacing: PocketSpacing.m) {
-                        Picker("Süre", selection: $seconds) {
+                        Picker(Self.duration.title, selection: $seconds) {
                             Text("15 saniye").tag(15)
                             Text("30 saniye").tag(30)
                             Text("45 saniye").tag(45)
@@ -37,24 +45,27 @@ struct ScreenCleaningView: View {
                         .frame(maxWidth: 240, alignment: .leading)
                         .disabled(controller.phase != .idle)
                             .pocketMenuPicker()
+                            .settingsSearchAnchor(Self.duration)
                         Spacer(minLength: PocketSpacing.m)
                         action
                     }
 
                     Divider()
                     HStack(spacing: PocketSpacing.m) {
-                        Picker("Renk", selection: $controller.settings.color) {
+                        Picker(Self.color.title, selection: $controller.settings.color) {
                             ForEach(CleaningColor.allCases) { Text($0.localizedTitle).tag($0) }
                         }
                         .pickerStyle(.segmented)
                         .frame(maxWidth: 280, alignment: .leading)
                         .disabled(controller.phase != .idle)
                         .help("Beyaz tozu, siyah parmak izlerini daha iyi gösterir.")
+                        .settingsSearchAnchor(Self.color)
                     }
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                        Toggle("Tüm klavye ve fare girişini kilitle", isOn: $controller.settings.locksInput)
+                        Toggle(Self.locksInput.title, isOn: $controller.settings.locksInput)
                             .pocketSwitchRow()
                             .disabled(controller.phase != .idle)
+                            .settingsSearchAnchor(Self.locksInput)
                         Text("Temizlerken yanlışlıkla tuşa basmanı ve imleci oynatmanı engeller. Yalnız Esc ile veya süre dolunca çıkılır.")
                             .font(.subheadline).foregroundStyle(.secondary)
                         if controller.settings.locksInput, !trusted {

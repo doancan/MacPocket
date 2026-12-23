@@ -8,6 +8,20 @@ import SwiftUI
 /// Tools → Ekran Parlaklığı: per-display brightness and contrast for external monitors, and the keyboard
 /// keys.
 struct DisplayBrightnessView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [keysItem, target, indicator, indicatorStyleItem, indicatorPositionItem]
+        + BrightnessScheduleCard.searchItems + DisplayCard.searchItems
+    private static let keysItem = SettingsSearchItem("brightness.keys", section: "Klavye",
+                                                     title: "Parlaklık tuşları harici ekranları da ayarlasın", keywords: "brightness keys external monitor ddc")
+    private static let target = SettingsSearchItem("brightness.target", section: "Klavye", title: "Hangi ekran",
+                                                   keywords: "which display pointer all")
+    private static let indicator = SettingsSearchItem("brightness.indicator", section: "Klavye", title: "Parlaklık göstergesini göster",
+                                                      keywords: "hud osd")
+    private static let indicatorStyleItem = SettingsSearchItem("brightness.indicatorStyle", section: "Klavye", title: "Gösterge stili",
+                                                               keywords: "hud osd style")
+    private static let indicatorPositionItem = SettingsSearchItem("brightness.indicatorPosition", section: "Klavye",
+                                                                  title: "Gösterge konumu", keywords: "hud osd position")
+
     @ObservedObject private var service = DisplayBrightnessService.shared
     @State private var trusted = AXIsProcessTrusted()
 
@@ -69,14 +83,15 @@ struct DisplayBrightnessView: View {
                 }
             }
             .padding(.bottom, PocketSpacing.s)
-            BrightnessSettingRow("Parlaklık tuşları harici ekranları da ayarlasın",
+            BrightnessSettingRow(Self.keysItem.titleKey,
                                  detail: "Dahili gibi 16 adımda değişir; ⌥⇧ ile birlikte basınca dörtte bir adım ilerler. İmleç dahili ekrandayken tuşlar her zamanki gibi macOS’a gider.") {
-                Toggle("Parlaklık tuşları harici ekranları da ayarlasın", isOn: $service.settings.keysEnabled)
+                Toggle(Self.keysItem.title, isOn: $service.settings.keysEnabled)
                     .pocketSwitch().labelsHidden()
             }
+            .settingsSearchAnchor(Self.keysItem)
             Divider()
-            BrightnessSettingRow("Hangi ekran") {
-                Picker("Hangi ekran", selection: $service.settings.target) {
+            BrightnessSettingRow(Self.target.titleKey) {
+                Picker(Self.target.title, selection: $service.settings.target) {
                     Text("İmlecin bulunduğu ekran").tag(DisplayBrightnessService.Target.underPointer)
                     Text("Tüm harici ekranlar").tag(DisplayBrightnessService.Target.allExternal)
                     Text("Ana ekran").tag(DisplayBrightnessService.Target.main)
@@ -85,17 +100,21 @@ struct DisplayBrightnessView: View {
                     .pocketMenuPicker()
             }
             .disabled(!service.settings.keysEnabled)
+            .settingsSearchAnchor(Self.target)
             Divider()
-            BrightnessSettingRow("Parlaklık göstergesini göster") {
-                Toggle("Parlaklık göstergesini göster", isOn: $service.settings.showIndicator)
+            BrightnessSettingRow(Self.indicator.titleKey) {
+                Toggle(Self.indicator.title, isOn: $service.settings.showIndicator)
                     .pocketSwitch().labelsHidden()
             }
             .disabled(!service.settings.keysEnabled)
+            .settingsSearchAnchor(Self.indicator)
             Divider()
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                Text("Gösterge stili")
+                Text(Self.indicatorStyleItem.title)
+                    .settingsSearchAnchor(Self.indicatorStyleItem)
                 IndicatorStylePicker(selection: indicatorStyle)
-                Text("Gösterge konumu").padding(.top, PocketSpacing.s)
+                Text(Self.indicatorPositionItem.title).padding(.top, PocketSpacing.s)
+                    .settingsSearchAnchor(Self.indicatorPositionItem)
                 IndicatorPositionPicker(selection: indicatorPosition, style: indicatorStyle.wrappedValue)
             }
             .padding(.vertical, PocketSpacing.m)
@@ -279,6 +298,11 @@ private struct BrightnessSettingRow<Control: View>: View {
 }
 
 private struct DisplayCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [method]
+    private static let method = SettingsSearchItem("brightness.display.method", section: "", title: "Yöntem",
+                                                   keywords: "ddc hardware software donanım yazılım gamma")
+
     let display: DisplayBrightnessService.ManagedDisplay
     @ObservedObject var service: DisplayBrightnessService
 
@@ -301,7 +325,7 @@ private struct DisplayCard: View {
                     .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: PocketSpacing.s)
-                Picker("Yöntem", selection: Binding(get: { service.settings.methods[display.key] ?? .automatic },
+                Picker(Self.method.title, selection: Binding(get: { service.settings.methods[display.key] ?? .automatic },
                                                     set: { service.settings.methods[display.key] = $0 })) {
                     Text("Otomatik").tag(DisplayBrightnessService.Method.automatic)
                     Text("Donanım (DDC)").tag(DisplayBrightnessService.Method.hardware)
@@ -310,6 +334,7 @@ private struct DisplayCard: View {
                 .labelsHidden()
                 .fixedSize()
                     .pocketMenuPicker()
+                    .settingsSearchAnchor(Self.method)
             }
             BrightnessFillSlider(title: "Parlaklık", symbol: display.level < 0.5 ? "sun.min.fill" : "sun.max.fill",
                                  value: display.level, height: 34) { service.setLevel($0, for: display.id) }
@@ -387,6 +412,13 @@ struct BrightnessFillSlider: View {
 
 /// Brightness by time of day: the manual points with their 24-hour curve, or night mode following the sun.
 private struct BrightnessScheduleCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, source] + NightScheduleSection.searchItems
+    private static let enabled = SettingsSearchItem("brightness.schedule.enabled", section: "", title: "Zaman çizelgesi",
+                                                    keywords: "schedule night mode gece modu sunset")
+    private static let source = SettingsSearchItem("brightness.schedule.source", section: "Zaman çizelgesi", title: "Çizelge kaynağı",
+                                                   keywords: "manual sunset sunrise gün batımı elle")
+
     @ObservedObject var service: DisplayBrightnessService
     @ObservedObject private var night = NightModeService.shared
 
@@ -394,19 +426,21 @@ private struct BrightnessScheduleCard: View {
         let schedule = service.schedule
         let solar = schedule.source == .solar
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Zaman çizelgesi", icon: "clock") {
+            PocketSectionHeader(Self.enabled.titleKey, icon: "clock") {
                 HStack(spacing: PocketSpacing.m) {
                     if schedule.enabled && solar { NightStatusBadge(status: night.status) }
-                    Toggle("Zaman çizelgesi", isOn: Binding(get: { schedule.enabled }, set: { service.schedule.enabled = $0 }))
+                    Toggle(Self.enabled.title, isOn: Binding(get: { schedule.enabled }, set: { service.schedule.enabled = $0 }))
                         .pocketSwitch().labelsHidden()
                 }
             }
-            Picker("Çizelge kaynağı", selection: Binding(get: { schedule.source ?? .manual }, set: { service.schedule.source = $0 })) {
+            .settingsSearchAnchor(Self.enabled)
+            Picker(Self.source.title, selection: Binding(get: { schedule.source ?? .manual }, set: { service.schedule.source = $0 })) {
                 ForEach([BrightnessSchedule.Source.manual, .solar], id: \.self) { source in
                     Text(source.localizedTitle).tag(source)
                 }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .settingsSearchAnchor(Self.source)
             Text(solar
                  ? "Gün batımında harici ekranlar yavaşça kararır ve rengi ısınır; gün doğumunda her ekran kendi gündüz parlaklığına döner."
                  : "Harici ekranların parlaklığı günün saatine göre yumuşakça değişir. Elle değiştirdiğinde çizelge bir sonraki noktaya kadar bekler.")
@@ -505,6 +539,25 @@ private struct NightStatusBadge: View {
 /// "Follow the sun": location and today's sun times, the night curve, brightness and colour, and the
 /// exceptions.
 private struct NightScheduleSection: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [dims, nightLevel, warms, temperature, colorMethod, transition, videoPause, excludedApps]
+    private static let dims = SettingsSearchItem("brightness.night.dim", section: "Zaman çizelgesi", title: "Parlaklığı düşür",
+                                                 keywords: "night dim gece")
+    private static let nightLevel = SettingsSearchItem("brightness.night.nightLevel", section: "Zaman çizelgesi", title: "Gece parlaklığı",
+                                                       keywords: "night brightness level")
+    private static let warms = SettingsSearchItem("brightness.night.warm", section: "Zaman çizelgesi", title: "Rengi ısıt",
+                                                  keywords: "night shift f.lux blue light mavi ışık gece modu")
+    private static let temperature = SettingsSearchItem("brightness.night.kelvin", section: "Zaman çizelgesi", title: "Gece renk sıcaklığı",
+                                                        keywords: "kelvin color temperature")
+    private static let colorMethod = SettingsSearchItem("brightness.night.colorMethod", section: "Zaman çizelgesi", title: "Renk yöntemi",
+                                                        keywords: "night shift gamma")
+    private static let transition = SettingsSearchItem("brightness.night.transition", section: "Zaman çizelgesi", title: "Geçiş süresi",
+                                                       keywords: "fade duration sunset gün batımı")
+    private static let videoPause = SettingsSearchItem("brightness.night.video", section: "İstisnalar",
+                                                       title: "Tam ekran video oynarken kapat", keywords: "full screen video night")
+    private static let excludedApps = SettingsSearchItem("brightness.night.excluded", section: "İstisnalar",
+                                                         title: "Bu uygulamalar öndeyken kapat", keywords: "exclude apps night hariç")
+
     @ObservedObject var service: DisplayBrightnessService
     @ObservedObject var night: NightModeService
     @ObservedObject private var location: NightLocationProvider
@@ -539,22 +592,25 @@ private struct NightScheduleSection: View {
                     .padding(.bottom, PocketSpacing.m)
             }
             Divider()
-            BrightnessSettingRow("Parlaklığı düşür", detail: "Her ekran gece kendi gündüz parlaklığının bu oranına iner.") {
-                Toggle("Parlaklığı düşür", isOn: binding(\.dimBrightness)).pocketSwitch().labelsHidden()
+            BrightnessSettingRow(Self.dims.titleKey, detail: "Her ekran gece kendi gündüz parlaklığının bu oranına iner.") {
+                Toggle(Self.dims.title, isOn: binding(\.dimBrightness)).pocketSwitch().labelsHidden()
             }
+            .settingsSearchAnchor(Self.dims)
             if settings.dimBrightness {
-                BrightnessFillSlider(title: "Gece parlaklığı", symbol: "moon.fill", value: settings.nightLevel, height: 28) { value in
+                BrightnessFillSlider(title: Self.nightLevel.titleKey, symbol: "moon.fill", value: settings.nightLevel, height: 28) { value in
                     night.updateNight { $0.nightLevel = (value * 100).rounded() / 100 }
                 }
                 .padding(.bottom, PocketSpacing.m)
+                .settingsSearchAnchor(Self.nightLevel)
             }
             Divider()
-            BrightnessSettingRow("Rengi ısıt", detail: "Mavi ışığı azaltmak için ekranın rengi gece sıcak tonlara kayar.") {
-                Toggle("Rengi ısıt", isOn: binding(\.warmColor)).pocketSwitch().labelsHidden()
+            BrightnessSettingRow(Self.warms.titleKey, detail: "Mavi ışığı azaltmak için ekranın rengi gece sıcak tonlara kayar.") {
+                Toggle(Self.warms.title, isOn: binding(\.warmColor)).pocketSwitch().labelsHidden()
             }
+            .settingsSearchAnchor(Self.warms)
             if settings.warmColor {
                 VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                    BrightnessFillSlider(title: "Gece renk sıcaklığı", symbol: "thermometer.sun.fill",
+                    BrightnessFillSlider(title: Self.temperature.titleKey, symbol: "thermometer.sun.fill",
                                          value: (settings.nightKelvin - Self.minKelvin) / (Self.maxKelvin - Self.minKelvin), height: 28,
                                          valueText: "\(Int(settings.nightKelvin.rounded())) K",
                                          fill: AnyShapeStyle(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.12), Color(red: 1, green: 0.78, blue: 0.4)],
@@ -562,20 +618,22 @@ private struct NightScheduleSection: View {
                         let kelvin = Self.minKelvin + value * (Self.maxKelvin - Self.minKelvin)
                         night.updateNight { $0.nightKelvin = min(max((kelvin / 100).rounded() * 100, Self.minKelvin), Self.maxKelvin) }
                     }
+                    .settingsSearchAnchor(Self.temperature)
                     HStack {
                         Text("Daha sıcak")
                         Spacer()
                         Text("Nötr")
                     }
                     .font(.caption).foregroundStyle(.secondary)
-                    Text("Renk yöntemi").padding(.top, PocketSpacing.xs)
+                    Text(Self.colorMethod.title).padding(.top, PocketSpacing.xs)
+                        .settingsSearchAnchor(Self.colorMethod)
                     ColorMethodPicker(selection: binding(\.colorMethod), nightShiftAvailable: night.nightShiftAvailable)
                 }
                 .padding(.bottom, PocketSpacing.m)
             }
             Divider()
-            BrightnessSettingRow("Geçiş süresi", detail: "Gün batımı çevresinde kararmanın sürdüğü zaman; gün doğumu 30 dakikada tamamlanır.") {
-                Picker("Geçiş süresi", selection: binding(\.transitionMinutes)) {
+            BrightnessSettingRow(Self.transition.titleKey, detail: "Gün batımı çevresinde kararmanın sürdüğü zaman; gün doğumu 30 dakikada tamamlanır.") {
+                Picker(Self.transition.title, selection: binding(\.transitionMinutes)) {
                     Text("20 dk").tag(20)
                     Text("1 saat").tag(60)
                     Text("2 saat").tag(120)
@@ -583,6 +641,7 @@ private struct NightScheduleSection: View {
                 .labelsHidden().fixedSize()
                     .pocketMenuPicker()
             }
+            .settingsSearchAnchor(Self.transition)
             exceptions(settings, now: now)
         }
     }
@@ -653,13 +712,15 @@ private struct NightScheduleSection: View {
             }
         }
         Divider()
-        BrightnessSettingRow("Tam ekran video oynarken kapat", detail: "Öndeki uygulama tam ekranda video oynatırken ekran normal görünür. Bazı tarayıcılarda algılanmayabilir.") {
-            Toggle("Tam ekran video oynarken kapat", isOn: binding(\.pauseForFullScreenVideo)).pocketSwitch().labelsHidden()
+        BrightnessSettingRow(Self.videoPause.titleKey, detail: "Öndeki uygulama tam ekranda video oynatırken ekran normal görünür. Bazı tarayıcılarda algılanmayabilir.") {
+            Toggle(Self.videoPause.title, isOn: binding(\.pauseForFullScreenVideo)).pocketSwitch().labelsHidden()
         }
+        .settingsSearchAnchor(Self.videoPause)
         Divider()
-        BrightnessSettingRow("Bu uygulamalar öndeyken kapat", detail: "Uygulama öne geldiğinde ekran normale döner, ayrıldığında gece moduna geri geçer.") {
+        BrightnessSettingRow(Self.excludedApps.titleKey, detail: "Uygulama öne geldiğinde ekran normale döner, ayrıldığında gece moduna geri geçer.") {
             Button { addApplications() } label: { Label("Ekle…", systemImage: "plus") }
         }
+        .settingsSearchAnchor(Self.excludedApps)
         ForEach(settings.excludedApps, id: \.self) { bundleID in
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
             let name = url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID

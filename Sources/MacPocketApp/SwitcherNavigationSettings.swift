@@ -4,6 +4,15 @@ import MacPocketWindowSwitcher
 import SwiftUI
 
 struct SwitcherNavigationSettings: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [arrowKeys, vimKeys, numberKeys]
+    private static let arrowKeys = SettingsSearchItem("switcher.arrows", section: "Davranış", title: "Ok tuşlarıyla gezin",
+                                                      keywords: "arrow keys")
+    private static let vimKeys = SettingsSearchItem("switcher.vim", section: "Davranış", title: "Vim tuşlarıyla gezin (h/j/k/l)",
+                                                    keywords: "vim keys")
+    private static let numberKeys = SettingsSearchItem("switcher.numbers", section: "Davranış", title: "1–9 tuşlarıyla pencereye geç",
+                                                       keywords: "number keys rakam")
+
     let bindings: [SwitcherActionBinding]
     @AppStorage private var arrows: Bool
     @AppStorage private var vim: Bool
@@ -27,9 +36,12 @@ struct SwitcherNavigationSettings: View {
         return options.overriddenBindings(bindings,characters: characters,shiftedCharacters: shifted)
     }
     var body: some View {
-        Toggle("Ok tuşlarıyla gezin", isOn: $arrows)
-        Toggle("Vim tuşlarıyla gezin (h/j/k/l)", isOn: $vim)
-        Toggle("1–9 tuşlarıyla pencereye geç", isOn: $numbers)
+        Toggle(Self.arrowKeys.title, isOn: $arrows)
+            .settingsSearchAnchor(Self.arrowKeys)
+        Toggle(Self.vimKeys.title, isOn: $vim)
+            .settingsSearchAnchor(Self.vimKeys)
+        Toggle(Self.numberKeys.title, isOn: $numbers)
+            .settingsSearchAnchor(Self.numberKeys)
         Text("h/l önceki/sonraki pencereyi, j/k alt/üst sırayı seçer. Vim açıkken / aramayı başlatır; aramada h/j/k/l normal metindir. Tab/Shift+Tab her zaman kullanılabilir. Değişiklikler sonraki panel açılışında uygulanır.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Text("1–9 tuşları o sıradaki pencereye hemen geçer; ilk dokuz kartta numarası görünür. Arama yaparken rakamlar aramaya yazılır.")

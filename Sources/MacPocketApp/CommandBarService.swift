@@ -251,7 +251,7 @@ final class CommandBarService: ObservableObject {
                                         keywords: "ssh connect terminal", kind: .action),
                           symbol: "terminal", target: .sshQuickConnect))
         rows += PocketSettingsIndex.shared.entries.map { entry in
-            Entry(search: entry.search, symbol: entry.page.symbol, target: .setting(entry.id, owners: entry.item.owners))
+            Entry(search: entry.search, symbol: entry.symbol, target: .setting(entry.id, owners: entry.item.owners))
         }
         return ModuleVisibility.visible(rows, available: PocketModuleRuntime.shared.available, owners: \.target.owners)
     }
@@ -332,8 +332,8 @@ final class CommandBarService: ObservableObject {
         case .sshQuickConnect: SSHRuntime.shared.showQuickConnect()
         case .tool(let id): openTool(id)
         case .setting(let id, _):
-            PocketSettingsNavigation.shared.show(setting: id)
-            PocketModuleRuntime.shared.openSettingsWindow()
+            model?.show(setting: id)
+            if PocketSettingsIndex.shared.entry(id: id)?.settingsPage != nil { PocketModuleRuntime.shared.openSettingsWindow() }
         case .practical(let tool):
             PracticalWorkspace.shared.selected = tool
             model?.navigation.open(.practical)

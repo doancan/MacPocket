@@ -5,6 +5,11 @@ import SwiftUI
 
 /// Güç Merkezi: live power monitoring, sleep blockers, per-app energy, every pmset setting and history.
 struct PowerManagementView: View {
+    /// The rows Settings search finds, listed by the cards that show them.
+    static let searchItems = overviewItems + PowerSettingsPanel.searchItems
+    private static let overviewItems = AwakeDisplayPicker.searchItems + AwakeBatteryGuardPicker.searchItems + AwakeResumeToggle.searchItems
+        + AwakeAutomationView.searchItems + FanManualControls.searchItems
+
     var model: PocketModel
     @State private var center = PowerCenterModel()
 
@@ -34,6 +39,8 @@ struct PowerManagementView: View {
             .padding(PocketSpacing.page)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .onSettingsSearch(of: Self.overviewItems) { _ in center.tab = .overview }
+        .onSettingsSearch(of: PowerSettingsPanel.searchItems) { _ in center.tab = .settings }
         .task { await center.run(isVisible: { model.mainWindowVisible }) }
         .onChange(of: center.hasBattery) { _, hasBattery in
             if !hasBattery, center.tab == .battery { center.tab = .overview }
@@ -326,7 +333,7 @@ struct PowerKeepAwakeCard: View {
                 StudioRow(title: "Süre") { AwakeDurationButtons(model: model, spread: false) }
             }
             AwakeDisplayPicker(model: model)
-            StudioRow(title: "Pil koruması") { AwakeBatteryGuardPicker().labelsHidden().fixedSize() }
+            StudioRow(title: AwakeBatteryGuardPicker.item.titleKey) { AwakeBatteryGuardPicker().labelsHidden().fixedSize() }
             AwakeResumeToggle()
             Text(resumeAfterRestart
                  ? "Boşta uyku geçici olarak engellenir; süre dolunca sona erer. MacPocket kapanınca durur, yeniden açıldığında süre dolmadıysa sürer. Kalıcı ayar değişmez."

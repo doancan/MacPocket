@@ -46,6 +46,13 @@ struct FreezerAppRow: Identifiable, Equatable {
 
 /// Tools → Uygulama Dondurucu.
 struct AppFreezerView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [automatic, rulesItem]
+    private static let automatic = SettingsSearchItem("freezer.enabled", section: "", title: "Otomatik dondurma",
+                                                      keywords: "app nap battery pil auto freeze")
+    private static let rulesItem = SettingsSearchItem("freezer.rules", section: "", title: "Kurallar",
+                                                      keywords: "apps delay bekleme uygulama ekle yalnız pilde rules")
+
     @ObservedObject private var service = AppFreezerService.shared
     @State private var rows: [FreezerAppRow] = []
     @State private var hasBattery = false
@@ -55,9 +62,10 @@ struct AppFreezerView: View {
             PocketPageHeading(title: "Uygulama Dondurucu",
                               subtitle: "Seçtiğin uygulamalar arka planda bir süre kalınca dondurulur ve işlemci kullanmaz; öne geldiklerinde anında çözülür.",
                               icon: "snowflake") {
-                Toggle("Otomatik dondurma", isOn: $service.settings.enabled)
+                Toggle(Self.automatic.title, isOn: $service.settings.enabled)
                     .pocketSwitch()
                     .help("Kurallardaki uygulamaları bekleme süresi dolunca dondurur. Elle dondurduğun uygulamalar bu anahtardan bağımsızdır; kapatınca hepsi çözülür.")
+                    .settingsSearchAnchor(Self.automatic)
             } summary: {
                 status
             }
@@ -125,7 +133,8 @@ struct AppFreezerView: View {
 
     private var rules: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Kurallar", icon: "list.bullet")
+            PocketSectionHeader(Self.rulesItem.titleKey, icon: "list.bullet")
+                .settingsSearchAnchor(Self.rulesItem)
             if service.settings.rules.isEmpty {
                 Text("Henüz kural yok. Aşağıdan çalışan bir uygulamayı ekleyebilir ya da Uygulamalar klasöründen seçebilirsin.")
                     .foregroundStyle(.secondary)

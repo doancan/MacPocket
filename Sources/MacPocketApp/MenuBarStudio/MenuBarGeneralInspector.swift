@@ -5,6 +5,45 @@ import SwiftUI
 /// Layout-wide options in four compact groups: the menu bar, every item at once, the grouped icon and its panel.
 /// One line per option with a pop-up menu or a switch; explanations live in the tooltips.
 struct MenuBarGeneralInspector: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        visible, layout, iconsOnly, refresh, units, textSize, labelItem, iconItem, colorRule, accent, decimals, groupedStyle,
+        groupedMetric, groupedColor, alertDot, tabs, visibleTabs, panelHeight, openingTab
+    ]
+    private static let visible = SettingsSearchItem("menuBar.visible", section: "Menü çubuğu", title: "Menü çubuğunda göster",
+                                                    keywords: "stats bar istatistik show icon")
+    private static let layout = SettingsSearchItem("menuBar.layout", section: "Menü çubuğu", title: "Yerleşim",
+                                                   keywords: "layout grouped separate gruplu ayrı")
+    private static let iconsOnly = SettingsSearchItem("menuBar.iconsOnly", section: "Menü çubuğu", title: "Yalnız simgeler",
+                                                      keywords: "icons only")
+    private static let refresh = SettingsSearchItem("menuBar.refresh", section: "Menü çubuğu", title: "Yenileme",
+                                                    keywords: "update interval refresh aralık seconds saniye")
+    private static let units = SettingsSearchItem("menuBar.units", section: "Menü çubuğu", title: "Boyut birimi",
+                                                  keywords: "binary decimal 1024 1000 mb mib unit")
+    private static let textSize = SettingsSearchItem("menuBar.textSize", section: "Tüm öğeler", title: "Yazı boyutu", keywords: "font size")
+    private static let labelItem = SettingsSearchItem("menuBar.label", section: "Tüm öğeler", title: "Etiket", keywords: "label")
+    private static let iconItem = SettingsSearchItem("menuBar.icon", section: "Tüm öğeler", title: "Simge", keywords: "icon symbol")
+    private static let colorRule = SettingsSearchItem("menuBar.colorRule", section: "Tüm öğeler", title: "Renk kuralı",
+                                                      keywords: "color threshold eşik")
+    private static let accent = SettingsSearchItem("menuBar.accent", section: "Tüm öğeler", title: "Vurgu rengi", keywords: "accent color")
+    private static let decimals = SettingsSearchItem("menuBar.decimals", section: "Tüm öğeler", title: "Ondalık",
+                                                     keywords: "decimals digits")
+    private static let groupedStyle = SettingsSearchItem("menuBar.groupedStyle", section: "Gruplu simge", title: "Stil",
+                                                         keywords: "style gauge ring gösterge")
+    private static let groupedMetric = SettingsSearchItem("menuBar.groupedMetric", section: "Gruplu simge", title: "İzlenen değer",
+                                                          keywords: "metric value cpu memory bellek")
+    private static let groupedColor = SettingsSearchItem("menuBar.groupedColor", section: "Gruplu simge", title: "Renk",
+                                                         keywords: "color accent")
+    private static let alertDot = SettingsSearchItem("menuBar.alertDot", section: "Gruplu simge", title: "Uyarı noktası",
+                                                     keywords: "badge alert dot")
+    private static let tabs = SettingsSearchItem("menuBar.tabs", section: "Açılır panel", title: "Sekmeler", keywords: "tabs icons labels")
+    private static let visibleTabs = SettingsSearchItem("menuBar.visibleTabs", section: "Açılır panel", title: "Görünen sekmeler",
+                                                        keywords: "hide tabs gizle")
+    private static let panelHeight = SettingsSearchItem("menuBar.height", section: "Açılır panel", title: "Yükseklik",
+                                                        keywords: "height size")
+    private static let openingTab = SettingsSearchItem("menuBar.openingTab", section: "Açılır panel", title: "Açılış sekmesi",
+                                                       keywords: "default tab last")
+
     @Bindable var model: PocketModel
     let provider: MenuBarImageProvider
     let surface: MenuBarSurface
@@ -36,22 +75,25 @@ struct MenuBarGeneralInspector: View {
 
     private var menuBarGroup: some View {
         CompactGroup(title: "Menü çubuğu", icon: "menubar.rectangle") {
-            CompactRow("Menü çubuğunda göster") {
-                Toggle("Menü çubuğunda göster", isOn: $store.preferences.visible).pocketSwitch().labelsHidden()
+            CompactRow(Self.visible.titleKey) {
+                Toggle(Self.visible.title, isOn: $store.preferences.visible).pocketSwitch().labelsHidden()
             }
-            CompactRow("Yerleşim", help: preferences.layout == .grouped
+            .settingsSearchAnchor(Self.visible)
+            CompactRow(Self.layout.titleKey, help: preferences.layout == .grouped
                        ? LocalizedStringKey("Tek simge; modüller açılır panelin sekmelerinde. İstediğin modül kendi öğesini de alabilir.")
                        : LocalizedStringKey("Her etkin modül kendi menü çubuğu öğesinde, kendi paneliyle.")) {
-                Picker("Yerleşim", selection: $store.preferences.layout) {
+                Picker(Self.layout.title, selection: $store.preferences.layout) {
                     ForEach(MenuBarLayout.allCases) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
-            CompactRow("Yalnız simgeler", help: "Menü çubuğundaki her öğe ve açılır paneldeki sekmeler (CPU, Bellek, Disk…) yalnızca simge gösterir. Kendi görünümleri saklanır; kapatınca geri gelir.") {
-                Toggle("Yalnız simgeler", isOn: $store.preferences.iconsOnly).pocketSwitch().labelsHidden()
+            .settingsSearchAnchor(Self.layout)
+            CompactRow(Self.iconsOnly.titleKey, help: "Menü çubuğundaki her öğe ve açılır paneldeki sekmeler (CPU, Bellek, Disk…) yalnızca simge gösterir. Kendi görünümleri saklanır; kapatınca geri gelir.") {
+                Toggle(Self.iconsOnly.title, isOn: $store.preferences.iconsOnly).pocketSwitch().labelsHidden()
             }
-            CompactRow("Yenileme", help: "Daha kısa aralık daha canlı grafik, biraz daha fazla işlemci kullanımı demektir.") {
-                Picker("Yenileme", selection: $model.refreshSeconds) {
+            .settingsSearchAnchor(Self.iconsOnly)
+            CompactRow(Self.refresh.titleKey, help: "Daha kısa aralık daha canlı grafik, biraz daha fazla işlemci kullanımı demektir.") {
+                Picker(Self.refresh.title, selection: $model.refreshSeconds) {
                     Text("1 sn").tag(1.0)
                     Text("2 sn").tag(2.0)
                     Text("5 sn").tag(5.0)
@@ -59,13 +101,15 @@ struct MenuBarGeneralInspector: View {
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
-            CompactRow("Boyut birimi", help: "Ağ hızları ve aktarılan veri her yerde bu birimle yazılır. Disk boyutları Finder gibi ondalıktır.") {
-                Picker("Boyut birimi", selection: $store.preferences.binaryUnits) {
+            .settingsSearchAnchor(Self.refresh)
+            CompactRow(Self.units.titleKey, help: "Ağ hızları ve aktarılan veri her yerde bu birimle yazılır. Disk boyutları Finder gibi ondalıktır.") {
+                Picker(Self.units.title, selection: $store.preferences.binaryUnits) {
                     Text("İkili (1024)").tag(true)
                     Text("Ondalık (1000)").tag(false)
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
+            .settingsSearchAnchor(Self.units)
         }
     }
 
@@ -74,12 +118,18 @@ struct MenuBarGeneralInspector: View {
     private var allItemsGroup: some View {
         CompactGroup(title: "Tüm öğeler", icon: "slider.horizontal.3",
                      footer: "Her öğeye birden uygulanır; bir modülün kendi ayarından sonra yine değiştirebilirsin.") {
-            BulkPicker(title: "Yazı boyutu", store: store, key: \.textSize, options: MenuBarTextSize.allCases) { Text($0.title) }
-            BulkPicker(title: "Etiket", store: store, key: \.labelShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
-            BulkPicker(title: "Simge", store: store, key: \.iconShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
-            BulkPicker(title: "Renk kuralı", store: store, key: \.colorMode, options: MenuBarColorMode.allCases) { Text($0.title) }
-            BulkPicker(title: "Vurgu rengi", store: store, key: \.accent, options: MenuBarAccent.allCases) { Text($0.title) }
-            BulkPicker(title: "Ondalık", store: store, key: \.decimals, options: [false, true]) { Text($0 ? "Göster" : "Gizle") }
+            BulkPicker(title: Self.textSize.titleKey, store: store, key: \.textSize, options: MenuBarTextSize.allCases) { Text($0.title) }
+                .settingsSearchAnchor(Self.textSize)
+            BulkPicker(title: Self.labelItem.titleKey, store: store, key: \.labelShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
+                .settingsSearchAnchor(Self.labelItem)
+            BulkPicker(title: Self.iconItem.titleKey, store: store, key: \.iconShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
+                .settingsSearchAnchor(Self.iconItem)
+            BulkPicker(title: Self.colorRule.titleKey, store: store, key: \.colorMode, options: MenuBarColorMode.allCases) { Text($0.title) }
+                .settingsSearchAnchor(Self.colorRule)
+            BulkPicker(title: Self.accent.titleKey, store: store, key: \.accent, options: MenuBarAccent.allCases) { Text($0.title) }
+                .settingsSearchAnchor(Self.accent)
+            BulkPicker(title: Self.decimals.titleKey, store: store, key: \.decimals, options: [false, true]) { Text($0 ? "Göster" : "Gizle") }
+                .settingsSearchAnchor(Self.decimals)
         }
     }
 
@@ -87,38 +137,42 @@ struct MenuBarGeneralInspector: View {
 
     private var groupedIconGroup: some View {
         CompactGroup(title: "Gruplu simge", icon: "gauge.with.dots.needle.50percent") {
-            CompactRow("Stil", helpText: groupedHelp) {
+            CompactRow(Self.groupedStyle.titleKey, helpText: groupedHelp) {
                 HStack(spacing: PocketSpacing.s) {
                     Image(nsImage: surface.flatten(provider.grouped())).accessibilityHidden(true)
-                    Picker("Stil", selection: $store.preferences.groupedStyle) {
+                    Picker(Self.groupedStyle.title, selection: $store.preferences.groupedStyle) {
                         ForEach(MenuBarGroupedStyle.allCases) { Text($0.title).tag($0) }
                     }
                     .labelsHidden().pocketMenuPicker().fixedSize()
                     .disabled(preferences.iconsOnly)
                 }
             }
+            .settingsSearchAnchor(Self.groupedStyle)
             if preferences.displayedGroupedStyle == .symbol {
                 GroupedSymbolRow(selection: $store.preferences.groupedSymbol)
             }
             if preferences.displayedGroupedStyle.isLive && preferences.displayedGroupedStyle != .bars {
-                CompactRow("İzlenen değer") {
-                    Picker("İzlenen değer", selection: $store.preferences.groupedMetric) {
+                CompactRow(Self.groupedMetric.titleKey) {
+                    Picker(Self.groupedMetric.title, selection: $store.preferences.groupedMetric) {
                         ForEach(MenuBarModule.allCases.filter(\.isSystemMetric)) { module in
                             Label(module.title, systemImage: module.symbol).tag(module)
                         }
                     }
                     .labelsHidden().pocketMenuPicker().fixedSize()
                 }
+                .settingsSearchAnchor(Self.groupedMetric)
             }
-            CompactRow("Renk") {
-                Picker("Renk", selection: $store.preferences.groupedAccent) {
+            CompactRow(Self.groupedColor.titleKey) {
+                Picker(Self.groupedColor.title, selection: $store.preferences.groupedAccent) {
                     ForEach(MenuBarAccent.allCases) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
-            CompactRow("Uyarı noktası", help: "Genel Bakış ve Sağlık bir sorun gördüğünde (yoğun işlemci, bellek baskısı, ısı, takas, azalan disk) veya pil bildirim eşiğinin altına indiğinde simgenin köşesinde nokta belirir; nedeni ipucunda yazar.") {
-                Toggle("Uyarı noktası", isOn: $store.preferences.groupedBadge).pocketSwitch().labelsHidden()
+            .settingsSearchAnchor(Self.groupedColor)
+            CompactRow(Self.alertDot.titleKey, help: "Genel Bakış ve Sağlık bir sorun gördüğünde (yoğun işlemci, bellek baskısı, ısı, takas, azalan disk) veya pil bildirim eşiğinin altına indiğinde simgenin köşesinde nokta belirir; nedeni ipucunda yazar.") {
+                Toggle(Self.alertDot.title, isOn: $store.preferences.groupedBadge).pocketSwitch().labelsHidden()
             }
+            .settingsSearchAnchor(Self.alertDot)
         }
     }
 
@@ -136,14 +190,15 @@ struct MenuBarGeneralInspector: View {
 
     private var panelGroup: some View {
         CompactGroup(title: "Açılır panel", icon: "rectangle.topthird.inset.filled") {
-            CompactRow("Sekmeler", help: preferences.iconsOnly ? LocalizedStringKey("“Yalnız simgeler” açıkken sekmeler de yalnız simge gösterir.") : nil) {
-                Picker("Sekmeler", selection: $store.preferences.panelTabStyle) {
+            CompactRow(Self.tabs.titleKey, help: preferences.iconsOnly ? LocalizedStringKey("“Yalnız simgeler” açıkken sekmeler de yalnız simge gösterir.") : nil) {
+                Picker(Self.tabs.title, selection: $store.preferences.panelTabStyle) {
                     ForEach(MenuBarPanelTabStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
                 .disabled(preferences.iconsOnly)
             }
-            CompactRow("Görünen sekmeler", help: "Bir sekmeyi gizlemek modülün menü çubuğu öğesini kapatmaz; ⌘1–⌘9 kısayolları görünen sekmeleri izler.") {
+            .settingsSearchAnchor(Self.tabs)
+            CompactRow(Self.visibleTabs.titleKey, help: "Bir sekmeyi gizlemek modülün menü çubuğu öğesini kapatmaz; ⌘1–⌘9 kısayolları görünen sekmeleri izler.") {
                 Menu {
                     ForEach(preferences.enabledModules.filter(\.isRuntimeAvailable)) { module in
                         Toggle(isOn: panelShows(module)) { Label(module.title, systemImage: module.symbol) }
@@ -153,19 +208,22 @@ struct MenuBarGeneralInspector: View {
                 }
                 .menuStyle(.borderlessButton).tint(.primary).fixedSize()
             }
-            CompactRow("Yükseklik") {
-                Picker("Yükseklik", selection: $store.preferences.panelHeight) {
+            .settingsSearchAnchor(Self.visibleTabs)
+            CompactRow(Self.panelHeight.titleKey) {
+                Picker(Self.panelHeight.title, selection: $store.preferences.panelHeight) {
                     ForEach(MenuBarPanelHeight.allCases) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
-            CompactRow("Açılış sekmesi") {
-                Picker("Açılış sekmesi", selection: $store.preferences.panelOpensOnLastTab) {
+            .settingsSearchAnchor(Self.panelHeight)
+            CompactRow(Self.openingTab.titleKey) {
+                Picker(Self.openingTab.title, selection: $store.preferences.panelOpensOnLastTab) {
                     Text("Son açılan").tag(true)
                     Text("İlk sekme").tag(false)
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
+            .settingsSearchAnchor(Self.openingTab)
         }
     }
 

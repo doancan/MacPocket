@@ -19,7 +19,7 @@ final class SettingsSearchIndexTests: XCTestCase {
         let ids = index.entries.map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count, "duplicate ids: \(Dictionary(grouping: ids, by: { $0 }).filter { $1.count > 1 }.keys)")
         XCTAssertTrue(index.entries.allSatisfy { !$0.item.title.isEmpty })
-        XCTAssertEqual(index.entries.filter(\.isPage).map(\.page), Page.allCases, "each page is found by its name, too")
+        XCTAssertEqual(index.entries.filter(\.isPage).compactMap(\.settingsPage), Page.allCases, "each page is found by its name, too")
     }
 
     func testFindsSingleSettingsByTurkishAsciiAndSynonyms() {
@@ -39,7 +39,7 @@ final class SettingsSearchIndexTests: XCTestCase {
 
     func testModulesAreFoundAsTheirSettingsRows() {
         let clipboard = index.results(for: "pano", available: allModules)
-        XCTAssertTrue(clipboard.contains { $0.id == "module.clipboard" && $0.page == .modules })
+        XCTAssertTrue(clipboard.contains { $0.id == "module.clipboard" && $0.settingsPage == .modules })
     }
 
     func testModulesAreFoundInTheOtherLanguage() {
@@ -119,6 +119,6 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(Set(settings.map(\.id)), Set(index.available(PocketModuleRuntime.shared.available).map(\.search.id)))
         XCTAssertTrue(settings.contains { $0.id == SettingsSearchItem.entryPrefix + "general.dock" })
         let found = CommandSearch.results(entries.map(\.search), query: "kisayol", kind: .setting)
-        XCTAssertEqual(found.first.flatMap { index.entry(id: String($0.id.dropFirst(SettingsSearchItem.entryPrefix.count))) }?.page, .shortcuts)
+        XCTAssertEqual(found.first.flatMap { index.entry(id: String($0.id.dropFirst(SettingsSearchItem.entryPrefix.count))) }?.settingsPage, .shortcuts)
     }
 }

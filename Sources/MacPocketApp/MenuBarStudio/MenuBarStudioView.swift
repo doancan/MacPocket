@@ -68,6 +68,7 @@ private struct MenuBarStudioPage: View {
             .frame(maxHeight: .infinity)
         }
         .pocketPage()
+        .onSettingsSearch(of: MenuBarGeneralInspector.searchItems) { _ in pane = .general }
         .onAppear(perform: takeRequestedModule)
         .onChange(of: navigation.menuBarModule) { takeRequestedModule() }
         .onChange(of: modules.available) { closeInspectorOfHiddenItem() }

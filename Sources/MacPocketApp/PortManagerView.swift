@@ -118,6 +118,10 @@ private struct PortFollowing: Hashable {
 
 /// Tools → Port Yöneticisi: who listens on which port, whether it is reachable from the network, and stop it.
 struct PortManagerView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [udp]
+    private static let udp = SettingsSearchItem("network.portsUDP", section: "", title: "UDP’yi de göster", keywords: "udp ports")
+
     var model: PocketModel
     @StateObject private var ports = PortManagerModel()
     @State private var search = ""
@@ -214,7 +218,8 @@ struct PortManagerView: View {
         HStack(spacing: PocketSpacing.m) {
             PocketSearchField("Süreç, port veya servis ara…", text: $search, focus: $searchFocused).frame(maxWidth: 280)
             Toggle("Yalnız ağa açık olanlar", isOn: $exposedOnly).toggleStyle(.checkbox)
-            Toggle("UDP’yi de göster", isOn: $ports.includeUDP).toggleStyle(.checkbox)
+            Toggle(Self.udp.title, isOn: $ports.includeUDP).toggleStyle(.checkbox)
+                .settingsSearchAnchor(Self.udp)
             Toggle("Otomatik yenile", isOn: $autoRefresh).toggleStyle(.checkbox)
             Spacer(minLength: PocketSpacing.s)
             if let updatedAt = ports.updatedAt {

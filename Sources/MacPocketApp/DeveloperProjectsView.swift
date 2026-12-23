@@ -5,6 +5,8 @@ import SwiftUI
 
 /// Geliştirici › Projeler heading button.
 struct DeveloperProjectsActions: View {
+    static let searchItems = ProjectRootsMenu.searchItems
+
     let model: ProjectsBoardModel
 
     var body: some View {
@@ -19,6 +21,11 @@ struct DeveloperProjectsActions: View {
 
 /// The folders the person added to the search: each with how it reads now, a way to add one and to take one out.
 private struct ProjectRootsMenu: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [folders]
+    private static let folders = SettingsSearchItem("developer.projects.roots", section: "", title: "Klasörler",
+                                                    keywords: "project folders search roots proje klasörü")
+
     let model: ProjectsBoardModel
 
     var body: some View {
@@ -40,11 +47,12 @@ private struct ProjectRootsMenu: View {
                 }
             }
         } label: {
-            Label("Klasörler", systemImage: "folder.badge.gearshape")
+            Label(Self.folders.title, systemImage: "folder.badge.gearshape")
         }
         .fixedSize()
         .disabled(model.reading)
         .help("Aramaya kendi proje klasörlerini ekle")
+        .settingsSearchAnchor(Self.folders)
     }
 
     private func title(of root: ProjectsBoardModel.ProjectRoot) -> String {

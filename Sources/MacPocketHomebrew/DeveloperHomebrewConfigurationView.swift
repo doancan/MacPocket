@@ -71,7 +71,24 @@ enum HomebrewEnvironmentEditText {
 
 // MARK: - Settings
 
-private struct HomebrewSettingsSection: View {
+struct HomebrewSettingsSection: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [autoUpdate, autoUpdateInterval, installCleanup, cacheAge, hints, appFolderItem, analyticsItem]
+    private static let autoUpdate = SettingsSearchItem("homebrew.autoUpdate", section: "Ayarlar",
+                                                       title: "Komutlardan önce kendiliğinden güncelleme", keywords: "HOMEBREW_NO_AUTO_UPDATE brew update")
+    private static let autoUpdateInterval = SettingsSearchItem("homebrew.autoUpdateInterval", section: "Ayarlar",
+                                                               title: "Kendiliğinden güncelleme aralığı", keywords: "HOMEBREW_AUTO_UPDATE_SECS")
+    private static let installCleanup = SettingsSearchItem("homebrew.cleanup", section: "Ayarlar", title: "Kurulumdan sonra temizlik",
+                                                           keywords: "HOMEBREW_NO_INSTALL_CLEANUP")
+    private static let cacheAge = SettingsSearchItem("homebrew.cacheAge", section: "Ayarlar", title: "Önbellekte tutma süresi",
+                                                     keywords: "HOMEBREW_CLEANUP_MAX_AGE_DAYS cache")
+    private static let hints = SettingsSearchItem("homebrew.hints", section: "Ayarlar", title: "Ayar ipuçlarını göster",
+                                                  keywords: "HOMEBREW_NO_ENV_HINTS")
+    private static let appFolderItem = SettingsSearchItem("homebrew.appFolder", section: "Ayarlar", title: "Uygulamaların kurulduğu klasör",
+                                                          keywords: "HOMEBREW_CASK_OPTS appdir cask applications")
+    private static let analyticsItem = SettingsSearchItem("homebrew.analytics", section: "Ayarlar", title: "Kullanım analizleri",
+                                                          keywords: "analytics telemetry gizlilik")
+
     let model: HomebrewModel
     let configuration: HomebrewConfigurationSnapshot
 
@@ -83,20 +100,27 @@ private struct HomebrewSettingsSection: View {
                 Label("Kabuğun XDG_CONFIG_HOME ayarlıyor: Terminal’deki brew ayarlarını $XDG_CONFIG_HOME/homebrew/brew.env dosyasından okur. Burada yapılan değişiklik MacPocket’in çalıştırdığı brew için geçerli; Terminal için aynı satırı o dosyaya ekle.",
                       systemImage: "exclamationmark.triangle")
             }
-            flag(.noAutoUpdate, "Komutlardan önce kendiliğinden güncelleme", effective: effective,
+            flag(.noAutoUpdate, Self.autoUpdate.titleKey, effective: effective,
                  detail: "Açıkken brew install ve upgrade önce brew update çalıştırır.")
-            choice(.autoUpdateSeconds, "Kendiliğinden güncelleme aralığı", effective: effective,
+                .settingsSearchAnchor(Self.autoUpdate)
+            choice(.autoUpdateSeconds, Self.autoUpdateInterval.titleKey, effective: effective,
                    options: HomebrewSetting.autoUpdateChoices, defaultValue: HomebrewSetting.defaultAutoUpdateSeconds, label: intervalText)
                 .disabled(effective[HomebrewSetting.noAutoUpdate.key] != nil)
-            flag(.noInstallCleanup, "Kurulumdan sonra temizlik", effective: effective,
+                .settingsSearchAnchor(Self.autoUpdateInterval)
+            flag(.noInstallCleanup, Self.installCleanup.titleKey, effective: effective,
                  detail: "Açıkken install ve upgrade eski sürümleri kendiliğinden siler.")
-            choice(.cleanupMaxAgeDays, "Önbellekte tutma süresi", effective: effective,
+                .settingsSearchAnchor(Self.installCleanup)
+            choice(.cleanupMaxAgeDays, Self.cacheAge.titleKey, effective: effective,
                    options: HomebrewSetting.cleanupAgeChoices, defaultValue: HomebrewSetting.defaultCleanupAgeDays,
                    label: { String(localized: "\($0) gün") })
-            flag(.noEnvHints, "Ayar ipuçlarını göster", effective: effective,
+                .settingsSearchAnchor(Self.cacheAge)
+            flag(.noEnvHints, Self.hints.titleKey, effective: effective,
                  detail: "Homebrew çıktısındaki “HOMEBREW_… ile kapatabilirsin” satırları.")
+                .settingsSearchAnchor(Self.hints)
             appFolder(effective: effective)
+                .settingsSearchAnchor(Self.appFolderItem)
             analytics(effective: effective)
+                .settingsSearchAnchor(Self.analyticsItem)
         }
     }
 
@@ -162,12 +186,12 @@ private struct HomebrewSettingsSection: View {
                     Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath).tag(folder)
                 }
             } label: {
-                Text("Uygulamaların kurulduğu klasör")
+                Text(Self.appFolderItem.title)
             }
             .labelsHidden()
             .fixedSize()
         } label: {
-            HomebrewRowLabel("Uygulamaların kurulduğu klasör",
+            HomebrewRowLabel(Self.appFolderItem.titleKey,
                              detail: "Cask’ler uygulamaları buraya koyar (HOMEBREW_CASK_OPTS --appdir); öteki seçenekler korunur.",
                              source: source(value))
         }
@@ -177,13 +201,13 @@ private struct HomebrewSettingsSection: View {
         let forcedOff = effective[HomebrewSetting.noAnalytics.key]
         if let enabled = configuration.analyticsEnabled {
             Toggle(isOn: Binding(get: { enabled && forcedOff == nil }, set: { model.setAnalytics($0) })) {
-                HomebrewRowLabel("Kullanım analizleri",
+                HomebrewRowLabel(Self.analyticsItem.titleKey,
                                  detail: forcedOff != nil ? "brew.env’deki HOMEBREW_NO_ANALYTICS kapalı tutuyor; açmak için önce o satırı kaldır."
                                      : "Homebrew’a hangi paketlerin kurulduğunu adsız olarak bildirir (brew analytics).")
             }
             .disabled(forcedOff != nil || model.changesBlocked)
         } else {
-            LabeledContent("Kullanım analizleri") { Text("Bilinmiyor").foregroundStyle(.secondary) }
+            LabeledContent(Self.analyticsItem.title) { Text("Bilinmiyor").foregroundStyle(.secondary) }
         }
     }
 }
