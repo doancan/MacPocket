@@ -129,7 +129,6 @@ private final class CopyGate: @unchecked Sendable {
 @MainActor
 private struct StorageServiceFixture {
     let root: URL
-    let domain: String
     let volume: SystemDataExternalVolumes.Volume
     let source: String
     let settings: DeveloperSettings
@@ -146,8 +145,9 @@ private struct StorageServiceFixture {
         source = root.appending(path: "home/Archives").path
         try FileManager.default.createDirectory(atPath: source + "/a", withIntermediateDirectories: true)
         try Data("archive".utf8).write(to: URL(fileURLWithPath: source + "/a/one.txt"))
-        let domain = "com.doancan.MacPocket.tests.devstorage.\(UUID().uuidString)"
-        self.domain = domain
+        // An absolute-path domain keeps its plist inside `root`; cfprefsd can write a named one to the home folder
+        // again after it was deleted.
+        let domain = root.appending(path: "preferences").path
         let home = root.appending(path: "home")
         settings = DeveloperSettings(
             preferences: PreferenceSettingStore { _ in domain },
@@ -182,12 +182,6 @@ private struct StorageServiceFixture {
     }
 
     func cleanUp() {
-        let name = domain as CFString
-        for key in (CFPreferencesCopyKeyList(name, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String]) ?? [] {
-            CFPreferencesSetAppValue(key as CFString, nil, name)
-        }
-        CFPreferencesAppSynchronize(name)
-        try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Preferences/\(domain).plist"))
         try? FileManager.default.removeItem(at: root)
     }
 }
