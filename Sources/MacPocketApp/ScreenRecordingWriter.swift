@@ -171,14 +171,17 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     /// kept (`Failure.cutShort`) and anything else is removed.
     func finish(stoppedAt: CMTime?, pause: (@Sendable () async throws -> Void)? = nil) async -> Result<Void, any Error> {
         do {
-            return try await withStallLimit(Self.stallLimit, pause: pause,
-                                            progress: { [url] in FileManager.default.writtenSize(of: url) }) {
+            let (result, plays) = try await withStallLimit(Self.stallLimit, pause: pause,
+                                                           progress: { [url] in FileManager.default.writtenSize(of: url) }) {
                 let result = await withCheckedContinuation { continuation in
                     self.queue.async { self.finish(stoppedAt: stoppedAt) { continuation.resume(returning: $0) } }
                 }
-                guard case .failure(let error) = result, !(error is Failure) else { return result }
-                return .failure(await self.keepPlayablePart(after: error))
+                guard case .failure(let error) = result, !(error is Failure) else { return (result, true) }
+                return (result, await Self.plays(self.url))
             }
+            guard case .failure(let error) = result, !(error is Failure) else { return result }
+            // Only here, where the answer came in time: after `notClosed` the file belongs to the caller.
+            return .failure(keepPlayablePart(after: error, plays: plays))
         } catch {
             return .failure(Failure.notClosed)
         }
@@ -212,8 +215,8 @@ final class ScreenRecordingWriter: @unchecked Sendable {
     }
 
     /// Keeps the file writing left behind if it plays, and removes it if it doesn't.
-    private func keepPlayablePart(after error: any Error) async -> any Error {
-        guard await Self.plays(url) else {
+    private func keepPlayablePart(after error: any Error, plays: Bool) -> any Error {
+        guard plays else {
             try? FileManager.default.removeItem(at: url)
             return error
         }
