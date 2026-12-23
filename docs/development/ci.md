@@ -68,7 +68,7 @@ not wait for it. Why trees and artifacts: [ADR 0036](../decisions/0036-main-does
 ### Build cache
 
 Compiling the app from scratch is most of the time. The build directory of **App tests** is cached per compiler and
-dependency set. **Packages and scripts** has no cache: the packages compile in seconds.
+dependency set. **Packages and scripts** has no cache: the packages compile in about two minutes, while the app job runs.
 A checkout gives every file a new time, which would make the build system compile everything again.
 `scripts/ci/restore-source-times.py` gives each unchanged file the time it had in the build that wrote the cache, so
 only files whose content changed since are compiled.
