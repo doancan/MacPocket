@@ -291,26 +291,42 @@ package struct ProcessesView: View {
         growth = ProcessGrowth.deltas(rows: groups.rows, members: groups.members, baselines: state.growthBaselines)
     }
 
+    /// The busiest processes move to a line of their own where one line has no room for every value.
     private var summaryStrip: some View {
-        HStack(spacing: PocketSpacing.l) {
-            figure("Süreç", summary.processCount.formatted())
-            figure("İş parçacığı", summary.threadCount.formatted())
-            if let cpu = model.system?.cpuTotalPercent { figure("CPU", pocketPercent(cpu, decimals: true)) }
-            if let system = model.system, let used = system.usedMemoryBytes {
-                figure("Bellek", "\(pocketBytes(used)) / \(pocketBytes(system.physicalMemoryBytes))")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.l) {
+                figures
+                Spacer(minLength: PocketSpacing.s)
+                busiestProcesses
             }
-            Spacer(minLength: PocketSpacing.s)
-            if let top = summary.topCPU, top.cpuPercent > 0 {
-                busiest("En çok CPU", top, value: pocketProcessCPU(top.cpuPercent))
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                HStack(spacing: PocketSpacing.l) { figures }
+                HStack(spacing: PocketSpacing.l) { busiestProcesses }
             }
-            if let top = summary.topMemory {
-                busiest("En çok bellek", top, value: pocketBytes(top.memoryBytes))
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.callout)
         .lineLimit(1)
         .padding(.horizontal, PocketSpacing.m)
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var figures: some View {
+        figure("Süreç", summary.processCount.formatted())
+        figure("İş parçacığı", summary.threadCount.formatted())
+        if let cpu = model.system?.cpuTotalPercent { figure("CPU", pocketPercent(cpu, decimals: true)) }
+        if let system = model.system, let used = system.usedMemoryBytes {
+            figure("Bellek", "\(pocketBytes(used)) / \(pocketBytes(system.physicalMemoryBytes))")
+        }
+    }
+
+    @ViewBuilder private var busiestProcesses: some View {
+        if let top = summary.topCPU, top.cpuPercent > 0 {
+            busiest("En çok CPU", top, value: pocketProcessCPU(top.cpuPercent))
+        }
+        if let top = summary.topMemory {
+            busiest("En çok bellek", top, value: pocketBytes(top.memoryBytes))
+        }
     }
 
     private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
@@ -433,6 +449,7 @@ package struct ProcessesView: View {
             if total > Self.defaultRowLimit && state.search.isEmpty {
                 Button(showAllRows ? "İlk \(Self.defaultRowLimit) satırı göster" : "Tümünü göster (\(total))") { showAllRows.toggle() }
                     .buttonStyle(.link)
+                    .foregroundStyle(.link)
                     .help(showAllRows ? "Listeyi en çok kaynak kullanan satırlarla sınırla" : "Tüm süreçleri listele; çok sayıda satır listeyi yavaşlatabilir")
             }
             Spacer(minLength: PocketSpacing.s)
