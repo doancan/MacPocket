@@ -34,6 +34,14 @@ final class DisplayDetectionTests: XCTestCase {
         XCTAssertEqual(detect(.hardware, channel: false).active, .software)
     }
 
+    /// The morning's level was refused while the monitor woke: what it still reports is last night's, not a new day level.
+    func testARefusedLevelDoesNotTurnTheNightLevelIntoTheDayLevel() {
+        let found = DisplayBrightnessService.detection(preference: .automatic, hasChannel: true, brightness: (30, 100), contrast: nil,
+                                                       answeredBefore: nil, unsentLevel: 0.8, storedLevel: 0.8)
+        let day = NightModeService.dayLevels(stored: ["monitor": 0.8], levels: [("monitor", found.level)], lastApplied: ["monitor": 0.8], night: 0)
+        XCTAssertEqual(day, ["monitor": 0.8])
+    }
+
     func testAMonitorWithoutItsChannelIsDimmedInSoftware() {
         XCTAssertEqual(detect(channel: false, before: detect(brightness: (40, 80))).active, .software)
     }

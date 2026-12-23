@@ -27,6 +27,7 @@ final class MonitorWriterTests: XCTestCase {
     private let monitor: UInt64 = 1
     private var interval = Gate()
     private var sent: [Sent] = []
+    private var awake = false
 
     override func setUp() async throws {
         interval = Gate()
@@ -41,7 +42,10 @@ final class MonitorWriterTests: XCTestCase {
     private func makeWriter() -> MonitorWriter { MonitorWriter(pause: { [interval] in await interval.wait() }) }
 
     private func write(_ writer: MonitorWriter, _ code: VCPCode, _ value: UInt16, to target: UInt64? = nil) {
-        writer.write(code, value: value, to: target ?? monitor) { [weak self] code, value in self?.sent.append(Sent(code, value)) }
+        writer.write(code, value: value, to: target ?? monitor) { [weak self] code, value in
+            self?.sent.append(Sent(code, value))
+            return true
+        }
     }
 
     /// Lets every task that can run on the main actor run.
@@ -79,6 +83,7 @@ final class MonitorWriterTests: XCTestCase {
         writer.write(.brightness, value: 10, to: monitor) { [weak self] code, value in
             await display.wait()
             self?.sent.append(Sent(code, value))
+            return true
         }
         await settle()
         write(writer, .brightness, 20)
@@ -118,12 +123,65 @@ final class MonitorWriterTests: XCTestCase {
         XCTAssertEqual(sent, [Sent(.contrast, 2)])
     }
 
+    // MARK: A monitor that refuses
+
+    /// A writer whose monitor takes nothing until `awake`; `retry` holds the wait before a failed write goes out again.
+    private func makeRefusingWriter(retry: Gate, delays: @escaping @MainActor (Duration) -> Void = { _ in }) -> MonitorWriter {
+        MonitorWriter(pause: {}, waitToRetry: { delays($0); await retry.wait() })
+    }
+
+    func testAWriteAWakingMonitorRefusesIsSentAgain() async {
+        let retry = Gate(), writer = makeRefusingWriter(retry: retry)
+        writer.write(.brightness, value: 80, to: monitor) { [self] code, value in
+            if awake { sent.append(Sent(code, value)) }
+            return awake
+        }
+        await settle()
+        XCTAssertEqual(sent, [])
+        awake = true
+        retry.open()
+        await settle()
+        XCTAssertEqual(sent, [Sent(.brightness, 80)], "the monitor keeps its old level although the app shows the new one")
+        XCTAssertEqual(retry.count, 0)
+    }
+
+    func testAMonitorThatNeverAnswersIsGivenUp() async {
+        let retry = Gate()
+        var delays: [Duration] = [], tries = 0
+        let writer = makeRefusingWriter(retry: retry) { delays.append($0) }
+        writer.write(.brightness, value: 80, to: monitor) { _, _ in tries += 1; return false }
+        for _ in 0..<6 { await settle(); retry.open() }
+        await settle()
+        XCTAssertEqual(tries, 4)
+        XCTAssertEqual(delays, MonitorWriter.retryDelays)
+    }
+
+    func testANewerValueOrACancelEndsTheRetries() async {
+        for cancels in [true, false] {
+            let retry = Gate(), writer = makeRefusingWriter(retry: retry)
+            var tried: [UInt16] = []
+            writer.write(.brightness, value: 30, to: monitor) { _, value in tried.append(value); return false }
+            await settle()
+            if cancels { writer.cancel(monitor, .brightness) } else {
+                writer.write(.brightness, value: 80, to: monitor) { _, value in tried.append(value); return true }
+            }
+            await settle()
+            retry.open()
+            await settle()
+            XCTAssertEqual(tried, cancels ? [30] : [30, 80])
+            XCTAssertEqual(writer.pendingCount, 0)
+        }
+    }
+
     // MARK: Monitor volume
 
     private func makeVolumeService(muted: Bool, nativeMute: Bool) -> MonitorVolumeService {
         let service = MonitorVolumeService(defaults: temporaryDefaults(), writer: makeWriter())
         service.diagnosticConnect(.init(display: 1, name: "Test", state: MonitorVolumeState(level: 0.2, muted: muted), nativeMute: nativeMute),
-                                  serviceID: monitor) { [weak self] code, value in self?.sent.append(Sent(code, value)) }
+                                  serviceID: monitor) { [weak self] code, value in
+            self?.sent.append(Sent(code, value))
+            return true
+        }
         return service
     }
 
