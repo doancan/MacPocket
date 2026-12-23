@@ -327,6 +327,8 @@ public struct AnnotationColor: Codable, Equatable, Hashable, Sendable {
 /// One editor layer, in image pixels with the origin at the top left.
 public enum Annotation: Equatable, Sendable {
     case arrow(from: CGPoint, to: CGPoint, color: AnnotationColor, width: Double)
+    /// An outline; the stroke is centered on the rectangle's edges.
+    case rectangle(CGRect, color: AnnotationColor, width: Double)
     case highlight(CGRect, color: AnnotationColor)
     case pixelate(CGRect, block: Double)
     case text(String, at: CGPoint, color: AnnotationColor, size: Double)
@@ -359,6 +361,8 @@ public enum AnnotationRenderer {
                 context.restoreGState()
             case let .arrow(from, to, color, width):
                 drawArrow(from: from, to: to, color: color, width: width, in: context)
+            case let .rectangle(rect, color, width):
+                drawRectangle(rect.standardized, color: color, width: width, in: context)
             case let .text(string, origin, color, size):
                 drawText(string, at: origin, color: color, size: size, in: context)
             }
@@ -407,6 +411,16 @@ public enum AnnotationRenderer {
         context.addLine(to: CGPoint(x: base.x + uy * head.halfWidth, y: base.y - ux * head.halfWidth))
         context.closePath()
         context.fillPath()
+        context.restoreGState()
+    }
+
+    private static func drawRectangle(_ rect: CGRect, color: AnnotationColor, width: Double, in context: CGContext) {
+        context.saveGState()
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(width)
+        context.setLineJoin(.round)
+        context.setShadow(offset: CGSize(width: 0, height: 1), blur: 3, color: CGColor(gray: 0, alpha: 0.35))
+        context.stroke(rect)
         context.restoreGState()
     }
 

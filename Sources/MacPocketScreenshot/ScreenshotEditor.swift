@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import MacPocketShared
 
-/// The annotation editor: arrow, highlighter, pixelate and text over a capture, with undo, copy and save.
+/// The annotation editor: arrow, rectangle, highlighter, pixelate and text over a capture, with undo, copy and save.
 @MainActor
 package enum ScreenshotEditor {
     private static var windows: [NSWindow] = []
@@ -59,11 +59,12 @@ private final class ScreenshotEditorWindow: NSWindow, ScreenshotChrome {
 }
 
 enum EditorTool: String, CaseIterable, Identifiable {
-    case arrow, highlight, pixelate, text
+    case arrow, rectangle, highlight, pixelate, text
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .arrow: "arrow.up.right"
+        case .rectangle: "rectangle"
         case .highlight: "highlighter"
         case .pixelate: "checkerboard.rectangle"
         case .text: "textformat"
@@ -72,6 +73,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .arrow: "Ok"
+        case .rectangle: "Dikdörtgen"
         case .highlight: "Vurgulayıcı"
         case .pixelate: "Pikselleştir"
         case .text: "Metin"
@@ -318,7 +320,7 @@ struct ScreenshotEditorView: View {
             }
             .disabled(model.outputBusy)
         }
-        .frame(minWidth: 760, minHeight: 480)
+        .frame(minWidth: 760, minHeight: 520)
         .background { KeyCommands(model: model) }
     }
 
@@ -414,6 +416,7 @@ struct ScreenshotEditorView: View {
         Group {
             switch model.tool {
             case .arrow: Text("Ok çizmek için sürükle")
+            case .rectangle: Text("Çerçeve çizmek için alan sürükle")
             case .highlight: Text("Vurgulamak için alan sürükle")
             case .pixelate: Text("Gizlemek için alan sürükle")
             case .text: Text("Metin eklemek için tıkla; bitirince ↩")
@@ -465,6 +468,7 @@ struct ScreenshotEditorView: View {
                 let rect = ScreenshotGeometry.rect(from: start, to: end)
                 switch model.tool {
                 case .arrow: model.add(.arrow(from: start, to: end, color: model.color, width: model.strokeWidth))
+                case .rectangle: if rect.width > 2, rect.height > 2 { model.add(.rectangle(rect, color: model.color, width: model.strokeWidth)) }
                 case .highlight: if rect.width > 2, rect.height > 2 { model.add(.highlight(rect, color: model.color)) }
                 case .pixelate: if rect.width > 2, rect.height > 2 { model.add(.pixelate(rect, block: model.pixelBlock)) }
                 case .text: break
@@ -486,6 +490,9 @@ struct ScreenshotEditorView: View {
             case .arrow:
                 ArrowShape(from: start, to: current, width: model.strokeWidth / scaleFactor(fit: fit))
                     .fill(color)
+            case .rectangle:
+                Path(ScreenshotGeometry.rect(from: start, to: current))
+                    .stroke(color, style: StrokeStyle(lineWidth: model.strokeWidth / scaleFactor(fit: fit), lineJoin: .round))
             case .highlight:
                 Path(ScreenshotGeometry.rect(from: start, to: current)).fill(color.opacity(0.4)).blendMode(.multiply)
             case .pixelate:

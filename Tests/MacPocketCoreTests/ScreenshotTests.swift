@@ -134,6 +134,20 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(dark, "Text is drawn near its top-left origin")
     }
 
+    func testRectangleIsAnOutlineOfTheChosenWidth() throws {
+        let base = image(width: 100, height: 80, color: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+        // Dragged from the bottom right up to the top left; the stroke is centered on the edges.
+        let result = try XCTUnwrap(AnnotationRenderer.render(base, annotations: [
+            .rectangle(CGRect(x: 80, y: 40, width: -60, height: -30), color: .red, width: 6),
+        ]))
+        for (x, y, edge) in [(50, 10, "top"), (50, 39, "bottom"), (20, 25, "left"), (79, 25, "right"), (50, 12, "inner half of the stroke")] {
+            XCTAssertGreaterThan(pixel(result, x, y)[0], 200, edge)
+            XCTAssertLessThan(pixel(result, x, y)[1], 120, edge)
+        }
+        XCTAssertGreaterThan(pixel(result, 50, 25)[1], 240, "the inside stays clear")
+        XCTAssertGreaterThan(pixel(result, 50, 70)[1], 240, "the picture around it stays clear")
+    }
+
     func testPixelateAveragesBlocks() throws {
         // Left half black, right half white: a 50 px block straddling the edge turns grey.
         let context = CGContext(data: nil, width: 100, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
