@@ -82,7 +82,7 @@ struct MouseButtonsView: View {
                 if service.capturing { Text("10 saniye içinde bu pencerenin üzerinde bir yan tuşa bas veya yan tekeri çevir.").font(.caption).foregroundStyle(.secondary) }
                 else if let detected = service.detected { Text(detected.localizedTitle).font(.caption).foregroundStyle(.secondary) }
             }
-            Text("Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, bu kısayolları destekleyen Finder ve tarayıcılarda çalışır. Yan teker, hareket serisi başına bir kez tetikler.")
+            Text("Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, uygulamanın Geri ve İleri menü komutlarını kullanır; olmayan uygulamada farenin geri ve ileri tuşu gibi davranır. Yan teker, hareket serisi başına bir kez tetikler.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).pocketCard()

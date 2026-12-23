@@ -10,16 +10,31 @@ final class MouseButtonTests: XCTestCase {
         XCTAssertFalse(input(2).isWheel)
         XCTAssertTrue(input(100).isWheel)
     }
-    func testModuleStartsDisabledWithOnlyBackAndForwardDefaults() {
-        let settings = MouseButtonSettings()
+    /// Back and forward buttons already go back and forward on their own: a fresh setup leaves every button as
+    /// it is, so turning the module on changes nothing until the person picks an action.
+    func testModuleStartsDisabledAndLeavesEveryButtonUnchanged() {
+        var settings = MouseButtonSettings()
         XCTAssertFalse(settings.enabled)
-        XCTAssertEqual(settings.bindings.count, 2)
-        XCTAssertEqual(settings.bindings["3"]?.keyCombo, KeyCombo(keyCode: 33, modifiers: .command))
-        XCTAssertEqual(settings.binding(for: input(), application: "app").action, .native)
+        XCTAssertTrue(settings.bindings.isEmpty)
+        settings.enabled = true
+        for number in [2, 3, 4, 100, 101] {
+            XCTAssertEqual(settings.binding(for: input(number), application: "app").action, .native)
+        }
+    }
+    /// Back and forward are asked of the frontmost app (its Back/Forward menu item) and fall back to the mouse's
+    /// own back and forward buttons, which apps without such an item understand; ⌘[ is not universal (VS Code
+    /// uses ⌃-, and Chromium apps on a Turkish layout listen for ⌘Ğ).
+    func testBackAndForwardAreAppCommandsNotFixedKeys() {
+        XCTAssertNil(MouseButtonBinding(.back).keyCombo)
+        XCTAssertNil(MouseButtonBinding(.forward).keyCombo)
+        XCTAssertEqual(MouseButtonBinding(.back).effect, .appCommand(.back))
+        XCTAssertEqual(MouseButtonBinding(.forward).effect, .appCommand(.forward))
+        XCTAssertTrue(MouseButtonBinding(.back).isExecutable(on: input(3)))
     }
     func testPerAppInheritanceExplicitOptOutAndExclusionPriority() {
         var settings = MouseButtonSettings()
         settings.enabled = true
+        settings.set(.init(.back), for: input(), application: nil)
         XCTAssertEqual(settings.binding(for: input(), application: "app").action, .back)
         settings.set(.init(.native), for: input(), application: "app")
         XCTAssertEqual(settings.binding(for: input(), application: "app").action, .native)

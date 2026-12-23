@@ -66,6 +66,21 @@ final class AppCommandTests: XCTestCase {
         guard case .nothing = resolve(.rightSidebar, "com.apple.Safari", found: nil) else { return XCTFail("sidebars have no fallback") }
     }
 
+    func testBackAndForwardPressTheMenuItemElseTheMouseButton() {
+        func resolve(_ command: AppCommand, found: String?) -> AppCommandResolution<String> {
+            AppCommandCatalog.resolve(command, bundleID: "com.microsoft.VSCode") { _ in found }
+        }
+        guard case .menuItem(let item) = resolve(.back, found: "Go > Back") else { return XCTFail("menu item first") }
+        XCTAssertEqual(item, "Go > Back")
+        guard case .mouseButton(let back) = resolve(.back, found: nil) else { return XCTFail("the mouse's back button") }
+        XCTAssertEqual(back, 3)
+        guard case .mouseButton(let forward) = resolve(.forward, found: nil) else { return XCTFail("the mouse's forward button") }
+        XCTAssertEqual(forward, 4)
+        XCTAssertTrue(AppCommandCatalog.matches("Geri", anyOf: AppCommandCatalog.menuTitles(for: .back)))
+        XCTAssertFalse(AppCommandCatalog.matches("Geri Al", anyOf: AppCommandCatalog.menuTitles(for: .back)))
+        XCTAssertFalse(AppCommandCatalog.matches("Send to Back", anyOf: AppCommandCatalog.menuTitles(for: .back)))
+    }
+
     func testFinderRightSidebarUsesItsPreviewPaneTitles() {
         var asked: [[String]] = []
         let resolution: AppCommandResolution<String> = AppCommandCatalog.resolve(.rightSidebar, bundleID: "com.apple.finder") { titles in

@@ -138,8 +138,6 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
     public init(_ action: MouseButtonAction, shortcut: KeyCombo? = nil) { self.action = action; self.shortcut = shortcut }
     public var keyCombo: KeyCombo? {
         switch action {
-        case .back: .init(keyCode: 33, modifiers: .command)
-        case .forward: .init(keyCode: 30, modifiers: .command)
         case .copy: .init(keyCode: 8, modifiers: .command)
         case .paste: .init(keyCode: 9, modifiers: .command)
         case .closeTab: .init(keyCode: 13, modifiers: .command)
@@ -157,7 +155,7 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
             return SwitcherKeys.isSupported(combo.keyCode) && combo.modifiers.rawValue & ~15 == 0 ? .keys(combo) : .none
         }
         switch action {
-        case .native, .shortcut, .back, .forward, .copy, .paste, .closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight: return .none
+        case .native, .shortcut, .copy, .paste, .closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight: return .none
         case .commandBar: return .commandBar
         case .clipboard: return .clipboard
         case .shelf: return .shelf
@@ -171,6 +169,8 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
         case .mute: return .media(.mute)
         case .middleClick: return .middleClick
         case .optionClick: return .optionClick
+        case .back: return .appCommand(.back)
+        case .forward: return .appCommand(.forward)
         case .previousTab: return .appCommand(.previousTab)
         case .nextTab: return .appCommand(.nextTab)
         case .leftSidebar: return .appCommand(.leftSidebar)
@@ -189,7 +189,9 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
 
 public struct MouseButtonSettings: Codable, Equatable, Sendable {
     public var enabled = false
-    public var bindings: [String: MouseButtonBinding] = ["3": .init(.back), "4": .init(.forward)]
+    /// Empty by default: every button keeps its own behaviour until the person picks an action. Settings saved by
+    /// earlier versions keep the back and forward bindings they stored.
+    public var bindings: [String: MouseButtonBinding] = [:]
     /// Missing key inherits the global binding; explicit .native opts out for that input.
     public var profiles: [String: [String: MouseButtonBinding]] = [:]
     public var excludedBundleIDs: [String] = []

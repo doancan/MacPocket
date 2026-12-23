@@ -27,7 +27,8 @@ final class AppCommandReopenTabTests: XCTestCase {
 
     private func executor(_ menus: FakeMenus, _ posts: Posts, now: @escaping () -> TimeInterval = { 0 }) -> AppCommandExecutor<FakeMenus> {
         AppCommandExecutor(access: menus, environment: .init(frontmostProcessID: { posts.frontmost }, focusedElement: { nil },
-                                                             secureInputEnabled: { false }, post: { posts.keys.append($0) }), now: now)
+                                                             secureInputEnabled: { false }, post: { posts.keys.append($0) },
+                                                             postMouseButton: { _ in }), now: now)
     }
 
     func testTheActionFollowsWhatTheMenuSays() {

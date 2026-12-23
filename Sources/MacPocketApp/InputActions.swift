@@ -73,8 +73,6 @@ import MacPocketCore
 
     nonisolated static func commandCharacter(for action: MouseButtonAction) -> String? {
         switch action {
-        case .back: "["
-        case .forward: "]"
         case .copy: "c"
         case .paste: "v"
         case .closeTab: "w"
@@ -129,12 +127,16 @@ import MacPocketCore
     }
 
     /// A paired middle-button down and up at the pointer.
-    static func middleClickEvents() -> [CGEvent] {
-        guard let source = CGEventSource(stateID: .privateState) else { return [] }
+    static func middleClickEvents() -> [CGEvent] { mouseButtonEvents(number: 2) }
+
+    /// A paired down and up of an "other" mouse button (2 middle, 3 back, 4 forward) at the pointer.
+    nonisolated static func mouseButtonEvents(number: Int) -> [CGEvent] {
+        guard number >= 2, let button = CGMouseButton(rawValue: UInt32(number)),
+              let source = CGEventSource(stateID: .privateState) else { return [] }
         let location = CGEvent(source: nil)?.location ?? .zero
         return [CGEventType.otherMouseDown, .otherMouseUp].compactMap { type in
-            let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: .center)
-            event?.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+            let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: button)
+            event?.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
             event?.setIntegerValueField(.eventSourceUserData, value: marker)
             return event
         }

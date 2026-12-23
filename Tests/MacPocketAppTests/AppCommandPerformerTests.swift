@@ -323,6 +323,7 @@ final class AppCommandPerformerTests: XCTestCase {
 
     private final class Recorder {
         var posted: [KeyPost] = []
+        var clicked: [Int] = []
         var frontmost: pid_t? = 4242
         var focused: TypingGuard.FocusedElement?
         var secure = false
@@ -334,7 +335,8 @@ final class AppCommandPerformerTests: XCTestCase {
             frontmostProcessID: { recorder.frontmost },
             focusedElement: { recorder.focusReads += 1; return recorder.focused },
             secureInputEnabled: { recorder.secure },
-            post: { recorder.posted.append($0) }))
+            post: { recorder.posted.append($0) },
+            postMouseButton: { recorder.clicked.append($0) }))
     }
 
     func testFallbackKeyIsSkippedWhenAnotherAppCameForward() {
@@ -346,6 +348,64 @@ final class AppCommandPerformerTests: XCTestCase {
         executor.execute(.command(.nextTab, target))
         executor.execute(.command(.leftSidebar, .init(processID: pid, bundleID: "com.microsoft.VSCode")))
         XCTAssertEqual(recorder.posted.count, 1, "neither the fallback nor a preset key reaches the wrong app")
+    }
+
+    /// An app without a Back/Forward menu item gets the mouse's own back or forward button, never ⌘[; another app
+    /// that came forward meanwhile gets nothing.
+    func testBackWithoutAMenuItemClicksTheMouseBackButton() {
+        let recorder = Recorder()
+        let executor = executor(recorder)
+        executor.execute(.command(.back, target))
+        executor.execute(.command(.forward, target))
+        XCTAssertEqual(recorder.clicked, [3, 4])
+        XCTAssertTrue(recorder.posted.isEmpty)
+        recorder.frontmost = 99
+        executor.execute(.command(.back, target))
+        XCTAssertEqual(recorder.clicked, [3, 4])
+    }
+
+    /// Mail's Message > Forward writes a forwarded email: Back and Forward only count in navigation menus (History,
+    /// Go, Navigate, View), so the forward button never starts a draft.
+    func testBackAndForwardIgnoreSameTitledItemsOutsideNavigationMenus() {
+        let recorder = Recorder()
+        let menus = FakeMenus()
+        let menu = { (title: String, items: [FakeItem]) in FakeItem(title, [FakeItem("", items)]) }
+        let forwardEmail = FakeItem("Forward")
+        let historyBack = FakeItem("Geri")
+        menus.bars[pid] = FakeItem("", [menu("Apple", []), menu("Message", [forwardEmail]), menu("Geçmiş", [historyBack])])
+        let executor = executor(recorder, menus: menus)
+        executor.execute(.command(.forward, target))
+        XCTAssertEqual(forwardEmail.presses, 0)
+        XCTAssertEqual(recorder.clicked, [4])
+        executor.execute(.command(.back, target))
+        XCTAssertEqual(historyBack.presses, 1, "the Turkish History menu counts")
+        XCTAssertEqual(recorder.clicked, [4])
+    }
+
+    /// A disabled Back item means the app has Back but cannot go back now: nothing happens (no stray mouse button),
+    /// and the item is pressed as soon as it is enabled, without waiting out a remembered miss.
+    func testADisabledBackItemDoesNothingAndIsPressedOnceEnabled() {
+        let recorder = Recorder()
+        let menus = FakeMenus()
+        let menu = { (title: String, items: [FakeItem]) in FakeItem(title, [FakeItem("", items)]) }
+        let back = FakeItem("Back", enabled: false)
+        menus.bars[pid] = FakeItem("", [menu("Apple", []), menu("History", [back])])
+        let executor = executor(recorder, menus: menus)
+        executor.execute(.command(.back, target))
+        XCTAssertTrue(recorder.clicked.isEmpty)
+        XCTAssertEqual(back.presses, 0)
+        back.enabled = true
+        executor.execute(.command(.back, target))
+        XCTAssertEqual(back.presses, 1)
+        XCTAssertTrue(recorder.clicked.isEmpty)
+    }
+
+    @MainActor func testMouseButtonEventsAreAMarkedPairOfTheRequestedButton() {
+        let events = SystemInputActions.mouseButtonEvents(number: 3)
+        XCTAssertEqual(events.map(\.type), [.otherMouseDown, .otherMouseUp])
+        XCTAssertEqual(events.map { $0.getIntegerValueField(.mouseEventButtonNumber) }, [3, 3])
+        XCTAssertEqual(events.map { $0.getIntegerValueField(.eventSourceUserData) }, [SystemInputActions.marker, SystemInputActions.marker])
+        XCTAssertTrue(SystemInputActions.mouseButtonEvents(number: 0).isEmpty, "never a primary click")
     }
 
     func testMenuItemIsPressedEvenIfFocusMovedOn() {
