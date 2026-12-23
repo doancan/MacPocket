@@ -5,6 +5,17 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     public enum Codec: String, Codable, CaseIterable, Sendable { case hevc, h264 }
     /// What a recording takes in: the display under the pointer, a dragged area or one window.
     public enum Scope: String, Codable, CaseIterable, Sendable { case display, area, window }
+    /// What the recording is saved as. A GIF is made from the video after recording; it has no sound.
+    public enum Output: String, Codable, CaseIterable, Sendable {
+        case video, gif
+
+        public var fileExtension: String {
+            switch self {
+            case .video: "mov"
+            case .gif: "gif"
+            }
+        }
+    }
 
     public var systemAudio = true
     public var microphone = false
@@ -20,6 +31,11 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     public var shortcut: KeyCombo? = KeyCombo(keyCode: 15, modifiers: [.control, .option, .shift]) // ⌃⌥⇧R
     /// The last chosen scope; the shortcut records with it too.
     public var scope = Scope.display
+    public var output = Output.video
+
+    /// A GIF has no sound, so a GIF recording neither captures it nor asks for the microphone.
+    public var recordsSystemAudio: Bool { systemAudio && output == .video }
+    public var recordsMicrophone: Bool { microphone && output == .video }
 
     public static let frameRateChoices = [30, 60]
     public static let storageKey = "MacPocket.recording.settings"
@@ -175,15 +191,20 @@ public enum RecordingMicrophoneAccess: Equatable, Sendable {
 public enum ScreenRecordingFiles {
     /// "Ekran Kaydı 2026-10-31 at 01.12.05.mov"-style name in the app language, never overwriting an existing
     /// file.
-    public static func url(in folder: URL, at date: Date, prefix: String, exists: (URL) -> Bool) -> URL {
+    public static func url(in folder: URL, at date: Date, prefix: String, fileExtension: String = "mov",
+                           exists: (URL) -> Bool) -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let base = "\(prefix) \(formatter.string(from: date))"
-        var candidate = folder.appendingPathComponent(base + ".mov")
+        return unused("\(prefix) \(formatter.string(from: date))", in: folder, fileExtension: fileExtension, exists: exists)
+    }
+
+    /// `base.ext`, or `base (2).ext`, `base (3).ext` … when that name is taken.
+    public static func unused(_ base: String, in folder: URL, fileExtension: String, exists: (URL) -> Bool) -> URL {
+        var candidate = folder.appendingPathComponent("\(base).\(fileExtension)")
         var counter = 2
         while exists(candidate) {
-            candidate = folder.appendingPathComponent("\(base) (\(counter)).mov")
+            candidate = folder.appendingPathComponent("\(base) (\(counter)).\(fileExtension)")
             counter += 1
         }
         return candidate

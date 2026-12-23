@@ -32,12 +32,20 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     /// Whether this recording is registered with the quit guard and the update cue (`PocketOperationState`).
     private var reportedBusy = false
     @Published private(set) var lastFile: URL?
+    /// 0…1 while a finished recording is being turned into a GIF.
+    @Published private(set) var gifProgress: Double?
     @Published private(set) var message: String?
     var recordingShortcut = false { didSet { registerShortcut() } }
 
     private var stream: SCStream?
     private var output: SCRecordingOutput?
     private var file: URL?
+    /// Where the GIF goes when the recording is saved as one; `file` is then a video in the temporary folder.
+    private var gifFile: URL?
+    private var gifExport: Task<Result<Void, any Error>, Never>?
+    private var gifCancelled = false
+    /// The Mac is logging out or shutting down: there is no time to make a GIF, so the video is kept instead.
+    private var quitting = false
     /// Ends the saving state when the recording output never reports that the file is written.
     private var finishWait: Task<Void, Never>?
     /// Why macOS stopped the recording (Stop Sharing, a display unplugged, the screen locked); nil when the person did.
@@ -103,6 +111,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         // A wait left from the last recording must never finish this one.
         finishWait?.cancel()
         finishWait = nil
+        // A logout that was cancelled while a GIF was being made must not turn this recording into a video.
+        quitting = false
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             message = String(localized: "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
@@ -137,15 +147,20 @@ final class ScreenRecorderService: NSObject, ObservableObject {
                 configuration.pixelFormat = kCVPixelFormatType_32BGRA
                 configuration.showMouseClicks = true
             }
-            configuration.capturesAudio = settings.systemAudio
+            configuration.capturesAudio = settings.recordsSystemAudio
             configuration.excludesCurrentProcessAudio = true
-            configuration.captureMicrophone = settings.microphone
-            if settings.microphone { configuration.microphoneCaptureDeviceID = microphone.deviceID }
+            configuration.captureMicrophone = settings.recordsMicrophone
+            if settings.recordsMicrophone { configuration.microphoneCaptureDeviceID = microphone.deviceID }
 
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let file = ScreenRecordingFiles.url(in: folder, at: Date(), prefix: String(localized: "Ekran Kaydı")) {
+            let named = ScreenRecordingFiles.url(in: folder, at: Date(), prefix: String(localized: "Ekran Kaydı"),
+                                                 fileExtension: settings.output.fileExtension) {
                 FileManager.default.fileExists(atPath: $0.path)
             }
+            // A GIF is made from a video recorded to the temporary folder first.
+            let gifFile = settings.output == .gif ? named : nil
+            let file = gifFile == nil ? named : FileManager.default.temporaryDirectory
+                .appendingPathComponent("MacPocket Recording \(UUID().uuidString).mov")
             let recordingConfiguration = SCRecordingOutputConfiguration()
             recordingConfiguration.outputURL = file
             recordingConfiguration.outputFileType = .mov
@@ -156,11 +171,12 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.stream = stream
             output = recording
             self.file = file
+            self.gifFile = gifFile
             try await stream.startCapture()
             guard output === recording else { return }
             let started = Date()
             startedAt = started
-            message = settings.microphone && microphone == .missing
+            message = settings.recordsMicrophone && microphone == .missing
                 ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
             hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
             showIndicator(for: plan)
@@ -168,6 +184,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.stream = nil
             output = nil
             self.file = nil
+            self.gifFile = nil
             hideIndicator()
             // A cancelled pick starts nothing and needs no message.
             if !(error is CancellationError) { message = String(localized: "Kayıt başlatılamadı: \(error.localizedDescription)") }
@@ -258,7 +275,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
 
     /// Asks for the microphone only when a recording with it starts, never when the page opens.
     private func microphoneAllowed() async -> Bool {
-        switch RecordingMicrophoneAccess.step(wantsMicrophone: settings.microphone, access: Self.microphoneAccess()) {
+        switch RecordingMicrophoneAccess.step(wantsMicrophone: settings.recordsMicrophone, access: Self.microphoneAccess()) {
         case .record: return true
         case .ask: return await AVCaptureDevice.requestAccess(for: .audio)
         case .blocked: return false
@@ -307,6 +324,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.stream = nil
             output = nil
             file = nil
+            gifFile = nil
             startedAt = nil
             transitioning = false
             isSaving = false
@@ -347,33 +365,140 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         recordedWindowClosed = false
         let activeStream = stream
         let finishedFile = file
+        let gifFile = gifFile
         stream = nil
         output = nil
         file = nil
+        self.gifFile = nil
         startedAt = nil
-        transitioning = false
-        isSaving = false
         hud.hide()
         hideIndicator()
         let fileExists = finishedFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-        switch RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason) {
+        let outcome = RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason)
+        let quitting = self.quitting
+        self.quitting = false
+        // The file the person gets: the recording itself, or for a GIF the video it is made from, moved next to where
+        // the GIF would have gone whenever no GIF is made.
+        var kept = finishedFile
+        if let gifFile, let finishedFile {
+            switch GIFRecordingStep(outcome: outcome, quitting: quitting) {
+            case .makeGIF:
+                transitioning = true
+                isSaving = true
+                try? await activeStream?.stopCapture()
+                await makeGIF(from: finishedFile, to: gifFile, note: Self.endNote(windowClosed: windowClosed, stopReason: stopReason))
+                return
+            case .keepVideo:
+                kept = keepVideo(finishedFile, insteadOf: gifFile)
+            case .nothingToKeep:
+                kept = nil
+            }
+        }
+        transitioning = false
+        isSaving = false
+        switch outcome {
         case .failed(let reason):
             message = String(localized: "Kayıt tamamlanamadı: \(reason)")
+            if gifFile != nil, let kept { lastFile = kept }
         case .saved(let stopReason):
-            message = windowClosed
-                ? String(localized: "Kaydedilen pencere kapandığı için kayıt durdu. O ana kadar kaydedilen kısım dosyada.")
-                : stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
-            lastFile = finishedFile
-            if let finishedFile { PocketToast.show(String(localized: "Kayıt kaydedildi: \(finishedFile.lastPathComponent)"), symbol: "record.circle") }
+            message = Self.endNote(windowClosed: windowClosed, stopReason: stopReason)
+            lastFile = kept
+            if let kept { PocketToast.show(String(localized: "Kayıt kaydedildi: \(kept.lastPathComponent)"), symbol: "record.circle") }
         case .mayBeIncomplete:
             // The file is there, but the writer never said it closed it: offer it without calling it saved.
-            lastFile = finishedFile
+            lastFile = kept
             message = String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
             PocketToast.show(message ?? "", symbol: "exclamationmark.triangle")
         case .missing:
             message = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
         }
         try? await activeStream?.stopCapture()
+    }
+
+    /// Why the recording ended when the person didn't stop it; nil when they did.
+    private static func endNote(windowClosed: Bool, stopReason: String?) -> String? {
+        windowClosed
+            ? String(localized: "Kaydedilen pencere kapandığı için kayıt durdu. O ana kadar kaydedilen kısım dosyada.")
+            : stopReason.map { String(localized: "macOS kaydı durdurdu: \($0). Kaydedilen kısım dosyada.") }
+    }
+
+    /// Turns the recorded video into the GIF off the main actor. Stopped or failed, the recording is kept as a video
+    /// next to where the GIF would have gone, never thrown away.
+    private func makeGIF(from video: URL, to gif: URL, note: String?) async {
+        transitioning = true
+        isSaving = true
+        gifProgress = 0
+        let report: @Sendable (Double) -> Void = { [weak self] fraction in
+            Task { @MainActor in self?.showGIFProgress(fraction) }
+        }
+        let export = Task.detached(priority: .userInitiated) { () -> Result<Void, any Error> in
+            do {
+                try await ScreenRecordingGIFExport.export(video: video, to: gif, progress: report)
+                return .success(())
+            } catch {
+                return .failure(error)
+            }
+        }
+        gifExport = export
+        let result = await export.value
+        gifExport = nil
+        let cancelled = gifCancelled
+        gifCancelled = false
+        gifProgress = nil
+        transitioning = false
+        isSaving = false
+        switch result {
+        case .success:
+            try? FileManager.default.removeItem(at: video)
+            message = note
+            lastFile = gif
+            PocketToast.show(String(localized: "GIF kaydedildi: \(gif.lastPathComponent)"), symbol: "record.circle")
+        case .failure(let error):
+            guard let kept = keepVideo(video, insteadOf: gif) else {
+                message = String(localized: "GIF oluşturulamadı ve kayıt videosu klasöre taşınamadı: \(error.localizedDescription)")
+                return
+            }
+            lastFile = kept
+            message = cancelled
+                ? String(localized: "GIF oluşturma durduruldu; kayıt video olarak saklandı: \(kept.lastPathComponent)")
+                : String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(kept.lastPathComponent)")
+        }
+    }
+
+    /// Updates can arrive out of order; the bar only moves forward, and not after the GIF is done.
+    private func showGIFProgress(_ fraction: Double) {
+        guard let shown = gifProgress, fraction > shown else { return }
+        gifProgress = fraction
+    }
+
+    /// Stops making the GIF; the recording is kept as a video.
+    func cancelGIF() {
+        guard let gifExport else { return }
+        gifCancelled = true
+        gifExport.cancel()
+    }
+
+    /// The Mac is logging out or shutting down: a recording is finished and a GIF being made is stopped, so the
+    /// recording is kept as a video either way.
+    func finishForQuit() async {
+        quitting = true
+        cancelGIF()
+        await stop()
+    }
+
+    /// Moves a recorded video from the temporary folder to the recordings folder, named like the GIF it was for.
+    private func keepVideo(_ video: URL?, insteadOf gif: URL) -> URL? {
+        guard let video else { return nil }
+        let destination = ScreenRecordingFiles.unused(gif.deletingPathExtension().lastPathComponent, in: gif.deletingLastPathComponent(),
+                                                      fileExtension: ScreenRecordingSettings.Output.video.fileExtension) {
+            FileManager.default.fileExists(atPath: $0.path)
+        }
+        do {
+            try FileManager.default.moveItem(at: video, to: destination)
+            return destination
+        } catch {
+            return nil
+        }
     }
 
     func chooseFolder() {
@@ -383,6 +508,23 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         panel.directoryURL = folder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         settings.folder = url.path
+    }
+}
+
+/// What happens to a finished recording that was meant to become a GIF.
+enum GIFRecordingStep: Equatable {
+    case makeGIF
+    /// Keep the recorded video in the recordings folder: the Mac is quitting, or the recording failed or may be cut
+    /// short, so a GIF made from it could lose what was recorded.
+    case keepVideo
+    case nothingToKeep
+
+    init(outcome: RecordingOutcome, quitting: Bool) {
+        switch outcome {
+        case .saved: self = quitting ? .keepVideo : .makeGIF
+        case .failed, .mayBeIncomplete: self = .keepVideo
+        case .missing: self = .nothingToKeep
+        }
     }
 }
 
@@ -626,7 +768,7 @@ struct ScreenRecorderView: View {
                         }
                     }
                 }
-                if service.settings.microphone, microphoneAccess == .denied {
+                if service.settings.recordsMicrophone, microphoneAccess == .denied {
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
                         PocketMessage("Mikrofon izni kapalı; açana kadar mikrofonla kayıt başlamaz.", tone: .warning)
                         if let url = RecordingMicrophoneAccess.settingsURL {
@@ -635,7 +777,9 @@ struct ScreenRecorderView: View {
                     }
                 }
                 if let message = service.message { PocketMessage(message, tone: .warning) }
-                if service.transitioning {
+                if let progress = service.gifProgress {
+                    gifProgressRow(progress)
+                } else if service.transitioning {
                     PocketProgressRow(message: service.isSaving ? "Kayıt dosyası tamamlanıyor…" : "Kayıt hazırlanıyor…")
                 }
                 if let start = service.startedAt {
@@ -648,8 +792,22 @@ struct ScreenRecorderView: View {
                 }
                 VStack(alignment: .leading, spacing: PocketSpacing.m) {
                     PocketSectionHeader("Ayarlar", icon: "slider.horizontal.3")
+                    VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                        Picker("Dosya türü", selection: $service.settings.output) {
+                            Text("Video").tag(ScreenRecordingSettings.Output.video)
+                            Text(verbatim: "GIF").tag(ScreenRecordingSettings.Output.gif)
+                        }
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                        if isGIF {
+                            Text("GIF sessizdir: ses ve mikrofon kaydedilmez. Kayıt bitince en fazla \(RecordingGIFPlan.maximumWidth) piksel genişlikte, saniyede \(RecordingGIFPlan.framesPerSecond) kareyle hazırlanır ve sürekli döner.")
+                                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Toggle("Sistem sesini kaydet", isOn: $service.settings.systemAudio)
+                        .disabled(isGIF)
                     Toggle("Mikrofonu kaydet", isOn: $service.settings.microphone)
+                        .disabled(isGIF)
                     Picker("Mikrofon", selection: $service.settings.microphoneID) {
                         Text("Sistem mikrofonu").tag(String?.none)
                         ForEach(microphones) { Text($0.name).tag(Optional($0.id)) }
@@ -659,7 +817,7 @@ struct ScreenRecorderView: View {
                     }
                     .fixedSize()
                     .pocketMenuPicker()
-                    .disabled(!service.settings.microphone)
+                    .disabled(!service.settings.recordsMicrophone)
                     Toggle("İmleci göster", isOn: $service.settings.showCursor)
                     Toggle("Tıklamaları göster", isOn: $service.settings.showClicks)
                     HStack(spacing: PocketSpacing.xl) {
@@ -668,12 +826,14 @@ struct ScreenRecorderView: View {
                         }
                         .fixedSize()
                             .pocketMenuPicker()
+                            .disabled(isGIF)
                         Picker("Biçim", selection: $service.settings.codec) {
                             Text("HEVC (küçük dosya)").tag(ScreenRecordingSettings.Codec.hevc)
                             Text("H.264 (her yerde açılır)").tag(ScreenRecordingSettings.Codec.h264)
                         }
                         .fixedSize()
                             .pocketMenuPicker()
+                            .disabled(isGIF)
                     }
                     LabeledContent("Kayıt klasörü") {
                         HStack {
@@ -711,6 +871,21 @@ struct ScreenRecorderView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification)) { _ in
             microphones = ScreenRecorderService.microphones()
+        }
+    }
+
+    private var isGIF: Bool { service.settings.output == .gif }
+
+    private func gifProgressRow(_ progress: Double) -> some View {
+        HStack(spacing: PocketSpacing.m) {
+            ProgressView(value: progress)
+                .frame(maxWidth: 220)
+                .accessibilityLabel("GIF hazırlanıyor")
+            Text("GIF hazırlanıyor… \(progress, format: .percent.precision(.fractionLength(0)))")
+                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Spacer(minLength: 0)
+            Button("Durdur") { service.cancelGIF() }
+                .help("GIF yapmayı durdurur; kayıt video olarak saklanır.")
         }
     }
 

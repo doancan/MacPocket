@@ -236,7 +236,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         if activities.contains(.benchmark) { BenchmarkModel.shared.stopAll() }
         guard activities.contains(.screenRecording) else { return }
         if PocketModuleRuntime.shared.isRunning(.recorder) {
-            Task { await ScreenRecorderService.shared.stop() }
+            Task { await ScreenRecorderService.shared.finishForQuit() }
         }
         for udid in SimulatorRecordings.shared.active.keys {
             Task { _ = await SimulatorRecordings.shared.stop(udid) }

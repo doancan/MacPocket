@@ -18,4 +18,14 @@ final class RecordingOutcomeTests: XCTestCase {
         XCTAssertEqual(RecordingOutcome(failure: nil, fileExists: false, writerConfirmed: false, stopReason: nil), .missing)
         XCTAssertEqual(RecordingOutcome(failure: nil, fileExists: false, writerConfirmed: true, stopReason: nil), .missing)
     }
+
+    func testAGIFIsMadeOnlyFromACompleteRecordingWhenTheMacIsNotQuitting() {
+        XCTAssertEqual(GIFRecordingStep(outcome: .saved(stopReason: nil), quitting: false), .makeGIF)
+        XCTAssertEqual(GIFRecordingStep(outcome: .saved(stopReason: "Display removed"), quitting: false), .makeGIF)
+        // Logging out leaves no time for a GIF; the recording is kept as a video instead of being lost.
+        XCTAssertEqual(GIFRecordingStep(outcome: .saved(stopReason: nil), quitting: true), .keepVideo)
+        XCTAssertEqual(GIFRecordingStep(outcome: .mayBeIncomplete, quitting: false), .keepVideo)
+        XCTAssertEqual(GIFRecordingStep(outcome: .failed("Disk full"), quitting: false), .keepVideo)
+        XCTAssertEqual(GIFRecordingStep(outcome: .missing, quitting: false), .nothingToKeep)
+    }
 }

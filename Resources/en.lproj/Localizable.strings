@@ -1706,6 +1706,16 @@
 "Sistem sesini kaydet" = "Record system audio";
 "İmleci göster" = "Show the pointer";
 "Tıklamaları göster" = "Show clicks";
+"Dosya türü" = "File type";
+"GIF sessizdir: ses ve mikrofon kaydedilmez. Kayıt bitince en fazla %lld piksel genişlikte, saniyede %lld kareyle hazırlanır ve sürekli döner." = "A GIF has no sound: system audio and the microphone aren’t recorded. It’s made when the recording ends, at most %lld pixels wide and %lld frames a second, and loops forever.";
+"GIF hazırlanıyor" = "Making the GIF";
+"GIF hazırlanıyor… %@" = "Making the GIF… %@";
+"GIF yapmayı durdurur; kayıt video olarak saklanır." = "Stops making the GIF; the recording is kept as a video.";
+"GIF kaydedildi: %@" = "GIF saved: %@";
+"GIF oluşturma durduruldu; kayıt video olarak saklandı: %@" = "Making the GIF was stopped; the recording was kept as a video: %@";
+"GIF oluşturulamadı (%@); kayıt video olarak saklandı: %@" = "Couldn’t make the GIF (%1$@); the recording was kept as a video: %2$@";
+"GIF oluşturulamadı ve kayıt videosu klasöre taşınamadı: %@" = "Couldn’t make the GIF, and the recording’s video couldn’t be moved to the folder: %@";
+"Kayıtta görüntü yok." = "The recording has no picture.";
 "İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer, an area you choose or a single window with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
 "Ne kaydedilsin" = "What to record";
 "Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç." = "The selected area is too small to record; choose an area of at least 64 × 64 pixels.";
