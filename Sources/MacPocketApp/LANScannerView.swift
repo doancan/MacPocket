@@ -65,9 +65,12 @@ final class LANScannerModel {
     @ObservationIgnored private var editingRanges = false
     @ObservationIgnored private var settingObservers: [AnyCancellable] = []
 
-    /// `shared` in the app; tests pass their own preferences.
-    init(defaults: UserDefaults = .standard) {
+    /// `shared` in the app; tests pass their own preferences and, for page images, a finished scan.
+    init(defaults: UserDefaults = .standard, results: [LANScanResult] = [], fresh: Set<String> = []) {
         self.defaults = defaults
+        self.results = results
+        self.fresh = fresh
+        networks = results.map(\.network)
         if let data = defaults.data(forKey: Self.knownKey),
            let stored = try? JSONDecoder().decode(LANKnownDevices.self, from: data) {
             known = stored
@@ -341,7 +344,7 @@ private enum LANFilter: String, CaseIterable, Identifiable {
     }
 }
 
-private enum LANLayout: String, CaseIterable, Identifiable {
+enum LANLayout: String, CaseIterable, Identifiable {
     case list, map
     var id: String { rawValue }
     var title: String { self == .list ? String(localized: "Liste") : String(localized: "Harita") }
@@ -355,9 +358,11 @@ struct LANScannerView: View {
     private static let watchItem = SettingsSearchItem("network.lanWatch", section: "",
                                                       title: "Yeni cihaz katılınca bildir (15 dakikada bir tarar)", keywords: "new device notification alert lan")
 
-    @Bindable private var model = LANScannerModel.shared
+    @Bindable private var model: LANScannerModel
+    /// False draws the model as it is: no scan, ping or port query.
+    private let readsNetwork: Bool
     @State private var filter = LANFilter.all
-    @State private var layout = LANLayout.list
+    @State private var layout: LANLayout
     @State private var search = ""
     @State private var selection: LANDevice.ID?
     @State private var renaming: LANDevice?
@@ -369,6 +374,13 @@ struct LANScannerView: View {
     @State private var mapNetwork: String?
     @PocketReduceMotion private var reduceMotion
 
+    init(model: LANScannerModel = .shared, readsNetwork: Bool = true, layout: LANLayout = .list, selection: LANDevice.ID? = nil) {
+        self.model = model
+        self.readsNetwork = readsNetwork
+        _layout = State(initialValue: layout)
+        _selection = State(initialValue: selection)
+    }
+
     private var selected: LANDevice? { model.devices.first { $0.id == selection } }
 
     var body: some View {
@@ -378,7 +390,7 @@ struct LANScannerView: View {
             page
             if let device = selected, let network = model.network(of: device) {
                 Divider()
-                LANDeviceInspector(device: device, network: network, model: model,
+                LANDeviceInspector(device: device, network: network, model: model, readsNetwork: readsNetwork,
                                    rename: { newName = model.known.name(for: device.mac) ?? device.displayName ?? ""; renaming = device },
                                    close: { selection = nil })
                     .id(device.id)
@@ -389,6 +401,7 @@ struct LANScannerView: View {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.88), value: selection)
         .task {
+            guard readsNetwork else { return }
             await model.refreshNetworks()
             if model.results.isEmpty { await model.scan() }
         }
@@ -877,6 +890,7 @@ private struct LANDeviceInspector: View {
     let device: LANDevice
     let network: LANNetworkInfo
     var model: LANScannerModel
+    let readsNetwork: Bool
     let rename: () -> Void
     let close: () -> Void
     @StateObject private var probe = LANDeviceProbe()
@@ -910,8 +924,8 @@ private struct LANDeviceInspector: View {
             .padding(PocketSpacing.l)
         }
         .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
-        .task(id: windowVisible) { await probe.run(device.ip, isSelf: device.isSelf, visible: windowVisible) }
-        .task { await probe.scanPorts(device.isSelf ? "127.0.0.1" : device.ip) }
+        .task(id: windowVisible) { await probe.run(device.ip, isSelf: device.isSelf, visible: windowVisible && readsNetwork) }
+        .task { if readsNetwork { await probe.scanPorts(device.isSelf ? "127.0.0.1" : device.ip) } }
     }
 
     private var actions: some View {

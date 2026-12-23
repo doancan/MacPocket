@@ -139,7 +139,11 @@ struct PowerScheduleView: View {
     private static let shutdown = SettingsSearchItem("powerSchedule.off", section: "Tekrarlayan program", title: "Kapanış",
                                                      keywords: "sleep shut down uyut kapat schedule")
 
-    @StateObject private var model = PowerScheduleModel()
+    @StateObject private var model: PowerScheduleModel
+
+    init(model: @autoclosure @escaping () -> PowerScheduleModel = PowerScheduleModel()) {
+        _model = StateObject(wrappedValue: model())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
