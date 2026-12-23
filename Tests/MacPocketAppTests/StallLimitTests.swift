@@ -18,7 +18,7 @@ struct StallLimitTests {
     @Test func anOperationThatNeverAnswersIsGivenUp() async {
         let answer = Answer()
         await #expect(throws: StalledError.self) {
-            try await withStallLimit(.seconds(60), pause: {}, progress: { 0 }) { await answer.wait() }
+            try await withStallLimit(.seconds(60), pause: { await Task.yield() }, progress: { 0 }) { await answer.wait() }
         }
         await answer.give()
     }
@@ -26,7 +26,11 @@ struct StallLimitTests {
     @Test func slowWorkThatMovesOnIsNotCutShort() async throws {
         let answer = Answer(), checks = ProgressCount()
         // Every check sees more progress than the one before; the work ends only after a hundred of them.
-        try await withStallLimit(.seconds(60), pause: { if checks.count == 100 { await answer.give() } }, progress: {
+        try await withStallLimit(.seconds(60), pause: {
+            // Gives the thread back, as the real wait does: on a one-core machine the work runs on the same one.
+            await Task.yield()
+            if checks.count == 100 { await answer.give() }
+        }, progress: {
             checks.add()
             return checks.count
         }, operation: { await answer.wait() })

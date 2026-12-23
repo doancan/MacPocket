@@ -79,8 +79,16 @@ final class ScreenRecordingWriterTests: XCTestCase {
 
     /// ScreenCaptureKit sends no frames while nothing on the screen changes.
     func testAStillScreenBeforeTheStopIsStillInTheFile() async throws {
-        let file = try await record(seconds: 4, pauses: [(2, 3)], microphone: false, videoFrames: 3)
-        let lengths = try await trackLengths(file)
+        let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("still.mov"), codec: .h264, width: 64, height: 64,
+                                               framesPerSecond: 30, systemAudio: false, microphone: false) { _ in }
+        let at = { (offset: Double) in CMTime(seconds: self.start + offset, preferredTimescale: 600) }
+        let frames = try (0..<3).map { try Self.frame(at: at(Double($0) / 30), pixelFormat: kCVPixelFormatType_32BGRA) }
+        writer.queue.sync { for frame in frames { writer.append(frame, to: .video) } }
+        writer.pause(at: at(2))
+        writer.resume(at: at(3))
+        try await writer.finish(stoppedAt: at(4)).get()
+        XCTAssertEqual(writer.droppedSamples, 0)
+        let lengths = try await trackLengths(writer.url)
         XCTAssertEqual(lengths.video, 3, accuracy: 0.05)
     }
 
@@ -90,7 +98,7 @@ final class ScreenRecordingWriterTests: XCTestCase {
         defer { hold.finish() }
         do {
             // The copy never starts, as when an encoder doesn't answer; each wait for progress is over at once.
-            try await ScreenRecordingAudioMixdown.mixSoundTracks(of: file, pause: {}, started: { for await _ in never {} })
+            try await ScreenRecordingAudioMixdown.mixSoundTracks(of: file, pause: { await Task.yield() }, started: { for await _ in never {} })
             XCTFail("Mixing should have been given up")
         } catch {
             XCTAssertTrue(error is StalledError, "\(error)")
@@ -105,7 +113,7 @@ final class ScreenRecordingWriterTests: XCTestCase {
         let writer = try ScreenRecordingWriter(url: folder.appendingPathComponent("stuck.mov"), codec: .h264, width: 64, height: 64,
                                                framesPerSecond: 30, systemAudio: false, microphone: false) { _ in }
         writer.queue.suspend()
-        let result = await writer.finish(stoppedAt: CMTime(seconds: start, preferredTimescale: 600), pause: {})
+        let result = await writer.finish(stoppedAt: CMTime(seconds: start, preferredTimescale: 600), pause: { await Task.yield() })
         writer.queue.resume()
         XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? ScreenRecordingWriter.Failure, .notClosed) }
     }
@@ -118,10 +126,9 @@ final class ScreenRecordingWriterTests: XCTestCase {
         let first = try Self.frame(at: at(0), pixelFormat: kCVPixelFormatType_32BGRA)
         let late = try Self.frame(at: at(2), pixelFormat: kCVPixelFormatType_32BGRA)
         writer.queue.sync { writer.append(first, to: .video) }
-        async let finished = writer.finish(stoppedAt: at(1))
-        _ = await finished
+        let finished = await writer.finish(stoppedAt: at(1))
         writer.queue.sync { writer.append(late, to: .video) }
-        try await finished.get()
+        try finished.get()
         let lengths = try await trackLengths(writer.url)
         XCTAssertEqual(lengths.video, 1, accuracy: 0.05)
     }
@@ -135,10 +142,10 @@ final class ScreenRecordingWriterTests: XCTestCase {
 
     // MARK: - Recording synthetic samples
 
-    /// `pauses` are seconds after the start; a nil end leaves the recording paused at the stop. `videoFrames` and
-    /// `microphoneBuffers` cut a track short.
+    /// `pauses` are seconds after the start; a nil end leaves the recording paused at the stop. `microphoneBuffers`
+    /// cuts the microphone short.
     private func record(seconds: Double, pauses: [(Double, Double?)], microphone: Bool,
-                        videoFrames: Int = .max, microphoneBuffers: Int = .max,
+                        microphoneBuffers: Int = .max,
                         pixelFormat: OSType = kCVPixelFormatType_32BGRA) async throws -> URL {
         let url = folder.appendingPathComponent("recording.mov")
         let writer = try ScreenRecordingWriter(url: url, codec: .h264, width: 64, height: 64, framesPerSecond: 30,
@@ -148,7 +155,7 @@ final class ScreenRecordingWriterTests: XCTestCase {
             writer.pause(at: at(pause))
             if let resume { writer.resume(at: at(resume)) }
         }
-        let frames = try (0..<min(videoFrames, Int(seconds * 30))).map { try Self.frame(at: at(Double($0) / 30), pixelFormat: pixelFormat) }
+        let frames = try (0..<Int(seconds * 30)).map { try Self.frame(at: at(Double($0) / 30), pixelFormat: pixelFormat) }
         let soundBuffers = try (0..<Int(seconds * 48_000 / 1_024)).map {
             try Self.sound(at: CMTime(value: CMTimeValue(self.start * 48_000) + CMTimeValue($0 * 1_024), timescale: 48_000))
         }
@@ -156,14 +163,13 @@ final class ScreenRecordingWriterTests: XCTestCase {
         writer.queue.sync { writer.append(frames[0], to: .video) }
         var tracks: [(ScreenRecordingWriter.Track, [CMSampleBuffer])] = [(.video, Array(frames.dropFirst())), (.systemAudio, soundBuffers)]
         if microphone { tracks.append((.microphone, Array(soundBuffers.prefix(microphoneBuffers)))) }
-        let handedOver = ProgressCount(), feeds = tracks
+        let handedOver = ProgressCount(), feeds = tracks.map { (track: $0.0, samples: SampleQueue($0.1)) }
         try await withStallLimit(.seconds(20), progress: { handedOver.count }) {
             await withTaskGroup(of: Void.self) { group in
                 for (track, samples) in feeds {
-                    let queue = SampleQueue(samples)
                     group.addTask {
                         await withCheckedContinuation { (fed: CheckedContinuation<Void, Never>) in
-                            writer.feed(track, from: { handedOver.add(); return queue.next() }, done: { fed.resume() })
+                            writer.feed(track, from: { handedOver.add(); return samples.next() }, done: { fed.resume() })
                         }
                     }
                 }
