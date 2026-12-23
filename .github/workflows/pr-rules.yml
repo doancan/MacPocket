@@ -34,7 +34,10 @@ jobs:
           PR_BODY="$(jq -r '.body // ""' <<<"$pull")"
           PR_LABELS="$(jq -r '[.labels[].name] | join(" ")' <<<"$pull")"
           export PR_LABELS
-          mapfile -t files < <(git diff --name-only "origin/$BASE_REF"...HEAD)
+          # Not `< <(git diff …)`: that hides a failing git and checks an empty list.
+          changed="$(git diff --name-only "origin/$BASE_REF"...HEAD)"
+          files=()
+          [[ -z "$changed" ]] || mapfile -t files <<<"$changed"
           PR_TEXT="$PR_BODY"$'\n'"$(git log --format=%B "origin/$BASE_REF"..HEAD^2 2>/dev/null || git log --format=%B "origin/$BASE_REF"..HEAD)"
           export PR_TEXT
           ./scripts/check/pr-rules.sh "$PR_TITLE" "${files[@]}"

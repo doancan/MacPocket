@@ -8,7 +8,9 @@ checkout time, which is newer than anything in the cache, and only it is compile
 file one fixed time instead would compile the files of the previous change once more: the build that filled the
 cache saw their checkout time.
 
-Without a record (no cache yet) every file gets a fixed past time, so the cache does not depend on the checkout.
+Without a cached build every file gets a fixed past time, so the cache does not depend on the checkout. A cached
+build without a usable record says nothing about its files: all keep the checkout time and are compiled again. The
+fixed time would be the one that build saw, and a changed file would pass for an unchanged one.
 
 usage: restore-source-times.py <record-file> | --self-test
 """
@@ -29,30 +31,35 @@ def tracked_blobs():
     return dict(zip(paths, ids))
 
 def read_record(path):
-    """{path: [blob id, time in nanoseconds]}, or empty when there is no usable record. Records written before the
-    time was kept hold the blob id alone; the time that build saw is unknown, so those files count as changed."""
+    """{path: [blob id, time in nanoseconds]}, or empty when there is no usable record. An entry of another shape
+    (records written before the time was kept hold the blob id alone) proves nothing, so that file counts as changed."""
     try:
         with open(path, encoding="utf-8") as handle:
             record = json.load(handle)
     except (OSError, ValueError):
         return {}
-    return {name: entry if isinstance(entry, list) else [None, None] for name, entry in record.items()}
+    if not isinstance(record, dict):
+        return {}
+    return {name: entry for name, entry in record.items() if isinstance(entry, list) and len(entry) == 2}
 
 def restore(record_path, blobs):
-    """Sets the times, rewrites the record and returns how many files kept the time of the cached build."""
+    """Sets the times, rewrites the record and returns how many files got a recorded or fixed time, and whether there
+    was a cached build."""
     previous = read_record(record_path)
+    directory = os.path.dirname(record_path) or "."
+    has_build = os.path.isdir(directory) and bool(os.listdir(directory))
     record = {}
     kept = 0
     for path, blob in blobs.items():
-        known_blob, known_time = previous.get(path, [None, None]) if previous else [blob, FIXED]
+        known_blob, known_time = previous.get(path, [None, None]) if has_build else [blob, FIXED]
         if known_blob == blob:
             os.utime(path, ns=(known_time, known_time))
             kept += 1
         record[path] = [blob, os.stat(path).st_mtime_ns]
-    os.makedirs(os.path.dirname(record_path) or ".", exist_ok=True)
+    os.makedirs(directory, exist_ok=True)
     with open(record_path, "w", encoding="utf-8") as handle:
         json.dump(record, handle)
-    return kept, bool(previous)
+    return kept, has_build
 
 def self_test():
     with tempfile.TemporaryDirectory() as directory:
@@ -77,13 +84,20 @@ def self_test():
         with open(record, "w", encoding="utf-8") as handle:
             json.dump({"a": "1"}, handle)
         assert checkout(a="1")["a"] == checkout.clock, "a record without times proves nothing"
+        for unusable in ("not json", "{}", "[]", json.dumps({"a": ["1"]})):
+            with open(record, "w", encoding="utf-8") as handle:
+                handle.write(unusable)
+            assert checkout(a="1")["a"] == checkout.clock, f"a cached build with the record {unusable!r}: compile again"
+        os.remove(record)
+        open("build/object.o", "w").close()
+        assert checkout(a="1")["a"] == checkout.clock, "a cached build without a record: compile again"
         os.chdir("/")
     print("restore-source-times: self-test passed")
 
 def main(record_path):
     blobs = tracked_blobs()
-    kept, had_record = restore(record_path, blobs)
-    state = "unchanged since the cache was written" if had_record else "pinned (no cache yet)"
+    kept, has_build = restore(record_path, blobs)
+    state = "unchanged since the cache was written" if has_build else "pinned (no cache yet)"
     print(f"build cache: {kept} of {len(blobs)} files {state}")
 
 if __name__ == "__main__":

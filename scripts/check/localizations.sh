@@ -64,6 +64,8 @@ for path in sorted(glob.glob(os.path.join(intermediates, "*.build", "Debug", "*.
 
 # Without this, a build that stopped writing the keys would pass with nothing checked.
 unread = sorted(os.path.relpath(path, os.path.realpath(os.path.dirname(resources))) for path in app_files - extracted)
+if not app_files:
+    sys.exit("localizations: no source files found")
 if unread:
     sys.exit(f"localizations: the build wrote no keys for {len(unread)} source files: " + ", ".join(unread[:10]))
 
