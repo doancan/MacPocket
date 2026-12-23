@@ -231,6 +231,9 @@ struct QuickAccessCardView: View {
         _hovering = State(initialValue: hovering)
     }
 
+    private var saveTitle: LocalizedStringKey { model.capture.fileURL == nil ? "Kaydet" : "Göster" }
+    private var pixelSize: Text { Text(verbatim: "\(model.capture.image.width) × \(model.capture.image.height)") }
+
     /// The thumbnail's corners follow the glass card's, inset by the 4 pt padding.
     private var thumbnailShape: ConcentricRectangle { ConcentricRectangle(corners: .concentric(minimum: .fixed(8)), isUniform: true) }
 
@@ -243,7 +246,7 @@ struct QuickAccessCardView: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         action("Kopyala", symbol: "doc.on.doc") { model.copy() }
-                        action(model.capture.fileURL == nil ? "Kaydet" : "Göster", symbol: model.capture.fileURL == nil ? "square.and.arrow.down" : "folder") { model.save() }
+                        action(saveTitle, symbol: model.capture.fileURL == nil ? "square.and.arrow.down" : "folder") { model.save() }
                     }
                     HStack(spacing: 8) {
                         action("Düzenle", symbol: "pencil.tip.crop.circle") { model.edit() }
@@ -264,8 +267,10 @@ struct QuickAccessCardView: View {
                         Spacer()
                     }
                     Spacer()
-                    Text(verbatim: "\(model.capture.image.width) × \(model.capture.image.height)")
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.85))
+                    // The close button's fill keeps it readable over a light picture.
+                    pixelSize.font(.caption2.monospacedDigit()).foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(.black.opacity(0.55), in: Capsule())
                 }
                 .padding(8)
             }
@@ -278,12 +283,24 @@ struct QuickAccessCardView: View {
         .contextMenu {
             Button("Ekranda sabitle") { model.pin() }
             Button("Kopyala") { model.copy() }
+            Button(saveTitle) { model.save() }
             Button("Metni Kopyala") { model.copyText() }
             Button("Düzenle") { model.edit() }
             Button("Kapat") { model.close?() }
         }
         .overlay { if model.working { ProgressView().padding(12).background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12)) } }
+        // The hover buttons are a mouse shortcut; the context menu and the VoiceOver actions reach every action.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ekran görüntüsü")
+        .accessibilityValue(pixelSize)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.edit() }
+        .accessibilityAction(named: Text("Düzenle")) { model.edit() }
+        .accessibilityAction(named: Text("Kopyala")) { model.copy() }
+        .accessibilityAction(named: Text(saveTitle)) { model.save() }
+        .accessibilityAction(named: Text("Metni Kopyala")) { model.copyText() }
         .accessibilityAction(named: Text("Ekranda sabitle")) { model.pin() }
+        .accessibilityAction(named: Text("Kapat")) { model.close?() }
     }
 
     private func action(_ title: LocalizedStringKey, symbol: String, run: @escaping () -> Void) -> some View {
