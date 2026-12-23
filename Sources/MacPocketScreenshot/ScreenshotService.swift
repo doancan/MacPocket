@@ -51,6 +51,8 @@ package final class ScreenshotService: ObservableObject {
     /// Tests replace the countdown and the freezing of the screens to see their order; nil uses the real ones.
     var runCountdown: (@MainActor (Int) async -> Bool)?
     var freeze: () async throws -> [FrozenScreen] = { try await ScreenshotService.freezeScreens() }
+    /// Tests answer here instead of the save panel of "Ask each time"; nil opens the panel.
+    var chooseSaveLocation: (@MainActor (ScreenshotCapture) async throws -> URL?)?
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
     /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
@@ -321,7 +323,7 @@ package final class ScreenshotService: ObservableObject {
 
     // MARK: After capture
 
-    private func finish(_ image: CGImage, mode: ScreenshotMode, scale: CGFloat) async throws {
+    func finish(_ image: CGImage, mode: ScreenshotMode, scale: CGFloat) async throws {
         try Task.checkCancellation()
         guard moduleRunning else { return }
         let settings = settings
@@ -335,8 +337,11 @@ package final class ScreenshotService: ObservableObject {
         if let png { NSPasteboard.general.clearContents(); NSPasteboard.general.setData(png, forType: .png) }
         if settings.playSound { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
         if plan.preview == .thumbnail { thumbnail.show(capture) }
-        capture.fileURL = try await save(capture, to: plan.destination, settings: settings, encodedPNG: png)
-        try Task.checkCancellation()
+        // The picture is taken: a display change or sleep that interrupts saving leaves it unsaved, as cancelling the
+        // panel does. Only stopping the tool discards it.
+        do {
+            capture.fileURL = try await save(capture, to: plan.destination, settings: settings, encodedPNG: png)
+        } catch is CancellationError {}
         guard moduleRunning else { return }
         let outcome = plan.outcome(savedFile: capture.fileURL)
         if let url = outcome.savedFile {
@@ -360,10 +365,10 @@ package final class ScreenshotService: ObservableObject {
             case .folder:
                 return try await saveAsync(capture, encodedData: settings.format == .png ? encodedPNG : nil)
             case .ask:
-                guard let url = try await askSaveLocation(for: capture, format: settings.format) else { return nil }
+                let chosen = if let chooseSaveLocation { try await chooseSaveLocation(capture) } else { try await askSaveLocation(for: capture, format: settings.format) }
+                guard let url = chosen else { return nil }
                 try await ScreenshotAsyncOutput.write(capture.image, to: url, format: settings.format, quality: settings.quality, scale: Double(capture.scale))
-                try Task.checkCancellation()
-                noteSaved(url, image: capture.image, mode: capture.mode)
+                if moduleRunning { noteSaved(url, image: capture.image, mode: capture.mode) }
                 return url
             }
         } catch is CancellationError {
@@ -426,7 +431,8 @@ package final class ScreenshotService: ObservableObject {
             return try ScreenshotFileWriter.write(data, folder: folder, date: capture.date, prefix: prefix, format: settings.format)
         }
         let url = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
-        if !Task.isCancelled { noteSaved(url, image: capture.image, mode: capture.mode) }
+        // A save interrupted after its file was written still belongs in the history while the tool runs.
+        if !Task.isCancelled || moduleRunning { noteSaved(url, image: capture.image, mode: capture.mode) }
         return url
     }
 

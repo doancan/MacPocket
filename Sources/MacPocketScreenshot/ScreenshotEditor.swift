@@ -17,11 +17,14 @@ package enum ScreenshotEditor {
     package static var diagnosticModel: ScreenshotEditorModel? { windows.first?.model }
     #endif
 
-    package static func open(_ capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void = { _ in }) {
-        guard service.moduleRunning, !service.busy else { return }
+    /// False when the editor cannot open now: the tool is stopped or a capture is running.
+    @discardableResult
+    package static func open(_ capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void = { _ in }) -> Bool {
+        guard service.moduleRunning, !service.busy else { return false }
         let window = makeWindow(for: ScreenshotEditorModel(capture: capture, service: service, onSave: onSave))
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        return true
     }
 
     /// The editor's window, tracked until it closes and not shown yet.
