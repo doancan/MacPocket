@@ -2587,7 +2587,7 @@
 "AirPlay ses" = "AirPlay audio";
 "Akıllı ev" = "Smart home";
 "Apple aygıtı" = "Apple device";
-"Açılış" = "Start";
+"Açılış" = "Startup";
 "Ağ taranıyor; cihazların yanıtı ve adları bekleniyor…" = "Scanning the network; waiting for devices to answer and for their names…";
 "Ağa yeni cihaz katıldı" = "New device joined the network";
 "Ağı Tara" = "Scan Network";
@@ -2615,7 +2615,7 @@
 "Her gün" = "Every day";
 "Hoparlör" = "Speaker";
 "IP Adresini Kopyala" = "Copy IP Address";
-"Kapanış" = "Stop";
+"Kapanış" = "Shutdown";
 "Kapatma sırasında kaydedilmemiş belgeler varsa macOS uyarı gösterir ve uygulamalar kapanmayı erteleyebilir." = "If documents are unsaved at shutdown, macOS warns and apps can delay it.";
 "Kaydedilmemiş değişiklik var" = "Unsaved changes";
 "Açık her olay için en az bir gün seç" = "Choose at least one day for each event that is on";
@@ -2657,7 +2657,7 @@
 "hafta sonu" = "weekends";
 "her gün" = "every day";
 "hiçbir gün" = "no days";
-"macOS yalnız bir açılış ve bir kapanış tekrarı saklar; tek seferlik olayların sayısı sınırsızdır." = "macOS keeps only one repeating start and one repeating stop; one-time events are unlimited.";
+"macOS yalnız bir açılış ve bir kapanış tekrarı saklar; tek seferlik olayların sayısı sınırsızdır." = "macOS keeps only one repeating startup and one repeating shutdown; one-time events are unlimited.";
 "Çar" = "Wed";
 "Örneğin Salon TV" = "e.g. Living Room TV";
 "Özel adres" = "Private address";
