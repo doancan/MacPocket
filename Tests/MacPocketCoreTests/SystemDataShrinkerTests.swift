@@ -427,6 +427,30 @@ import Testing
         #expect(!SystemDataShrinker.contentsMatch(a.path, c.path, size: Int64(size)), "tail damage is caught")
     }
 
+    /// Replacing only some names of a file would split it in two and free nothing.
+    @Test func aFileWithANameInAReadOnlyFolderStaysWhole() async throws {
+        let root = try makeRoot()
+        let locked = root.appending(path: "read-only", directoryHint: .isDirectory)
+        defer {
+            chmod(locked.path, 0o755)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        let first = root.appending(path: "a.js").path, second = locked.appending(path: "b.js").path
+        try text(2).write(to: URL(fileURLWithPath: first))
+        try FileManager.default.linkItem(atPath: first, toPath: second)
+        var info = stat()
+        try #require(lstat(first, &info) == 0)
+        try #require(chmod(locked.path, 0o555) == 0)
+
+        let outcome = await shrinker().compress(.init(paths: [first, second], inode: UInt64(info.st_ino), size: Int64(info.st_size),
+                                                     blocksBytes: Int64(info.st_blocks) * 512, modified: Int64(info.st_mtimespec.tv_sec)))
+        guard case .skipped = outcome else { Issue.record("not skipped: \(outcome)"); return }
+        #expect(inode(first) == inode(second), "still one file")
+        #expect(!isCompressed(first))
+        #expect(leftovers(root).isEmpty)
+    }
+
     /// The original is replaced after this check, so content that cannot be read is never taken for the same.
     @Test func contentThatCannotBeReadIsNotAMatch() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "shrink-unreadable-\(UUID().uuidString)", directoryHint: .isDirectory)

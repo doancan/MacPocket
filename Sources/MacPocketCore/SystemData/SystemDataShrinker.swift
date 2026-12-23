@@ -323,11 +323,18 @@ public actor SystemDataShrinker {
               recheck.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec, recheck.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec,
               recheck.st_nlink == before.st_nlink else { return .skipped }   // changed while compressing: keep the original
 
-        guard rename(temporary, source) == 0 else { return .toolFailed(String(cString: strerror(errno))) }
-        // Every other name of the same file points at the new copy, so hard links inside the folder survive.
+        // Every other name of the same file has to point at the new copy, so hard links inside the folder survive.
+        // The links are made before anything is replaced: where one cannot be made, the file stays as it is.
+        var links: [(link: String, name: String)] = []
+        defer { for entry in links { unlink(entry.link) } }
         for other in candidate.paths.dropFirst() {
             let link = (other as NSString).deletingLastPathComponent + "/." + (other as NSString).lastPathComponent + Self.temporaryMarker + "l" + token
-            if Darwin.link(source, link) == 0 { if rename(link, other) != 0 { unlink(link) } }
+            guard Darwin.link(temporary, link) == 0 else { return .skipped }
+            links.append((link, other))
+        }
+        guard rename(temporary, source) == 0 else { return .toolFailed(String(cString: strerror(errno))) }
+        for entry in links where rename(entry.link, entry.name) != 0 {
+            return .toolFailed("\(entry.name): " + String(cString: strerror(errno)))
         }
         return .saved(saved)
     }
