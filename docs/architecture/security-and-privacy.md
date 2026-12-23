@@ -33,12 +33,13 @@ MacPocket keeps what it writes for itself in its support folder (`PocketIdentity
 | --- | --- |
 | Settings, Keep Awake's state for resuming after a restart, the simulator panel's recent links and push payloads | Preferences |
 | Clipboard history, file shelf | `Clipboard/`, `Shelf/` |
-| Metric history and system events, benchmark, power, storage and screenshot history | `metric-history.json`, `system-events.json`, `benchmark-history.json`, `power-history.json`, `storage-overview.json`, `screenshot-history.json` |
+| Metric history and system events, benchmark, stress test, power, storage and screenshot history | `metric-history.json`, `system-events.json`, `benchmark-history.json`, `stress-history.json`, `power-history.json`, `storage-overview.json`, `screenshot-history.json` |
 | Disk Cleaner history, last report, archive list and the widget's summary | `system-data-*.json` |
 | Latest readings and their last three hours for the Mac Status widget | `system-status.json` |
 | Developer storage location: every old setting it changed, and its moves | `developer-storage.json`, `developer-storage-history.json` |
 | AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/accounts.json`, `AIUsage/ClaudeProfiles/`, `AIUsage/Login/` (folders `0700`) |
 | SSH manager backups | `SSH/Backups/` |
+| Logitech buttons MacPocket took over, so they are given back after a crash | `LogitechDiverts.json` |
 | Text snippets: triggers, texts, per-snippet excluded apps and usage counts (the on/off switch and the tool-wide exclusions are preferences) | `text-snippets.json` |
 
 The widgets are sandboxed and may read only `system-data-summary.json` and `system-status.json`. The second holds numbers
@@ -157,8 +158,10 @@ checked against protected locations first. A Disk Cleaner row that is Safe becau
 removed (`SystemDataReproof`): a saved report can be days old, so the row is skipped when its rule no longer holds
 or when that cannot be told.
 
-The Applications page deletes permanently ([ADR 0008](../decisions/0008-uninstall-deletes-permanently.md));
-an item that needs an administrator is deleted as root after one password prompt. Apps that ship
+Uninstalling an app and deleting installer files on the Applications page are permanent
+([ADR 0008](../decisions/0008-uninstall-deletes-permanently.md)); leftovers move to the Trash, because no
+installed app proves whose they are ([ADR 0031](../decisions/0031-application-leftovers-go-to-the-trash.md)).
+In an uninstall, an item that needs an administrator is deleted as root after one password prompt. Apps that ship
 with macOS (in `/System` or carrying SIP's restricted flag) and MacPocket itself are refused with a typed reason;
 a running app or helper stops the removal before anything moves. Every candidate is resolved with `realpath`
 and must lie inside an application folder or a Library (`UninstallScope`), so a symlinked folder or `..` in a
