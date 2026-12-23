@@ -3378,6 +3378,7 @@
 "SSH.backups.restore.knownHosts.message" = "The file is written now. The current file is backed up first.";
 "SSH.backups.restore.knownHosts.title" = "Replace the known_hosts file with this backup?";
 "SSH.backups.restore.note" = "The backup is loaded as unsaved changes; review and save to apply it.";
+"SSH.backups.unreadable" = "This backup could not be read";
 "SSH.banner.bom" = "This file starts with a byte order mark (BOM), which ssh cannot read.";
 "SSH.banner.bom.remove" = "Remove BOM";
 "SSH.banner.external.reload" = "Reload";

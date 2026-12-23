@@ -36,9 +36,15 @@ struct BackupsView: View {
             .frame(minWidth: 160, idealWidth: 200, maxWidth: 260)
             Group {
             if let backup = backups.selected {
+                let diff = Result { try backups.hunks(for: backup) }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(String(localized: "SSH.backups.diffCaption", defaultValue: "Mevcut dosyadan bu yedeğe değişiklikler")).font(.headline)
-                    DiffTextView(hunks: backups.hunks(for: backup))
+                    switch diff {
+                    case .success(let hunks): DiffTextView(hunks: hunks)
+                    case .failure(let error):
+                        ContentUnavailableView(String(localized: "SSH.backups.unreadable", defaultValue: "Bu yedek okunamadı"),
+                                               systemImage: "exclamationmark.triangle", description: Text(verbatim: Messages.text(for: error)))
+                    }
                     HStack {
                         if backups.fileKind == .config {
                             Text(String(localized: "SSH.backups.restore.note", defaultValue: "Yedek kaydedilmemiş değişiklik olarak yüklenir; uygulamak için inceleyip kaydedin.")).font(.footnote).foregroundStyle(.secondary)
@@ -53,7 +59,7 @@ struct BackupsView: View {
                                 restore(backup)
                             }
                         }
-                        .disabled(restoreDisabled)
+                        .disabled(restoreDisabled || (try? diff.get()) == nil)
                     }
                 }
                 .padding()
