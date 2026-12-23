@@ -272,6 +272,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld uyanma</string>
 	</dict>
+	<key>Şu an ses kullanmayan %lld uygulamanın da ayarı değiştirilmiş.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Şu an ses kullanmayan %lld uygulamanın da ayarı değiştirilmiş.</string>
+	</dict>
 	<key>%lld uygulama</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

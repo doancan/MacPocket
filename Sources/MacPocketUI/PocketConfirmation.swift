@@ -11,6 +11,7 @@ package enum PocketConfirmation: String, CaseIterable {
     case stopForgottenProcess, clearForgottenHistory
     case stopLocalServer
     case changeContainers
+    case resetVolumeMixer
 
     package var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 

@@ -8,6 +8,7 @@ struct VolumeMixerView: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     private var service: VolumeMixerService
     private let showsMonitor: Bool
+    @State private var confirmResetAll = false
 
     init(service: VolumeMixerService = .shared, showsMonitor: Bool = true) {
         self.service = service
@@ -19,8 +20,22 @@ struct VolumeMixerView: View {
             PocketPageHeading(title: "Ses Mikseri",
                               subtitle: "Her uygulamanın ses düzeyini ve çıkış aygıtını ayrı seç; sesi %150’ye kadar yükselt.",
                               icon: "slider.vertical.3") {
-                Button { service.refresh() } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                    .disabled(service.refreshing)
+                HStack(spacing: PocketSpacing.s) {
+                    Button {
+                        if PocketConfirmation.resetVolumeMixer.isSkipped { service.resetAll() } else { confirmResetAll = true }
+                    } label: { Label("Tümünü Sıfırla", systemImage: "arrow.counterclockwise") }
+                        .help("Listede olmayanlar dahil, değiştirdiğin tüm uygulamaları sıfırla")
+                        .disabled(!service.hasChanges)
+                        .accessibilityIdentifier("mixer.resetAll")
+                        .pocketConfirmation(Text("Tüm uygulamalar sıfırlansın mı?"), isPresented: $confirmResetAll, skip: .resetVolumeMixer) {
+                            Button("Tümünü Sıfırla", role: .destructive) { service.resetAll() }
+                            Button("Vazgeç", role: .cancel) {}
+                        } message: {
+                            Text("Değiştirdiğin ses düzeyleri, sessize almalar ve çıkış aygıtları silinir. Bu işlem geri alınamaz.")
+                        }
+                    Button { service.refresh() } label: { Label("Yenile", systemImage: "arrow.clockwise") }
+                        .disabled(service.refreshing)
+                }
             }
             if let failure = service.failure { PocketMessage(failure, tone: .warning) }
             ScrollView {
@@ -43,9 +58,17 @@ struct VolumeMixerView: View {
                     }
                 }
                 .pocketCard()
+                if service.unlistedChangeCount > 0 {
+                    Label(String(localized: "Şu an ses kullanmayan \(service.unlistedChangeCount) uygulamanın da ayarı değiştirilmiş."), systemImage: "info.circle")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, PocketSpacing.s)
+                }
                 Text("Ses düzeyi veya çıkış tercihi değiştiğinde macOS sistem sesi izni isteyebilir. Ses bellekte işlenir; kaydedilmez. Seçili aygıt ayrılırsa sistem çıkışı kullanılır, yeniden bağlanınca tercih geri yüklenir.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, PocketSpacing.s)
             }
         }
