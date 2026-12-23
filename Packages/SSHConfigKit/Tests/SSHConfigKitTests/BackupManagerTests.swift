@@ -169,4 +169,23 @@ struct BackupManagerTests {
         let kept = try manager.list(kind: "config")
         #expect(try kept.map(manager.contents) == ["2", "1", "0"], "the locked one stays, the others are still pruned")
     }
+
+    /// Backups dated in the future (the clock was wrong and has been set right) must not push out the new one.
+    @Test func aBackupMadeAfterTheClockWentBackIsKept() throws {
+        let tmp = try TempDir()
+        let source = try tmp.file("config", "old")
+        let clock = TestClock(start)
+        let manager = BackupManager(rootDirectory: tmp.url.appending(path: "Backups"), keep: 2, now: { clock.now })
+        for _ in 0..<2 {
+            try manager.backup(fileAt: source, kind: "config")
+            clock.advance(60)
+        }
+        clock.advance(-86_400)
+        try Data("today".utf8).write(to: source, options: .atomic)
+
+        let backup = try manager.backup(fileAt: source, kind: "config")
+
+        #expect(FileManager.default.fileExists(atPath: backup.path))
+        #expect(try manager.list(kind: "config").count == 2)
+    }
 }
