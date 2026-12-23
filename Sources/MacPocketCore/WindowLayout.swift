@@ -206,6 +206,23 @@ public struct WindowLayoutSettings: Codable, Equatable, Sendable {
     }
 }
 
+/// Puts a window where a layout action wants it; the shortcuts and the Dock preview's menu share it.
+public enum WindowPlacement {
+    /// An app with a minimum size keeps a larger window than `target`; it is moved against the edge the target hugs, so
+    /// no part of it ends up outside `area`. False when the app refuses the change.
+    ///
+    /// `target` and `area` are in AppKit coordinates; `frame` and `setFrame` read and move the window in Accessibility
+    /// coordinates.
+    public static func place(at target: CGRect, in area: CGRect, primaryHeight: CGFloat, frame: () -> CGRect?,
+                             setFrame: (CGRect) -> Bool) -> Bool {
+        guard setFrame(WindowLayoutGeometry.flip(target, primaryHeight: primaryHeight)) else { return false }
+        guard let placed = frame().map({ WindowLayoutGeometry.flip($0, primaryHeight: primaryHeight) }),
+              placed.width > target.width + 1 || placed.height > target.height + 1 else { return true }
+        _ = setFrame(WindowLayoutGeometry.flip(WindowLayoutGeometry.fit(placed.size, toward: target, in: area), primaryHeight: primaryHeight))
+        return true
+    }
+}
+
 /// Frame arithmetic in AppKit screen coordinates (origin bottom-left, y up).
 public enum WindowLayoutGeometry {
     /// Widths a repeated half/third press steps through.
