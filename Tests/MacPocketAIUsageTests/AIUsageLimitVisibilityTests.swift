@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import MacPocketCore
 import UsageCore
 @testable import MacPocketAIUsage
 import MacPocketTestSupport
@@ -234,10 +235,10 @@ final class AIUsageLimitVisibilityServiceTests: XCTestCase {
     func testTheMenuBarReadingSkipsHiddenLimits() async {
         let (service, account) = service(TwoLimitProvider([(session: 90, weekly: 40)], reset: .now.addingTimeInterval(3_600)))
         await service.refresh(manual: true)
-        XCTAssertEqual(service.menuBarReading.lines, ["Cl 10%"])
+        XCTAssertEqual(service.menuBarReading.lines, ["Cl \(AIUsageService.percent(10))"])
         XCTAssertEqual(service.menuBarReading.thresholdValue, 90)
         service.place(limit("session", 0), of: account, menuBar: false, panel: true)
-        XCTAssertEqual(service.menuBarReading.lines, ["Cl 60%"])
+        XCTAssertEqual(service.menuBarReading.lines, ["Cl \(AIUsageService.percent(60))"])
         XCTAssertEqual(service.menuBarReading.thresholdValue, 40)
         XCTAssertEqual(service.panelSnapshot(for: account)?.limits.count, 2)
         service.place(limit("weekly_all", 0), of: account, menuBar: false, panel: true)
@@ -292,5 +293,10 @@ final class AIUsageLimitVisibilityServiceTests: XCTestCase {
         await service.refresh(manual: true, now: now)
         XCTAssertEqual(received.map(\.limit.id), ["weekly_all"])
         service.stop()
+    }
+
+    /// A quota is written like the other percentages: with the sign first in Turkish.
+    func testAQuotaIsWrittenLikeEveryOtherPercentage() {
+        for value in [0, 28, 99.6, 140] { XCTAssertEqual(AIUsageService.percent(value), MenuBarFormatter.percent(value, decimals: false)) }
     }
 }

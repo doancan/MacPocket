@@ -109,8 +109,8 @@ final class AIUsageMenuBarImageTests: XCTestCase {
         let service = service([(main, 20, .ok), (work, 30, .stale(reason: "network"))])
         let image = try XCTUnwrap(AIUsageMenuBarImage.make(service: service, settings: MenuBarModuleSettings.defaults(for: .aiUsage), dark: false))
         let description = try XCTUnwrap(image.accessibilityDescription)
-        XCTAssertTrue(description.contains("Claude: ") && description.contains("80%"), description)
-        XCTAssertTrue(description.contains("Claude (work): ") && description.contains("70%"), description)
+        XCTAssertTrue(description.contains("Claude: ") && description.contains(AIUsageService.percent(80)), description)
+        XCTAssertTrue(description.contains("Claude (work): ") && description.contains(AIUsageService.percent(70)), description)
         XCTAssertTrue(description.contains(AIUsageText.status(service.snapshot(for: work))), "a stale reading says why: \(description)")
     }
 

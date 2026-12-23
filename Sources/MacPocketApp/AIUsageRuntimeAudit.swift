@@ -40,7 +40,7 @@ enum AIUsageRuntimeAudit {
         let status = PocketApplicationState.shared.statusItem
         record("fourIndependentAccounts", service.boards.count == 4)
         record("twoClaudeAccounts", service.enabledAccounts.filter { $0.provider == .claude }.count == 2)
-        record("remainingValues", service.menuBarReading.lines[0].contains("18%") && service.menuBarReading.lines[0].contains("75%"))
+        record("remainingValues", service.menuBarReading.lines[0].contains(AIUsageService.percent(18)) && service.menuBarReading.lines[0].contains(AIUsageService.percent(75)))
         record("nativeStatusImage", (status.aiUsageDiagnosticImage?.size.width ?? 0) > 20)
         record("nativeProviderLogoImage", status.aiUsageDiagnosticImage?.isTemplate == false)
         record("claudeLogoPackaged", Bundle.main.url(forResource: "AIProviderClaude", withExtension: "png") != nil)
@@ -122,7 +122,7 @@ enum AIUsageRuntimeAudit {
         var settings = service.settings
         settings.mode = .used
         service.setSettings(settings)
-        record("switchUsedMode", service.menuBarReading.lines[0].contains("82%") && service.menuBarReading.lines[0].contains("25%"))
+        record("switchUsedMode", service.menuBarReading.lines[0].contains(AIUsageService.percent(82)) && service.menuBarReading.lines[0].contains(AIUsageService.percent(25)))
         settings.mode = .remaining
         settings.floatingPanel = true
         service.setSettings(settings)

@@ -178,6 +178,6 @@ extension AIUsageRenderTests {
                                      name: "customize-sheet", into: directory, variants: variants(520, 760))
         try PageRenderHarness.render(AIUsageFloatingView(service: service), name: "floating-placed", into: directory,
                                      variants: variants(96, 520))
-        XCTAssertEqual(service.menuBarReading.lines.first?.contains("91%"), true, "Codex shows its pinned weekly limit")
+        XCTAssertEqual(service.menuBarReading.lines.first?.contains(AIUsageService.percent(91)), true, "Codex shows its pinned weekly limit")
     }
 }
