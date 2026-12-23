@@ -13,6 +13,13 @@ final class WiFiLinkTextTests: XCTestCase {
         XCTAssertEqual(link(rate: 866.7, bssid: nil).transmitRateText, "867 Mb/s")
     }
 
+    func testAWidthMacOSDoesNotNameIsNotCalled20MHz() {
+        XCTAssertNil(WiFiReader.width(.widthUnknown))
+        var link = link(rate: 1, bssid: nil)
+        link.widthMHz = WiFiReader.width(.widthUnknown)
+        XCTAssertEqual(link.channelText, "36 · 5 GHz")
+    }
+
     func testChannelNamesNumberBandAndWidth() {
         XCTAssertEqual(link(rate: 1, bssid: nil).channelText, String(localized: "\(36) · \("5 GHz") · \(80) MHz"))
         var unjoined = link(rate: 1, bssid: nil)
