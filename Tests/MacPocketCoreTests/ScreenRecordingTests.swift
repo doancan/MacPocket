@@ -179,6 +179,16 @@ final class RecordingOutputSettingsTests: XCTestCase {
     }
 }
 
+final class RecordingBitRateTests: XCTestCase {
+    func testHEVCNeedsFewerBitsThanH264AndSmallAreasStillGetEnough() {
+        let hevc = ScreenRecordingSettings.Codec.hevc.averageBitRate(width: 2_880, height: 1_800, framesPerSecond: 60)
+        let h264 = ScreenRecordingSettings.Codec.h264.averageBitRate(width: 2_880, height: 1_800, framesPerSecond: 60)
+        XCTAssertEqual(hevc, 15_552_000)
+        XCTAssertEqual(h264, 24_883_200)
+        XCTAssertEqual(ScreenRecordingSettings.Codec.hevc.averageBitRate(width: 128, height: 128, framesPerSecond: 30), 2_000_000)
+    }
+}
+
 final class RecordingStreamGeometryTests: XCTestCase {
     private let display = CGSize(width: 1512, height: 982)
 

@@ -1706,6 +1706,10 @@
 "Sistem sesini kaydet" = "Record system audio";
 "İmleci göster" = "Show the pointer";
 "Tıklamaları göster" = "Show clicks";
+"Kaydı duraklat" = "Pause the recording";
+"Kaydı sürdür" = "Resume the recording";
+"Kayıt duraklatıldı" = "Recording paused";
+"Sistem sesi ve mikrofon tek ses kanalında birleştirilemedi; dosyada ayrı kanallarda: %@" = "System audio and the microphone couldn’t be mixed into one sound track; they are separate tracks in the file: %@";
 "Dosya türü" = "File type";
 "GIF sessizdir: ses ve mikrofon kaydedilmez. Kayıt bitince en fazla %lld piksel genişlikte, saniyede %lld kareyle hazırlanır ve sürekli döner." = "A GIF has no sound: system audio and the microphone aren’t recorded. It’s made when the recording ends, at most %lld pixels wide and %lld frames a second, and loops forever.";
 "GIF hazırlanıyor" = "Making the GIF";
@@ -7860,7 +7864,6 @@
 "MacPocket’in Bluetooth izni yok. Sistem Ayarları › Gizlilik ve Güvenlik › Bluetooth’tan izin ver." = "MacPocket doesn’t have Bluetooth access. Allow it in System Settings › Privacy & Security › Bluetooth.";
 "%@ aygıtına bağlanılıyor" = "Connecting to %@";
 "macOS kaydı durdurdu: %@. Kaydedilen kısım dosyada." = "macOS stopped the recording: %@. The part recorded is in the file.";
-"Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir." = "The recording ended before its file was closed; the file may be incomplete.";
 "Zamanında yanıt vermeyen uygulamalar: %@. Simgeleri son okunan hâliyle listeleniyor." = "These apps did not answer in time: %@. Their icons are listed as last read.";
 "Önceki stres testleri" = "Earlier stress tests";
 "MacPocket stres testi · %@" = "MacPocket stress test · %@";

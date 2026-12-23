@@ -2,7 +2,23 @@ import CoreGraphics
 import Foundation
 
 public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
-    public enum Codec: String, Codable, CaseIterable, Sendable { case hevc, h264 }
+    public enum Codec: String, Codable, CaseIterable, Sendable {
+        case hevc, h264
+
+        /// Average bits a second that keep small text sharp in a screen recording. A screen is mostly still, so the
+        /// encoder spends far less on most seconds; HEVC needs about 40 % less than H.264 for the same picture.
+        public func averageBitRate(width: Int, height: Int, framesPerSecond: Int) -> Int {
+            let bitsPerPixel = switch self {
+            case .hevc: 0.05
+            case .h264: 0.08
+            }
+            let rate = Double(max(1, width) * max(1, height) * max(1, framesPerSecond)) * bitsPerPixel
+            return max(Self.minimumBitRate, Int(rate.rounded()))
+        }
+
+        /// A small window or area still gets enough bits for its text.
+        static let minimumBitRate = 2_000_000
+    }
     /// What a recording takes in: the display under the pointer, a dragged area or one window.
     public enum Scope: String, Codable, CaseIterable, Sendable { case display, area, window }
     /// What the recording is saved as. A GIF is made from the video after recording; it has no sound.

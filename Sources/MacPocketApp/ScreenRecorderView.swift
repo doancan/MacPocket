@@ -28,7 +28,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     }
     @Published private(set) var transitioning = false
     @Published private(set) var isSaving = false { didSet { reportBusy() } }
-    @Published private(set) var startedAt: Date? { didSet { reportBusy() } }
+    /// Set while recording, paused or not.
+    @Published private(set) var clock: RecordingClock? { didSet { reportBusy() } }
     /// Whether this recording is registered with the quit guard and the update cue (`PocketOperationState`).
     private var reportedBusy = false
     @Published private(set) var lastFile: URL?
@@ -38,21 +39,22 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     var recordingShortcut = false { didSet { registerShortcut() } }
 
     private var stream: SCStream?
-    private var output: SCRecordingOutput?
+    private var writer: ScreenRecordingWriter?
+    /// Held here: the stream keeps its outputs only weakly.
+    private var streamOutput: ScreenRecordingStreamOutput?
     private var file: URL?
     /// Where the GIF goes when the recording is saved as one; `file` is then a video in the temporary folder.
     private var gifFile: URL?
     private var gifExport: Task<Result<Void, any Error>, Never>?
     private var gifCancelled = false
+    /// System sound and the microphone are both recorded: their two tracks are mixed into one when the file is done.
+    private var mixesSound = false
     /// The Mac is logging out or shutting down: there is no time to make a GIF, so the video is kept instead.
     private var quitting = false
-    /// Ends the saving state when the recording output never reports that the file is written.
-    private var finishWait: Task<Void, Never>?
     /// Why macOS stopped the recording (Stop Sharing, a display unplugged, the screen locked); nil when the person did.
     private var systemStopReason: String?
     /// The recorded window closed, so the recording ended early.
     private var recordedWindowClosed = false
-    private static let finishLimit: Duration = .seconds(10)
     private lazy var hotKey = PocketGlobalHotKey(owner: .recorder) { [weak self] in Task { await self?.toggle() } }
     private let hud = RecordingHUD()
     private let areaFrame = RecordingAreaFrame()
@@ -71,7 +73,8 @@ final class ScreenRecorderService: NSObject, ObservableObject {
                                                              load: ScreenRecordingSettings.load(from:))
     }
 
-    var isRecording: Bool { startedAt != nil }
+    var isRecording: Bool { clock != nil }
+    var isPaused: Bool { clock?.isPaused ?? false }
 
     private func reportBusy() {
         let busy = isRecording || isSaving
@@ -105,12 +108,9 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     }
 
     func begin() async {
-        guard moduleRunning, !isRecording, !transitioning, output == nil else { return }
+        guard moduleRunning, !isRecording, !transitioning, writer == nil else { return }
         transitioning = true
         defer { transitioning = false }
-        // A wait left from the last recording must never finish this one.
-        finishWait?.cancel()
-        finishWait = nil
         // A logout that was cancelled while a GIF was being made must not turn this recording into a video.
         quitting = false
         guard CGPreflightScreenCaptureAccess() else {
@@ -161,28 +161,35 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             let gifFile = settings.output == .gif ? named : nil
             let file = gifFile == nil ? named : FileManager.default.temporaryDirectory
                 .appendingPathComponent("MacPocket Recording \(UUID().uuidString).mov")
-            let recordingConfiguration = SCRecordingOutputConfiguration()
-            recordingConfiguration.outputURL = file
-            recordingConfiguration.outputFileType = .mov
-            recordingConfiguration.videoCodecType = settings.codec == .hevc ? .hevc : .h264
-            let recording = SCRecordingOutput(configuration: recordingConfiguration, delegate: self)
+            let writer = try ScreenRecordingWriter(url: file, codec: settings.codec, width: configuration.width, height: configuration.height,
+                                                   framesPerSecond: settings.framesPerSecond, systemAudio: settings.recordsSystemAudio,
+                                                   microphone: settings.recordsMicrophone) { [weak self] _ in
+                Task { @MainActor in self?.writerFailed() }
+            }
+            let streamOutput = ScreenRecordingStreamOutput(writer: writer)
             let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
-            try stream.addRecordingOutput(recording)
+            try stream.addStreamOutput(streamOutput, type: .screen, sampleHandlerQueue: writer.queue)
+            if settings.recordsSystemAudio { try stream.addStreamOutput(streamOutput, type: .audio, sampleHandlerQueue: writer.queue) }
+            if settings.recordsMicrophone { try stream.addStreamOutput(streamOutput, type: .microphone, sampleHandlerQueue: writer.queue) }
             self.stream = stream
-            output = recording
+            self.writer = writer
+            self.streamOutput = streamOutput
             self.file = file
             self.gifFile = gifFile
+            mixesSound = settings.recordsSystemAudio && settings.recordsMicrophone
             try await stream.startCapture()
-            guard output === recording else { return }
-            let started = Date()
-            startedAt = started
+            guard self.writer === writer else { return }
+            clock = RecordingClock(startedAt: Date())
+            // A failure while the capture was starting found no recording to stop then.
+            if writer.hasFailed { Task { await stop() } }
             message = settings.recordsMicrophone && microphone == .missing
                 ? String(localized: "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor.") : nil
-            hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
+            hud.show(for: self)
             showIndicator(for: plan)
         } catch {
             self.stream = nil
-            output = nil
+            writer = nil
+            streamOutput = nil
             self.file = nil
             self.gifFile = nil
             hideIndicator()
@@ -297,84 +304,91 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     }
 
     func stop() async {
-        guard let stream, !transitioning else { return }
-        let finishing = output
+        guard let stream, let writer, !transitioning else { return }
+        let stoppedAt = Self.captureClockNow()
         transitioning = true
         isSaving = true
+        // The time stops with the recording, not when the file is done.
+        clock = nil
         hud.hide()
         hideIndicator()
         do {
             try await stream.stopCapture()
-            // The delegate may already have reported the file during stopCapture; then there is nothing to wait for.
-            guard let finishing, output === finishing else { return }
-            startedAt = nil
-            // Keep the output and file alive until its delegate confirms that writing finished.
-            waitForFile(finishing)
         } catch {
-            guard let finishing, output === finishing else { return }
-            if recordedWindowClosed {
-                // ScreenCaptureKit may have ended the stream with the window, so stopping it fails; the recording
-                // output still closes the file, and the window-closed message goes with it.
-                startedAt = nil
-                waitForFile(finishing)
-                return
-            }
-            message = String(localized: "Kayıt tamamlanamadı: \(error.localizedDescription)")
-            recordedWindowClosed = false
-            self.stream = nil
-            output = nil
-            file = nil
-            gifFile = nil
-            startedAt = nil
-            transitioning = false
-            isSaving = false
+            // The stream may already have ended (with its window, say), so stopping it fails. What was captured up
+            // to the stop is in the writer either way, and its result decides what the person is told.
         }
+        await recordingFinished(writer, stoppedAt: stoppedAt)
     }
 
-    /// macOS stopped the stream: the recording output may or may not report the file, so the wait is bounded.
-    private func streamStopped(_ stopped: ObjectIdentifier, reason: String) {
-        guard let stream, ObjectIdentifier(stream) == stopped, let output, !transitioning else { return }
+    /// Pauses a running recording or resumes a paused one. The time paused is left out of the file.
+    func togglePause() {
+        guard var clock, let writer, !transitioning else { return }
+        if clock.isPaused {
+            writer.resume(at: Self.captureClockNow())
+            clock.resume(at: Date())
+        } else {
+            writer.pause(at: Self.captureClockNow())
+            clock.pause(at: Date())
+        }
+        self.clock = clock
+    }
+
+    /// The clock ScreenCaptureKit stamps its samples with.
+    private static func captureClockNow() -> CMTime {
+        CMClockGetTime(CMClockGetHostTimeClock())
+    }
+
+    /// Writing failed during the recording (the disk is full, say): stop, and the writer's error is reported.
+    private func writerFailed() {
+        guard isRecording, !transitioning else { return }
+        Task { await stop() }
+    }
+
+    /// macOS stopped the stream at `stoppedAt` on the capture clock; a still screen until then is still recorded.
+    private func streamStopped(_ stopped: ObjectIdentifier, at stoppedAt: CMTime, reason: String) async {
+        guard let stream, ObjectIdentifier(stream) == stopped, let writer, !transitioning else { return }
         systemStopReason = reason
         // The watch may have noticed first; it no longer names the window then.
         recordedWindowClosed = recordedWindowClosed || windowWatch.watchedWindowIsGone
         hud.hide()
         hideIndicator()
-        startedAt = nil
         transitioning = true
         isSaving = true
-        waitForFile(output)
+        clock = nil
+        await recordingFinished(writer, stoppedAt: stoppedAt)
     }
 
-    /// The task holds the output itself, so its identifier can't be reused by a later recording while it waits.
-    private func waitForFile(_ recording: SCRecordingOutput) {
-        finishWait?.cancel()
-        finishWait = Task { [weak self] in
-            try? await Task.sleep(for: Self.finishLimit)
-            guard !Task.isCancelled else { return }
-            await self?.recordingFinished(ObjectIdentifier(recording), failure: nil, writerConfirmed: false)
+    /// Every way a recording ends comes here: the writer closes the file, and the outcome decides what is kept.
+    private func recordingFinished(_ finishing: ScreenRecordingWriter, stoppedAt: CMTime?) async {
+        guard writer === finishing else { return }
+        var failure: String?
+        if case .failure(let error) = await finishing.finish(stoppedAt: stoppedAt) { failure = error.localizedDescription }
+        // Two sound tracks become one, as players and upload sites expect; if that fails, both tracks stay.
+        var mixNote: String?
+        if failure == nil, mixesSound {
+            do {
+                try await ScreenRecordingAudioMixdown.mixSoundTracks(of: finishing.url)
+            } catch {
+                mixNote = String(localized: "Sistem sesi ve mikrofon tek ses kanalında birleştirilemedi; dosyada ayrı kanallarda: \(error.localizedDescription)")
+            }
         }
-    }
-
-    private func recordingFinished(_ recording: ObjectIdentifier, failure: String?, writerConfirmed: Bool = true) async {
-        guard output.map(ObjectIdentifier.init) == recording else { return }
-        finishWait?.cancel()
-        finishWait = nil
         let stopReason = systemStopReason
         systemStopReason = nil
         let windowClosed = recordedWindowClosed
         recordedWindowClosed = false
-        let activeStream = stream
         let finishedFile = file
         let gifFile = gifFile
         stream = nil
-        output = nil
+        writer = nil
+        streamOutput = nil
         file = nil
         self.gifFile = nil
-        startedAt = nil
+        clock = nil
         hud.hide()
         hideIndicator()
         let fileExists = finishedFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-        let outcome = RecordingOutcome(failure: failure, fileExists: fileExists, writerConfirmed: writerConfirmed, stopReason: stopReason)
+        let outcome = RecordingOutcome(failure: failure, fileExists: fileExists, stopReason: stopReason)
         let quitting = self.quitting
         self.quitting = false
         // The file the person gets: the recording itself, or for a GIF the video it is made from, moved next to where
@@ -385,7 +399,6 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             case .makeGIF:
                 transitioning = true
                 isSaving = true
-                try? await activeStream?.stopCapture()
                 await makeGIF(from: finishedFile, to: gifFile, note: Self.endNote(windowClosed: windowClosed, stopReason: stopReason))
                 return
             case .keepVideo:
@@ -401,18 +414,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             message = String(localized: "Kayıt tamamlanamadı: \(reason)")
             if gifFile != nil, let kept { lastFile = kept }
         case .saved(let stopReason):
-            message = Self.endNote(windowClosed: windowClosed, stopReason: stopReason)
+            let notes = [Self.endNote(windowClosed: windowClosed, stopReason: stopReason), mixNote].compactMap { $0 }
+            message = notes.isEmpty ? nil : notes.joined(separator: " ")
             lastFile = kept
             if let kept { PocketToast.show(String(localized: "Kayıt kaydedildi: \(kept.lastPathComponent)"), symbol: "record.circle") }
-        case .mayBeIncomplete:
-            // The file is there, but the writer never said it closed it: offer it without calling it saved.
-            lastFile = kept
-            message = String(localized: "Kayıt dosyası kapanmadan kayıt bitti; dosya eksik olabilir.")
-            PocketToast.show(message ?? "", symbol: "exclamationmark.triangle")
         case .missing:
             message = String(localized: "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et.")
         }
-        try? await activeStream?.stopCapture()
     }
 
     /// Why the recording ended when the person didn't stop it; nil when they did.
@@ -514,33 +522,30 @@ final class ScreenRecorderService: NSObject, ObservableObject {
 /// What happens to a finished recording that was meant to become a GIF.
 enum GIFRecordingStep: Equatable {
     case makeGIF
-    /// Keep the recorded video in the recordings folder: the Mac is quitting, or the recording failed or may be cut
-    /// short, so a GIF made from it could lose what was recorded.
+    /// Keep the recorded video in the recordings folder: the Mac is quitting, or the recording failed, so a GIF made
+    /// from it could lose what was recorded.
     case keepVideo
     case nothingToKeep
 
     init(outcome: RecordingOutcome, quitting: Bool) {
         switch outcome {
         case .saved: self = quitting ? .keepVideo : .makeGIF
-        case .failed, .mayBeIncomplete: self = .keepVideo
+        case .failed: self = .keepVideo
         case .missing: self = .nothingToKeep
         }
     }
 }
 
-/// How a recording ended, from what the recording output reported and what is on disk.
+/// How a recording ended, from what the writer reported and what is on disk.
 enum RecordingOutcome: Equatable {
     case failed(String)
-    /// Written and closed by the recording output; the reason is set when macOS stopped the stream.
+    /// Written and closed; the reason is set when macOS stopped the stream.
     case saved(stopReason: String?)
-    /// A file exists, but the wait for the recording output ran out before it confirmed the file was closed.
-    case mayBeIncomplete
     case missing
 
-    init(failure: String?, fileExists: Bool, writerConfirmed: Bool, stopReason: String?) {
+    init(failure: String?, fileExists: Bool, stopReason: String?) {
         if let failure { self = .failed(failure) }
         else if !fileExists { self = .missing }
-        else if !writerConfirmed { self = .mayBeIncomplete }
         else { self = .saved(stopReason: stopReason) }
     }
 }
@@ -551,35 +556,53 @@ extension ScreenRecorderService: SCStreamDelegate {
         // The sentence it goes into adds its own full stop.
         let reason = error.localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         let identity = ObjectIdentifier(stream)
-        Task { @MainActor in self.streamStopped(identity, reason: reason) }
+        let stoppedAt = CMClockGetTime(CMClockGetHostTimeClock())
+        Task { @MainActor in await self.streamStopped(identity, at: stoppedAt, reason: reason) }
     }
 }
 
-extension ScreenRecorderService: SCRecordingOutputDelegate {
-    nonisolated func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: any Error) {
-        let text = error.localizedDescription
-        let identity = ObjectIdentifier(recordingOutput)
-        Task { @MainActor in await self.recordingFinished(identity, failure: text) }
+/// Hands ScreenCaptureKit's samples to the writer, on the writer's queue. Screen samples without a complete frame
+/// (the screen didn't change, or the stream is starting or ending) carry no picture and are skipped.
+final class ScreenRecordingStreamOutput: NSObject, SCStreamOutput {
+    private let writer: ScreenRecordingWriter
+
+    init(writer: ScreenRecordingWriter) {
+        self.writer = writer
     }
 
-    nonisolated func recordingOutputDidFinishRecording(_ recordingOutput: SCRecordingOutput) {
-        let identity = ObjectIdentifier(recordingOutput)
-        Task { @MainActor in await self.recordingFinished(identity, failure: nil) }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        switch type {
+        case .screen:
+            guard Self.isCompleteFrame(sampleBuffer) else { return }
+            writer.append(sampleBuffer, to: .video)
+        case .audio:
+            writer.append(sampleBuffer, to: .systemAudio)
+        case .microphone:
+            writer.append(sampleBuffer, to: .microphone)
+        @unknown default:
+            return
+        }
+    }
+
+    private static func isCompleteFrame(_ sample: CMSampleBuffer) -> Bool {
+        guard let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let raw = attachments.first?[.status] as? Int else { return false }
+        return SCFrameStatus(rawValue: raw) == .complete
     }
 }
 
-/// Elapsed time and a stop button, top centre; left out of the recording with the rest of MacPocket.
+/// Recorded time, pause and stop, top centre; left out of the recording with the rest of MacPocket.
 @MainActor
 final class RecordingHUD {
     private var panel: NSPanel?
 
-    func show(startedAt: Date, stop: @escaping () -> Void) {
+    func show(for service: ScreenRecorderService) {
         let panel = OverlayPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.contentView = NSHostingView(rootView: RecordingHUDView(startedAt: startedAt, stop: stop))
+        panel.contentView = NSHostingView(rootView: RecordingHUDView(service: service))
         if let screen = NSScreen.main {
             let size = NSSize(width: 260, height: 60)
             panel.setFrame(NSRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.maxY - size.height - 16,
@@ -697,21 +720,65 @@ final class RecordedWindowWatch {
 }
 
 private struct RecordingHUDView: View {
-    let startedAt: Date
-    let stop: () -> Void
+    @ObservedObject var service: ScreenRecorderService
 
     var body: some View {
         HStack(spacing: PocketSpacing.m) {
-            Circle().fill(.red).frame(width: 10, height: 10)
-            Text(timerInterval: startedAt...Date.distantFuture, countsDown: false).font(.callout.weight(.semibold)).monospacedDigit()
+            if let clock = service.clock {
+                HStack(spacing: PocketSpacing.m) {
+                    RecordingStateMark(paused: clock.isPaused)
+                    RecordingTimer(clock: clock).font(.callout.weight(.semibold))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(clock.isPaused ? "Kayıt duraklatıldı" : "Kaydediliyor")
+                .accessibilityValue(RecordingTimer(clock: clock).text)
+            }
             Spacer(minLength: 0)
             // Plain on the glass HUD: a glass button here would be glass on glass.
-            Button("Durdur", action: stop).buttonStyle(.borderless).foregroundStyle(.red).font(.callout.weight(.semibold))
+            Button { service.togglePause() } label: {
+                Image(systemName: service.isPaused ? "play.fill" : "pause.fill")
+            }
+            .buttonStyle(.borderless)
+            .font(.callout.weight(.semibold))
+            .help(service.isPaused ? "Kaydı sürdür" : "Kaydı duraklat")
+            .accessibilityLabel(service.isPaused ? "Sürdür" : "Duraklat")
+            Button("Durdur") { Task { await service.stop() } }
+                .buttonStyle(.borderless).foregroundStyle(.red).font(.callout.weight(.semibold))
         }
         .padding(.horizontal, PocketSpacing.l)
         .frame(height: 46)
         .modifier(RecordingHUDSurface())
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// A red dot while recording, a pause sign while paused, so the state reads without the words.
+private struct RecordingStateMark: View {
+    let paused: Bool
+
+    var body: some View {
+        Group {
+            if paused {
+                Image(systemName: "pause.circle.fill").foregroundStyle(.orange).font(.callout)
+            } else {
+                Circle().fill(.red).frame(width: 10, height: 10)
+            }
+        }
+        .frame(width: 16)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The recorded time, without the pauses; it stands still while paused.
+private struct RecordingTimer: View {
+    let clock: RecordingClock
+
+    var body: some View {
+        text.monospacedDigit()
+    }
+
+    var text: Text {
+        Text(timerInterval: clock.timerStart...Date.distantFuture, pauseTime: clock.pausedAt, countsDown: false)
     }
 }
 
@@ -752,6 +819,14 @@ struct ScreenRecorderView: View {
                         .fixedSize()
                         .controlSize(.large)
                         .disabled(service.isRecording || service.transitioning)
+                        if service.isRecording {
+                            Button { service.togglePause() } label: {
+                                Label(service.isPaused ? "Sürdür" : "Duraklat", systemImage: service.isPaused ? "play.fill" : "pause.fill")
+                            }
+                            .buttonStyle(.pocketSecondary)
+                            .controlSize(.large)
+                            .disabled(service.transitioning)
+                        }
                         Button { Task { await service.toggle() } } label: {
                             Label(service.isRecording ? "Durdur" : "Kaydı başlat", systemImage: service.isRecording ? "stop.fill" : "record.circle")
                         }
@@ -782,12 +857,13 @@ struct ScreenRecorderView: View {
                 } else if service.transitioning {
                     PocketProgressRow(message: service.isSaving ? "Kayıt dosyası tamamlanıyor…" : "Kayıt hazırlanıyor…")
                 }
-                if let start = service.startedAt {
+                if let clock = service.clock {
                     HStack(spacing: PocketSpacing.m) {
-                        Circle().fill(.red).frame(width: 10, height: 10)
-                        Text("Kaydediliyor").font(.headline)
-                        Text(timerInterval: start...Date.distantFuture, countsDown: false).monospacedDigit()
+                        RecordingStateMark(paused: clock.isPaused)
+                        Text(clock.isPaused ? "Duraklatıldı" : "Kaydediliyor").font(.headline)
+                        RecordingTimer(clock: clock)
                     }
+                    .accessibilityElement(children: .combine)
                     .pocketCard()
                 }
                 VStack(alignment: .leading, spacing: PocketSpacing.m) {

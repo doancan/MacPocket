@@ -220,7 +220,14 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Yine de Çık"))
             NSApp.activate(ignoringOtherApps: true)
             guard alert.runModal() == .alertSecondButtonReturn else { return cancelTermination() }
-            return remainingQuitChecks(sender, request: .person)
+            // Finish what can be kept, as on a logout: the recorded file gets closed, and a GIF being made is
+            // stopped with its video kept, instead of leaving a half-written file and a video in the temporary folder.
+            stopForSystemQuit([.screenRecording])
+            replyLater(waitingAtMost: TerminationBlockers.systemQuitWait,
+                       until: { !PocketActivity.running.contains(.screenRecording) }) { [self] in
+                remainingQuitChecks(sender, request: .person)
+            }
+            return .terminateLater
         case .uninstall, .homebrew, .diskCleanup, .developerStorageMove:
             let alert = NSAlert()
             alert.messageText = blocker.quitAlert.title
