@@ -173,7 +173,7 @@ struct ForgottenPauseMenu: View {
         if let until = service.activePauseEnd {
             Button(String(localized: "Sürdür")) { service.resume() }
                 .buttonStyle(.pocketSecondary)
-                .help(String(localized: "\(until.formatted(date: .omitted, time: .shortened)) saatine kadar duraklatıldı"))
+                .help(String(localized: "\(until.dayAndTime(date: .omitted, time: .shortened)) saatine kadar duraklatıldı"))
         } else {
             Menu("Duraklat") {
                 ForEach(ForgottenPause.allCases) { pause in

@@ -226,6 +226,7 @@ struct PowerScheduleView: View {
                     .fixedSize()
                         .pocketMenuPicker()
                     DatePicker(String(localized: "Schedule.time", defaultValue: "Saat"), selection: time, displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
+                        .environment(\.locale, AppLocale.twentyFourHour)
                     Spacer(minLength: PocketSpacing.s)
                     DayChips(days: days)
                 }
@@ -252,7 +253,7 @@ struct PowerScheduleView: View {
                             Image(systemName: event.kind.symbol).frame(width: 22).foregroundStyle(PocketTheme.brand)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(event.kind.title).font(.headline)
-                                Text(event.date.formatted(date: .complete, time: .shortened)).font(.callout).foregroundStyle(.secondary)
+                                Text(event.date.dayAndTime(date: .complete, time: .shortened)).font(.callout).foregroundStyle(.secondary)
                             }
                             Spacer()
                             // The relative time moves on every minute; formatting reads the clock each redraw.
@@ -280,6 +281,7 @@ struct PowerScheduleView: View {
                     .pocketMenuPicker()
                 DatePicker("Zaman", selection: $model.oneTimeDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden().fixedSize()
+                    .environment(\.locale, AppLocale.twentyFourHour)
                 Spacer()
                 Button { model.addOneTime() } label: { Label("Ekle", systemImage: "plus") }
                     .disabled(model.busy)

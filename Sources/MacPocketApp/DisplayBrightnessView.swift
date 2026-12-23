@@ -452,7 +452,7 @@ private struct BrightnessScheduleCard: View {
                 manualPoints(schedule)
             }
             if let until = service.overrideUntil, schedule.enabled {
-                Text("Elle ayarlandı; \(until.formatted(date: .omitted, time: .shortened))’de çizelgeye döner.")
+                Text("Elle ayarlandı; \(until.dayAndTime(date: .omitted, time: .shortened))’de çizelgeye döner.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -486,6 +486,7 @@ private struct BrightnessScheduleCard: View {
                                                      set: { service.schedule.points[index].minute = Self.minute(of: $0) }),
                            displayedComponents: .hourAndMinute)
                     .labelsHidden()
+                    .environment(\.locale, AppLocale.twentyFourHour)
                 Slider(value: Binding(get: { schedule.points[index].level }, set: { service.schedule.points[index].level = $0 }), in: 0...1) {
                     Text("Parlaklık")
                 }
@@ -702,7 +703,7 @@ private struct NightScheduleSection: View {
             .padding(.top, PocketSpacing.l)
             .padding(.bottom, PocketSpacing.xs)
         if let until = settings.pausedUntil, until > now {
-            BrightnessSettingRow("Gece modu duraklatıldı", detail: "Yeniden açılma: \(until.formatted(date: .omitted, time: .shortened))") {
+            BrightnessSettingRow("Gece modu duraklatıldı", detail: "Yeniden açılma: \(until.dayAndTime(date: .omitted, time: .shortened))") {
                 Button { night.resume() } label: { Label("Yeniden aç", systemImage: "play.fill") }
             }
         } else {
@@ -783,7 +784,7 @@ private struct SunTimes: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
-                Text(verbatim: time.formatted(date: .omitted, time: .shortened))
+                Text(verbatim: time.dayAndTime(date: .omitted, time: .shortened))
                     .font(.title3.weight(.semibold)).monospacedDigit()
             }
         }

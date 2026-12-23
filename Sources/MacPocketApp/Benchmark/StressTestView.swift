@@ -301,7 +301,7 @@ private struct StressHistoryCard: View {
             ForEach(records) { record in
                 HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+                        Text(record.date.dayAndTime(date: .abbreviated, time: .shortened))
                         Text(BenchmarkFormat.stressNotice(record)).font(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -451,7 +451,7 @@ struct BenchmarkHistorySection: View {
         Table(benchmark.history, selection: $selection) {
             TableColumn("Tarih") { result in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(result.date.formatted(date: .abbreviated, time: .shortened))
+                    Text(result.date.dayAndTime(date: .abbreviated, time: .shortened))
                     Text(result.device.chip).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -491,7 +491,7 @@ struct BenchmarkHistorySection: View {
                             presenting: pendingRemoval) { result in
             Button("Sil", role: .destructive) { benchmark.remove(result) }
         } message: { result in
-            Text("\(result.date.formatted(date: .abbreviated, time: .shortened)) tarihli sonuç geçmişten silinir. Bu işlem geri alınamaz.")
+            Text("\(result.date.dayAndTime(date: .abbreviated, time: .shortened)) tarihli sonuç geçmişten silinir. Bu işlem geri alınamaz.")
         }
         .contextMenu(forSelectionType: BenchmarkResult.ID.self) { ids in
             if let id = ids.first, let result = benchmark.history.first(where: { $0.id == id }) {
@@ -541,7 +541,7 @@ struct BenchmarkHistorySection: View {
         // Ticks a day apart are labelled by date alone; within one day by time too, so no two labels read the same.
         let dayTicks = span >= 86_400 && span <= 14 * 86_400
         let crossesYears = Calendar.current.component(.year, from: first) != Calendar.current.component(.year, from: last)
-        let labelFormat: Date.FormatStyle = span < 86_400 ? .dateTime.day().month(.abbreviated).hour().minute()
+        let labelFormat: Date.FormatStyle = span < 86_400 ? .dateTime.day().month(.abbreviated).hour().minute().locale(AppLocale.twentyFourHour)
             : crossesYears ? .dateTime.day().month(.abbreviated).year() : .dateTime.day().month(.abbreviated)
         return VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader("MacPocket Puanı zamanla", icon: "chart.line.uptrend.xyaxis")

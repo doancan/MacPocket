@@ -105,7 +105,7 @@ struct AIUsageResetLabel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(date <= context.date ? String(localized: "Sıfırlanma bekleniyor")
                          : String(localized: "\(AIUsageText.duration(from: context.date, to: date, locale: locale)) sonra sıfırlanır"))
-                        .help(String(localized: "Sıfırlanma: \(date.formatted(date: .abbreviated, time: .shortened))"))
+                        .help(String(localized: "Sıfırlanma: \(date.dayAndTime(date: .abbreviated, time: .shortened))"))
                     if let pace = AIUsagePaceText(limit: limit, measuredAt: measuredAt, now: context.date, locale: locale) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             if pace.runsOut {

@@ -572,7 +572,7 @@ private struct HistoryTile: View {
                 fileActions
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(entry.date.formatted(date: .abbreviated, time: .shortened)))
+            .accessibilityLabel(Text(entry.date.dayAndTime(date: .abbreviated, time: .shortened)))
             .accessibilityValue(Text(verbatim: "\(entry.pixelWidth) × \(entry.pixelHeight) · \(entry.mode.localizedTitle)"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { edit() }
@@ -597,7 +597,7 @@ private struct HistoryTile: View {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(entry.date.formatted(date: .abbreviated, time: .shortened)).font(.caption.weight(.semibold))
+                        Text(entry.date.dayAndTime(date: .abbreviated, time: .shortened)).font(.caption.weight(.semibold))
                         Text(verbatim: "\(entry.pixelWidth) × \(entry.pixelHeight) · \(entry.mode.localizedTitle)").font(.caption2).opacity(0.85)
                     }
                     .foregroundStyle(.white)

@@ -455,7 +455,7 @@ private struct PowerScheduleCard: View {
                     }
                     ForEach(schedule.scheduled) { event in
                         row(event.kind, repeating: false,
-                            when: event.date.formatted(.dateTime.locale(pocketLocale).day().month().hour().minute()))
+                            when: event.date.formatted(.dateTime.locale(AppLocale.twentyFourHour).day().month().hour().minute()))
                     }
                 }
             } else {

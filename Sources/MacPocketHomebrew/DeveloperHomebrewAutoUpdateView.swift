@@ -143,7 +143,7 @@ private struct HomebrewAutoUpdateRecordRow: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocale.current)))
+                Text(verbatim: record.date.dayAndTime(date: .abbreviated, time: .shortened))
                 Text(verbatim: HomebrewAutoUpdateText.summary(record)).foregroundStyle(.secondary)
                 ForEach(record.outcomes) { outcome in
                     if case .upgraded(let from, let to) = outcome.result {

@@ -117,7 +117,7 @@ package struct ForgottenSettingsSections: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(entry.date, format: .dateTime.day().month().hour().minute())
+                    Text(verbatim: entry.date.formatted(.dateTime.day().month().hour().minute().locale(AppLocale.twentyFourHour)))
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
@@ -140,7 +140,7 @@ package struct ForgottenSettingsSections: View {
     @ViewBuilder private var pauseRow: some View {
         HStack {
             if let until = service.activePauseEnd {
-                Label(String(localized: "\(until.formatted(date: .abbreviated, time: .shortened)) saatine kadar duraklatıldı"),
+                Label(String(localized: "\(until.dayAndTime(date: .abbreviated, time: .shortened)) saatine kadar duraklatıldı"),
                       systemImage: "pause.circle")
                 Spacer()
                 Button("Sürdür") { service.resume() }

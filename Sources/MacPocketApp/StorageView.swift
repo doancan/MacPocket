@@ -218,7 +218,7 @@ struct StorageOverviewPanel<Top: View>: View {
                 if let report = model.report {
                     Label("Son ölçüm \(report.scannedAt.formatted(.relative(presentation: .named).locale(pocketLocale)))",
                           systemImage: "clock")
-                        .help(Text("\(report.scannedAt.formatted(date: .complete, time: .standard)) · \(Int(report.duration.rounded())) sn"))
+                        .help(Text("\(report.scannedAt.dayAndTime(date: .complete, time: .standard)) · \(Int(report.duration.rounded())) sn"))
                     if report.isOutdated(usedBytes: currentUsedBytes(report)) {
                         PocketStatusBadge(text: "Ölçüm güncel değil", systemImage: PocketTone.warning.symbol, tone: .warning)
                             .help("Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yeniden Tara’ya bas.")

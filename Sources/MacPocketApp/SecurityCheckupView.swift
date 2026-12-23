@@ -129,7 +129,7 @@ struct SecurityCheckupView: View {
             } else {
                 PocketStatusBadge(text: "Her şey yolunda", systemImage: PocketTone.success.symbol, tone: .success)
             }
-            Text("Son denetim: \(snapshot.checkedAt.formatted(.dateTime.hour().minute().locale(pocketLocale)))")
+            Text("Son denetim: \(snapshot.checkedAt.formatted(.dateTime.hour().minute().locale(AppLocale.twentyFourHour)))")
                 .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             Spacer(minLength: 0)
         }

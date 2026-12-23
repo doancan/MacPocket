@@ -558,7 +558,7 @@ struct LANScannerView: View {
                     }
                 }.scrollIndicators(.hidden)
                 Spacer(minLength: 0)
-                Text(String(localized: "Son tarama: \(primary.date.formatted(date: .omitted, time: .shortened))"))
+                Text(String(localized: "Son tarama: \(primary.date.dayAndTime(date: .omitted, time: .shortened))"))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -1045,7 +1045,7 @@ private struct LANDeviceInspector: View {
             info("Ana makine adı", device.hostName)
             info("Model", device.model)
             info("Hizmetler", device.services.isEmpty ? nil : device.services.compactMap(lanServiceTitle).sorted().joined(separator: ", "))
-            info("İlk görülme", record?.firstSeen.formatted(date: .abbreviated, time: .shortened))
+            info("İlk görülme", record?.firstSeen.dayAndTime(date: .abbreviated, time: .shortened))
             info("Son görülme", record?.lastSeen.formatted(.relative(presentation: .named).locale(pocketLocale)))
         }
         .pocketCard(padding: PocketSpacing.m)

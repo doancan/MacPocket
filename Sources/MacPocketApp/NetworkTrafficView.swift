@@ -211,7 +211,7 @@ struct NetworkTrafficView: View {
                         symbol: "arrow.up", tint: PocketTheme.upload)
             TrafficStat(title: "Toplam", value: MenuBarFormatter.bytes(Double(traffic.sessionTotal), binary: pocketBinaryUnits),
                         symbol: "sum", tint: .secondary,
-                        footnote: String(localized: "\(traffic.startedAt.formatted(date: .omitted, time: .shortened)) itibarıyla"))
+                        footnote: String(localized: "\(traffic.startedAt.dayAndTime(date: .omitted, time: .shortened)) itibarıyla"))
         }
         // One row height for all three cards, whichever has a footnote.
         .fixedSize(horizontal: false, vertical: true)

@@ -59,7 +59,7 @@ final class SystemDataMenuBarController: NSObject {
             let info = NSMenuItem(title: tooltip(summary), action: nil, keyEquivalent: "")
             info.isEnabled = false
             menu.addItem(info)
-            let date = NSMenuItem(title: String(localized: "Son tarama: \(summary.date.formatted(date: .abbreviated, time: .shortened))"), action: nil, keyEquivalent: "")
+            let date = NSMenuItem(title: String(localized: "Son tarama: \(summary.date.dayAndTime(date: .abbreviated, time: .shortened))"), action: nil, keyEquivalent: "")
             date.isEnabled = false
             menu.addItem(date)
         }

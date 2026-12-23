@@ -405,7 +405,7 @@ public actor SystemDataScanner {
         guard let output = await env.run("/usr/bin/tmutil", ["listlocalsnapshots", "/"]) else { return [] }
         return SystemDataParsers.localSnapshotDates(output).map { stamp in
             SystemDataItem(id: "snapshot.\(stamp)", group: .snapshots,
-                           title: SystemDataParsers.snapshotDate(stamp).map { String(localized: "Anlık görüntü: \($0.formatted(date: .abbreviated, time: .shortened))") }
+                           title: SystemDataParsers.snapshotDate(stamp).map { String(localized: "Anlık görüntü: \($0.dayAndTime(date: .abbreviated, time: .shortened))") }
                                ?? String(localized: "Yerel anlık görüntü"),
                            detail: String(localized: "APFS’in Time Machine için tuttuğu yerel anlık görüntü. macOS boyutunu bildirmez; silince tuttuğu alan boşalır."),
                            safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: 0,

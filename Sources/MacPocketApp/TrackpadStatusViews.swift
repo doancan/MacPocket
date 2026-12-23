@@ -168,7 +168,7 @@ struct TrackpadPanelStatusContent: View {
     private func detail(now: Date) -> String {
         switch status {
         case .paused(let end?):
-            String(localized: "\(TrackpadGesturePause.remainingText(until: end, now: now)) kaldı · Bitiş: \(end.formatted(date: .omitted, time: .shortened))")
+            String(localized: "\(TrackpadGesturePause.remainingText(until: end, now: now)) kaldı · Bitiş: \(end.dayAndTime(date: .omitted, time: .shortened))")
         case .paused(nil): String(localized: "Sen sürdürene dek")
         default: String(localized: "Erişilebilirlik izni verilince çalışır.")
         }
