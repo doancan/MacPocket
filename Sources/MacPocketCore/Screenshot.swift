@@ -198,7 +198,22 @@ public enum ScreenshotFiles {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let base = "\(prefix) \(formatter.string(from: date))"
+        return freeURL(in: folder, base: "\(prefix) \(formatter.string(from: date))", format: format, exists: exists)
+    }
+
+    /// The name of an edited copy beside `original`: its name and `suffix` (" edited"). A copy that is edited again
+    /// gets the next number instead of the suffix twice.
+    public static func editedURL(of original: URL, suffix: String, format: ScreenshotFormat, exists: (URL) -> Bool) -> URL {
+        var base = original.deletingPathExtension().lastPathComponent
+        let unnumbered = base.replacing(/\ \(\d+\)$/, with: "")
+        if unnumbered.hasSuffix(suffix), unnumbered != suffix { base = String(unnumbered.dropLast(suffix.count)) }
+        // The longest name a volume takes, with room for a number; "ş" is stored as two units.
+        let added = "\(suffix) (999).\(format.fileExtension)"
+        while !base.isEmpty, (base + added).decomposedStringWithCanonicalMapping.utf16.count > Int(NAME_MAX) { base.removeLast() }
+        return freeURL(in: original.deletingLastPathComponent(), base: base + suffix, format: format, exists: exists)
+    }
+
+    private static func freeURL(in folder: URL, base: String, format: ScreenshotFormat, exists: (URL) -> Bool) -> URL {
         var candidate = folder.appendingPathComponent("\(base).\(format.fileExtension)")
         var counter = 2
         while exists(candidate) {
