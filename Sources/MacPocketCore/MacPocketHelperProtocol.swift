@@ -26,6 +26,21 @@ public enum MacPocketHelperConstants {
     public static let heartbeatTimeout: TimeInterval = 15
 }
 
+/// When the helper last heard from the app. Not measured with the Mac's clock: set back, it would keep the manual speeds
+/// of an app that stopped answering; set ahead, it would end those of one that still does.
+public struct HelperHeartbeat: Sendable {
+    private var last: ContinuousClock.Instant
+
+    public init(at now: ContinuousClock.Instant = .now) { last = now }
+
+    public mutating func beat(at now: ContinuousClock.Instant = .now) { last = now }
+
+    /// Whether the app has been silent for longer than `heartbeatTimeout`.
+    public func isOverdue(at now: ContinuousClock.Instant = .now) -> Bool {
+        now - last > .seconds(MacPocketHelperConstants.heartbeatTimeout)
+    }
+}
+
 /// The helper's own check of every request, independent of whatever the app already clamped.
 public struct FanRequestValidator: Sendable {
     private let ranges: [ClosedRange<Double>]
