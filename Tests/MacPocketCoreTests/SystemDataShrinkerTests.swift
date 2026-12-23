@@ -426,6 +426,18 @@ import Testing
         #expect(SystemDataShrinker.contentsMatch(a.path, b.path, size: Int64(size)))
         #expect(!SystemDataShrinker.contentsMatch(a.path, c.path, size: Int64(size)), "tail damage is caught")
     }
+
+    /// The original is replaced after this check, so content that cannot be read is never taken for the same.
+    @Test func contentThatCannotBeReadIsNotAMatch() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "shrink-unreadable-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Both reads past the end come back empty, which once made two unread parts look equal.
+        let short = folder.appending(path: "short")
+        try Data(count: 10).write(to: short)
+        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: 100_000), "compared in full")
+        #expect(!SystemDataShrinker.contentsMatch(short.path, short.path, size: SystemDataShrinker.fullCompareLimit + 1), "compared by samples")
+    }
 }
 
 @Suite struct BuildActivityTests {
