@@ -846,14 +846,22 @@ struct RecordingHUDContent: View {
             Spacer(minLength: 0)
             // Plain on the glass HUD: a glass button here would be glass on glass.
             Button(action: togglePause) {
-                Image(systemName: paused ? "play.fill" : "pause.fill")
+                Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 28, height: 28).contentShape(.rect)
             }
             .buttonStyle(.borderless)
             .font(.callout.weight(.semibold))
             .help(paused ? "Kaydı sürdür" : "Kaydı duraklat")
             .accessibilityLabel(paused ? "Sürdür" : "Duraklat")
-            Button("Durdur", action: stop)
-                .buttonStyle(.borderless).foregroundStyle(.red).font(.callout.weight(.semibold))
+            // The words in the label color: red text is too faint on glass.
+            Button(action: stop) {
+                Label {
+                    Text("Durdur").foregroundStyle(Color.primary)
+                } icon: {
+                    Image(systemName: "stop.fill").foregroundStyle(.red)
+                }
+                    .frame(height: 28).contentShape(.rect)
+            }
+            .buttonStyle(.borderless).font(.callout.weight(.semibold))
         }
         .padding(.horizontal, PocketSpacing.l)
         .frame(height: 46)
