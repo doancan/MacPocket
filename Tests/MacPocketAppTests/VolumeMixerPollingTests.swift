@@ -121,6 +121,20 @@ final class VolumeMixerPollingTests: XCTestCase {
         XCTAssertTrue(read, "opening the page did not read")
     }
 
+    /// A page in a window that is minimized, covered or not on screen is not being looked at.
+    func testAPageNobodySeesKeepsNoTimer() async throws {
+        let service = service(apps: [player], entries: [:])
+        service.start()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(rootView: VolumeMixerView(service: service, showsMonitor: false))
+        window.layoutIfNeeded()
+        for _ in 0..<20 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(service.moduleDiagnosticResources["timer"], 0)
+        window.contentViewController = nil
+        window.close()
+    }
+
     func testThePageKeepsTheTimerUntilItCloses() async throws {
         let service = service(apps: [player], entries: [:])
         service.start()
