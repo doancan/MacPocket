@@ -313,15 +313,22 @@ final class NightModeService: ObservableObject {
     /// During the day (and while paused) a level changed outside MacPocket's own writes, e.g. on the monitor,
     /// becomes the base.
     private func resolveBases(_ stored: [String: Double]) -> [String: Double] {
+        let bases = Self.dayLevels(stored: stored, levels: brightness.displays.map { ($0.key, $0.level) }, lastApplied: lastApplied,
+                                   night: effectiveNight)
+        if bases != stored { updateNight { $0.baseLevels = bases } }
+        return bases
+    }
+
+    static func dayLevels(stored: [String: Double], levels: [(key: String, level: Double)], lastApplied: [String: Double],
+                          night: Double) -> [String: Double] {
         var bases = stored
-        for display in brightness.displays {
-            if bases[display.key] == nil {
-                bases[display.key] = display.level
-            } else if effectiveNight == 0, let last = lastApplied[display.key], abs(display.level - last) > 0.02 {
-                bases[display.key] = display.level
+        for (key, level) in levels {
+            if bases[key] == nil {
+                bases[key] = level
+            } else if night == 0, let last = lastApplied[key], abs(level - last) > 0.02 {
+                bases[key] = level
             }
         }
-        if bases != stored { updateNight { $0.baseLevels = bases } }
         return bases
     }
 
