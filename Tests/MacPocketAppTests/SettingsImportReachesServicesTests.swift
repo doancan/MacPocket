@@ -540,6 +540,20 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         XCTAssertEqual(stored, [kept], "removing one range keeps the imported ones")
     }
 
+    func testShelfFollowsAnImportAndAReset() throws {
+        let store = temporaryDefaultsStore()
+        let shelf = ShelfService(defaults: store.defaults)
+        let shortcut = KeyCombo(keyCode: 2, modifiers: [.control, .shift])
+        let imported: [String: Any] = ["MacPocket.shelf.shortcut": try JSONEncoder().encode(shortcut), "MacPocket.shelf.shakeToOpen": true]
+        SettingsTransfer.apply(imported, to: store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(shelf.shortcut, shortcut)
+        XCTAssertTrue(shelf.shakeToOpen)
+
+        SettingsTransfer.reset(store.defaults, domain: store.suiteName, policy: .app)
+        XCTAssertEqual(shelf.shortcut, KeyCombo(keyCode: 1, modifiers: [.control, .option]))
+        XCTAssertFalse(shelf.shakeToOpen)
+    }
+
     func testLauncherKeepsImportedFavoritesAfterTheNextChange() throws {
         let store = LauncherStore(defaults: defaults)
         let imported = [LauncherItem(url: URL(fileURLWithPath: "/Applications/Safari.app"))]

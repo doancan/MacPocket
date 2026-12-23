@@ -42,7 +42,6 @@ final class SettingsReloadCoverageTests: XCTestCase {
         "TrackpadGestureService.swift TrackpadGesturePause": "saves a new pause, or its end, as a value on its own",
         "TrackpadGestureManagement.swift pause": "saves a new pause, or its end, as a value on its own",
         "WeatherService.swift location": "saves the location the person picked, a value on its own",
-        "ShelfService.swift shortcut": "the shortcut is a value on its own, saved when it is changed",
         "CommandBarService.swift shortcut": "the shortcut is a value on its own, saved when it is changed",
         "SwitcherActionBinding.swift bindings": "a store function that validates and saves the value it is given",
         "SwitcherExceptions.swift rules": "a store function that validates and saves the value it is given",
