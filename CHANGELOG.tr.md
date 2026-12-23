@@ -7,6 +7,64 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.6.2 — December 23, 2026
+
+### Improved
+- Görev Yöneticisi’nin sütunları ve görünüm seçimleri artık Tüm Ayarları Sıfırla’ya ve ayar dosyasına dahil.
+
+### Changed
+- SSH sayfalarının Türkçe metinleri, MacPocket’ın geri kalanı gibi “sen” diye seslenir.
+
+### Fixed
+- Mikrofon ses vermezken veya çıkarılmışken çökme ya da dolu disk artık ekran kaydının tamamını kaybettirmiyor.
+- Disk Temizleyici, 128 MB’tan büyük bir dosyayı küçültürken aslının yerine koymadan önce kopyanın tamamını karşılaştırır.
+- Ayarları sıfırlamak ya da içe aktarmak, kaldırılan AI Kullanımı hesaplarının API anahtarlarını da siler.
+- Disk Temizleyici, tarama sürerken gizlediğin satırları artık göstermez ve temizlemez.
+- Eski yedekler daha ileri bir tarih taşıdığında yeni SSH yedeği artık hemen silinmez.
+- Eski bir yedek kilitli olduğu için silinemediğinde SSH dosyaları yine kaydedilir.
+- RAR arşivi çıkarmak, MacPocket’in başka bir kopyası da arşiv çıkarırken artık ara sıra başarısız olmuyor.
+- Ekran görüntüsü düzenleyicisinde kaydettikten sonra da geri alabilirsin; yanlış bir işaret kalıcı olmaz.
+- Mikrofon ara sıra atlasa veya saati biraz farklı işlese de uzun ekran kayıtlarında ses artık görüntüden kaymıyor.
+- Parlaklık ve ses, yeni uyanan monitöre de ulaşıyor; gece modu eski parlaklığı artık gündüz seviyesi sanmıyor.
+- Homebrew otomatik güncellemesi, sürerken açtığın uygulamayı ya da seçimini kaldırdığın paketi atlar.
+- Uyarılar, hatalar, ölçüm değerleri ve Görev Yöneticisi’ndeki büyüme açık görünümde rahat okunuyor.
+- Tüm saatler 24 saat düzeninde yazılıyor (17:05 gibi); Mac 12 saat düzenine ayarlı olsa da.
+- RAR çıkarmada sorun arşivde değilse MacPocket arşive bozuk demek yerine neyin ters gittiğini söylüyor.
+- AI Kullanımı yüzdeleri uygulamanın geri kalanı gibi Türkçe düzende yazıyor: %28.
+- Komut Çubuğu, seçili satırda çalışan tuşları gösteriyor: düz metin yapıştırma ve Finder’da gösterme gibi.
+- İngilizce arayüzde simülatör ve zamanlanmış güç olaylarının kapatma etiketi ile bağlı olmayan ses aygıtlarının etiketi düzeltildi.
+- Uykudan sonra geç yanıt veren monitör artık bir kez de yazılımla karartılmıyor.
+- MacPocket, monitör parlaklığını değiştirdikten hemen sonra kapanınca monitör artık kısık kalmıyor.
+- Fare sayfasındaki kartlarda etiketler ve denetimler aynı hizada.
+- Geliştirici sayfasında projelerin rozetleri dar pencerede de okunuyor.
+- Ekran kaydının duraklat ve durdur düğmeleri daha okunaklı ve tıklaması daha kolay.
+- Dosyası zamanında kapatılamayan ekran kaydı artık sonradan silinmiyor.
+- Hareketi Azalt açıkken ayrıntı panelleri ve ekran görüntüsü önizlemeleri kaymadan beliriyor.
+- Kulaklık ayrılınca seçilen seviyeden zaten daha kısık olan hoparlörün sesi artık yükseltilmiyor.
+- Görev Yöneticisi özeti dar pencerede de her değeri eksiksiz gösteriyor.
+- Görev Yöneticisi’nin Tür sütunu İngilizcede “Background” yazısını eksiksiz gösteriyor.
+- Çöp Sepeti her yerde Finder’daki adıyla geçiyor; “Çöp Kutusu” ve “Çöpe Taşı” kalktı.
+- VoiceOver ile pano sayfasındaki her satırda kopyalama, sabitleme ve silme yapılabiliyor.
+- VoiceOver, pano panelinde ve Komut Çubuğu’nda ok tuşlarıyla geldiğin satırı okuyor.
+- Kilitli Anahtar Zinciri yüzünden API anahtarı bir kez okunamayınca hava durumu kendiliğinden güncellenmeyi artık bırakmıyor.
+- MacPocket bir güncelleme sırasında kapanınca Mac Durumu widget’ı onu artık çalışıyor göstermiyor.
+- On bir dakikadan uzun süre hiç değişmeyen bir kaydın GIF’i artık tam süresini koruyor.
+- İnternet Kontrolü, ayarlar sıfırlanınca ya da içe aktarılınca filtre eski kuralları uyguluyorsa bunu söyler.
+- Ayarları sıfırlamak ya da içe aktarmak, yeni cihaz takibi dahil LAN Tarayıcı’ya hemen yansır.
+- Araçların canlı çıktısında çok uzun satırlardaki Türkçe harfler artık bozuk görünmüyor.
+- Bakım, içe aktarılan görev seçimini sonradan değiştirdiğinde de korur.
+- Ayarları sıfırlamak, Müzik’in açılmasını engelleyen seçeneği yeniden başlatmadan kapatır.
+- Projeler, dala bağlı olmayan HEAD’inde hiçbir dalda olmayan commit’ler bulunan depoyu artık temiz göstermez.
+- Kitaplık klasörü başka bir diske bağlantıysa Raf’a yapıştırılan görseller artık kaybolmuyor.
+- Bir klasör küçültülürken, sabit bağlantılarından biri salt okunur bir klasörde olan dosya artık ikiye bölünmez.
+- Bir klasör küçültülürken sıkıştırılmış kopya karşılaştırma için tam okunamazsa özgün dosya korunur.
+- Token içerebilen Simülatör bağlantıları ve push içerikleri artık ayar dosyasına yazılmaz.
+- SSH yedeği alınırken yedeğe kopyalanamayan dosyalar adlarıyla gösterilir.
+- Okunamayan SSH yedekleri, her şey silinmiş gibi görünen bir karşılaştırma yerine nedenini gösterir.
+- Bir ekranı çıkarıp hemen geri takınca pencereler yerine dönüyor ve kayıtlı yerleri artık kaybolmuyor.
+- Pencere Yerleşimi, küçülemeyen bir pencereyi eski ekranının kenarında bırakmak yerine küçük ekrana taşıyor.
+- Önceki konuma döndürme, pencerenin eski ekranı artık bağlı değilse onu görünür bir ekranda tutuyor.
+
 ## 1.6.1 — December 23, 2026
 
 ### Features
