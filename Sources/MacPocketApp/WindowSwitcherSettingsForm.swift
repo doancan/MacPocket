@@ -8,6 +8,34 @@ import SwiftUI
 // MARK: - Settings
 
 struct SwitcherSettingsForm: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [globalShortcuts, styleItem, autoSizeItem, themeItem, sizeItem, liveItem, previewItem, sortItem]
+        + SwitcherGlobalCardOptions.searchItems + SwitcherGlobalPlacementOptions.searchItems + SwitcherGlobalMotionOptions.searchItems
+        + advancedItems
+    private static let globalShortcuts = SettingsSearchItem("switcher.enabled", section: "Kısayollar",
+                                                            title: "Global kısayolları etkinleştir", keywords: "alt tab option tab ⌥⇥ shortcut hotkey")
+    private static let styleItem = SettingsSearchItem("switcher.style", section: "Görünüm", title: "Stil",
+                                                      keywords: "thumbnails icons titles küçük resim simge liste")
+    private static let autoSizeItem = SettingsSearchItem("switcher.autoSize", section: "Görünüm",
+                                                         title: "Otomatik boyut (pencere sayısına göre küçült)", keywords: "size")
+    private static let themeItem = SettingsSearchItem("switcher.theme", section: "Görünüm", title: "Tema", keywords: "dark light koyu açık")
+    private static let sizeItem = SettingsSearchItem("switcher.size", section: "Görünüm", title: "Boyut", keywords: "size scale")
+    private static let liveItem = SettingsSearchItem("switcher.live", section: "Görünüm",
+                                                     title: "Canlı küçük resimler (panel açıkken yenilenir)", keywords: "live thumbnails")
+    private static let previewItem = SettingsSearchItem("switcher.previewSelected", section: "Görünüm",
+                                                        title: "Seçili pencereyi yerinde tam boy göster", keywords: "preview önizleme")
+    private static let sortItem = SettingsSearchItem("switcher.sort", section: "Görünüm", title: "Sıralama", keywords: "order recent sort")
+
+    /// Shown only while “Gelişmiş ayarları göster” is on.
+    private static let advancedItems = SwitcherNavigationSettings.searchItems + [hoverItem] + SwitcherCursorSettings.searchItems
+        + [actionKeys, exceptions] + SwitcherGestureSettings.searchItems
+    private static let hoverItem = SettingsSearchItem("switcher.hover", section: "Davranış", title: "Fareyle üzerine gelince seç",
+                                                      keywords: "hover mouse")
+    private static let actionKeys = SettingsSearchItem("switcher.actionKeys", section: "", title: "Panel açıkken kısayollar",
+                                                       keywords: "shortcuts keys close minimize quit tuşlar kapat küçült")
+    private static let exceptions = SettingsSearchItem("switcher.exceptions", section: "", title: "İstisnalar",
+                                                       keywords: "exceptions rules exclude apps hariç kural")
+
     @ObservedObject var controller: WindowSwitcherHotkeyController
     @AppStorage("switcher.globalEnabled") private var enabled = true
     @AppStorage("switcher.style") private var style = SwitcherStyle.thumbnails.rawValue
@@ -19,12 +47,16 @@ struct SwitcherSettingsForm: View {
     @AppStorage("switcher.hoverSelects") private var hoverSelects = true
     @AppStorage("switcher.sort") private var sort = "recent"
     @State private var showsAdvanced = false
+    @State private var showsCard = false
+    @State private var showsPlacement = false
+    @State private var showsMotion = false
 
     var body: some View {
         Form {
             Section {
-                Toggle("Global kısayolları etkinleştir", isOn: $enabled)
+                Toggle(Self.globalShortcuts.title, isOn: $enabled)
                     .disabled(controller.recordingShortcut)
+                    .settingsSearchAnchor(Self.globalShortcuts)
                 ForEach(Array(controller.shortcuts.enumerated()), id: \.element.id) { index, shortcut in
                     ShortcutRow(shortcut: shortcut, canDelete: controller.shortcuts.count > 1,
                                 update: { replace(index, with: $0) }, delete: { remove(index) },
@@ -52,29 +84,36 @@ struct SwitcherSettingsForm: View {
             }
 
             Section("Görünüm") {
-                LabeledContent("Stil") {
+                LabeledContent(Self.styleItem.title) {
                     GlassTabBar(tabs: [GlassTab(id: SwitcherStyle.thumbnails.rawValue, title: "Küçük resimler", symbol: "rectangle.grid.2x2"),
                                        GlassTab(id: SwitcherStyle.icons.rawValue, title: "Uygulama simgeleri", symbol: "app.dashed"),
                                        GlassTab(id: SwitcherStyle.titles.rawValue, title: "Başlık listesi", symbol: "list.bullet")],
                                 selection: $style, label: "Görünüm")
                         .frame(maxWidth: 420)
                 }
-                Toggle("Otomatik boyut (pencere sayısına göre küçült)", isOn: $autoSize)
-                Picker("Tema", selection: $theme) {
+                .settingsSearchAnchor(Self.styleItem)
+                Toggle(Self.autoSizeItem.title, isOn: $autoSize)
+                    .settingsSearchAnchor(Self.autoSizeItem)
+                Picker(Self.themeItem.title, selection: $theme) {
                     ForEach(SwitcherTheme.allCases, id: \.self) { Text($0.localizedTitle).tag($0.rawValue) }
                 }
                     .pocketMenuPicker()
-                Slider(value: $size, in: 0.6...1.4, step: 0.1) { Text("Boyut") } minimumValueLabel: { Text("Küçük") } maximumValueLabel: { Text("Büyük") }
-                Toggle("Canlı küçük resimler (panel açıkken yenilenir)", isOn: $liveThumbnails)
-                Toggle("Seçili pencereyi yerinde tam boy göster", isOn: $previewSelected)
-                Picker("Sıralama", selection: $sort) {
+                    .settingsSearchAnchor(Self.themeItem)
+                Slider(value: $size, in: 0.6...1.4, step: 0.1) { Text(Self.sizeItem.title) } minimumValueLabel: { Text("Küçük") } maximumValueLabel: { Text("Büyük") }
+                    .settingsSearchAnchor(Self.sizeItem)
+                Toggle(Self.liveItem.title, isOn: $liveThumbnails)
+                    .settingsSearchAnchor(Self.liveItem)
+                Toggle(Self.previewItem.title, isOn: $previewSelected)
+                    .settingsSearchAnchor(Self.previewItem)
+                Picker(Self.sortItem.title, selection: $sort) {
                     ForEach(WindowSortOrder.allCases, id: \.self) { Text($0.localizedTitle).tag($0.rawValue) }
                 }
                     .pocketMenuPicker()
+                    .settingsSearchAnchor(Self.sortItem)
                 if sort == WindowSortOrder.creation.rawValue { SwitcherCreationOrderNote() }
-                DisclosureGroup("Kart ayrıntıları") { SwitcherGlobalCardOptions() }.disabled(controller.recordingShortcut)
-                DisclosureGroup("Panelin yeri ve gecikme") { SwitcherGlobalPlacementOptions() }.disabled(controller.recordingShortcut)
-                DisclosureGroup("Animasyonlar") { SwitcherGlobalMotionOptions() }.disabled(controller.recordingShortcut)
+                DisclosureGroup("Kart ayrıntıları", isExpanded: $showsCard) { SwitcherGlobalCardOptions() }.disabled(controller.recordingShortcut)
+                DisclosureGroup("Panelin yeri ve gecikme", isExpanded: $showsPlacement) { SwitcherGlobalPlacementOptions() }.disabled(controller.recordingShortcut)
+                DisclosureGroup("Animasyonlar", isExpanded: $showsMotion) { SwitcherGlobalMotionOptions() }.disabled(controller.recordingShortcut)
                 Text("Bu bölüm genel görünümü belirler. Kısayollarda farklı bir görünüm seçebilirsin. Saydamlığı azalt tercihinde düz arka plan kullanılır.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -89,7 +128,8 @@ struct SwitcherSettingsForm: View {
             if showsAdvanced {
                 Section("Davranış") {
                     SwitcherNavigationSettings(bindings: controller.actionBindings).disabled(controller.recordingShortcut)
-                    Toggle("Fareyle üzerine gelince seç", isOn: $hoverSelects)
+                    Toggle(Self.hoverItem.title, isOn: $hoverSelects)
+                        .settingsSearchAnchor(Self.hoverItem)
                     SwitcherCursorSettings().disabled(controller.recordingShortcut)
                 }
 
@@ -105,13 +145,13 @@ struct SwitcherSettingsForm: View {
                     }
                     Button("Eylem kısayollarını sıfırla") { controller.saveActionBindings(SwitcherActionBinding.defaults) }
                         .disabled(controller.recordingShortcut)
-                } header: { Text("Panel açıkken kısayollar") } footer: {
+                } header: { Text(Self.actionKeys.title).settingsSearchAnchor(Self.actionKeys) } footer: {
                     Text("Tab/Shift+Tab her zaman gezinir; Escape vazgeçer. Oklar ve Vim gezinmesi Davranış bölümünden seçilir. Arama sırasında tek başına harfler metin yazar.")
                 }
 
                 Section {
                     SwitcherExceptionsEditor().disabled(controller.recordingShortcut)
-                } header: { Text("İstisnalar") } footer: {
+                } header: { Text(Self.exceptions.title).settingsSearchAnchor(Self.exceptions) } footer: {
                     Text("Eşleşen kurallardan biri pencereyi gizler veya kısayolları kapatırsa o sonuç uygulanır. Bir kural diğerini geçersiz kılmaz.")
                     Text("Sanal makineler ve uzak masaüstü uygulamaları için kısayolları kapatmak, ⌥⇥’ın o uygulamaya iletilmesini sağlar.")
                 }
@@ -137,6 +177,10 @@ struct SwitcherSettingsForm: View {
         }
         .pocketFormPage()
         .scrollContentBackground(.hidden)
+        .onSettingsSearch(of: Self.advancedItems) { _ in showsAdvanced = true }
+        .onSettingsSearch(of: SwitcherGlobalCardOptions.searchItems) { _ in showsCard = true }
+        .onSettingsSearch(of: SwitcherGlobalPlacementOptions.searchItems) { _ in showsPlacement = true }
+        .onSettingsSearch(of: SwitcherGlobalMotionOptions.searchItems) { _ in showsMotion = true }
     }
 
     private func replace(_ index: Int, with shortcut: SwitcherShortcut) {

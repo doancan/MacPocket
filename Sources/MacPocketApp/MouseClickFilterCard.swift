@@ -6,6 +6,15 @@ import SwiftUI
 /// Fare › Tuşlar: ignores the second press a worn button sends right after its release. Independent of the button
 /// assignments' switch.
 struct MouseClickFilterCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, windowItem, buttonsItem]
+    private static let enabled = SettingsSearchItem("mouse.clickFilter.enabled", section: "Çift tıklama süzgeci",
+                                                    title: "Yıpranmış tuşun fazladan tıklamasını süz", keywords: "double click debounce chatter çift tıklama")
+    private static let windowItem = SettingsSearchItem("mouse.clickFilter.window", section: "Çift tıklama süzgeci", title: "Süre",
+                                                       keywords: "double click milliseconds çift tıklama")
+    private static let buttonsItem = SettingsSearchItem("mouse.clickFilter.buttons", section: "Çift tıklama süzgeci", title: "Tuşlar",
+                                                        keywords: "left right middle sol sağ orta")
+
     @ObservedObject private var service: MouseClickFilterService
     private static let labelWidth: CGFloat = 110
 
@@ -20,13 +29,14 @@ struct MouseClickFilterCard: View {
             }
             Toggle(isOn: $service.settings.enabled) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text("Yıpranmış tuşun fazladan tıklamasını süz")
+                    Text(Self.enabled.title)
                     Text("Bir tuş bırakıldıktan hemen sonra gelen ikinci basışı ve bırakışını yok sayar; tek tıklama çift tıklamaya dönüşmez.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .pocketSwitchRow()
             .accessibilityIdentifier("mouse-click-filter.enabled")
+            .settingsSearchAnchor(Self.enabled)
             Group {
                 window
                 buttons
@@ -43,19 +53,20 @@ struct MouseClickFilterCard: View {
     private var window: some View {
         let milliseconds = service.settings.windowMilliseconds
         return HStack {
-            Text("Süre").frame(width: Self.labelWidth, alignment: .leading)
+            Text(Self.windowItem.title).frame(width: Self.labelWidth, alignment: .leading)
             Slider(value: Binding(get: { Double(milliseconds) }, set: { service.settings.windowMilliseconds = Int($0.rounded()) }),
                    in: Double(MouseClickFilterSettings.windowRange.lowerBound)...Double(MouseClickFilterSettings.windowRange.upperBound),
-                   step: 10) { Text("Süre") }
+                   step: 10) { Text(Self.windowItem.title) }
                 .labelsHidden().frame(maxWidth: 240)
                 .accessibilityValue(Text("\(milliseconds) ms"))
             Text("\(milliseconds) ms").monospacedDigit().foregroundStyle(.secondary).accessibilityHidden(true)
         }
+        .settingsSearchAnchor(Self.windowItem)
     }
 
     private var buttons: some View {
         HStack(spacing: PocketSpacing.m) {
-            Text("Tuşlar").frame(width: Self.labelWidth, alignment: .leading)
+            Text(Self.buttonsItem.title).frame(width: Self.labelWidth, alignment: .leading)
             ForEach(MouseFilteredButton.allCases, id: \.self) { button in
                 Toggle(button.title, isOn: Binding(get: { service.settings.buttons.contains(button) },
                                                    set: { on in
@@ -64,6 +75,7 @@ struct MouseClickFilterCard: View {
             }
             Spacer(minLength: 0)
         }
+        .settingsSearchAnchor(Self.buttonsItem)
     }
 
     @ViewBuilder private var states: some View {

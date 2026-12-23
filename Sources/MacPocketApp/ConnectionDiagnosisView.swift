@@ -555,6 +555,11 @@ struct ConnectionPathCard: View {
 
 /// The outages recorded this and earlier sessions, and the switch for drop and return notifications.
 struct ConnectionOutageCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [alerts]
+    private static let alerts = SettingsSearchItem("network.outageAlerts", section: "İnternet kesintileri",
+                                                   title: "Bağlantı koptuğunda ve geri geldiğinde bildirim gönder", keywords: "outage notification alert offline kesinti")
+
     @State private var watch = ConnectionWatchService.shared
     @AppStorage(ConnectionWatchService.alertsKey) private var alertsEnabled = false
     @State private var notificationsDenied = false
@@ -576,7 +581,7 @@ struct ConnectionOutageCard: View {
                         }
                 }
             }
-            Toggle("Bağlantı koptuğunda ve geri geldiğinde bildirim gönder", isOn: $alertsEnabled)
+            Toggle(Self.alerts.title, isOn: $alertsEnabled)
                 .help("Açıkken MacPocket, Wi-Fi bağlıyken internetin gidip gitmediğini 30 saniyede bir 1.1.1.1 ve 8.8.8.8 adreslerine kısa bir bağlantı açarak da denetler.")
                 .onChange(of: alertsEnabled) { _, enabled in
                     guard enabled else { return }
@@ -585,6 +590,7 @@ struct ConnectionOutageCard: View {
                         notificationsDenied = !granted
                     }
                 }
+                .settingsSearchAnchor(Self.alerts)
             if notificationsDenied {
                 PocketMessage("Bildirim izni yok. Sistem Ayarları › Bildirimler’den MacPocket’e izin ver.", tone: .warning)
             }

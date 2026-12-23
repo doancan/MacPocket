@@ -34,7 +34,9 @@ owning modules (`PocketModuleOwnership.swift`). `ModuleVisibility` keeps an item
 modules) and an item with no owner always. Lists filter through it; a link inside the app, an App Intent or
 `--open-tool` to an item whose owners are all off opens Settings › Modules with the module highlighted instead. When
 the page on screen loses its module, the window goes to Overview. `DisabledModuleView` stays only as a fallback for
-a page that is reached in another way.
+a page that is reached in another way. The Settings search is that way: a setting on a tool page is found whether or not
+its module is on, because people look for a setting by name without knowing the module; its result opens the page
+(`PocketNavigation.showingOffModules`), where that view offers to turn the module on. No service is created for it.
 
 **Off means not loaded.** A module's services are created by its start binding in `ModuleLifecycle`, never at
 launch or by a view or a menu item that only reads them. Shared code reads them lazily and only for their own

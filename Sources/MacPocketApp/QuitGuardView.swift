@@ -6,6 +6,19 @@ import SwiftUI
 
 /// Tools → Kapatma Koruması: guard ⌘Q and ⌘W against accidental presses.
 struct QuitGuardView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [quitMode, closeMode, holdTime, doublePress, scopeItem] + LastWindowQuitSection.searchItems
+    private static let quitMode = SettingsSearchItem("quitGuard.quit", section: "", title: "Uygulamadan çık",
+                                                     keywords: "cmd q ⌘Q quit hold basılı tut")
+    private static let closeMode = SettingsSearchItem("quitGuard.close", section: "", title: "Pencereyi kapat",
+                                                      keywords: "cmd w ⌘W close hold basılı tut")
+    private static let holdTime = SettingsSearchItem("quitGuard.hold", section: "Zamanlama", title: "Basılı tutma süresi",
+                                                     keywords: "hold duration")
+    private static let doublePress = SettingsSearchItem("quitGuard.doublePress", section: "Zamanlama",
+                                                        title: "İki basış arasındaki en uzun süre", keywords: "double press interval")
+    private static let scopeItem = SettingsSearchItem("quitGuard.scope", section: "Uygulamalar", title: "Koruma kapsamı",
+                                                      keywords: "apps exclude hariç")
+
     @ObservedObject private var service = QuitGuardService.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
     @ObservedObject private var closeBehavior = LastWindowQuitService.shared
@@ -34,8 +47,10 @@ struct QuitGuardView: View {
                     if !runtime.available.contains(.quitGuard) {
                         PocketModuleOffCard(module: .quitGuard)
                     } else {
-                        shortcutCard(.quit, title: "Uygulamadan çık", mode: $service.settings.quitMode)
-                        shortcutCard(.closeWindow, title: "Pencereyi kapat", mode: $service.settings.closeMode)
+                        shortcutCard(.quit, title: Self.quitMode.titleKey, mode: $service.settings.quitMode)
+                            .settingsSearchAnchor(Self.quitMode)
+                        shortcutCard(.closeWindow, title: Self.closeMode.titleKey, mode: $service.settings.closeMode)
+                            .settingsSearchAnchor(Self.closeMode)
                         timing
                         scope
                         LastWindowQuitSection()
@@ -82,8 +97,10 @@ struct QuitGuardView: View {
     private var timing: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Zamanlama", icon: "timer")
-            slider("Basılı tutma süresi", value: $service.settings.holdDuration, range: QuitGuardSettings.holdRange)
-            slider("İki basış arasındaki en uzun süre", value: $service.settings.doublePressInterval, range: QuitGuardSettings.doublePressRange)
+            slider(Self.holdTime.titleKey, value: $service.settings.holdDuration, range: QuitGuardSettings.holdRange)
+                .settingsSearchAnchor(Self.holdTime)
+            slider(Self.doublePress.titleKey, value: $service.settings.doublePressInterval, range: QuitGuardSettings.doublePressRange)
+                .settingsSearchAnchor(Self.doublePress)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
@@ -101,11 +118,12 @@ struct QuitGuardView: View {
     private var scope: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Uygulamalar", icon: "app.badge")
-            Picker("Koruma kapsamı", selection: $service.settings.scope) {
+            Picker(Self.scopeItem.title, selection: $service.settings.scope) {
                 Text("Tüm uygulamalar, listedekiler hariç").tag(QuitGuardSettings.Scope.allExcept)
                 Text("Yalnız listedeki uygulamalar").tag(QuitGuardSettings.Scope.only)
             }
             .pickerStyle(.radioGroup)
+            .settingsSearchAnchor(Self.scopeItem)
             ForEach(service.settings.apps, id: \.self) { bundleID in
                 HStack(spacing: PocketSpacing.s) {
                     PocketAppIcon(url: NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID), size: 20)
@@ -145,6 +163,11 @@ struct QuitGuardView: View {
 
 /// Kapatma Koruması › Kapatma davranışı: quit chosen apps when their last window closes.
 private struct LastWindowQuitSection: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [quitsWithLastWindow]
+    private static let quitsWithLastWindow = SettingsSearchItem("quitGuard.lastWindow", section: "Kapatma davranışı",
+                                                                title: "Son penceresi kapanınca uygulamadan çık", keywords: "quit last window")
+
     @ObservedObject private var service = LastWindowQuitService.shared
     /// Apps the picker turned down, named in a message.
     @State private var refused: [String] = []
@@ -153,7 +176,8 @@ private struct LastWindowQuitSection: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Kapatma davranışı", icon: "rectangle.portrait.and.arrow.right")
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Toggle("Son penceresi kapanınca uygulamadan çık", isOn: $service.settings.enabled)
+                Toggle(Self.quitsWithLastWindow.title, isOn: $service.settings.enabled)
+                    .settingsSearchAnchor(Self.quitsWithLastWindow)
                 Text("Listedeki bir uygulamanın son penceresini kapattığında uygulama da kapanır; kaydedilmemiş bir belge varsa uygulama önce sorar. Küçültülmüş pencereler ve başka masaüstlerindeki pencereler de sayılır.")
                     .font(.callout)
                     .foregroundStyle(.secondary)

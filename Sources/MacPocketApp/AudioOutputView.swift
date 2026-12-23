@@ -154,6 +154,16 @@ final class AudioOutputService: ObservableObject {
 
 /// Tools → Ses Çıkışı.
 struct AudioOutputView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [nextOutput, lowersSpeaker, speakerVolume]
+        + MusicLaunchToggle.searchItems + PreferredDevicesCard.searchItems + MicrophoneMuteCard.searchItems
+    private static let nextOutput = SettingsSearchItem("audio.shortcut", section: "Seçenekler", title: "Sonraki çıkışa geç",
+                                                       keywords: "shortcut hotkey kısayol switch output")
+    private static let lowersSpeaker = SettingsSearchItem("audio.headphones", section: "Seçenekler",
+                                                          title: "Kulaklık ayrılıp ses hoparlöre geçince sesi kıs", keywords: "headphones speaker volume")
+    private static let speakerVolume = SettingsSearchItem("audio.speakerVolume", section: "Seçenekler", title: "Hoparlör sesi",
+                                                          keywords: "volume headphones kulaklık")
+
     @ObservedObject private var service = AudioOutputService.shared
 
     var body: some View {
@@ -196,21 +206,24 @@ struct AudioOutputView: View {
                 .pocketCard()
                 VStack(alignment: .leading, spacing: PocketSpacing.m) {
                     PocketSectionHeader("Seçenekler", icon: "slider.horizontal.3")
-                    LabeledContent("Sonraki çıkışa geç") {
+                    LabeledContent(Self.nextOutput.title) {
                         KeyComboRecorder(combo: $service.settings.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 })
                     }
-                    Toggle("Kulaklık ayrılıp ses hoparlöre geçince sesi kıs", isOn: Binding(
+                    .settingsSearchAnchor(Self.nextOutput)
+                    Toggle(Self.lowersSpeaker.title, isOn: Binding(
                         get: { service.settings.speakerVolumeAfterHeadphones != nil },
                         set: { service.settings.speakerVolumeAfterHeadphones = $0 ? 0.25 : nil }))
+                        .settingsSearchAnchor(Self.lowersSpeaker)
                     if let level = service.settings.speakerVolumeAfterHeadphones {
                         HStack {
-                            Text("Hoparlör sesi")
+                            Text(Self.speakerVolume.title)
                             Slider(value: Binding(get: { level }, set: { service.settings.speakerVolumeAfterHeadphones = $0 }), in: 0...1) {
-                                Text("Hoparlör sesi")
+                                Text(Self.speakerVolume.title)
                             }
                             .labelsHidden().frame(maxWidth: 240)
                             Text(verbatim: pocketPercent(level * 100)).monospacedDigit().foregroundStyle(.secondary)
                         }
+                        .settingsSearchAnchor(Self.speakerVolume)
                     }
                     MusicLaunchToggle()
                 }
@@ -235,6 +248,17 @@ struct AudioOutputView: View {
 
 /// Ses Çıkışı › Tercih edilen aygıtlar: priority lists for the output and the microphone, and microphones never to use.
 private struct PreferredDevicesCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [follows, outputOrder, inputOrder, excludedInputs]
+    private static let follows = SettingsSearchItem("audio.preferred.follows", section: "Tercih edilen aygıtlar",
+                                                    title: "Aygıt bağlanınca veya ayrılınca listedeki en üst aygıta geç", keywords: "priority öncelik switch automatically otomatik")
+    private static let outputOrder = SettingsSearchItem("audio.preferred.outputs", section: "Tercih edilen aygıtlar", title: "Çıkış sırası",
+                                                        keywords: "priority öncelik speaker hoparlör")
+    private static let inputOrder = SettingsSearchItem("audio.preferred.inputs", section: "Tercih edilen aygıtlar",
+                                                       title: "Mikrofon sırası", keywords: "priority öncelik input giriş")
+    private static let excludedInputs = SettingsSearchItem("audio.preferred.excludedInputs", section: "Tercih edilen aygıtlar",
+                                                           title: "Mikrofon olarak kullanma", keywords: "exclude hariç input giriş")
+
     @ObservedObject var service: AudioOutputService
 
     var body: some View {
@@ -242,13 +266,17 @@ private struct PreferredDevicesCard: View {
         let preferredInputs = Set(service.settings.preferredInputs.map(\.uid))
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Tercih edilen aygıtlar", icon: "list.number")
-            Toggle("Aygıt bağlanınca veya ayrılınca listedeki en üst aygıta geç", isOn: $service.settings.followsPreferredDevices)
-            AudioDevicePriorityList(title: "Çıkış sırası", addTitle: "Çıkış ekle", ordered: true, symbol: "speaker.wave.2", showsDeviceKind: true,
+            Toggle(Self.follows.title, isOn: $service.settings.followsPreferredDevices)
+                .settingsSearchAnchor(Self.follows)
+            AudioDevicePriorityList(title: Self.outputOrder.titleKey, addTitle: "Çıkış ekle", ordered: true, symbol: "speaker.wave.2", showsDeviceKind: true,
                                     items: $service.settings.preferredOutputs, connected: service.devices)
-            AudioDevicePriorityList(title: "Mikrofon sırası", addTitle: "Mikrofon ekle", ordered: true, symbol: "mic", showsDeviceKind: false,
+                .settingsSearchAnchor(Self.outputOrder)
+            AudioDevicePriorityList(title: Self.inputOrder.titleKey, addTitle: "Mikrofon ekle", ordered: true, symbol: "mic", showsDeviceKind: false,
                                     items: $service.settings.preferredInputs, connected: service.inputs.filter { !excluded.contains($0.uid) })
-            AudioDevicePriorityList(title: "Mikrofon olarak kullanma", addTitle: "Mikrofon ekle", ordered: false, symbol: "mic.slash", showsDeviceKind: false,
+                .settingsSearchAnchor(Self.inputOrder)
+            AudioDevicePriorityList(title: Self.excludedInputs.titleKey, addTitle: "Mikrofon ekle", ordered: false, symbol: "mic.slash", showsDeviceKind: false,
                                     items: $service.settings.excludedInputs, connected: service.inputs.filter { !preferredInputs.contains($0.uid) })
+                .settingsSearchAnchor(Self.excludedInputs)
             Text("macOS en son bağlanan aygıta geçer. Bu açıkken MacPocket, bağlı olan en üst aygıtı seçer; listedeki hiçbir aygıt bağlı değilse seçime dokunmaz. Kullanılmayacak mikrofon bağlanıp varsayılan olursa başka bir mikrofona geçilir.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -333,11 +361,17 @@ private struct AudioDevicePriorityList: View {
 
 /// Quit Apple Music when macOS opens it by itself (play key, headphones, Bluetooth).
 private struct MusicLaunchToggle: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [music]
+    private static let music = SettingsSearchItem("audio.music", section: "Seçenekler", title: "Apple Music kendiliğinden açılınca kapat",
+                                                  keywords: "itunes play key oynat tuşu")
+
     @ObservedObject private var service = MusicLaunchGuardService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-            Toggle("Apple Music kendiliğinden açılınca kapat", isOn: $service.enabled)
+            Toggle(Self.music.title, isOn: $service.enabled)
+                .settingsSearchAnchor(Self.music)
             Text("Oynat tuşu, kulaklık ya da Bluetooth aygıtı Apple Music’i açtığında hemen kapatılır. Dock, Spotlight veya Finder’dan açtığın Apple Music’e dokunulmaz.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -348,6 +382,13 @@ private struct MusicLaunchToggle: View {
 
 /// Ses Çıkışı › Mikrofon: mute the default input from here, a shortcut or Shortcuts.
 private struct MicrophoneMuteCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [muteShortcut, muteIndicator]
+    private static let muteShortcut = SettingsSearchItem("audio.microphone.shortcut", section: "Mikrofon", title: "Sessize al / aç",
+                                                         keywords: "mute shortcut hotkey kısayol mikrofon")
+    private static let muteIndicator = SettingsSearchItem("audio.microphone.indicator", section: "Mikrofon",
+                                                          title: "Sessizdeyken menü çubuğunda göster", keywords: "mute menu bar")
+
     @ObservedObject private var service = MicrophoneMuteService.shared
 
     var body: some View {
@@ -370,11 +411,13 @@ private struct MicrophoneMuteCard: View {
                 Button(service.muted ? "Mikrofonu Aç" : "Sessize Al") { service.toggle() }
                     .disabled(!service.moduleRunning || (service.inputName == nil && !service.muted))
             }
-            LabeledContent("Sessize al / aç") {
+            LabeledContent(Self.muteShortcut.title) {
                 KeyComboRecorder(combo: $service.settings.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 },
                                  accessibilityTitle: Text("Mikrofon kısayolu"))
             }
-            Toggle("Sessizdeyken menü çubuğunda göster", isOn: $service.settings.showsMenuBarIndicator)
+            .settingsSearchAnchor(Self.muteShortcut)
+            Toggle(Self.muteIndicator.title, isOn: $service.settings.showsMenuBarIndicator)
+                .settingsSearchAnchor(Self.muteIndicator)
             Text("Aygıtın sessize alma denetimi yoksa giriş sesi sıfırlanır. Modülü kapatınca, MacPocket’tan çıkınca ya da beklenmedik bir kapanmadan sonra mikrofon eski haline döner.")
                 .font(.callout)
                 .foregroundStyle(.secondary)

@@ -337,6 +337,11 @@ private enum LANLayout: String, CaseIterable, Identifiable {
 
 /// Tools → Yerel Ağ.
 struct LANScannerView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [watchItem]
+    private static let watchItem = SettingsSearchItem("network.lanWatch", section: "",
+                                                      title: "Yeni cihaz katılınca bildir (15 dakikada bir tarar)", keywords: "new device notification alert lan")
+
     @Bindable private var model = LANScannerModel.shared
     @State private var filter = LANFilter.all
     @State private var layout = LANLayout.list
@@ -632,7 +637,8 @@ struct LANScannerView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            Toggle("Yeni cihaz katılınca bildir (15 dakikada bir tarar)", isOn: $model.watch)
+            Toggle(Self.watchItem.title, isOn: $model.watch)
+                .settingsSearchAnchor(Self.watchItem)
             Text("Tarama yalnız seçili ağlardaki adreslere ping, Bonjour, NetBIOS, SNMP ve (ayrıntı panelinde) port sorgusu gönderir; internete bir şey gitmez. MAC adresi aynı ağda ARP’den, yönlendirici arkasında yalnız NetBIOS veya SNMP yanıtlayan cihazlardan (Windows, NAS, switch, yazıcı) gelir. Üretici bilgisi uygulamanın içindeki MACLookup ve IEEE kayıtlarından okunur.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

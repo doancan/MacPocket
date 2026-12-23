@@ -6,6 +6,20 @@ import SwiftUI
 
 /// Tools → Pencere Yerleşimi: keyboard window snapping, gaps and per-action shortcuts.
 struct WindowLayoutView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, cycles, gap] + WindowLayoutAction.allCases.map(shortcut)
+        + WindowSizePresetsCard.searchItems + WindowArrangementCard.searchItems
+    private static let enabled = SettingsSearchItem("windowLayout.enabled", section: "", title: "Pencere yerleşimi",
+                                                    keywords: "snap tile rectangle magnet")
+    private static let cycles = SettingsSearchItem("windowLayout.cycles", section: "Seçenekler",
+                                                   title: "Yarım kısayoluna tekrar basınca genişlik değişsin (½ → ⅔ → ⅓)", keywords: "cycle width")
+    private static let gap = SettingsSearchItem("windowLayout.gap", section: "Seçenekler", title: "Pencere aralığı",
+                                                keywords: "gap spacing margin boşluk")
+    private nonisolated static func shortcut(_ action: WindowLayoutAction) -> SettingsSearchItem {
+        SettingsSearchItem("windowLayout.shortcut." + action.rawValue, section: action.group.titleResource, title: action.titleResource,
+                           keywords: "shortcut hotkey kısayol")
+    }
+
     @ObservedObject private var service = WindowLayoutService.shared
     @State private var trusted = AXIsProcessTrusted()
 
@@ -14,10 +28,11 @@ struct WindowLayoutView: View {
             PocketPageHeading(title: "Pencere Yerleşimi",
                               subtitle: "Öndeki pencereyi kısayollarla ekranın yarısına, çeyreğine, üçte birine veya başka bir ekrana yerleştir; ekranlar değişince pencereleri yerine koy.",
                               icon: "rectangle.split.2x1") {
-                Toggle("Pencere yerleşimi", isOn: $service.settings.enabled)
+                Toggle(Self.enabled.title, isOn: $service.settings.enabled)
                     .pocketSwitch()
                     .labelsHidden()
                     .help(service.settings.enabled ? "Kısayolları kapat" : "Kısayolları aç")
+                    .settingsSearchAnchor(Self.enabled)
             }
             if !trusted {
                 HStack(spacing: PocketSpacing.m) {
@@ -66,13 +81,15 @@ struct WindowLayoutView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Seçenekler", icon: "slider.horizontal.3")
             HStack(spacing: PocketSpacing.m) {
-                Text("Pencere aralığı")
-                Slider(value: $service.settings.gap, in: WindowLayoutSettings.gapRange, step: 2) { Text("Pencere aralığı") }
+                Text(Self.gap.title)
+                Slider(value: $service.settings.gap, in: WindowLayoutSettings.gapRange, step: 2) { Text(Self.gap.title) }
                     .labelsHidden()
                     .frame(maxWidth: 240)
                 Text("\(Int(service.settings.gap)) pt").monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
             }
-            Toggle("Yarım kısayoluna tekrar basınca genişlik değişsin (½ → ⅔ → ⅓)", isOn: $service.settings.cycleOnRepeat)
+            .settingsSearchAnchor(Self.gap)
+            Toggle(Self.cycles.title, isOn: $service.settings.cycleOnRepeat)
+                .settingsSearchAnchor(Self.cycles)
             Text("Önceki konuma döndürme her pencere için ayrı çalışır ve art arda basıldıkça geriye gider.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
@@ -109,6 +126,7 @@ struct WindowLayoutView: View {
                         .accessibilityLabel("\(action.title) yerleşimini bu pencerede dene")
                 }
                 .padding(.vertical, PocketSpacing.xs + 1)
+                .settingsSearchAnchor(Self.shortcut(action))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -124,6 +142,13 @@ struct WindowLayoutView: View {
 
 /// Exact window sizes, each with an optional shortcut, and a row to add one.
 private struct WindowSizePresetsCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [sizes, centers]
+    private static let sizes = SettingsSearchItem("windowLayout.sizes", section: "", title: "Pencere boyutları",
+                                                  keywords: "exact size preset genişlik yükseklik")
+    private static let centers = SettingsSearchItem("windowLayout.centers", section: "Pencere boyutları", title: "Pencereyi ekranda ortala",
+                                                    keywords: "center")
+
     @ObservedObject var service: WindowLayoutService
     let tryOut: (WindowSizePreset.ID) -> Void
     @State private var width = ""
@@ -132,8 +157,9 @@ private struct WindowSizePresetsCard: View {
     var body: some View {
         let conflicts = service.settings.presetConflicts
         VStack(alignment: .leading, spacing: 0) {
-            PocketSectionHeader("Pencere boyutları", icon: "aspectratio")
+            PocketSectionHeader(Self.sizes.titleKey, icon: "aspectratio")
                 .padding(.bottom, PocketSpacing.s)
+                .settingsSearchAnchor(Self.sizes)
             ForEach($service.settings.sizePresets) { $preset in
                 HStack(spacing: PocketSpacing.m) {
                     WindowSizePreview(width: preset.width, height: preset.height)
@@ -165,9 +191,10 @@ private struct WindowSizePresetsCard: View {
                 Spacer()
             }
             .padding(.top, PocketSpacing.s)
-            Toggle("Pencereyi ekranda ortala", isOn: $service.settings.centersSizedWindows)
+            Toggle(Self.centers.title, isOn: $service.settings.centersSizedWindows)
                 .toggleStyle(.checkbox)
                 .padding(.top, PocketSpacing.m)
+                .settingsSearchAnchor(Self.centers)
             Text("Boyutlar nokta cinsindendir; Retina ekranda görüntü iki kat piksel olur. Ortalanmayan pencere sol üst köşesini korur. Ekrana sığmayan boyut ekranın görünür alanına küçültülür.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -251,13 +278,16 @@ private struct WindowLayoutPreview: View {
 }
 
 extension WindowLayoutAction.Group {
-    var title: String {
+    var title: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    var titleResource: LocalizedStringResource {
         switch self {
-        case .halves: String(localized: "Yarımlar")
-        case .quarters: String(localized: "Çeyrekler")
-        case .thirds: String(localized: "Üçte birler")
-        case .whole: String(localized: "Tüm ekran")
-        case .displays: String(localized: "Ekranlar")
+        case .halves: "Yarımlar"
+        case .quarters: "Çeyrekler"
+        case .thirds: "Üçte birler"
+        case .whole: "Tüm ekran"
+        case .displays: "Ekranlar"
         }
     }
 

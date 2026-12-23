@@ -167,6 +167,19 @@ final class ScreenGrabService: ObservableObject {
 
 /// Tools → Ekrandan Al.
 struct ScreenGrabView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [textShortcut, codeShortcut, colorShortcut, rulerShortcut, colorFormat]
+    private static let textShortcut = SettingsSearchItem("screenGrab.text", section: "Kısayollar", title: "Metni oku",
+                                                         keywords: "ocr shortcut hotkey kısayol yazı tanıma")
+    private static let codeShortcut = SettingsSearchItem("screenGrab.code", section: "Kısayollar", title: "QR kodunu oku",
+                                                         keywords: "barcode barkod shortcut hotkey kısayol")
+    private static let colorShortcut = SettingsSearchItem("screenGrab.color", section: "Kısayollar", title: "Renk al",
+                                                          keywords: "color picker damlalık shortcut hotkey kısayol")
+    private static let rulerShortcut = SettingsSearchItem("screenGrab.ruler", section: "Kısayollar", title: "Cetvel",
+                                                          keywords: "measure ölç shortcut hotkey kısayol")
+    private static let colorFormat = SettingsSearchItem("screenGrab.colorFormat", section: "Renkler", title: "Kopyalanacak biçim",
+                                                        keywords: "hex rgb hsl swiftui color format")
+
     @ObservedObject private var service = ScreenGrabService.shared
 
     var body: some View {
@@ -230,22 +243,26 @@ struct ScreenGrabView: View {
     }
 
     private var textTile: some View {
-        actionTile(.text, title: "Metni oku", detail: "Bir alan seç; içindeki yazı Türkçe ve İngilizce tanınır.", symbol: "text.viewfinder",
+        actionTile(.text, title: Self.textShortcut.titleKey, detail: "Bir alan seç; içindeki yazı Türkçe ve İngilizce tanınır.", symbol: "text.viewfinder",
                    tint: PocketTheme.brand)
+            .settingsSearchAnchor(Self.textShortcut)
     }
 
     private var codeTile: some View {
-        actionTile(.code, title: "QR kodunu oku", detail: "QR ve barkodların içeriğini çöz.", symbol: "qrcode.viewfinder",
+        actionTile(.code, title: Self.codeShortcut.titleKey, detail: "QR ve barkodların içeriğini çöz.", symbol: "qrcode.viewfinder",
                    tint: Color(hex: 0x7B5CFF))
+            .settingsSearchAnchor(Self.codeShortcut)
     }
 
     private var colorTile: some View {
-        actionTile(.color, title: "Renk al", detail: "Büyüteçle bir piksel seç.", symbol: "eyedropper", tint: Color(hex: 0xE8458B))
+        actionTile(.color, title: Self.colorShortcut.titleKey, detail: "Büyüteçle bir piksel seç.", symbol: "eyedropper", tint: Color(hex: 0xE8458B))
+            .settingsSearchAnchor(Self.colorShortcut)
     }
 
     private var rulerTile: some View {
-        actionTile(.ruler, title: "Cetvel", detail: "Kenarlar arasını ya da sürüklediğin alanı punto ve piksel olarak ölç.",
+        actionTile(.ruler, title: Self.rulerShortcut.titleKey, detail: "Kenarlar arasını ya da sürüklediğin alanı punto ve piksel olarak ölç.",
                    symbol: "ruler", tint: Color(hex: 0xF28C28))
+            .settingsSearchAnchor(Self.rulerShortcut)
     }
 
     private func actionTile(_ action: ScreenGrabService.Action, title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String,
@@ -270,7 +287,7 @@ struct ScreenGrabView: View {
     private var colorsCard: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Renkler", icon: "paintpalette") {
-                Picker("Kopyalanacak biçim", selection: $service.settings.colorFormat) {
+                Picker(Self.colorFormat.title, selection: $service.settings.colorFormat) {
                     Text("HEX").tag(PickedColor.Format.hex)
                     Text("RGB").tag(PickedColor.Format.rgb)
                     Text("HSL").tag(PickedColor.Format.hsl)
@@ -278,6 +295,7 @@ struct ScreenGrabView: View {
                 }
                 .labelsHidden().fixedSize()
                     .pocketMenuPicker()
+                    .settingsSearchAnchor(Self.colorFormat)
             }
             if service.colors.isEmpty {
                 Text("Henüz renk alınmadı.").foregroundStyle(.secondary)

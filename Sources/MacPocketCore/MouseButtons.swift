@@ -14,14 +14,17 @@ public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendab
     public static let allCases = ((2...31).map { $0 } + [100, 101]).compactMap(Self.init(rawValue:))
     public static let common = [2, 3, 4, 100, 101].compactMap(Self.init(rawValue:))
     public var isWheel: Bool { rawValue == 100 || rawValue == 101 }
-    public var localizedTitle: String {
+    public var localizedTitle: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch rawValue {
-        case 2: String(localized: "Orta tuş")
-        case 3: String(localized: "Yan tuş 1")
-        case 4: String(localized: "Yan tuş 2")
-        case 100: String(localized: "Yan teker sola")
-        case 101: String(localized: "Yan teker sağa")
-        default: logitechControl.map(LogitechControlName.title(for:)) ?? String(localized: "Fare tuşu \(rawValue + 1)")
+        case 2: "Orta tuş"
+        case 3: "Yan tuş 1"
+        case 4: "Yan tuş 2"
+        case 100: "Yan teker sola"
+        case 101: "Yan teker sağa"
+        default: logitechControl.map(LogitechControlName.titleResource(for:)) ?? "Fare tuşu \(rawValue + 1)"
         }
     }
 

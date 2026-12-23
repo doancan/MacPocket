@@ -26,6 +26,9 @@ package struct DeveloperHomebrewActions: View {
 /// Geliştirici › Homebrew: what is installed, what can be upgraded, the services and the maintenance commands.
 /// One change runs at a time with its progress on screen; brew's output stays one click away.
 package struct DeveloperHomebrewView: View {
+    /// The rows Settings search finds, listed by the sections that show them.
+    package static let searchItems = HomebrewAutoUpdateSections.searchItems + HomebrewSettingsSection.searchItems
+
     let model: HomebrewModel
 
     package init(model: HomebrewModel) {
@@ -35,6 +38,8 @@ package struct DeveloperHomebrewView: View {
     package var body: some View {
         content
             .task { await model.loadIfNeeded() }
+            .onSettingsSearch(of: HomebrewAutoUpdateSections.searchItems) { _ in model.section = .updates }
+            .onSettingsSearch(of: HomebrewSettingsSection.searchItems) { _ in model.section = .configuration }
             .task(id: model.notice) {
                 guard let notice = model.notice, notice.tone == .success else { return }
                 try? await Task.sleep(for: .seconds(4))

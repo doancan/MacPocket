@@ -86,6 +86,11 @@ struct FanControlCard: View {
 
 /// The speeds the helper reports, the mode picker and the settings of a manual profile.
 struct FanManualControls: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [modeItem]
+    private static let modeItem = SettingsSearchItem("power.fan.mode", section: "Fanlar", title: "Fan modu",
+                                                     keywords: "fan speed curve hız eğri sabit")
+
     let fans: [FanControlService.Fan]
     /// The monitor's readings: the helper's are fresh only while a manual profile is polled.
     let sensorFans: [FanSnapshot]
@@ -109,10 +114,11 @@ struct FanManualControls: View {
                 FanSpeedRow(number: fan.id + 1, rpm: sensorFans.indices.contains(fan.id) ? sensorFans[fan.id].rpm : fan.rpm,
                             range: fan.range)
             }
-            Picker("Fan modu", selection: mode) {
+            Picker(Self.modeItem.title, selection: mode) {
                 ForEach(Mode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden()
+            .settingsSearchAnchor(Self.modeItem)
             switch profile {
             case .system: EmptyView()
             case .fixed: fixedControls

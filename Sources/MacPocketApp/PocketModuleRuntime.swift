@@ -150,6 +150,11 @@ final class PocketModuleRuntime: ObservableObject {
     /// module's pages goes while the module is off.
     func showInSettings(_ module: PocketModule? = nil) {
         PocketSettingsNavigation.shared.show(module)
+        openSettingsWindow()
+    }
+
+    /// Brings the Settings window forward, also before the main window has appeared.
+    func openSettingsWindow() {
         NSApp.activate(ignoringOtherApps: true)
         if let open = model?.openSettingsWindow {
             open()

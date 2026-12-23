@@ -801,6 +801,29 @@ private struct RecordingHUDSurface: ViewModifier {
 
 /// Tools → Ekran Kaydı.
 struct ScreenRecorderView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [scope, output, systemAudio, microphone, microphoneDevice, cursor, clicks, frameRate, codec, folder, shortcut]
+    private static let scope = SettingsSearchItem("recorder.scope", section: "", title: "Ne kaydedilsin",
+                                                  keywords: "area window display alan pencere tam ekran")
+    private static let output = SettingsSearchItem("recorder.output", section: "Ayarlar", title: "Dosya türü",
+                                                   keywords: "gif video mov mp4")
+    private static let systemAudio = SettingsSearchItem("recorder.systemAudio", section: "Ayarlar", title: "Sistem sesini kaydet",
+                                                        keywords: "audio sound")
+    private static let microphone = SettingsSearchItem("recorder.microphone", section: "Ayarlar", title: "Mikrofonu kaydet",
+                                                       keywords: "mic audio ses")
+    private static let microphoneDevice = SettingsSearchItem("recorder.microphoneDevice", section: "Ayarlar", title: "Mikrofon",
+                                                             keywords: "mic input giriş aygıtı")
+    private static let cursor = SettingsSearchItem("recorder.cursor", section: "Ayarlar", title: "İmleci göster",
+                                                   keywords: "pointer mouse fare")
+    private static let clicks = SettingsSearchItem("recorder.clicks", section: "Ayarlar", title: "Tıklamaları göster",
+                                                   keywords: "mouse clicks fare tıklama")
+    private static let frameRate = SettingsSearchItem("recorder.frameRate", section: "Ayarlar", title: "Kare hızı", keywords: "fps")
+    private static let codec = SettingsSearchItem("recorder.codec", section: "Ayarlar", title: "Biçim", keywords: "hevc h264 codec format")
+    private static let folder = SettingsSearchItem("recorder.folder", section: "Ayarlar", title: "Kayıt klasörü",
+                                                   keywords: "save location kaydetme yeri")
+    private static let shortcut = SettingsSearchItem("recorder.shortcut", section: "Ayarlar", title: "Başlat / durdur",
+                                                     keywords: "shortcut hotkey kısayol")
+
     @ObservedObject private var service: ScreenRecorderService
     // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
     @State private var captureAllowed = CGPreflightScreenCaptureAccess()
@@ -819,7 +842,7 @@ struct ScreenRecorderView: View {
                                   subtitle: "İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır.",
                                   icon: "record.circle") {
                     HStack(spacing: PocketSpacing.m) {
-                        Picker("Ne kaydedilsin", selection: $service.settings.scope) {
+                        Picker(Self.scope.title, selection: $service.settings.scope) {
                             Text("Tam ekran").tag(ScreenRecordingSettings.Scope.display)
                             Text("Alan").tag(ScreenRecordingSettings.Scope.area)
                             Text("Pencere").tag(ScreenRecordingSettings.Scope.window)
@@ -829,6 +852,7 @@ struct ScreenRecorderView: View {
                         .fixedSize()
                         .controlSize(.large)
                         .disabled(service.isRecording || service.transitioning)
+                        .settingsSearchAnchor(Self.scope)
                         if service.isRecording {
                             Button { service.togglePause() } label: {
                                 Label(service.isPaused ? "Sürdür" : "Duraklat", systemImage: service.isPaused ? "play.fill" : "pause.fill")
@@ -879,7 +903,7 @@ struct ScreenRecorderView: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.m) {
                     PocketSectionHeader("Ayarlar", icon: "slider.horizontal.3")
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                        Picker("Dosya türü", selection: $service.settings.output) {
+                        Picker(Self.output.title, selection: $service.settings.output) {
                             Text("Video").tag(ScreenRecordingSettings.Output.video)
                             Text(verbatim: "GIF").tag(ScreenRecordingSettings.Output.gif)
                         }
@@ -890,11 +914,14 @@ struct ScreenRecorderView: View {
                                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Toggle("Sistem sesini kaydet", isOn: $service.settings.systemAudio)
+                    .settingsSearchAnchor(Self.output)
+                    Toggle(Self.systemAudio.title, isOn: $service.settings.systemAudio)
                         .disabled(isGIF)
-                    Toggle("Mikrofonu kaydet", isOn: $service.settings.microphone)
+                        .settingsSearchAnchor(Self.systemAudio)
+                    Toggle(Self.microphone.title, isOn: $service.settings.microphone)
                         .disabled(isGIF)
-                    Picker("Mikrofon", selection: $service.settings.microphoneID) {
+                        .settingsSearchAnchor(Self.microphone)
+                    Picker(Self.microphoneDevice.title, selection: $service.settings.microphoneID) {
                         Text("Sistem mikrofonu").tag(String?.none)
                         ForEach(microphones) { Text($0.name).tag(Optional($0.id)) }
                         if let chosen = service.settings.microphoneID, !microphones.contains(where: { $0.id == chosen }) {
@@ -904,32 +931,39 @@ struct ScreenRecorderView: View {
                     .fixedSize()
                     .pocketMenuPicker()
                     .disabled(!service.settings.recordsMicrophone)
-                    Toggle("İmleci göster", isOn: $service.settings.showCursor)
-                    Toggle("Tıklamaları göster", isOn: $service.settings.showClicks)
+                    .settingsSearchAnchor(Self.microphoneDevice)
+                    Toggle(Self.cursor.title, isOn: $service.settings.showCursor)
+                        .settingsSearchAnchor(Self.cursor)
+                    Toggle(Self.clicks.title, isOn: $service.settings.showClicks)
+                        .settingsSearchAnchor(Self.clicks)
                     HStack(spacing: PocketSpacing.xl) {
-                        Picker("Kare hızı", selection: $service.settings.framesPerSecond) {
+                        Picker(Self.frameRate.title, selection: $service.settings.framesPerSecond) {
                             ForEach(ScreenRecordingSettings.frameRateChoices, id: \.self) { Text("\($0) kare/sn").tag($0) }
                         }
                         .fixedSize()
                             .pocketMenuPicker()
                             .disabled(isGIF)
-                        Picker("Biçim", selection: $service.settings.codec) {
+                            .settingsSearchAnchor(Self.frameRate)
+                        Picker(Self.codec.title, selection: $service.settings.codec) {
                             Text("HEVC (küçük dosya)").tag(ScreenRecordingSettings.Codec.hevc)
                             Text("H.264 (her yerde açılır)").tag(ScreenRecordingSettings.Codec.h264)
                         }
                         .fixedSize()
                             .pocketMenuPicker()
                             .disabled(isGIF)
+                            .settingsSearchAnchor(Self.codec)
                     }
-                    LabeledContent("Kayıt klasörü") {
+                    LabeledContent(Self.folder.title) {
                         HStack {
                             Text(service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).foregroundStyle(.secondary).lineLimit(1)
                             Button("Değiştir…") { service.chooseFolder() }
                         }
                     }
-                    LabeledContent("Başlat / durdur") {
+                    .settingsSearchAnchor(Self.folder)
+                    LabeledContent(Self.shortcut.title) {
                         KeyComboRecorder(combo: $service.settings.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 })
                     }
+                    .settingsSearchAnchor(Self.shortcut)
                 }
                 .disabled(service.isRecording || service.transitioning)
                 .frame(maxWidth: .infinity, alignment: .leading)

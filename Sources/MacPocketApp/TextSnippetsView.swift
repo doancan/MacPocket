@@ -7,6 +7,13 @@ import UniformTypeIdentifiers
 /// Tools → Metin Kısayolları: the snippet list beside the editor of the selected one, the try-it field, and the apps
 /// no snippet expands in.
 struct TextSnippetsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, excluded]
+    private static let enabled = SettingsSearchItem("textSnippets.enabled", section: "", title: "Metin kısayollarını aç",
+                                                    keywords: "text expansion snippets")
+    private static let excluded = SettingsSearchItem("textSnippets.excluded", section: "", title: "Hariç tutulan uygulamalar",
+                                                     keywords: "exclude ignore apps yok say")
+
     @ObservedObject private var service: TextSnippetService
     @ObservedObject private var runtime = PocketModuleRuntime.shared
     @State private var selection: UUID?
@@ -33,14 +40,16 @@ struct TextSnippetsView: View {
                     if !runtime.available.contains(.textSnippets) {
                         PocketModuleOffCard(module: .textSnippets)
                     } else {
-                        PocketFeatureSwitchCard(title: "Metin kısayollarını aç",
+                        PocketFeatureSwitchCard(title: Self.enabled.titleKey,
                                                 detail: "Yazdığın son birkaç karakter yalnız bellekte tutulur; parola alanlarında, Güvenli Giriş açıkken ve hariç tuttuğun uygulamalarda hiçbir şey yapılmaz.",
                                                 isOn: $service.settings.enabled)
+                            .settingsSearchAnchor(Self.enabled)
                         library
                         TextSnippetTryField(service: service)
                         TextSnippetAppsCard(apps: $service.settings.excludedApps,
-                                            title: "Hariç tutulan uygulamalar",
+                                            title: Self.excluded.titleKey,
                                             detail: "Bu uygulamalarda hiçbir kısayol açılmaz. Parola yöneticileri her zaman hariçtir.")
+                            .settingsSearchAnchor(Self.excluded)
                     }
                 }
                 .padding(.bottom, PocketSpacing.l)

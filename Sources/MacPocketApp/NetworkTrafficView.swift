@@ -155,6 +155,11 @@ final class NetworkTrafficModel: ObservableObject {
 /// Tools → Ağ Trafiği: which apps are using the network right now and how much they moved since the page
 /// opened.
 struct NetworkTrafficView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [groupsHelpers]
+    private static let groupsHelpers = SettingsSearchItem("network.trafficGroups", section: "",
+                                                          title: "Yardımcı süreçleri uygulamada topla", keywords: "group helper processes")
+
     @StateObject private var traffic = NetworkTrafficModel()
     @State private var windowVisible = false
     @State private var search = ""
@@ -216,7 +221,8 @@ struct NetworkTrafficView: View {
         HStack(spacing: PocketSpacing.m) {
             PocketSearchField("Uygulama, süreç veya PID ara…", text: $search, focus: $searchFocused).frame(maxWidth: 280)
             Toggle("Yalnız şu an trafiği olanlar", isOn: $activeOnly).toggleStyle(.checkbox)
-            Toggle("Yardımcı süreçleri uygulamada topla", isOn: $traffic.groupByApp).toggleStyle(.checkbox)
+            Toggle(Self.groupsHelpers.title, isOn: $traffic.groupByApp).toggleStyle(.checkbox)
+                .settingsSearchAnchor(Self.groupsHelpers)
             Spacer(minLength: 0)
         }
     }

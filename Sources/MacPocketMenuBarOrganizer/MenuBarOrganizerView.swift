@@ -5,6 +5,11 @@ import SwiftUI
 
 /// Tools → Menü Çubuğu Düzenleyici: sort other apps' menu bar items and split them into three groups.
 package struct MenuBarOrganizerView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    package static let searchItems = [enabledItem] + MenuBarOrganizerSettingsForm.searchItems
+    private static let enabledItem = SettingsSearchItem("menuBarOrganizer.enabled", section: "",
+                                                        title: "Menü çubuğu düzenleyiciyi etkinleştir", keywords: "hide icons simgeleri gizle bartender")
+
     @ObservedObject var service: MenuBarOrganizerService
     @State private var section: Section
 
@@ -24,10 +29,11 @@ package struct MenuBarOrganizerView: View {
             PocketPageHeading(title: "Menü Çubuğu Düzenleyici",
                               subtitle: "Menü çubuğu simgelerini sırala; uygulamaları görünür, gizli ve hep gizli gruplara ayır.",
                               icon: "menubar.rectangle") {
-                Toggle("Menü çubuğu düzenleyiciyi etkinleştir", isOn: Binding(get: { service.enabled }, set: service.setEnabled))
+                Toggle(Self.enabledItem.title, isOn: Binding(get: { service.enabled }, set: service.setEnabled))
                     .pocketSwitch().labelsHidden()
                     .disabled(!service.isAvailable && !service.enabled)
-                    .help("Menü çubuğu düzenleyiciyi etkinleştir")
+                    .help(Self.enabledItem.title)
+                    .settingsSearchAnchor(Self.enabledItem)
             } summary: {
                 summary
             }
@@ -38,6 +44,7 @@ package struct MenuBarOrganizerView: View {
             }
         }
         .pocketPage()
+        .onSettingsSearch(of: MenuBarOrganizerSettingsForm.searchItems) { _ in section = .settings }
         .task { await service.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in service.refreshPermission() }
     }

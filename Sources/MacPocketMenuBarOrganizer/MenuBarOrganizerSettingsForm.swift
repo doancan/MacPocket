@@ -27,6 +27,19 @@ extension MenuBarRehideDelay {
 
 /// The Ayarlar tab: the control status item, how hidden icons are shown again, and the limits.
 struct MenuBarOrganizerSettingsForm: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [showsControl, controlSymbol, hiddenCount, shortcut, rehide]
+    private static let showsControl = SettingsSearchItem("menuBarOrganizer.control", section: "Gizli simgeler düğmesi",
+                                                         title: "Menü çubuğunda düğmeyi göster", keywords: "button")
+    private static let controlSymbol = SettingsSearchItem("menuBarOrganizer.symbol", section: "Gizli simgeler düğmesi", title: "Simge",
+                                                          keywords: "icon")
+    private static let hiddenCount = SettingsSearchItem("menuBarOrganizer.count", section: "Gizli simgeler düğmesi",
+                                                        title: "Gizli simge sayısını göster", keywords: "badge rozet")
+    private static let shortcut = SettingsSearchItem("menuBarOrganizer.shortcut", section: "Gösterme ve yeniden gizleme",
+                                                     title: "Gizli simgeleri göster/gizle", keywords: "shortcut hotkey kısayol")
+    private static let rehide = SettingsSearchItem("menuBarOrganizer.rehide", section: "Gösterme ve yeniden gizleme",
+                                                   title: "Kendiliğinden yeniden gizle", keywords: "auto hide delay süre")
+
     @ObservedObject var service: MenuBarOrganizerService
 
     private func binding<Value>(_ keyPath: WritableKeyPath<MenuBarOrganizerSettings, Value>) -> Binding<Value> {
@@ -36,8 +49,9 @@ struct MenuBarOrganizerSettingsForm: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Menü çubuğunda düğmeyi göster", isOn: binding(\.showsControl))
-                Picker("Simge", selection: binding(\.controlSymbol)) {
+                Toggle(Self.showsControl.title, isOn: binding(\.showsControl))
+                    .settingsSearchAnchor(Self.showsControl)
+                Picker(Self.controlSymbol.title, selection: binding(\.controlSymbol)) {
                     ForEach(MenuBarControlSymbol.allCases, id: \.self) { symbol in
                         Label {
                             Text(symbol.title)
@@ -49,8 +63,10 @@ struct MenuBarOrganizerSettingsForm: View {
                 }
                 .pocketMenuPicker()
                 .disabled(!service.settings.showsControl)
-                Toggle("Gizli simge sayısını göster", isOn: binding(\.showsHiddenCount))
+                .settingsSearchAnchor(Self.controlSymbol)
+                Toggle(Self.hiddenCount.title, isOn: binding(\.showsHiddenCount))
                     .disabled(!service.settings.showsControl)
+                    .settingsSearchAnchor(Self.hiddenCount)
             } header: {
                 Text("Gizli simgeler düğmesi")
             } footer: {
@@ -59,16 +75,18 @@ struct MenuBarOrganizerSettingsForm: View {
             }
 
             Section {
-                LabeledContent("Gizli simgeleri göster/gizle") {
+                LabeledContent(Self.shortcut.title) {
                     KeyComboRecorder(combo: binding(\.shortcut), allowsClearing: true, recording: { service.recordingShortcut = $0 })
                 }
+                .settingsSearchAnchor(Self.shortcut)
                 if service.shortcutFailed, let shortcut = service.settings.shortcut {
                     PocketMessage("\(KeyComboPresentation.displayName(shortcut)) kaydedilemedi; başka bir uygulama kullanıyor olabilir.", tone: .warning)
                 }
-                Picker("Kendiliğinden yeniden gizle", selection: binding(\.rehideDelay)) {
+                Picker(Self.rehide.title, selection: binding(\.rehideDelay)) {
                     ForEach(MenuBarRehideDelay.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pocketMenuPicker()
+                .settingsSearchAnchor(Self.rehide)
                 if !service.settings.showsControl, service.settings.shortcut == nil, service.settings.rehideDelay == .never {
                     PocketMessage("Gizli simgeleri göstermenin tek yolu bu sayfa olacak. Bir kısayol ata.", tone: .warning)
                 }

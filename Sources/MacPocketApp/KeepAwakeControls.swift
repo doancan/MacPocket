@@ -113,31 +113,43 @@ struct AwakeDurationButtons: View {
 
 /// Battery protection: the charge at which a running session ends on battery power.
 struct AwakeBatteryGuardPicker: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [item]
+    static let item = SettingsSearchItem("power.awake.battery", section: "Uyanık tut", title: "Pil koruması",
+                                                 keywords: "battery protection şarj")
+
     @AppStorage(AwakeBatteryGuard.key) private var floor = 0
 
     var body: some View {
-        Picker("Pil koruması", selection: $floor) {
+        Picker(Self.item.title, selection: $floor) {
             Text("Kapalı").tag(0)
             ForEach(AwakeBatteryGuard.choices.filter { $0 > 0 }, id: \.self) { value in Text("%\(value) altında durdur").tag(value) }
         }
         .pocketMenuPicker()
         .help("Pille çalışırken şarj bu seviyeye inince uyanık tutma kendiliğinden biter.")
+        .settingsSearchAnchor(Self.item)
     }
 }
 
 /// Opt-in: start the manual session again at the next launch if it was running when MacPocket quit.
 struct AwakeResumeToggle: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [item]
+    private static let item = SettingsSearchItem("power.awake.resume", section: "Uyanık tut", title: "Yeniden başlatınca son durumu sürdür",
+                                                 keywords: "restart resume keep awake")
+
     @AppStorage(AwakeResume.enabledKey) private var enabled = false
 
     var body: some View {
         Toggle(isOn: $enabled) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Yeniden başlatınca son durumu sürdür")
+                Text(Self.item.title)
                 Text("Uyanık tutma açıkken MacPocket kapanır ya da Mac yeniden başlarsa, süre dolmadıysa aynı ayarlarla geri açılır.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .pocketSwitchRow()
+        .settingsSearchAnchor(Self.item)
     }
 }
 
@@ -145,6 +157,11 @@ struct AwakeResumeToggle: View {
 /// macOS. It shows what the running session really does and changes that session in place; with no session it is
 /// the choice for the next one. The Power page and the menu bar panel share it.
 struct AwakeDisplayPicker: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [item]
+    private static let item = SettingsSearchItem("power.awake.display", section: "Uyanık tut", title: "Uyanıkken ekran",
+                                                 keywords: "display sleep keep awake ekran kapansın")
+
     var model: PocketModel
     /// The Power page explains the choice under the row; the menu bar panel has no room for it.
     var explained = true
@@ -160,8 +177,8 @@ struct AwakeDisplayPicker: View {
         let choice = AwakeDisplayChoice(keepsDisplayOn: session?.keepDisplayAwake ?? preferred, idleOff: idleOff)
         VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
             // The panel is narrow: a short label that never wraps and a small pop-up, like its other controls.
-            StudioRow(title: explained ? "Uyanıkken ekran" : "Ekran") {
-                Picker("Uyanıkken ekran", selection: Binding(get: { choice }, set: choose)) {
+            StudioRow(title: explained ? Self.item.titleKey : "Ekran") {
+                Picker(Self.item.title, selection: Binding(get: { choice }, set: choose)) {
                     ForEach(AwakeDisplayChoice.all, id: \.self) { Text($0.title).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
@@ -172,6 +189,7 @@ struct AwakeDisplayPicker: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .settingsSearchAnchor(Self.item)
     }
 
     private func choose(_ choice: AwakeDisplayChoice) {

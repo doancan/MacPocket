@@ -5,6 +5,8 @@ import SwiftUI
 /// Geliştirici › Depolama Yeri: choose an external drive once; build output and large caches go there through
 /// each tool's own setting and come back to the Mac while the drive is away (ADR 0014).
 struct DeveloperStorageLocationView: View {
+    static let searchItems = DeveloperStorageVolumeCard.searchItems
+
     @State private var model = DeveloperStorageLocationModel()
     @State private var confirmingMove = false
     @State private var confirmingUndoAll = false
@@ -369,6 +371,11 @@ private struct DeveloperStorageMoveProgressRow: View {
 // MARK: - Volume
 
 private struct DeveloperStorageVolumeCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [volume]
+    private static let volume = SettingsSearchItem("developer.storage.volume", section: "", title: "Geliştirici diski",
+                                                   keywords: "developer drive external ssd harici")
+
     let model: DeveloperStorageLocationModel
     @Binding var confirmingUndoAll: Bool
 
@@ -416,7 +423,7 @@ private struct DeveloperStorageVolumeCard: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            Picker("Geliştirici diski", selection: Binding(get: { model.chosenVolumeUUID }, set: { model.chosenVolumeUUID = $0 })) {
+            Picker(Self.volume.title, selection: Binding(get: { model.chosenVolumeUUID }, set: { model.chosenVolumeUUID = $0 })) {
                 ForEach(model.volumes, id: \.url) { volume in
                     Text(verbatim: label(for: volume)).tag(volume.uuid)
                 }
@@ -424,6 +431,7 @@ private struct DeveloperStorageVolumeCard: View {
             .pickerStyle(.menu)
             .frame(maxWidth: 420, alignment: .leading)
             .disabled(model.isBusy)
+            .settingsSearchAnchor(Self.volume)
             if let volume = model.volumes.first(where: { $0.uuid == model.chosenVolumeUUID }) ?? model.volumes.first {
                 volumeDetail(volume)
             }

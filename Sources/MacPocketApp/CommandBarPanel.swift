@@ -241,11 +241,23 @@ extension CommandSearchEntry.Kind {
         case .application: String(localized: "Uygulamalar")
         case .window: String(localized: "Pencereler")
         case .clipboard: String(localized: "Pano")
+        case .setting: String(localized: "Ayarlar")
         }
     }
 }
 
 struct CommandBarSettingsView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [shortcutItem, searchesApplications, searchesWindows, searchesClipboard]
+    private static let shortcutItem = SettingsSearchItem("commandBar.shortcut", section: "Kısayol ve kullanım", title: "Global kısayol",
+                                                         keywords: "shortcut hotkey")
+    private static let searchesApplications = SettingsSearchItem("commandBar.applications", section: "Arama kaynakları",
+                                                                 title: "Uygulamaları ara", keywords: "apps")
+    private static let searchesWindows = SettingsSearchItem("commandBar.windows", section: "Arama kaynakları",
+                                                            title: "Açık pencereleri ara", keywords: "windows")
+    private static let searchesClipboard = SettingsSearchItem("commandBar.clipboard", section: "Arama kaynakları",
+                                                              title: "Pano geçmişini ara", keywords: "clipboard history")
+
     @ObservedObject private var service = CommandBarService.shared
     @AppStorage("MacPocket.commandBar.applications") private var applications = true
     @AppStorage("MacPocket.commandBar.windows") private var windows = true
@@ -258,9 +270,10 @@ struct CommandBarSettingsView: View {
             }
             Form {
                 Section {
-                    LabeledContent("Global kısayol") {
+                    LabeledContent(Self.shortcutItem.title) {
                         KeyComboRecorder(combo: $service.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 })
                     }
+                    .settingsSearchAnchor(Self.shortcutItem)
                     if service.shortcut != nil, !service.shortcutRegistered {
                         Text("Kısayol kaydedilemedi. Başka bir uygulama kullanıyor olabilir; farklı bir kısayol seç.")
                             .foregroundStyle(.secondary)
@@ -273,9 +286,12 @@ struct CommandBarSettingsView: View {
                         .foregroundStyle(.secondary)
                 } header: { Text("Kısayol ve kullanım") }
                 Section {
-                    Toggle("Uygulamaları ara", isOn: $applications)
-                    Toggle("Açık pencereleri ara", isOn: $windows)
-                    Toggle("Pano geçmişini ara", isOn: $clipboard)
+                    Toggle(Self.searchesApplications.title, isOn: $applications)
+                        .settingsSearchAnchor(Self.searchesApplications)
+                    Toggle(Self.searchesWindows.title, isOn: $windows)
+                        .settingsSearchAnchor(Self.searchesWindows)
+                    Toggle(Self.searchesClipboard.title, isOn: $clipboard)
+                        .settingsSearchAnchor(Self.searchesClipboard)
                     Text("Pano geçmişi yalnız modülü açıksa görünür. Arama içeriği kaydedilmez; son kullanılan komutların kimlikleri ve sabitlenenler bu Mac’te tutulur.")
                         .foregroundStyle(.secondary)
                     Button("Son Kullanılanları Temizle") { service.clearRecent() }

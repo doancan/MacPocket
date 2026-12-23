@@ -69,11 +69,14 @@ struct PocketRootView: View {
                     .padding(.horizontal, 10).padding(.bottom, 10)
                 }
             } detail: {
-                Group { if windowOpen { destination } else { Color.clear } }
-                    // A short crossfade on page/tool changes only; nothing animates while a page is idle.
-                    .id(destinationKey)
-                    .transition(.opacity.combined(with: .offset(y: 6)))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: destinationKey)
+                // Outside the crossfade: a page fading out must not take the row meant for the one coming in.
+                SettingsSearchReveal(isActive: windowOpen, accepts: { $0.toolPage != nil }) {
+                    Group { if windowOpen { destination } else { Color.clear } }
+                        // A short crossfade on page/tool changes only; nothing animates while a page is idle.
+                        .id(destinationKey)
+                        .transition(.opacity.combined(with: .offset(y: 6)))
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: destinationKey)
+                }
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                     .clipped()
                     // One button language everywhere; explicit styles (.plain, .pocketPrimary…) still win.
@@ -166,6 +169,15 @@ struct PocketRootView: View {
     }
 
     @ViewBuilder private var destination: some View {
+        // Only a setting found by a search opens the page of a module that is off.
+        if let module = ModuleVisibility.blockingModule(owners: navigation.page.owners, available: modules.available) {
+            DisabledModuleView(module: module)
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         switch navigation.page {
         case .overview: OverviewView(model: model, applications: model.applications, navigation: navigation)
         case .performance: PerformanceView(model: model)
@@ -206,7 +218,8 @@ struct ToolPage: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
 
     var body: some View {
-        // Navigation never opens a tool of a module that is off; this covers a page left open in a closed window.
+        // Navigation opens a tool of a module that is off only for a setting found by a search; this also covers a
+        // page left open in a closed window.
         if let module = ModuleVisibility.blockingModule(owners: tool.owners, available: modules.available) {
             DisabledModuleView(module: module)
         } else {

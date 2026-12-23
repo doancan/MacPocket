@@ -6,14 +6,17 @@ import MacPocketUI
 import SwiftUI
 
 extension ScreenshotMode {
-    var localizedTitle: String {
+    var localizedTitle: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    var titleResource: LocalizedStringResource {
         switch self {
-        case .allInOne: String(localized: "Hepsi bir arada")
-        case .area: String(localized: "Alan")
-        case .window: String(localized: "Pencere")
-        case .fullscreen: String(localized: "Tam ekran")
-        case .previousArea: String(localized: "Önceki alan")
-        case .scrolling: String(localized: "Kaydırmalı")
+        case .allInOne: "Hepsi bir arada"
+        case .area: "Alan"
+        case .window: "Pencere"
+        case .fullscreen: "Tam ekran"
+        case .previousArea: "Önceki alan"
+        case .scrolling: "Kaydırmalı"
         }
     }
 
@@ -32,6 +35,39 @@ extension ScreenshotMode {
 /// Tools → Ekran Görüntüsü: capture buttons with their shortcuts, after-capture and saving options, and the
 /// history.
 struct ScreenshotView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        captureDelay, quickCopy, copyToClipboard, overlay, closeAfterDrag, autoClose, shutterSound, format, quality, destination,
+        folder
+    ]
+        + ScreenshotMode.allCases.map(shortcut) + DesktopTidyGroup.searchItems
+    private static let captureDelay = SettingsSearchItem("screenshot.delay", section: "", title: "Çekim gecikmesi",
+                                                         keywords: "timer countdown zamanlayıcı geri sayım")
+    private static let quickCopy = SettingsSearchItem("screenshot.quickCopy", section: "Çekimden sonra", title: "Hızlı kopyala",
+                                                      keywords: "clipboard pano")
+    private static let copyToClipboard = SettingsSearchItem("screenshot.copy", section: "Çekimden sonra", title: "Panoya kopyala",
+                                                            keywords: "clipboard")
+    private static let overlay = SettingsSearchItem("screenshot.overlay", section: "Çekimden sonra", title: "Köşede önizleme göster",
+                                                    keywords: "thumbnail küçük resim")
+    private static let closeAfterDrag = SettingsSearchItem("screenshot.closeAfterDrag", section: "Çekimden sonra",
+                                                           title: "Sürükleyince önizlemeyi kapat", keywords: "drag")
+    private static let autoClose = SettingsSearchItem("screenshot.autoClose", section: "Çekimden sonra",
+                                                      title: "Önizleme kendiliğinden kapansın", keywords: "timeout süre")
+    private static let shutterSound = SettingsSearchItem("screenshot.sound", section: "Çekimden sonra", title: "Deklanşör sesi",
+                                                         keywords: "shutter sound ses")
+    private static let format = SettingsSearchItem("screenshot.format", section: "Kaydetme", title: "Biçim",
+                                                   keywords: "png jpg heic dosya türü file format")
+    private static let quality = SettingsSearchItem("screenshot.quality", section: "Kaydetme", title: "Kalite",
+                                                    keywords: "sıkıştırma compression jpg heic")
+    private static let destination = SettingsSearchItem("screenshot.destination", section: "Kaydetme", title: "Kaydetme yeri",
+                                                        keywords: "save location nereye")
+    private static let folder = SettingsSearchItem("screenshot.folder", section: "Kaydetme", title: "Klasör", keywords: "save folder konum")
+
+    /// The shortcut of a capture button, changed on the button itself.
+    private nonisolated static func shortcut(_ mode: ScreenshotMode) -> SettingsSearchItem {
+        SettingsSearchItem("screenshot.shortcut." + mode.rawValue, section: "Kısayollar", title: mode.titleResource, keywords: "shortcut hotkey tuş")
+    }
+
     @ObservedObject private var service = ScreenshotService.shared
     @ObservedObject private var pins = ScreenshotService.shared.pins
     // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
@@ -90,7 +126,7 @@ struct ScreenshotView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: PocketSpacing.m)], spacing: PocketSpacing.m) {
                 ForEach(ScreenshotMode.allCases, id: \.self) { mode in
-                    CaptureModeTile(mode: mode, service: service)
+                    CaptureModeTile(mode: mode, service: service).settingsSearchAnchor(Self.shortcut(mode))
                 }
             }
             captureDelayRow
@@ -123,9 +159,9 @@ struct ScreenshotView: View {
     private var captureDelayRow: some View {
         HStack(spacing: PocketSpacing.s) {
             Image(systemName: "timer").foregroundStyle(.secondary).accessibilityHidden(true)
-            Text("Çekim gecikmesi")
+            Text(Self.captureDelay.title)
             Spacer()
-            Picker("Çekim gecikmesi", selection: $service.settings.captureDelay) {
+            Picker(Self.captureDelay.title, selection: $service.settings.captureDelay) {
                 ForEach(ScreenshotDelay.allCases, id: \.self) { delay in
                     if let seconds = delay.seconds { Text("\(seconds) sn").tag(delay) } else { Text("Kapalı").tag(delay) }
                 }
@@ -133,6 +169,7 @@ struct ScreenshotView: View {
             .labelsHidden().fixedSize()
             .pocketMenuPicker()
         }
+        .settingsSearchAnchor(Self.captureDelay)
         .help("Menü ya da üzerine gelinen öğe gibi bir durumu çekmek için çekimden önce bekler.")
     }
 
@@ -140,37 +177,43 @@ struct ScreenshotView: View {
 
     private var afterCaptureGroup: some View {
         SettingsGroup(title: "Çekimden sonra") {
-            SettingsRow(symbol: "bolt.fill", color: .pink, title: "Hızlı kopyala") {
-                Toggle("Hızlı kopyala", isOn: $service.settings.quickCopy).labelsHidden()
+            SettingsRow(symbol: "bolt.fill", color: .pink, title: Self.quickCopy.titleKey) {
+                Toggle(Self.quickCopy.title, isOn: $service.settings.quickCopy).labelsHidden()
             }
-            SettingsRow(symbol: "doc.on.doc.fill", color: .blue, title: "Panoya kopyala",
+            .settingsSearchAnchor(Self.quickCopy)
+            SettingsRow(symbol: "doc.on.doc.fill", color: .blue, title: Self.copyToClipboard.titleKey,
                         detail: service.settings.quickCopy ? String(localized: "Hızlı kopyalamada hep açık") : nil) {
-                Toggle("Panoya kopyala", isOn: copyBinding).labelsHidden()
+                Toggle(Self.copyToClipboard.title, isOn: copyBinding).labelsHidden()
             }
             .disabled(service.settings.quickCopy)
+            .settingsSearchAnchor(Self.copyToClipboard)
             // Quick copy shows its own brief picture instead of the card, so the card's options go away.
             if !service.settings.quickCopy {
-                SettingsRow(symbol: "rectangle.inset.bottomleft.filled", color: .purple, title: "Köşede önizleme göster") {
-                    Toggle("Köşede önizleme göster", isOn: $service.settings.showOverlay).labelsHidden()
+                SettingsRow(symbol: "rectangle.inset.bottomleft.filled", color: .purple, title: Self.overlay.titleKey) {
+                    Toggle(Self.overlay.title, isOn: $service.settings.showOverlay).labelsHidden()
                 }
+                .settingsSearchAnchor(Self.overlay)
                 Group {
-                    SettingsRow(symbol: "hand.draw.fill", color: .orange, title: "Sürükleyince önizlemeyi kapat") {
-                        Toggle("Sürükleyince önizlemeyi kapat", isOn: $service.settings.closeOverlayAfterDrag).labelsHidden()
+                    SettingsRow(symbol: "hand.draw.fill", color: .orange, title: Self.closeAfterDrag.titleKey) {
+                        Toggle(Self.closeAfterDrag.title, isOn: $service.settings.closeOverlayAfterDrag).labelsHidden()
                     }
-                    SettingsRow(symbol: "timer", color: .gray, title: "Önizleme kendiliğinden kapansın") {
-                        Picker("Önizleme kendiliğinden kapansın", selection: $service.settings.overlayAutoClose) {
+                    .settingsSearchAnchor(Self.closeAfterDrag)
+                    SettingsRow(symbol: "timer", color: .gray, title: Self.autoClose.titleKey) {
+                        Picker(Self.autoClose.title, selection: $service.settings.overlayAutoClose) {
                             Text("Hayır").tag(Int?.none)
                             ForEach([5, 10, 30], id: \.self) { seconds in Text("\(seconds) sn sonra").tag(Int?.some(seconds)) }
                         }
                         .labelsHidden().fixedSize()
                             .pocketMenuPicker()
                     }
+                    .settingsSearchAnchor(Self.autoClose)
                 }
                 .disabled(!service.settings.showOverlay)
             }
-            SettingsRow(symbol: "speaker.wave.2.fill", color: .red, title: "Deklanşör sesi") {
-                Toggle("Deklanşör sesi", isOn: $service.settings.playSound).labelsHidden()
+            SettingsRow(symbol: "speaker.wave.2.fill", color: .red, title: Self.shutterSound.titleKey) {
+                Toggle(Self.shutterSound.title, isOn: $service.settings.playSound).labelsHidden()
             }
+            .settingsSearchAnchor(Self.shutterSound)
             Text("Hızlı kopyalamada her çekim panoya kopyalanır, köşede kısa bir süre görünür ve kendiliğinden kapanır; önizleme kartı açılmaz.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
@@ -185,25 +228,27 @@ struct ScreenshotView: View {
 
     private var savingGroup: some View {
         SettingsGroup(title: "Kaydetme") {
-            SettingsRow(symbol: "photo.fill", color: .indigo, title: "Biçim") {
-                Picker("Biçim", selection: $service.settings.format) {
+            SettingsRow(symbol: "photo.fill", color: .indigo, title: Self.format.titleKey) {
+                Picker(Self.format.title, selection: $service.settings.format) {
                     Text(verbatim: "PNG").tag(ScreenshotFormat.png)
                     Text(verbatim: "JPG").tag(ScreenshotFormat.jpg)
                     Text(verbatim: "HEIC").tag(ScreenshotFormat.heic)
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
+            .settingsSearchAnchor(Self.format)
             if service.settings.format != .png {
-                SettingsRow(symbol: "dial.medium.fill", color: .teal, title: "Kalite") {
+                SettingsRow(symbol: "dial.medium.fill", color: .teal, title: Self.quality.titleKey) {
                     HStack {
                         Slider(value: $service.settings.quality, in: 0.5...1).frame(width: 120)
                         Text(service.settings.quality, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
                     }
                 }
+                .settingsSearchAnchor(Self.quality)
             }
-            SettingsRow(symbol: "square.and.arrow.down.fill", color: .green, title: "Kaydetme yeri") {
-                Picker("Kaydetme yeri", selection: $service.settings.saveDestination) {
+            SettingsRow(symbol: "square.and.arrow.down.fill", color: .green, title: Self.destination.titleKey) {
+                Picker(Self.destination.title, selection: $service.settings.saveDestination) {
                     Text("Klasöre kaydet").tag(ScreenshotSaveDestination.folder)
                     Text("Her seferinde sor").tag(ScreenshotSaveDestination.ask)
                     Text("Hiç kaydetme").tag(ScreenshotSaveDestination.none)
@@ -211,8 +256,9 @@ struct ScreenshotView: View {
                 .labelsHidden().fixedSize()
                 .pocketMenuPicker()
             }
+            .settingsSearchAnchor(Self.destination)
             // Also where the preview card's Save and the editor put a capture, whatever the destination.
-            SettingsRow(symbol: "folder.fill", color: .blue, title: "Klasör",
+            SettingsRow(symbol: "folder.fill", color: .blue, title: Self.folder.titleKey,
                         detail: service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
                 HStack(spacing: PocketSpacing.xs) {
                     Button("Değiştir…") { chooseFolder() }
@@ -221,6 +267,7 @@ struct ScreenshotView: View {
                         .accessibilityLabel("Klasörü aç")
                 }
             }
+            .settingsSearchAnchor(Self.folder)
             Text("Saydam pencere gölgeleri PNG ve HEIC’te korunur; JPG’de beyaz zemine basılır.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
@@ -471,6 +518,7 @@ struct SettingsGroup<Content: View>: View {
                     }
                 }
             }
+            .environment(\.settingsSearchRowsFillCard, true)
             .pocketCard(padding: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

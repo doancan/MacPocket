@@ -5,6 +5,13 @@ import MacPocketShared
 
 /// Every pmset setting per power source, with a confirm-then-authenticate edit flow.
 struct PowerSettingsPanel: View {
+    /// The rows Settings search finds: what this card can change. macOS lists only what the Mac has.
+    static let searchItems = PMSettingKey.allCases.filter { $0.isEditable && !$0.hasSystemSettingsControl }.map(item)
+    private nonisolated static func item(_ key: PMSettingKey) -> SettingsSearchItem {
+        SettingsSearchItem("power.setting." + key.rawValue, section: "Güç ayarları", title: key.titleResource,
+                           keywords: "pmset sleep uyku " + key.rawValue)
+    }
+
     var center: PowerCenterModel
     @State private var selectedProfile: PMPowerProfile?
 
@@ -59,6 +66,7 @@ struct PowerSettingsPanel: View {
                 Divider()
                 ForEach(profile.terminalOnlyValues) { value in
                     PowerSettingRow(value: value, live: liveValue(for: value), profile: profile.profile, center: center)
+                        .settingsSearchAnchor(value.key.map(Self.item))
                     Divider()
                 }
             }

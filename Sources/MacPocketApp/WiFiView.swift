@@ -281,6 +281,12 @@ enum WiFiSort: String, CaseIterable, Identifiable {
 }
 
 struct WiFiView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [autoScan]
+    private static let autoScan = SettingsSearchItem("network.wifiAutoScan", section: "Çevredeki ağlar",
+                                                     title: "\(Int(WiFiModel.autoScanInterval)) sn’de bir tara",
+                                                     keywords: "auto scan refresh otomatik tarama yenile")
+
     @StateObject private var model = WiFiModel()
     @State private var windowVisible = false
     @State private var band: WiFiBand?
@@ -474,8 +480,9 @@ struct WiFiView: View {
                 .fixedSize()
                     .pocketMenuPicker()
                 Spacer(minLength: 0)
-                Toggle(String(localized: "\(Int(WiFiModel.autoScanInterval)) sn’de bir tara"), isOn: $model.autoScan)
+                Toggle(Self.autoScan.title, isOn: $model.autoScan)
                     .toggleStyle(.checkbox)
+                    .settingsSearchAnchor(Self.autoScan)
             }
             if visible.isEmpty {
                 Text(model.scanning ? "Taranıyor…" : "Ağ bulunamadı.").foregroundStyle(.secondary)

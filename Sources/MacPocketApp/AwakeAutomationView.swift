@@ -5,6 +5,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct AwakeAutomationView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [enabled, conditions, timeLimit, displayItem, lockItem]
+    private static let enabled = SettingsSearchItem("power.awake.automation", section: "Uyanık tut", title: "Koşullu uyanık tutma",
+                                                    keywords: "keep awake automation otomasyon")
+    private static let conditions = SettingsSearchItem("power.awake.conditions", section: "Uyanık tut", title: "Koşullar",
+                                                       keywords: "automation otomasyon app running charging uygulama")
+    private static let timeLimit = SettingsSearchItem("power.awake.limit", section: "Uyanık tut", title: "Otomasyonun süre sınırı",
+                                                      keywords: "automation limit")
+    private static let displayItem = SettingsSearchItem("power.awake.automationDisplay", section: "Uyanık tut",
+                                                        title: "Otomasyonda ekranı da açık tut", keywords: "automation display")
+    private static let lockItem = SettingsSearchItem("power.awake.automationLock", section: "Uyanık tut",
+                                                     title: "Oturum kilitliyken duraklat", keywords: "automation lock pause")
+
     @ObservedObject var service: AwakeAutomationService
     @State private var selectionError: String?
 
@@ -36,15 +49,17 @@ struct AwakeAutomationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Toggle("Koşullu uyanık tutma", isOn: $service.settings.enabled)
-                .pocketSwitchRow().accessibilityLabel("Koşullu uyanık tutma")
+            Toggle(Self.enabled.title, isOn: $service.settings.enabled)
+                .pocketSwitchRow().accessibilityLabel(Self.enabled.title)
+                .settingsSearchAnchor(Self.enabled)
             if service.settings.enabled {
                 Text(service.ownedSessionID != nil ? String(localized: "Koşullu uyanık tutma etkin") : service.status.localizedTitle)
                     .font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-                Picker("Koşullar", selection: $service.settings.match) {
+                Picker(Self.conditions.title, selection: $service.settings.match) {
                     ForEach(AwakeAutomationMatch.allCases) { Text($0.localizedTitle).tag($0) }
-                }.accessibilityLabel("Koşullar")
+                }.accessibilityLabel(Self.conditions.title)
                     .pocketMenuPicker()
+                    .settingsSearchAnchor(Self.conditions)
                 ForEach(AwakeAutomationCondition.allCases) { condition in
                     HStack {
                         Toggle(condition.localizedTitle, isOn: Binding(get: { service.settings.conditions.contains(condition) }, set: { on in
@@ -73,7 +88,7 @@ struct AwakeAutomationView: View {
                         Text("Uygulama koşulunu kullanmak için en az bir uygulama seç.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Picker("Otomasyonun süre sınırı", selection: limit) {
+                Picker(Self.timeLimit.title, selection: limit) {
                     if let label = Self.customLimitLabel(minutes: service.settings.effectiveMinutes) {
                         Text(verbatim: label).tag(service.settings.effectiveMinutes)
                         Divider()
@@ -82,10 +97,13 @@ struct AwakeAutomationView: View {
                         if minutes == Self.presetLimitMinutes.last { Divider() }
                         Text(Self.presetTitle(minutes)).tag(minutes)
                     }
-                }.accessibilityLabel("Otomasyonun süre sınırı")
+                }.accessibilityLabel(Self.timeLimit.title)
                     .pocketMenuPicker()
-                Toggle("Otomasyonda ekranı da açık tut", isOn: $service.settings.keepDisplayAwake)
-                Toggle("Oturum kilitliyken duraklat", isOn: $service.settings.pauseWhenLocked)
+                    .settingsSearchAnchor(Self.timeLimit)
+                Toggle(Self.displayItem.title, isOn: $service.settings.keepDisplayAwake)
+                    .settingsSearchAnchor(Self.displayItem)
+                Toggle(Self.lockItem.title, isOn: $service.settings.pauseWhenLocked)
+                    .settingsSearchAnchor(Self.lockItem)
                 Text("Koşullar bitince otomasyon durur. Süre sınırı, kilitte geçen süreyi de kapsar; koşullar yeniden sağlanmadan kendiliğinden yenilenmez.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if service.status == .manualPause || service.status == .limitReached {

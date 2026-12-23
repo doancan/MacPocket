@@ -61,6 +61,7 @@ package struct PocketPageHeading<Accessory: View, Summary: View>: View {
                 subtitleText
 
             }
+            .settingsSearchPageAnchor()
         }
     }
 }

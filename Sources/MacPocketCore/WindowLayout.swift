@@ -12,27 +12,30 @@ public enum WindowLayoutAction: String, CaseIterable, Codable, Identifiable, Sen
 
     public var id: String { rawValue }
 
-    public var title: String {
+    public var title: String { String(localized: titleResource) }
+
+    /// The title before it is resolved, so a search can also find it in the other language.
+    public var titleResource: LocalizedStringResource {
         switch self {
-        case .leftHalf: String(localized: "Sol yarı")
-        case .rightHalf: String(localized: "Sağ yarı")
-        case .topHalf: String(localized: "Üst yarı")
-        case .bottomHalf: String(localized: "Alt yarı")
-        case .topLeft: String(localized: "Sol üst çeyrek")
-        case .topRight: String(localized: "Sağ üst çeyrek")
-        case .bottomLeft: String(localized: "Sol alt çeyrek")
-        case .bottomRight: String(localized: "Sağ alt çeyrek")
-        case .leftThird: String(localized: "Sol üçte bir")
-        case .centerThird: String(localized: "Orta üçte bir")
-        case .rightThird: String(localized: "Sağ üçte bir")
-        case .leftTwoThirds: String(localized: "Sol üçte iki")
-        case .rightTwoThirds: String(localized: "Sağ üçte iki")
-        case .maximize: String(localized: "Büyüt")
-        case .almostMaximize: String(localized: "Neredeyse tam ekran")
-        case .center: String(localized: "Ortala")
-        case .nextDisplay: String(localized: "Sonraki ekrana taşı")
-        case .previousDisplay: String(localized: "Önceki ekrana taşı")
-        case .restore: String(localized: "Önceki konuma döndür")
+        case .leftHalf: "Sol yarı"
+        case .rightHalf: "Sağ yarı"
+        case .topHalf: "Üst yarı"
+        case .bottomHalf: "Alt yarı"
+        case .topLeft: "Sol üst çeyrek"
+        case .topRight: "Sağ üst çeyrek"
+        case .bottomLeft: "Sol alt çeyrek"
+        case .bottomRight: "Sağ alt çeyrek"
+        case .leftThird: "Sol üçte bir"
+        case .centerThird: "Orta üçte bir"
+        case .rightThird: "Sağ üçte bir"
+        case .leftTwoThirds: "Sol üçte iki"
+        case .rightTwoThirds: "Sağ üçte iki"
+        case .maximize: "Büyüt"
+        case .almostMaximize: "Neredeyse tam ekran"
+        case .center: "Ortala"
+        case .nextDisplay: "Sonraki ekrana taşı"
+        case .previousDisplay: "Önceki ekrana taşı"
+        case .restore: "Önceki konuma döndür"
         }
     }
 

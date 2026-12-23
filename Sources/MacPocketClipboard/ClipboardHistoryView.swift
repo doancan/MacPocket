@@ -7,6 +7,10 @@ import UniformTypeIdentifiers
 
 /// Tools → Pano Geçmişi: browse the history and configure capture, privacy and the panel shortcut.
 package struct ClipboardHistoryView: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    package static let searchItems = [enabled] + ClipboardSettingsForm.searchItems
+    private static let enabled = SettingsSearchItem("clipboard.enabled", section: "", title: "Pano geçmişi")
+
     private enum Section: String, CaseIterable { case history, settings }
 
     @ObservedObject private var service: ClipboardService
@@ -23,10 +27,11 @@ package struct ClipboardHistoryView: View {
                               icon: "doc.on.clipboard") {
                 HStack(spacing: PocketSpacing.m) {
                     if service.settings.enabled { ClipboardPauseMenu(service: service) }
-                    Toggle("Pano geçmişi", isOn: $service.settings.enabled)
+                    Toggle(Self.enabled.title, isOn: $service.settings.enabled)
                         .pocketSwitch()
                         .labelsHidden()
                         .help(service.settings.enabled ? "Pano geçmişini kapat" : "Pano geçmişini aç")
+                        .settingsSearchAnchor(Self.enabled)
                 }
             } summary: {
                 status
@@ -40,6 +45,7 @@ package struct ClipboardHistoryView: View {
             }
         }
         .pocketPage()
+        .onSettingsSearch(of: ClipboardSettingsForm.searchItems) { _ in section = .settings }
         .onAppear { service.refreshPasteAccess() }
     }
 
@@ -181,6 +187,38 @@ private struct ClipboardHistoryBrowser: View {
 // MARK: - Settings
 
 struct ClipboardSettingsForm: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [
+        panelShortcut, pasteOnSelect, stackShortcut, capacity, retention, keepImages, saveToDisk, excludedApps, clearAfter,
+        clearOnSleep, shortSecrets, cleanLinks, extraParameters
+    ]
+    private static let panelShortcut = SettingsSearchItem("clipboard.shortcut", section: "Panel", title: "Paneli aç",
+                                                          keywords: "shortcut hotkey kısayol")
+    private static let pasteOnSelect = SettingsSearchItem("clipboard.pasteOnSelect", section: "Panel",
+                                                          title: "Seçilen öğeyi öndeki uygulamaya yapıştır", keywords: "paste")
+    private static let stackShortcut = SettingsSearchItem("clipboard.stack", section: "Yapıştırma yığını",
+                                                          title: "Başlat / sıradakini yapıştır", keywords: "paste stack shortcut hotkey kısayol")
+    private static let capacity = SettingsSearchItem("clipboard.capacity", section: "Kayıt", title: "En fazla",
+                                                     keywords: "limit item count öğe sayısı sınır")
+    private static let retention = SettingsSearchItem("clipboard.retention", section: "Kayıt", title: "Saklama süresi",
+                                                      keywords: "history days gün")
+    private static let keepImages = SettingsSearchItem("clipboard.images", section: "Kayıt", title: "Görselleri de sakla",
+                                                       keywords: "images pictures resim")
+    private static let saveToDisk = SettingsSearchItem("clipboard.disk", section: "Kayıt", title: "Geçmişi diske kaydet",
+                                                       keywords: "history persist")
+    private static let excludedApps = SettingsSearchItem("clipboard.excluded", section: "", title: "Kaydedilmeyen uygulamalar",
+                                                         keywords: "ignore apps hariç yok say")
+    private static let clearAfter = SettingsSearchItem("clipboard.clearAfter", section: "Gizlilik", title: "Sistem panosunu boşalt",
+                                                       keywords: "clear clipboard temizle")
+    private static let clearOnSleep = SettingsSearchItem("clipboard.clearOnSleep", section: "Gizlilik",
+                                                         title: "Uykuya geçince ve ekran kilitlenince boşalt", keywords: "clear lock temizle")
+    private static let shortSecrets = SettingsSearchItem("clipboard.secrets", section: "Gizlilik",
+                                                         title: "Anahtar ve belirteçleri yalnız 2 dakika tut", keywords: "password parola token api key secret")
+    private static let cleanLinks = SettingsSearchItem("clipboard.links", section: "Bağlantılar",
+                                                       title: "Kopyalanan bağlantılardan izleme parametrelerini temizle", keywords: "tracking utm url")
+    private static let extraParameters = SettingsSearchItem("clipboard.parameters", section: "Bağlantılar", title: "Ek parametreler",
+                                                            keywords: "tracking utm url")
+
     @ObservedObject var service: ClipboardService
     @State private var parameters = ""
     @State private var confirmErase = false
@@ -189,12 +227,14 @@ struct ClipboardSettingsForm: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Paneli aç") {
+                LabeledContent(Self.panelShortcut.title) {
                     KeyComboRecorder(combo: Binding(get: { service.settings.shortcut },
                                                     set: { if let combo = $0 { service.settings.shortcut = combo } }),
                                      recording: { service.recordingShortcut = $0 })
                 }
-                Toggle("Seçilen öğeyi öndeki uygulamaya yapıştır", isOn: $service.settings.pasteOnSelect)
+                .settingsSearchAnchor(Self.panelShortcut)
+                Toggle(Self.pasteOnSelect.title, isOn: $service.settings.pasteOnSelect)
+                    .settingsSearchAnchor(Self.pasteOnSelect)
                 if service.settings.pasteOnSelect && !accessibility {
                     HStack {
                         Text("Doğrudan yapıştırmak için Erişilebilirlik izni gerekir; izin yokken öğe yalnız kopyalanır.")
@@ -208,10 +248,11 @@ struct ClipboardSettingsForm: View {
             } header: { Text("Panel") }
 
             Section {
-                LabeledContent("Başlat / sıradakini yapıştır") {
+                LabeledContent(Self.stackShortcut.title) {
                     KeyComboRecorder(combo: $service.settings.pasteStackShortcut, allowsClearing: true,
                                      recording: { service.recordingShortcut = $0 })
                 }
+                .settingsSearchAnchor(Self.stackShortcut)
                 LabeledContent("Kısayolsuz başlat") {
                     Button(service.pasteStack == nil ? "Yığını başlat" : "Yığını bitir") {
                         service.pasteStack == nil ? service.startPasteStack() : service.endPasteStack()
@@ -226,18 +267,22 @@ struct ClipboardSettingsForm: View {
             }
 
             Section {
-                Picker("En fazla", selection: $service.settings.capacity) {
+                Picker(Self.capacity.title, selection: $service.settings.capacity) {
                     ForEach(ClipboardSettings.capacityChoices, id: \.self) { Text("\($0) öğe").tag($0) }
                 }
                     .pocketMenuPicker()
-                Picker("Saklama süresi", selection: $service.settings.retentionDays) {
+                    .settingsSearchAnchor(Self.capacity)
+                Picker(Self.retention.title, selection: $service.settings.retentionDays) {
                     ForEach(ClipboardSettings.retentionChoices, id: \.self) { days in
                         Text(days.map { "\($0) gün" as LocalizedStringKey } ?? "Süresiz").tag(days)
                     }
                 }
                     .pocketMenuPicker()
-                Toggle("Görselleri de sakla", isOn: $service.settings.keepImages)
-                Toggle("Geçmişi diske kaydet", isOn: Binding(get: { service.settings.saveToDisk }, set: { service.setSaveToDisk($0) }))
+                    .settingsSearchAnchor(Self.retention)
+                Toggle(Self.keepImages.title, isOn: $service.settings.keepImages)
+                    .settingsSearchAnchor(Self.keepImages)
+                Toggle(Self.saveToDisk.title, isOn: Binding(get: { service.settings.saveToDisk }, set: { service.setSaveToDisk($0) }))
+                    .settingsSearchAnchor(Self.saveToDisk)
                 Text(service.settings.saveToDisk
                      ? "Geçmiş yalnız senin erişebildiğin bir klasörde (Application Support/MacPocket/Clipboard) tutulur. Sabitlenen öğeler süre ve sınırdan etkilenmez."
                      : service.savedHistoryKept
@@ -261,24 +306,28 @@ struct ClipboardSettingsForm: View {
                 }
                 Button { chooseApplication() } label: { Label("Uygulama ekle…", systemImage: "plus") }
             } header: {
-                Text("Kaydedilmeyen uygulamalar")
+                Text(Self.excludedApps.title)
+                    .settingsSearchAnchor(Self.excludedApps)
             } footer: {
                 Text("Bu uygulamalardan kopyalananlar geçmişe girmez. Gizli olarak işaretlenen içerik (parolalar, tek kullanımlık kodlar) hangi uygulamadan gelirse gelsin kaydedilmez.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
 
             Section {
-                Picker("Sistem panosunu boşalt", selection: $service.settings.clearClipboardAfterMinutes) {
+                Picker(Self.clearAfter.title, selection: $service.settings.clearClipboardAfterMinutes) {
                     ForEach(ClipboardSettings.clearAfterChoices, id: \.self) { minutes in
                         Text(minutes.map { "\($0) dk sonra" as LocalizedStringKey } ?? "Hiçbir zaman").tag(minutes)
                     }
                 }
                     .pocketMenuPicker()
-                Toggle("Uykuya geçince ve ekran kilitlenince boşalt", isOn: $service.settings.clearClipboardOnSleepOrLock)
+                    .settingsSearchAnchor(Self.clearAfter)
+                Toggle(Self.clearOnSleep.title, isOn: $service.settings.clearClipboardOnSleepOrLock)
+                    .settingsSearchAnchor(Self.clearOnSleep)
                 Text("Yalnız sistem panosu boşaltılır; geçmişteki kopya kalır. Kopyaladığın parolanın panoda unutulmasını önler.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Toggle("Anahtar ve belirteçleri yalnız 2 dakika tut", isOn: $service.settings.keepsSecretsBriefly)
+                Toggle(Self.shortSecrets.title, isOn: $service.settings.keepsSecretsBriefly)
+                    .settingsSearchAnchor(Self.shortSecrets)
                 Text("GitHub, OpenAI, Anthropic, AWS ve Slack anahtarları, JSON Web Token’lar, özel anahtarlar ve .env sırları gizlenerek gösterilir, diske yazılmaz ve 2 dakika sonra geçmişten silinir.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -291,12 +340,14 @@ struct ClipboardSettingsForm: View {
             } header: { Text("Gizlilik") }
 
             Section {
-                Toggle("Kopyalanan bağlantılardan izleme parametrelerini temizle", isOn: $service.settings.cleanCopiedLinks)
-                LabeledContent("Ek parametreler") {
+                Toggle(Self.cleanLinks.title, isOn: $service.settings.cleanCopiedLinks)
+                    .settingsSearchAnchor(Self.cleanLinks)
+                LabeledContent(Self.extraParameters.title) {
                     TextField("ör. ref, partner", text: $parameters)
                         .frame(maxWidth: 260)
                         .onSubmit(saveParameters)
                 }
+                .settingsSearchAnchor(Self.extraParameters)
                 Text("utm_*, fbclid, gclid gibi bilinen izleme parametreleri ile YouTube, Spotify, Amazon ve LinkedIn’e özgü olanlar kaldırılır; bağlantının geri kalanı ve sırası korunur. Kapalıyken de geçmişte izleme içeren bağlantıları sağ tıkla temizleyebilirsin.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

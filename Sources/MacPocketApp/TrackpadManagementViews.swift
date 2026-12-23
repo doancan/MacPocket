@@ -50,6 +50,11 @@ struct TrackpadPauseBanner: View {
 /// import and export. Lives outside the part the main switch dims: the recommended set turns the switch on, and
 /// a reset or an import does not need it.
 struct TrackpadGeneralCard: View {
+    /// The rows Settings search finds; each row below takes its label from its item.
+    static let searchItems = [haptic]
+    private static let haptic = SettingsSearchItem("trackpad.haptic", section: "Genel", title: "Dokunsal geri bildirim",
+                                                   keywords: "haptic feedback")
+
     @ObservedObject var service: TrackpadGestureService
     @Environment(\.undoManager) private var undoManager
     @State private var confirmingReset = false
@@ -61,15 +66,16 @@ struct TrackpadGeneralCard: View {
             PocketSectionHeader("Genel", icon: "slider.horizontal.3")
             Toggle(isOn: $service.settings.hapticFeedback) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text("Dokunsal geri bildirim").foregroundStyle(service.settings.enabled ? .primary : .secondary)
+                    Text(Self.haptic.title).foregroundStyle(service.settings.enabled ? .primary : .secondary)
                     Text("Döndürme, kıstırma ve kaydırma eylemini çalıştırınca trackpad hafifçe tıklar.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .pocketSwitchRow()
             .disabled(!service.settings.enabled)
-            .accessibilityLabel(Text("Dokunsal geri bildirim"))
+            .accessibilityLabel(Text(Self.haptic.title))
             .accessibilityHint(Text("Döndürme, kıstırma ve kaydırma eylemini çalıştırınca trackpad hafifçe tıklar."))
+            .settingsSearchAnchor(Self.haptic)
             Divider()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: PocketSpacing.s) {

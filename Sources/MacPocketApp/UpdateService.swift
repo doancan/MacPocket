@@ -223,6 +223,8 @@ extension UpdateService: SPUUpdaterDelegate {
 /// Settings › Genel › Güncellemeler.
 struct UpdateSettingsSection: View {
     @ObservedObject private var updates = UpdateService.shared
+    static let automaticChecksItem = SettingsSearchItem("general.updates", section: "Güncellemeler", title: "Güncellemeleri otomatik denetle",
+                                                        keywords: "update upgrade sparkle sürüm version yükselt")
 
     var body: some View {
         Section {
@@ -231,16 +233,18 @@ struct UpdateSettingsSection: View {
                                 lastCheck: updates.lastCheck, canCheck: updates.canCheck,
                                 blocker: PocketActivity.blocker, action: updates.performCueAction,
                                 checkNow: updates.checkForUpdates)
-                Toggle("Güncellemeleri otomatik denetle", isOn: Binding(get: { updates.automaticallyChecks },
-                                                                       set: { updates.automaticallyChecks = $0 }))
+                Toggle(Self.automaticChecksItem.title, isOn: Binding(get: { updates.automaticallyChecks },
+                                                                    set: { updates.automaticallyChecks = $0 }))
+                    .settingsSearchAnchor(Self.automaticChecksItem)
                 Text("Denetim yalnız GitHub’daki son sürümün imzalı listesini indirir; bu Mac hakkında bilgi gönderilmez. Güncelle her zaman en yeni sürümü kurar ve kurmadan önce imzasını doğrular.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Otomatik güncelleme yalnız paketlenmiş MacPocket uygulamasında çalışır.")
                     .font(.callout).foregroundStyle(.secondary)
+                    .settingsSearchAnchor(Self.automaticChecksItem)
             }
-        } header: { Text("Güncellemeler") }
+        } header: { Text(Self.automaticChecksItem.section) }
     }
 }
 

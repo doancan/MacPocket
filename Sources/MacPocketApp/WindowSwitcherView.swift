@@ -40,6 +40,7 @@ struct WindowSwitcherView: View {
             }
         }
         .pocketPage()
+        .onSettingsSearch(of: SwitcherSettingsForm.searchItems) { _ in section = .settings }
         .onAppear {
             let model = model ?? WindowSwitcherModel(resumeFrozen: AppFreezerService.resumeFrozen)
             self.model = model

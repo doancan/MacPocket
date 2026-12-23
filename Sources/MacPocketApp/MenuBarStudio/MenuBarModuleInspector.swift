@@ -4,6 +4,40 @@ import SwiftUI
 
 /// Every option of one menu bar module, grouped by what it changes: data, look, graph, text and color.
 struct MenuBarModuleInspector: View {
+    /// The settings only this module has. What every module has (style, colour, size) is found once, on the page's
+    /// own pane, which sets it for all of them.
+    static func searchItems(for module: MenuBarModule) -> [SettingsSearchItem] {
+        switch module {
+        case .awake: [awakeSymbol, awakeRightClick]
+        case .disk: [volume]
+        case .power: [sensor]
+        case .network: [vpn, publicIP]
+        case .clock: [timeZone, worldClocks]
+        case .weather: WeatherSourcePicker.searchItems + [cityName, colorfulWeather]
+        case .bluetooth: BluetoothDataOptions.searchItems + BluetoothAlertCard.searchItems
+        case .overview, .cpu, .gpu, .memory, .aiUsage, .display, .clipboard, .health, .timeline, .launcher, .sound: []
+        }
+    }
+    private static let awakeSymbol = SettingsSearchItem("menuBar.awake.symbol", section: "Uyanık tut simgesi", title: "Simge",
+                                                        keywords: "icon coffee cup")
+    private static let awakeRightClick = SettingsSearchItem("menuBar.awake.rightClick", section: "Uyanık tut simgesi",
+                                                            title: "Sağ tıkla aç/kapat", keywords: "right click toggle")
+    private static let volume = SettingsSearchItem("menuBar.disk.volume", section: "Veri", title: "Disk bölümü", keywords: "volume partition")
+    private static let sensor = SettingsSearchItem("menuBar.power.sensor", section: "Veri", title: "Sensör",
+                                                   keywords: "temperature sensor sıcaklık")
+    private static let vpn = SettingsSearchItem("menuBar.network.vpn", section: "Veri", title: "VPN bağlıyken kilit simgesi göster",
+                                                keywords: "vpn lock")
+    private static let publicIP = SettingsSearchItem("menuBar.network.publicIP", section: "Veri", title: "Genel IP adresini göster",
+                                                     keywords: "public external ip address")
+    private static let timeZone = SettingsSearchItem("menuBar.clock.zone", section: "Veri", title: "Menü çubuğunda gösterilen saat dilimi",
+                                                     keywords: "time zone")
+    private static let worldClocks = SettingsSearchItem("menuBar.clock.world", section: "Veri", title: "Dünya saatleri",
+                                                        keywords: "world clocks city şehir")
+    private static let cityName = SettingsSearchItem("menuBar.weather.city", section: "Simge ve metin", title: "Şehir adı",
+                                                     keywords: "city name")
+    private static let colorfulWeather = SettingsSearchItem("menuBar.weather.colorful", section: "Simge ve metin",
+                                                            title: "Renkli hava simgesi", keywords: "colorful weather icon")
+
     var model: PocketModel
     let module: MenuBarModule
     let provider: MenuBarImageProvider
@@ -103,18 +137,20 @@ struct MenuBarModuleInspector: View {
     private var awakeCard: some View {
         StudioCard(title: "Uyanık tut simgesi", icon: "cup.and.saucer",
                    footer: "Kapalıyken içi boş, Mac uyanık tutulurken dolu çizilir. Rengini aşağıdaki Renk bölümünden seçebilirsin.") {
-            StudioRow(title: "Simge") {
-                Picker("Simge", selection: $store.preferences.awakeSymbol) {
+            StudioRow(title: Self.awakeSymbol.titleKey) {
+                Picker(Self.awakeSymbol.title, selection: $store.preferences.awakeSymbol) {
                     ForEach(MenuBarAwakeSymbol.allCases) { symbol in
                         Label(symbol.title, systemImage: symbol.on).tag(symbol)
                     }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
+            .settingsSearchAnchor(Self.awakeSymbol)
             Divider()
-            StudioToggle(title: "Sağ tıkla aç/kapat",
+            StudioToggle(title: Self.awakeRightClick.titleKey,
                          detail: "Öğeye sağ tıklamak uyanık tutmayı son seçtiğin süreyle başlatır ya da durdurur; hızlı menü yerine geçer.",
                          isOn: $store.preferences.awakeRightClickToggles)
+                .settingsSearchAnchor(Self.awakeRightClick)
         }
     }
 
@@ -141,8 +177,8 @@ struct MenuBarModuleInspector: View {
                 }
             }
             if module == .disk {
-                StudioRow(title: "Disk bölümü") {
-                    Picker("Disk bölümü", selection: settings.volumePath) {
+                StudioRow(title: Self.volume.titleKey) {
+                    Picker(Self.volume.title, selection: settings.volumePath) {
                         Text("Başlangıç diski").tag("")
                         if !current.volumePath.isEmpty, !volumes.contains(where: { $0.path == current.volumePath }) {
                             Text("\(current.volumePath) (bağlı değil)").tag(current.volumePath)
@@ -151,10 +187,11 @@ struct MenuBarModuleInspector: View {
                     }
                     .labelsHidden().pocketMenuPicker().fixedSize()
                 }
+                .settingsSearchAnchor(Self.volume)
             }
             if module == .power && current.value == .powerTemperature {
-                StudioRow(title: "Sensör") {
-                    Picker("Sensör", selection: settings.sensorName) {
+                StudioRow(title: Self.sensor.titleKey) {
+                    Picker(Self.sensor.title, selection: settings.sensorName) {
                         Text("En sıcak sensör").tag("")
                         if !current.sensorName.isEmpty, !sensors.contains(where: { $0.name == current.sensorName }) {
                             Text("\(current.sensorName) (şu an yok)").tag(current.sensorName)
@@ -165,13 +202,16 @@ struct MenuBarModuleInspector: View {
                     }
                     .labelsHidden().pocketMenuPicker().fixedSize()
                 }
+                .settingsSearchAnchor(Self.sensor)
             }
             if module == .clock { clockOptions }
             if module == .network {
-                StudioToggle(title: "VPN bağlıyken kilit simgesi göster", isOn: settings.showVPN)
-                StudioToggle(title: "Genel IP adresini göster",
+                StudioToggle(title: Self.vpn.titleKey, isOn: settings.showVPN)
+                    .settingsSearchAnchor(Self.vpn)
+                StudioToggle(title: Self.publicIP.titleKey,
                              detail: "Açılır pencere açıkken en fazla 10 dakikada bir, alınamazsa dakikada bir api.ipify.org’a HTTPS isteği gönderilir; bu hizmet IP adresini görür.",
                              isOn: settings.showPublicIP)
+                    .settingsSearchAnchor(Self.publicIP)
                 if current.value == .networkPing {
                     note("Gecikme her 10 saniyede 1.1.1.1’e tek bir ping paketiyle ölçülür; bu değer seçili değilken hiç paket gönderilmez.")
                 }
@@ -184,17 +224,18 @@ struct MenuBarModuleInspector: View {
 
     private var clockOptions: some View {
         Group {
-            StudioRow(title: "Menü çubuğunda gösterilen saat dilimi") {
+            StudioRow(title: Self.timeZone.titleKey) {
                 Picker("Saat dilimi", selection: settings.timeZoneID) {
                     Text("Bu Mac’in saat dilimi").tag("")
                     ForEach(zoneChoices(including: current.timeZoneID), id: \.self) { Text(verbatim: MenuBarFormatter.cityName($0)).tag($0) }
                 }
                 .labelsHidden().pocketMenuPicker().fixedSize()
             }
+            .settingsSearchAnchor(Self.timeZone)
             Divider()
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 HStack {
-                    Text("Dünya saatleri")
+                    Text(Self.worldClocks.title)
                     Spacer()
                     Menu("Şehir Ekle", systemImage: "plus") {
                         ForEach(MenuBarFormatter.commonTimeZones.filter { !current.worldClocks.contains($0) }, id: \.self) { zone in
@@ -220,6 +261,7 @@ struct MenuBarModuleInspector: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .settingsSearchAnchor(Self.worldClocks)
         }
     }
 
@@ -284,11 +326,13 @@ struct MenuBarModuleInspector: View {
             }
             // Weather's condition symbol is the item's icon; the place's name can follow the temperature.
             if module == .weather && current.style == .value && layout.value {
-                StudioToggle(title: "Şehir adı", isOn: settings.showCity)
+                StudioToggle(title: Self.cityName.titleKey, isOn: settings.showCity)
+                    .settingsSearchAnchor(Self.cityName)
                 Divider()
             }
             if module == .weather && layout.icon {
-                StudioToggle(title: "Renkli hava simgesi", isOn: settings.colorfulSymbol)
+                StudioToggle(title: Self.colorfulWeather.titleKey, isOn: settings.colorfulSymbol)
+                    .settingsSearchAnchor(Self.colorfulWeather)
                 Divider()
             }
             if takesCustomSymbol {
