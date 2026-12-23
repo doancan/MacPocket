@@ -195,7 +195,7 @@ final class WindowLifecycleIngress: @unchecked Sendable {
         if resolutionTrace.count > 512 { resolutionTrace = resolutionTrace.filter { value.entries[$0.key]?.identity != nil } }
 #endif
         notifiedRevision = value.revision
-        var relevant = changed.contains { id, entry in
+        let relevant = changed.contains { id, entry in
             entry.identity.map { $0.processID != getpid() } == true
                 || (entry.destroyed && watched[id].map { $0.processID != getpid() } == true)
         }
@@ -239,11 +239,12 @@ final class WindowLifecycleIngress: @unchecked Sendable {
 #endif
             }
         }
-        relevant = relevant || !newFacts.isEmpty
+        // Every menu, tooltip and status item on the Mac creates windows; those change nothing here, and a
+        // snapshot asks about the process of each watched window.
+        guard relevant || !newFacts.isEmpty else { return }
         // Subscribe immediately: a newborn window can close before the next user-triggered
         // catalog scan. Otherwise its 804 could be lost, even though 811 was delivered.
         let updated = snapshot(admitting: newFacts)
-        guard relevant else { return }
         NotificationCenter.default.post(name: WindowLifecycleObservation.didChangeNotification, object: self,
             userInfo: [WindowLifecycleObservation.snapshotKey: updated])
     }
