@@ -84,7 +84,7 @@ that its provisioning profiles grant. The filter (`Resources/NetworkFilter/Provi
 macOS allows opening a mouse or keyboard only with Input Monitoring. An opened device also delivers its ordinary reports,
 a Bluetooth keyboard's key presses included. MacPocket keeps such a keyboard open only while it reads the features, a
 few seconds, drops everything except HID++ reports before copying it, and never stores or logs any of them. The device information a person can copy lists features and buttons, no serial number or address
-([ADR 0036](../decisions/0036-logitech-buttons-over-hidpp.md)).
+([ADR 0037](../decisions/0037-logitech-buttons-over-hidpp.md)).
 
 ### Text snippets
 

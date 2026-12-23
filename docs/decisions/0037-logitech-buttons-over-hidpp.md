@@ -1,4 +1,4 @@
-# 0036. Logitech buttons over HID++
+# 0037. Logitech buttons over HID++
 
 Status: Accepted
 
