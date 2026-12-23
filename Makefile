@@ -36,6 +36,7 @@ verify-localizations:
 	./scripts/release/prepare.sh --self-test
 	./scripts/ci/needs-build.sh --self-test
 	./scripts/ci/compiler-warnings.sh --self-test
+	python3 -I scripts/ci/restore-source-times.py --self-test
 	python3 -I scripts/ci/release-bump-only.py --self-test
 	python3 -I scripts/site/build-changelog.py --self-test
 	./scripts/release/release-checks.sh --self-test

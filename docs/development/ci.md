@@ -31,6 +31,9 @@ waiting for it forever.
 Compiling the app from scratch is most of the time. The build directory is cached per compiler and dependency set:
 one cache for **App tests**, and one for **Packages and localizations** that holds the localization build and each
 local package's `.build` together.
+A checkout gives every file a new time, which would make the build system compile everything again.
+`scripts/ci/restore-source-times.py` gives each unchanged file the time it had in the build that wrote the cache, so
+only files whose content changed since are compiled.
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. Where the change
 is decides how long that takes: a body edit inside a feature module such as `MacPocketWindowSwitcher`,
 `MacPocketMenuBarOrganizer`, `MacPocketHomebrew`, `MacPocketScreenshot`, `MacPocketClipboard` or `MacPocketProcesses` builds in a fifth to a third of the time the same edit takes
