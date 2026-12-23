@@ -145,8 +145,8 @@ private struct ToolchainXcodeRow: View {
             switch size {
             case .known(let bytes)?: Text(verbatim: pocketDiskBytes(bytes))
             case .partial(let bytes)?: Text("en az \(pocketDiskBytes(bytes))")
-            case .unknown?: Text("Ölçülemedi").foregroundStyle(.tertiary)
-            case nil: Text("Ölçülüyor…").foregroundStyle(.tertiary)
+            case .unknown?: Text("Ölçülemedi")
+            case nil: Text("Ölçülüyor…")
             }
         }
         .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
@@ -326,7 +326,7 @@ private struct ToolchainPathRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
-            Text(verbatim: "\(entry.index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
+            Text(verbatim: "\(entry.index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 .frame(minWidth: 20, alignment: .trailing)
                 .accessibilityHidden(true)
             Text(verbatim: (entry.path as NSString).abbreviatingWithTildeInPath)

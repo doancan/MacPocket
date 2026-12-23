@@ -40,7 +40,7 @@ struct MonitorVolumeCard: View {
             Divider()
             routeDetail
             Text("Gösterge, Ekran Parlaklığı’ndaki stil ve konum ayarını kullanır.")
-                .font(.subheadline).foregroundStyle(.tertiary)
+                .font(.subheadline).foregroundStyle(.secondary)
         }
         .pocketCard()
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = AXIsProcessTrusted() }
