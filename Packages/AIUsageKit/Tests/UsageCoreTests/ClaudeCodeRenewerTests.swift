@@ -46,6 +46,15 @@ final class ClaudeCodeRenewerTests: XCTestCase {
         XCTAssertEqual(result, .failed)
     }
 
+    func testAClockSetBackDoesNotHoldARenewalBack() async {
+        let spy = RunSpy(status: 0), clock = Clock()
+        let renewer = ClaudeCodeRenewer(locate: { [claudePath] in claudePath }, run: spy.run, now: { clock.now })
+        _ = await renewer.renew()
+        clock.now.addTimeInterval(-86_400)
+        _ = await renewer.renew()
+        XCTAssertEqual(spy.calls.count, 2)
+    }
+
     func testTimeoutIsUnavailable() async {
         let renewer = ClaudeCodeRenewer(locate: { [claudePath] in claudePath }, run: RunSpy(status: nil).run)
         let result = await renewer.renew()

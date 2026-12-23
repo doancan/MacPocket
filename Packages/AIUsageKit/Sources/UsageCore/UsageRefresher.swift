@@ -4,7 +4,7 @@ public enum UsageRefresher {
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
                                now: Date = Date(), manual: Bool = false) async -> UsageBoard {
         let dueProviders = providers.filter { provider in
-            if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
+            if rateLimitEnd(board, provider: provider, now: now) != nil {
                 return accountChanged(provider, since: board)
             }
             return nextRequestDate(board, provider: provider, now: now, manual: manual) <= now
@@ -55,13 +55,18 @@ public enum UsageRefresher {
                                        now: Date = Date(), manual: Bool = false) -> Date {
         var next = now
         let interval = manual ? provider.manualMinimumInterval : provider.minimumInterval
-        if let last = board.lastRequest(for: provider.id) {
+        if let last = board.lastRequest(for: provider.id), !last.predatesClockChange(now: now) {
             next = max(next, last.addingTimeInterval(interval))
         }
-        if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status {
-            next = max(next, until)
-        }
+        if let limited = rateLimitEnd(board, provider: provider, now: now) { next = max(next, limited) }
         return next
+    }
+
+    /// When the provider's running rate limit ends.
+    private static func rateLimitEnd(_ board: UsageBoard, provider: any UsageProvider, now: Date) -> Date? {
+        guard case .rateLimited(let until, let wait)? = board.snapshot(for: provider.id)?.status, until > now,
+              !until.addingTimeInterval(-wait).predatesClockChange(now: now) else { return nil }
+        return until
     }
 
     public static func nextRefreshDate(_ board: UsageBoard, providers: [any UsageProvider],

@@ -44,6 +44,14 @@ import MacPocketTestSupport
         #expect(SystemDataAutomationPolicy.isScanDue(on, state: state, now: now))
     }
 
+    /// The last check lies ahead after the clock is set back; waiting for the clock to catch up could take years.
+    @Test func aCheckIsDueAfterTheClockIsSetBack() {
+        var state = SystemDataAutomationState()
+        state.lastScan = now.addingTimeInterval(400 * 86_400)
+        #expect(SystemDataAutomationPolicy.isScanDue(settings { $0.growthAlert = true }, state: state, now: now))
+        #expect(SystemDataAutoClean.isDue(lastRun: now.addingTimeInterval(400 * 86_400), now: now))
+    }
+
     @Test func lowSpaceFiresOnTheWayDownAndStaysQuietUntilItRecovers() {
         let on = settings { $0.lowSpaceAlert = true; $0.lowSpaceGigabytes = 10 }
         var state = SystemDataAutomationState()

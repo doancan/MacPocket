@@ -129,6 +129,9 @@ final class CommandBarService: ObservableObject {
 
     func toggle() { panel.isVisible ? close() : show() }
 
+    /// Whether the app list is read again when the bar opens.
+    static func applicationsAreStale(readAt: Date, now: Date) -> Bool { readAt.hasPassed(60, now: now) }
+
     func show() {
         guard moduleRunning else { return }
         if !panel.isVisible { previousApplication = NSWorkspace.shared.frontmostApplication }
@@ -147,7 +150,7 @@ final class CommandBarService: ObservableObject {
         // list is read again in the background and swapped in.
         if includesApplications { entries += Self.applicationEntries(applications) }
         updateResults(reset: false)
-        let rescan = includesApplications && Date().timeIntervalSince(applicationsReadAt) > 60
+        let rescan = includesApplications && Self.applicationsAreStale(readAt: applicationsReadAt, now: Date())
         let inventory = inventory, windowCatalog = windowCatalog
         // Dynamic discovery only runs while the palette is open. No polling or window capture is needed.
         refreshTask = Task { [weak self] in

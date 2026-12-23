@@ -146,4 +146,11 @@ final class DesktopTidyTests: XCTestCase {
         }).tidy(try DesktopTidyRunner.files(in: folder), action: .moveToTrash, folder: folder, calendar: .current)
         XCTAssertEqual(report.moved.map { $0.to.deletingLastPathComponent().lastPathComponent }, ["Trash"])
     }
+
+    func testTheAutomaticRunWaitsAFullInterval() {
+        let last = ContinuousClock.now
+        XCTAssertTrue(DesktopTidy.checkIsDue(last: nil))
+        XCTAssertFalse(DesktopTidy.checkIsDue(last: last, now: last + .seconds(DesktopTidy.interval - 1)))
+        XCTAssertTrue(DesktopTidy.checkIsDue(last: last, now: last + .seconds(DesktopTidy.interval)))
+    }
 }
