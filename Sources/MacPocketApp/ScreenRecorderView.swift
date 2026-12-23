@@ -131,6 +131,12 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             guard let filter = makeFilter(for: plan, content: content, configuration: configuration) else { return }
             configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(settings.framesPerSecond))
             configuration.showsCursor = settings.showCursor
+            if settings.showClicks {
+                // ScreenCaptureKit draws the click rings only into BGRA frames; without them the stream keeps its
+                // default 4:2:0 frames, which are smaller to move to the encoder.
+                configuration.pixelFormat = kCVPixelFormatType_32BGRA
+                configuration.showMouseClicks = true
+            }
             configuration.capturesAudio = settings.systemAudio
             configuration.excludesCurrentProcessAudio = true
             configuration.captureMicrophone = settings.microphone
@@ -655,6 +661,7 @@ struct ScreenRecorderView: View {
                     .pocketMenuPicker()
                     .disabled(!service.settings.microphone)
                     Toggle("İmleci göster", isOn: $service.settings.showCursor)
+                    Toggle("Tıklamaları göster", isOn: $service.settings.showClicks)
                     HStack(spacing: PocketSpacing.xl) {
                         Picker("Kare hızı", selection: $service.settings.framesPerSecond) {
                             ForEach(ScreenRecordingSettings.frameRateChoices, id: \.self) { Text("\($0) kare/sn").tag($0) }

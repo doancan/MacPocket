@@ -11,6 +11,8 @@ public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     /// The chosen microphone's capture device ID; nil records the system's input device.
     public var microphoneID: String?
     public var showCursor = true
+    /// Draws a ring where the person clicks, for tutorials and bug reports.
+    public var showClicks = false
     public var framesPerSecond = 60
     public var codec = Codec.hevc
     /// Folder path; nil uses ~/Movies.

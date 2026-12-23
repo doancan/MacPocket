@@ -1705,6 +1705,7 @@
 "Bağlı olmayan mikrofon" = "Microphone not connected";
 "Sistem sesini kaydet" = "Record system audio";
 "İmleci göster" = "Show the pointer";
+"Tıklamaları göster" = "Show clicks";
 "İmlecin bulunduğu ekranı, seçtiğin bir alanı ya da tek bir pencereyi sistem sesi ve istersen mikrofonla birlikte kaydet; ⇧⌘5’in kaydedemediği sesi de alır." = "Record the display under the pointer, an area you choose or a single window with system audio and, if you like, the microphone; it captures the sound ⇧⌘5 can’t.";
 "Ne kaydedilsin" = "What to record";
 "Seçilen alan kayıt için çok küçük; en az 64 × 64 piksellik bir alan seç." = "The selected area is too small to record; choose an area of at least 64 × 64 pixels.";

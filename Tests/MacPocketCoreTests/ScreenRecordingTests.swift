@@ -107,6 +107,26 @@ final class RecordingScopeSettingsTests: XCTestCase {
     }
 }
 
+final class RecordingClickSettingsTests: XCTestCase {
+    func testClicksAreOffUntilTurnedOnAndTheChoiceIsKept() {
+        let defaults = temporaryDefaults()
+        XCTAssertFalse(ScreenRecordingSettings.load(from: defaults).showClicks)
+        var settings = ScreenRecordingSettings()
+        settings.showClicks = true
+        settings.save(to: defaults)
+        XCTAssertTrue(ScreenRecordingSettings.load(from: defaults).showClicks)
+    }
+
+    func testSettingsSavedBeforeTheClickOptionLeaveItOff() {
+        let defaults = temporaryDefaults()
+        let old = #"{"systemAudio":true,"microphone":false,"showCursor":true,"framesPerSecond":30,"codec":"h264"}"#
+        defaults.set(Data(old.utf8), forKey: ScreenRecordingSettings.storageKey)
+        let loaded = ScreenRecordingSettings.load(from: defaults)
+        XCTAssertFalse(loaded.showClicks)
+        XCTAssertEqual(loaded.framesPerSecond, 30)
+    }
+}
+
 final class RecordingStreamGeometryTests: XCTestCase {
     private let display = CGSize(width: 1512, height: 982)
 
