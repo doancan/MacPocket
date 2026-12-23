@@ -217,4 +217,11 @@ final class PointerAdjustmentTests: XCTestCase {
         XCTAssertEqual(PointerSettings.fixed(.nan), nil)
         XCTAssertEqual(PointerSettings.speed(fromFixed: 196_608), 3)
     }
+
+    func testMissingMouseAsksForBluetoothOnlyWhileThePermissionIsMissing() {
+        XCTAssertEqual(MouseAbsenceNotice.notice(miceFound: true, bluetoothAllowed: false), .none)
+        XCTAssertEqual(MouseAbsenceNotice.notice(miceFound: true, bluetoothAllowed: true), .none)
+        XCTAssertEqual(MouseAbsenceNotice.notice(miceFound: false, bluetoothAllowed: false), .bluetoothPermission)
+        XCTAssertEqual(MouseAbsenceNotice.notice(miceFound: false, bluetoothAllowed: true), .noMouse)
+    }
 }

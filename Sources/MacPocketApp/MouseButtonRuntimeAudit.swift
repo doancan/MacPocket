@@ -27,6 +27,8 @@ import SwiftUI
         checks["mouseDisabledByDefault"] = service.settings.enabled == false && service.moduleDiagnosticResources["tap"] == 0
         checks["mouseDisabledPassesInput"] = service.handle(.otherMouseDown, button(3))
         service.settings.enabled = true
+        checks["mouseFreshSetupLeavesButtonsUnchanged"] = service.handle(.otherMouseDown, button(3))
+        service.settings.bindings["3"] = .init(.back)
         checks["mouseHandlerConsumesMappedDown"] = !service.handle(.otherMouseDown, button(3))
         checks["mouseHandlerConsumesMappedUp"] = !service.handle(.otherMouseUp, button(3))
         await settle()

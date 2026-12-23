@@ -35,13 +35,18 @@ struct MouseButtonsView: View {
                 }
             }
             Group {
+                AppProfilesCard(owner: service, settings: \.settings, undo: SettingsUndo.mouseButtons, text: .mouseButtons,
+                                application: $application)
                 assignments
-                exclusions
             }
             .disabled(!service.settings.enabled)
             MouseClickFilterCard()
         }
         .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(service, undoManager: undoManager) }
+        .onChange(of: service.settings.listedApplications) { _, listed in
+            // An undo or an import may remove the app being edited; its rows would otherwise bring the profile back.
+            if let application, !listed.contains(application) { self.application = nil }
+        }
         .onDisappear {
             service.stopCapture()
             service.recordingShortcut = false
@@ -51,14 +56,7 @@ struct MouseButtonsView: View {
 
     private var assignments: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
-            ViewThatFits(in: .horizontal) {
-                HStack { rowLabel("Profil"); profilePicker; Spacer(minLength: 4); profileButtons }
-                VStack(alignment: .leading) { Text("Profil"); profilePicker; profileButtons }
-            }
-            if let application, service.settings.excludedBundleIDs.contains(application) {
-                Label("Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz.", systemImage: "info.circle").font(.subheadline).foregroundStyle(.secondary)
-            }
+            assignmentsHeader
             ForEach(inputs) { input in
                 bindingRow(input)
                 if input != inputs.last { Divider() }
@@ -82,40 +80,32 @@ struct MouseButtonsView: View {
                 if service.capturing { Text("10 saniye içinde bu pencerenin üzerinde bir yan tuşa bas veya yan tekeri çevir.").font(.caption).foregroundStyle(.secondary) }
                 else if let detected = service.detected { Text(detected.localizedTitle).font(.caption).foregroundStyle(.secondary) }
             }
-            Text("Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, bu kısayolları destekleyen Finder ve tarayıcılarda çalışır. Yan teker, hareket serisi başına bir kez tetikler.")
+            Text("Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, uygulamanın Geri ve İleri menü komutlarını kullanır; olmayan uygulamada farenin geri ve ileri tuşu gibi davranır. Yan teker, hareket serisi başına bir kez tetikler.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).pocketCard()
     }
-    /// The label column every row of the card shares, so pickers line up under each other.
-    private func rowLabel(_ title: LocalizedStringKey) -> some View {
-        Text(title).frame(width: 130, alignment: .leading)
-    }
-    private var profilePicker: some View {
-        Picker("Profil", selection: $application) {
-            Text("Tüm uygulamalar").tag(nil as String?)
-            ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: InstalledApp.named(id).name).tag(Optional(id)) }
-        }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
-            .pocketMenuPicker()
-    }
-    private var profileButtons: some View {
-        HStack {
-            Button("Uygulama Profili Ekle…") {
-                guard let id = chooseApps(multiple: false).first else { return }
-                if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
-                application = id
-            }
+    /// Names the profile the rows below edit; the list above chooses it.
+    private var assignmentsHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
+            PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
+            Spacer(minLength: PocketSpacing.s)
             if let application {
-                Button("Profili Kaldır") { removeProfile(application) }
+                Label { Text(verbatim: InstalledApp.named(application).name) } icon: {
+                    PocketAppIcon(url: InstalledApp.named(application).url, size: 16)
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Düzenlenen profil: \(InstalledApp.named(application).name)"))
+            } else {
+                Text("Tüm uygulamalar").font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("Düzenlenen profil: Tüm uygulamalar"))
             }
         }
     }
-    /// Undoable with ⌘Z like the Trackpad page's profile removal; the undo brings the profile back unselected.
-    private func removeProfile(_ application: String) {
-        var settings = service.settings
-        settings.profiles[application] = nil
-        self.application = nil
-        SettingsUndo.mouseButtons.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
+
+    /// The label column every row of the card shares, so pickers line up under each other.
+    private func rowLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title).frame(width: 130, alignment: .leading)
     }
     @ViewBuilder private func bindingRow(_ input: MouseButtonInput) -> some View {
         let explicit = service.settings.explicitBinding(for: input, application: application)
@@ -132,8 +122,15 @@ struct MouseButtonsView: View {
                 .accessibilityLabel(Text("\(input.localizedTitle) kısayolu"))
                 if explicit?.isExecutable != true { Text("Kısayol kaydedilene kadar bu tuş değiştirilmez.").font(.caption).foregroundStyle(.secondary) }
             }
-            if application != nil && explicit == nil {
-                Text("Genel atama: \(inherited.action.localizedTitle)").font(.caption).foregroundStyle(.secondary)
+            if application != nil {
+                // Which rows the profile changes and which it takes from the global assignments.
+                if explicit == nil {
+                    Label("Genel atamadan: \(inherited.action.localizedTitle)", systemImage: "arrow.turn.down.right")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Label("Bu uygulamaya özel · genel atama: \(inherited.action.localizedTitle)", systemImage: "pencil")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             let effective = explicit ?? inherited
             if !service.actionAvailable(effective.action) {
@@ -157,25 +154,5 @@ struct MouseButtonsView: View {
             } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.borderless).accessibilityLabel(Text("\(input.localizedTitle) atamasını kaldır"))
         }
-    }
-    private var exclusions: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            PocketSectionHeader("Dokunulmayacak uygulamalar", icon: "app.badge")
-            ForEach(service.settings.excludedBundleIDs, id: \.self) { id in
-                HStack {
-                    Text(verbatim: InstalledApp.named(id).name)
-                    Spacer()
-                    Button { service.settings.excludedBundleIDs.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).accessibilityLabel(Text("\(InstalledApp.named(id).name) hariç tutmasını kaldır"))
-                }
-            }
-            Button("Uygulama Ekle…") {
-                for id in chooseApps(multiple: true) where !service.settings.excludedBundleIDs.contains(id) { service.settings.excludedBundleIDs.append(id) }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).pocketCard()
-    }
-    private func chooseApps(multiple: Bool) -> [String] {
-        service.stopCapture()
-        return InstalledApp.choose(multiple: multiple)
     }
 }

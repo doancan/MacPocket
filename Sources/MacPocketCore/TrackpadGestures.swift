@@ -243,7 +243,7 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
         return settings
     }
 
-    static let maximumProfiles = 128
+    public static let maximumProfiles = 128
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }

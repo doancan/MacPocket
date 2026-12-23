@@ -103,3 +103,17 @@ out.
 - Without the Accessibility permission the menus cannot be read; tabs still work through ⌃⇥, sidebars do nothing.
 - An app with custom titles needs either a catalog title or a preset; presets stay few and sourced, because a wrong
   key beats a correct menu item.
+
+## Back and forward (2026-12)
+
+Back and forward joined the commands. They used to post ⌘[ and ⌘], which is not universal: VS Code's Go › Back is
+⌃-, and the Codex dump on a Turkish layout shows Back as ⌘Ğ. They now resolve like the other commands, with two
+differences:
+
+- Their titles ("Back", "Forward", "Geri", "İleri" and the "Go …" forms) are common words, so they count only in the
+  navigation menus (History, Go, Navigate, View and their Turkish names). Mail's Message › Forward never matches.
+- With no menu item, a mouse button falls back to the mouse's own back or forward button (Core Graphics buttons 3
+  and 4), posted at the pointer and marked as MacPocket's, which apps that support mouse navigation understand.
+- A trackpad gesture has no such button to stand in for and falls back to ⌘[ and ⌘], as before. Titles are known only
+  in English and Turkish, so in a German Safari (Verlauf › Zurück) the keys are what makes the gesture work.
+- A menu item that is there but disabled means there is nowhere to go: neither fallback is sent.

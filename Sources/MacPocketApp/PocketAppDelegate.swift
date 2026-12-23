@@ -32,6 +32,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         DeveloperStorageService.shared.start()
         FanControlService.resumeSavedProfile()
         LongCommandNotifier.shared.start()
+        // Profile lists mark the profile that acts in the app used last; MacPocket is frontmost while they show.
+        LastUsedApplication.shared.start()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
         switcherCommandListener = try? SwitcherCLIListener(portName: SwitcherCLITransport.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket")) { request in

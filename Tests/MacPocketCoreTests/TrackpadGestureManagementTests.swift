@@ -206,14 +206,14 @@ final class TrackpadGestureManagementTests: XCTestCase {
         var settings = TrackpadGestureSettings()
         let app = "com.example.editor"
         settings.profiles[app] = [:]
-        XCTAssertEqual(settings.overriddenGestureCount(for: app), 0)
+        XCTAssertEqual(settings.overriddenCount(for: app), 0)
         settings.set(.init(.copy), for: .pinchOpen, application: app)
         settings.set(.init(.native), for: .rotateClockwise, application: app)
         settings.set(.init(.leftSidebar), for: .fourFingerTapLeftHalf, application: app)
-        XCTAssertEqual(settings.overriddenGestureCount(for: app), 2, "half taps do nothing while swipes are chosen")
+        XCTAssertEqual(settings.overriddenCount(for: app), 2, "half taps do nothing while swipes are chosen")
         settings.sideGesture = .halfTaps
-        XCTAssertEqual(settings.overriddenGestureCount(for: app), 3)
-        XCTAssertEqual(settings.overriddenGestureCount(for: "com.example.none"), 0)
+        XCTAssertEqual(settings.overriddenCount(for: app), 3)
+        XCTAssertEqual(settings.overriddenCount(for: "com.example.none"), 0)
     }
 
     func testCopyingAProfileReplacesTheTargetAndRefusesNonsense() {
