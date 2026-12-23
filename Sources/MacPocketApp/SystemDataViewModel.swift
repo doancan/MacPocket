@@ -68,7 +68,14 @@ final class SystemDataViewModel {
     private(set) var items: [SystemDataItem] = []
     private(set) var report: SystemDataReport?
     private(set) var history = SystemDataHistory()
-    private(set) var hiddenIDs: Set<String>
+    private(set) var hiddenIDs: Set<String> {
+        didSet {
+            // Rows a settings import hid leave the list at once: what stays can be picked and cleaned.
+            guard hiddenIDs != oldValue, !hiddenIDs.isEmpty else { return }
+            items = shown(items)
+            selection.formIntersection(Set(items.map(\.id)))
+        }
+    }
     private(set) var breakdowns: [String: [SystemDataBreakdownEntry]] = [:]
     private(set) var removing = false
     private(set) var authenticating = false
@@ -108,6 +115,7 @@ final class SystemDataViewModel {
     @ObservationIgnored private let authenticate: (String) async -> RemovalAuthentication
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var uiStateObserver: AnyCancellable?
+    @ObservationIgnored private var hiddenObserver: AnyCancellable?
     /// Set while the stored page state is applied, so assigning its three parts does not save half of it back.
     @ObservationIgnored private var applyingStoredUIState = false
 
@@ -124,7 +132,7 @@ final class SystemDataViewModel {
         self.summaryFile = summaryFile
         self.authenticate = authenticate
         self.store = store
-        hiddenIDs = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
+        hiddenIDs = Self.storedHiddenIDs(in: defaults)
         scanner = SystemDataScanner(environment: environment)
         self.remover = remover
         self.archiver = archiver
@@ -133,6 +141,16 @@ final class SystemDataViewModel {
         // Follows Settings › Import and Reset, so the next change on the page does not save the older state over them.
         uiStateObserver = DefaultsKeyObserver.shared.follow([Self.uiStateKey], in: defaults, into: self, \.uiState,
                                                             load: Self.storedUIState(in:))
+        hiddenObserver = DefaultsKeyObserver.shared.follow([Self.hiddenKey], in: defaults, into: self, \.hiddenIDs,
+                                                           load: Self.storedHiddenIDs(in:))
+    }
+
+    static func storedHiddenIDs(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: hiddenKey) ?? []) }
+
+    /// The rows the person did not hide or keep, also while a scan was running.
+    private func shown(_ rows: [SystemDataItem]) -> [SystemDataItem] {
+        SystemDataReport(scannedAt: .now, items: rows, totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: true)
+            .leavingOut(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults)).items
     }
 
     static func keptPaths(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: keptPathsKey) ?? []) }
@@ -263,7 +281,7 @@ final class SystemDataViewModel {
         scanTask?.cancel()
         Task { await scanner.cancel() }
         report = beforeScan?.report
-        items = beforeScan?.items ?? []
+        items = shown(beforeScan?.items ?? [])
         beforeScan = nil
         selection.formIntersection(Set(items.map(\.id)))
         scanProgress = nil
@@ -272,7 +290,8 @@ final class SystemDataViewModel {
     @ObservationIgnored private var scanID = UUID()
     @ObservationIgnored private var beforeScan: (report: SystemDataReport?, items: [SystemDataItem])?
 
-    private func finish(_ finished: SystemDataReport) async {
+    private func finish(_ scanned: SystemDataReport) async {
+        let finished = scanned.leavingOut(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults))
         scanProgress = nil
         report = finished
         items = finished.items

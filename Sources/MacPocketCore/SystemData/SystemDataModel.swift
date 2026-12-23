@@ -336,6 +336,15 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
                                 purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
     }
 
+    /// The report without the rows the person hid or kept while the scan ran: a scan reads both lists once, when it
+    /// starts, and takes minutes.
+    public func leavingOut(hidden: Set<String>, keptPaths: Set<String>) -> SystemDataReport {
+        SystemDataReport(scannedAt: scannedAt,
+                         items: items.filter { !SystemDataScanner.isHidden($0, in: hidden) && !SystemDataScanner.touches($0, keptPaths) },
+                         totalBytes: totalBytes, freeBytes: freeBytes, purgeableBytes: purgeableBytes, complete: complete,
+                         unreadablePlaces: unreadablePlaces)
+    }
+
     public var systemDataBytes: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }
     public var safeBytes: Int64 { items.filter { $0.safety == .safe && $0.isRemovable }.reduce(0) { $0 + $1.sizeBytes } }
     /// What the rows to confirm by hand would free: removable, of known size, not Safe.
