@@ -444,3 +444,31 @@ package struct PocketRingMetric: View {
         .accessibilityValue(Text(value))
     }
 }
+
+/// The "…" button at the end of a row, holding the row's less used actions.
+package struct PocketMoreMenu<Items: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let items: Items
+
+    package init(_ title: LocalizedStringKey, @ViewBuilder items: () -> Items) {
+        self.title = title
+        self.items = items()
+    }
+
+    package var body: some View {
+        Menu { items } label: {
+            Label {
+                Text(title)
+            } icon: {
+                // The symbol is only a few points tall; a line of text gives the button the height of the ones beside it.
+                Text(verbatim: " ").overlay { Image(systemName: "ellipsis") }.frame(minWidth: 14)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+        .controlSize(.small)
+        .fixedSize()
+        .help(title)
+    }
+}

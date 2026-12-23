@@ -247,14 +247,8 @@ private struct SimulatorDeviceRow: View {
     }
 
     private var moreMenu: some View {
-        Menu { menuItems } label: { Label("Diğer işlemler", systemImage: "ellipsis") }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .labelStyle(.iconOnly)
-            .controlSize(.small)
-            .fixedSize()
+        PocketMoreMenu("Diğer işlemler") { menuItems }
             .disabled(isBusy)
-            .help("Diğer işlemler")
     }
 
     @ViewBuilder private var menuItems: some View {
