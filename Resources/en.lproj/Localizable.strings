@@ -2021,6 +2021,13 @@
 "Sürükleyince önizlemeyi kapat" = "Close preview after dragging";
 "Önizleme kendiliğinden kapansın" = "Close preview automatically";
 "Hayır" = "No";
+"Çekim gecikmesi" = "Capture delay";
+"Menü ya da üzerine gelinen öğe gibi bir durumu çekmek için çekimden önce bekler." = "Waits before capturing, so a menu or a hover state can be opened first.";
+"%lld sn gecikmeyle çek" = "Capture after %lld s";
+"Hemen çek" = "Capture now";
+"Çekim %lld sn sonra" = "Capture in %lld s";
+"İptal etmek için tıkla (Esc)" = "Click to cancel (Esc)";
+"Çekim %lld saniye sonra. İptal etmek için tıkla." = "Capture in %lld seconds. Click to cancel.";
 "%lld sn sonra" = "After %lld s";
 "Deklanşör sesi" = "Shutter sound";
 "Kaydetme" = "Saving";

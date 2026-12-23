@@ -44,18 +44,27 @@ package final class ScreenshotService: ObservableObject {
     private var overlay: ScreenshotSelectionOverlay?
     private var captureTask: Task<Void, Never>?
     private var captureID: UUID?
-    /// The app in front when the capture started, for giving the focus back after a save panel.
-    private var appBeforeCapture: pid_t?
+    /// Where the focus was when the capture started (or when its delay ran out), for giving it back when the capture
+    /// ends: the selection overlay and the save panel bring MacPocket forward.
+    private var focusBeforeCapture: ScreenshotFocusReturn?
+    private let countdown = ScreenshotCountdownHUD()
     private var scrollingSession: ScrollingScreenshotSession?
     private static let previousAreaKey = "MacPocket.screenshot.previousArea"
     /// The folder last chosen in the save panel ("Ask each time"): a path on this Mac, kept out of export and import.
     package static let askFolderKey = "MacPocket.screenshot.askFolder"
     private let defaults: UserDefaults
+    private let returnFocus: @MainActor (ScreenshotFocusReturn) -> Void
     private var settingsObserver: AnyCancellable?
 
     /// The app passes `.app` and the standard preferences; tests pass their own.
-    package init(host: ScreenshotHost, defaults: UserDefaults = .standard) {
+    package convenience init(host: ScreenshotHost, defaults: UserDefaults = .standard) {
+        self.init(host: host, defaults: defaults, returnFocus: Self.giveFocusBack)
+    }
+
+    /// Tests pass their own `returnFocus` to see who gets the focus when a capture ends.
+    init(host: ScreenshotHost, defaults: UserDefaults, returnFocus: @escaping @MainActor (ScreenshotFocusReturn) -> Void) {
         self.host = host
+        self.returnFocus = returnFocus
         self.defaults = defaults
         settings = ScreenshotSettings.load(from: defaults)
         history = (try? Data(contentsOf: host.historyURL)).flatMap { try? JSONDecoder().decode(ScreenshotHistory.self, from: $0) } ?? ScreenshotHistory()
@@ -134,6 +143,11 @@ package final class ScreenshotService: ObservableObject {
         checkConflicts()
     }
 
+    /// Seconds to wait before a capture: the delay asked for this once, else the setting; nil starts at once.
+    static func effectiveDelay(requested: ScreenshotDelay?, setting: ScreenshotDelay) -> Int? {
+        (requested ?? setting).seconds
+    }
+
     package var folder: URL {
         settings.folder.map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
@@ -143,28 +157,35 @@ package final class ScreenshotService: ObservableObject {
 
     // MARK: Capturing
 
-    package func capture(_ mode: ScreenshotMode) {
+    /// Starts a capture. `delay` is for this capture only (`.off` starts at once); without it the setting decides.
+    /// Asked again while a delay counts down, it cancels that capture instead.
+    package func capture(_ mode: ScreenshotMode, delay: ScreenshotDelay? = nil) {
+        if countdown.isRunning { cancelCapture(); return }
         guard moduleRunning, !busy, overlay == nil, !ScreenshotSelectionOverlay.isOpen else { return }
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             message = String(localized: "Ekran görüntüsü almak için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene.")
             return
         }
-        beginCapture { [weak self] in await self?.run(mode) }
+        let seconds = Self.effectiveDelay(requested: delay, setting: settings.captureDelay)
+        beginCapture { [weak self] in await self?.run(mode, after: seconds) }
     }
 
-    @discardableResult private func beginCapture(_ operation: @escaping @MainActor () async -> Void) -> Bool {
+    /// Resolves once the running capture, if any, has ended and given the focus back.
+    func waitForCaptureToEnd() async { await captureTask?.value }
+
+    @discardableResult func beginCapture(_ operation: @escaping @MainActor () async -> Void) -> Bool {
         guard moduleRunning, !busy, overlay == nil else { return false }
         busy = true
         let id = UUID()
         captureID = id
-        // Read before the selection overlay activates MacPocket.
-        appBeforeCapture = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        noteFocusBeforeCapture()
         captureTask = Task { [weak self] in
             guard let self else { return }
             defer {
                 if self.captureID == id {
-                    self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil; self.appBeforeCapture = nil
+                    self.returnFocusAfterCapture()
+                    self.busy = false; self.captureTask = nil; self.captureID = nil; self.scrollingSession = nil; self.focusBeforeCapture = nil
                 }
             }
             await operation()
@@ -172,8 +193,28 @@ package final class ScreenshotService: ObservableObject {
         return true
     }
 
-    private func run(_ mode: ScreenshotMode) async {
+    /// Read before the selection overlay activates MacPocket.
+    private func noteFocusBeforeCapture() {
+        focusBeforeCapture = ScreenshotFocusReturn(previousApp: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                                                   wasHidden: NSApp?.isHidden ?? false, ownApp: getpid())
+    }
+
+    /// Every capture ends here, whether it was taken, cancelled or failed.
+    private func returnFocusAfterCapture() {
+        guard var focus = focusBeforeCapture else { return }
+        focus.ownAppIsActive = NSApp?.isActive ?? false
+        returnFocus(focus)
+    }
+
+    private func run(_ mode: ScreenshotMode, after delaySeconds: Int?) async {
         do {
+            if let delaySeconds {
+                // Before the screens freeze, so a menu opened during the wait is in the frozen picture. The person
+                // may have moved to another app meanwhile: the focus goes back to where they are when it ends.
+                guard await countdown.run(seconds: delaySeconds) else { return }
+                try Task.checkCancellation()
+                noteFocusBeforeCapture()
+            }
             switch mode {
             case .fullscreen:
                 guard let display = Self.displayUnderPointer() else { return }
@@ -338,10 +379,8 @@ package final class ScreenshotService: ObservableObject {
         }.lastPathComponent
         let panel = Self.makeSavePanel(directory: directory, name: name, format: format)
         // A menu bar app is not active after a shortcut: bring it forward so the panel shows and takes the
-        // keyboard. That unhides a hidden MacPocket, so it is hidden again once the panel closes, whichever way.
-        let focus = ScreenshotFocusReturn(previousApp: appBeforeCapture, wasHidden: NSApp.isHidden, ownApp: getpid())
+        // keyboard. The focus goes back when the capture ends.
         NSApp.activate(ignoringOtherApps: true)
-        defer { Self.giveFocusBack(focus) }
         let response = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 panel.begin { continuation.resume(returning: $0) }
@@ -356,7 +395,7 @@ package final class ScreenshotService: ObservableObject {
         return url
     }
 
-    private static func giveFocusBack(_ focus: ScreenshotFocusReturn) {
+    static func giveFocusBack(_ focus: ScreenshotFocusReturn) {
         if let app = focus.appToActivate { NSRunningApplication(processIdentifier: app)?.activate() }
         if focus.hidesAgain { NSApp.hide(nil) }
     }

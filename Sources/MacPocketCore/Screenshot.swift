@@ -38,6 +38,14 @@ public enum ScreenshotSaveDestination: String, Codable, CaseIterable, Sendable {
     case none
 }
 
+/// How long a capture waits before it starts, so a menu or a hover state can be opened first.
+public enum ScreenshotDelay: Int, Codable, CaseIterable, Sendable {
+    case off = 0, seconds3 = 3, seconds5 = 5, seconds10 = 10
+
+    /// Nil when the capture starts at once.
+    public var seconds: Int? { self == .off ? nil : rawValue }
+}
+
 public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     public var format = ScreenshotFormat.png
     /// 0…1, used for JPEG and HEIC.
@@ -54,6 +62,8 @@ public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     /// Seconds before the preview card closes by itself; nil keeps it until closed.
     public var overlayAutoClose: Int?
     public var playSound = true
+    /// Wait before a capture started from a shortcut or a tile begins; off by default.
+    public var captureDelay = ScreenshotDelay.off
     /// Moves captures older than `tidyAgeDays` off the Desktop; off until the person turns it on.
     public var tidyDesktop = false
     public var tidyAgeDays = 7
@@ -94,7 +104,7 @@ extension ScreenshotSettings {
     /// or a backup from 1.5.9 and earlier), never written.
     private enum CodingKeys: String, CodingKey {
         case format, quality, folder, saveDestination, saveToFolder, copyToClipboard, quickCopy, showOverlay, closeOverlayAfterDrag
-        case overlayAutoClose, playSound, tidyDesktop, tidyAgeDays, tidyAction, tidyFolder, shortcuts
+        case overlayAutoClose, playSound, captureDelay, tidyDesktop, tidyAgeDays, tidyAction, tidyFolder, shortcuts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -113,6 +123,7 @@ extension ScreenshotSettings {
         closeOverlayAfterDrag = try values.decode(Bool.self, forKey: .closeOverlayAfterDrag)
         overlayAutoClose = try values.decodeIfPresent(Int.self, forKey: .overlayAutoClose)
         playSound = try values.decode(Bool.self, forKey: .playSound)
+        captureDelay = (try? values.decodeIfPresent(ScreenshotDelay.self, forKey: .captureDelay)) ?? .off
         tidyDesktop = try values.decode(Bool.self, forKey: .tidyDesktop)
         tidyAgeDays = try values.decode(Int.self, forKey: .tidyAgeDays)
         tidyAction = try values.decode(DesktopTidyAction.self, forKey: .tidyAction)
@@ -132,6 +143,7 @@ extension ScreenshotSettings {
         try values.encode(closeOverlayAfterDrag, forKey: .closeOverlayAfterDrag)
         try values.encodeIfPresent(overlayAutoClose, forKey: .overlayAutoClose)
         try values.encode(playSound, forKey: .playSound)
+        try values.encode(captureDelay, forKey: .captureDelay)
         try values.encode(tidyDesktop, forKey: .tidyDesktop)
         try values.encode(tidyAgeDays, forKey: .tidyAgeDays)
         try values.encode(tidyAction, forKey: .tidyAction)
