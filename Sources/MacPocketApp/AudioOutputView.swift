@@ -335,7 +335,7 @@ private struct AudioDevicePriorityList: View {
             Image(systemName: showsDeviceKind ? device?.kind.symbol ?? symbol : symbol).frame(width: 24).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(item.name)
             if device == nil {
-                Text("Bağlı değil").font(.callout).foregroundStyle(.secondary)
+                Text(String(localized: "AudioOutput.device.disconnected", defaultValue: "Bağlı değil")).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
             if ordered {

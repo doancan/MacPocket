@@ -79,7 +79,7 @@ struct HomebrewInstalledSection: View {
         var parts: [String] = []
         if model.inventory?.outdatedItem(for: package) != nil { parts.append(String(localized: "Güncelleme var")) }
         if model.autoUpdater.settings.contains(package.id) { parts.append(String(localized: "Otomatik")) }
-        if package.pinned { parts.append(String(localized: "Sabit")) }
+        if package.pinned { parts.append(String(localized: "Sabitlenmiş")) }
         if package.kind == .formula, package.isDependency { parts.append(String(localized: "Bağımlılık")) }
         if package.disabled { parts.append(String(localized: "Devre dışı")) } else if package.deprecated { parts.append(String(localized: "Eskimiş")) }
         return parts.joined(separator: ", ")

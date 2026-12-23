@@ -67,9 +67,9 @@ public enum PowerEventKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .wakeOrPowerOn: String(localized: "Uyandır veya aç")
         case .wake: String(localized: "Uyandır")
-        case .powerOn: String(localized: "Aç")
+        case .powerOn: String(localized: "Action.powerOn", defaultValue: "Aç")
         case .sleep: String(localized: "Uyut")
-        case .shutdown: String(localized: "Kapat")
+        case .shutdown: String(localized: "Action.shutDown", defaultValue: "Kapat")
         }
     }
 

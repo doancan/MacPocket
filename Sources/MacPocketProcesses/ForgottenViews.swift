@@ -127,7 +127,7 @@ struct ForgottenFindingRow: View {
     }
 
     private func stopTitle(_ action: ForgottenAction) -> String {
-        if case .shutdownSimulator = action { return String(localized: "Kapat") }
+        if case .shutdownSimulator = action { return String(localized: "Action.shutDown", defaultValue: "Kapat") }
         return String(localized: "Durdur")
     }
 }
