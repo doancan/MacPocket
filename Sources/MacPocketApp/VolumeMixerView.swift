@@ -74,8 +74,8 @@ struct VolumeMixerView: View {
         }
         .pocketPage()
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { service.setViewVisible(true) }
-        .onDisappear { service.setViewVisible(false) }
+        // A minimized or covered window keeps its page; nobody sees what it would read.
+        .background { MainWindowVisibility(changed: { service.setViewVisible($0) }) }
     }
 }
 
