@@ -372,12 +372,15 @@ struct AIUsageAddAccountSheet: View {
                         HStack(spacing: 7) {
                             AIUsageProviderIcon(provider: item, size: 16)
                             Text(item.localizedTitle).font(.system(size: 12, weight: .medium))
-                        }.frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }.padding(.vertical, 10).frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(provider == item ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(provider == item ? Color.accentColor.opacity(0.5) : Color.clear) }
                     }.buttonStyle(.plain).accessibilityAddTraits(provider == item ? [.isSelected] : [])
                 }
-            }.accessibilityLabel("Sağlayıcı")
+            }
+            // A name that wraps makes every button as tall as its own.
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Sağlayıcı")
             Form {
                 TextField("Hesap adı (ör. Kişisel, İş)", text: $name)
                 if provider == .claude {
