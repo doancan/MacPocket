@@ -16,14 +16,29 @@ final class SystemStatusPublisher {
         var writeNow: @MainActor (SystemStatusSnapshot) throws -> Void
         var reload: @MainActor () -> Void
 
-        static let live = Environment(
+        static let live = storing(
             isInstalled: {
                 guard let widgets = try? await WidgetCenter.shared.currentConfigurations() else { return nil }
                 return widgets.contains { $0.kind == SystemStatusSnapshot.widgetKind }
             },
-            write: { snapshot in try await Task.detached(priority: .utility) { try snapshot.write(to: SystemStatusSnapshot.fileURL) }.value },
-            writeNow: { try $0.write(to: SystemStatusSnapshot.fileURL) },
-            reload: { WidgetCenter.shared.reloadTimelines(ofKind: SystemStatusSnapshot.widgetKind) })
+            reload: { WidgetCenter.shared.reloadTimelines(ofKind: SystemStatusSnapshot.widgetKind) },
+            store: { try $0.write(to: SystemStatusSnapshot.fileURL) })
+
+        /// `store` puts a snapshot in the widget's file, one after the other: a write on its way when the app quits
+        /// ends before the last one, instead of replacing it.
+        static func storing(isInstalled: @escaping @MainActor () async -> Bool?, reload: @escaping @MainActor () -> Void,
+                            store: @escaping @Sendable (SystemStatusSnapshot) throws -> Void) -> Environment {
+            let queue = DispatchQueue(label: "MacPocket.systemStatus.write", qos: .utility)
+            return Environment(
+                isInstalled: isInstalled,
+                write: { snapshot in
+                    try await withCheckedThrowingContinuation { continuation in
+                        queue.async { continuation.resume(with: Result { try store(snapshot) }) }
+                    }
+                },
+                writeNow: { snapshot in try queue.sync { try store(snapshot) } },
+                reload: reload)
+        }
     }
 
     /// How soon a widget added to the desktop is noticed.
