@@ -644,15 +644,25 @@ private struct SystemDataProjectsTab: View {
                             Button("Geri Yükle") { Task { await model.restore(record) } }
                                 .disabled(!record.isAvailable)
                             if record.isAvailable {
-                                Button("Arşivi Sil", role: .destructive) { Task { await model.deleteArchive(record) } }
+                                Button("Arşivi Sil", role: .destructive) { model.requestArchiveDeletion(record) }
+                                    .disabled(model.authenticating)
                             } else {
-                                Button("Listeden Kaldır") { Task { await model.deleteArchive(record) } }
+                                Button("Listeden Kaldır") { Task { await model.removeArchiveRecord(record) } }
                                     .help("Kaydı listeden kaldırır. Arşivin diski bağlı değilse kayıt korunur.")
                             }
                         }
                     }
                 }
                 .pocketCard(padding: PocketSpacing.m)
+                .alert(Text("“\(model.archiveAwaitingDeletion?.title ?? "")” arşivi silinsin mi?"),
+                       isPresented: Binding(get: { model.archiveAwaitingDeletion != nil },
+                                            set: { if !$0 { model.archiveAwaitingDeletion = nil } }),
+                       presenting: model.archiveAwaitingDeletion) { record in
+                    Button("Arşivi Sil", role: .destructive) { Task { await model.deleteArchive(record) } }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: { record in
+                    Text("\(record.originalPath) klasörünün (\(byteText(record.originalBytes))) arşivi kalıcı olarak silinir. Bu klasör artık geri yüklenemez.")
+                }
             }
             if projects.isEmpty {
                 PocketEmptyState(title: "Proje derleme klasörü bulunmadı", systemImage: "folder.badge.gearshape",

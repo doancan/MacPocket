@@ -76,6 +76,8 @@ final class SystemDataViewModel {
     private(set) var errorMessage: String?
     private(set) var freeUpNote: String?
     private(set) var archives: [SystemDataArchiveRecord] = []
+    /// The archive the person asked to delete, until they confirm or cancel.
+    var archiveAwaitingDeletion: SystemDataArchiveRecord?
     private(set) var archivingID: String?
     private(set) var shrinkingID: String?
     private(set) var scanProgress: SystemDataScanProgress?
@@ -764,9 +766,42 @@ final class SystemDataViewModel {
         await reloadArchives()
     }
 
+    func requestArchiveDeletion(_ record: SystemDataArchiveRecord) {
+        guard !authenticating else { return }
+        archiveAwaitingDeletion = record
+    }
+
+    /// The confirmed deletion: the folder cannot come back, so it passes the same identity check as other removals.
     func deleteArchive(_ record: SystemDataArchiveRecord) async {
+        guard !authenticating else { return }
         errorMessage = nil
-        do { try await archiver.deleteArchive(record) } catch { errorMessage = "\(record.title): \(error.localizedDescription)" }
+        statusMessage = nil
+        authenticating = true
+        let gate = await RemovalAuthentication.gate(defaults: defaults, reason: String(localized: "seçilen öğeleri silmek için"),
+                                                    ask: authenticate)
+        authenticating = false
+        switch gate {
+        case .proceed: break
+        case .cancelled: return
+        case .denied(let message):
+            errorMessage = message
+            return
+        }
+        do {
+            try await archiver.deleteArchive(record)
+            statusMessage = String(localized: "“\(record.title)” arşivi silindi.")
+        } catch {
+            errorMessage = "\(record.title): \(error.localizedDescription)"
+        }
+        await refreshCapacity()
+        await reloadArchives()
+    }
+
+    /// Takes a record whose archive is missing off the list; an archive that exists is never deleted here.
+    func removeArchiveRecord(_ record: SystemDataArchiveRecord) async {
+        errorMessage = nil
+        statusMessage = nil
+        do { try await archiver.removeRecord(record) } catch { errorMessage = "\(record.title): \(error.localizedDescription)" }
         await reloadArchives()
     }
 

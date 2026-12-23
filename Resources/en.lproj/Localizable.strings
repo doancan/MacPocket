@@ -4921,6 +4921,10 @@
 "Arşiv doğrulanamadı; klasör olduğu gibi duruyor. %@" = "The archive could not be verified; the folder is left as it was. %@";
 "Arşiv için diskte yeterli boş alan yok." = "There is not enough free space on the disk for the archive.";
 "Arşivi Sil" = "Delete Archive";
+"“%@” arşivi silinsin mi?" = "Delete the archive of “%@”?";
+"%@ klasörünün (%@) arşivi kalıcı olarak silinir. Bu klasör artık geri yüklenemez." = "The archive of the folder %@ (%@) is permanently deleted. The folder can no longer be restored.";
+"“%@” arşivi silindi." = "The archive of “%@” was deleted.";
+"Arşiv yerinde duruyor; kayıt listeden kaldırılmadı: %@" = "The archive is still there, so it stays in the list: %@";
 "Arşivle" = "Archive";
 "Arşivleme aracı başarısız oldu: %@" = "The archiving tool failed: %@";
 "Arşivlenecek öğe bir klasör olmalı." = "The item to archive must be a folder.";
