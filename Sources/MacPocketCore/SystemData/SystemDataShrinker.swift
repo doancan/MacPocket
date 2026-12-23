@@ -311,7 +311,9 @@ public actor SystemDataShrinker {
         guard after.st_size == before.st_size, after.st_mode == before.st_mode, after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec else {
             return .verificationFailed("attributes of \(source)")
         }
-        guard Self.contentsMatch(source, temporary, size: candidate.size) else { return .verificationFailed("content of \(source)") }
+        do {
+            guard try Self.contentsMatch(source, temporary, size: candidate.size) else { return .verificationFailed("content of \(source)") }
+        } catch { return .skipped }   // stopped while comparing: the original stays
         // A file whose resource fork or other attribute the copy did not get stays as it is. The copy may carry
         // more (macOS adds com.apple.provenance to files the app writes), never less.
         guard Self.copyKeepsAttributes(original: Self.attributeNames(source), copy: Self.attributeNames(temporary)) else { return .skipped }
@@ -356,7 +358,9 @@ public actor SystemDataShrinker {
         return Set(buffer.prefix(read).split(separator: 0).map { String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) })
     }
 
-    static func contentsMatch(_ a: String, _ b: String, size: Int64) -> Bool {
+    /// Whether the two files hold the same bytes. A large file takes a while to read, so it can be stopped.
+    /// - Throws: `CancellationError` when the task is cancelled before the end.
+    static func contentsMatch(_ a: String, _ b: String, size: Int64) throws(CancellationError) -> Bool {
         guard let left = FileHandle(forReadingAtPath: a), let right = FileHandle(forReadingAtPath: b) else { return false }
         defer { try? left.close(); try? right.close() }
         func read(_ handle: FileHandle, offset: UInt64, count: Int) -> Data? {
@@ -372,6 +376,7 @@ public actor SystemDataShrinker {
         var offset: Int64 = 0
         let chunk: Int64 = 4_194_304
         while offset < size {
+            guard !Task.isCancelled else { throw CancellationError() }
             let count = Int(min(chunk, size - offset))
             guard autoreleasepool(invoking: { same(at: offset, count: count) }) else { return false }
             offset += Int64(count)
