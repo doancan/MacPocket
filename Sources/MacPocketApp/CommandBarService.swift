@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Combine
 import MacPocketClipboard
 import MacPocketCore
 import MacPocketSSH
@@ -54,12 +55,9 @@ final class CommandBarService: ObservableObject {
     @Published private(set) var loading = false
     @Published private(set) var message: String?
     @Published private(set) var shortcutRegistered = false
-    @Published var shortcut: KeyCombo? = {
-        guard let data = UserDefaults.standard.data(forKey: shortcutKey) else { return KeyCombo(keyCode: 49, modifiers: [.option]) }
-        return (try? JSONDecoder().decode(KeyCombo?.self, from: data)) ?? nil
-    }() {
+    @Published var shortcut: KeyCombo? {
         didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(shortcut), forKey: Self.shortcutKey)
+            defaults.set(try? JSONEncoder().encode(shortcut), forKey: Self.shortcutKey)
             registerShortcut()
         }
     }
@@ -83,11 +81,36 @@ final class CommandBarService: ObservableObject {
     private var previousApplication: NSRunningApplication?
     private lazy var hotKey = PocketGlobalHotKey(owner: .commandBar) { [weak self] in self?.toggle() }
     private lazy var panel = CommandBarPanelController(service: self)
-    private var recent = UserDefaults.standard.stringArray(forKey: "MacPocket.commandBar.recent") ?? []
-    @Published private(set) var pinned = Set(UserDefaults.standard.stringArray(forKey: "MacPocket.commandBar.pinned") ?? [])
+    private(set) var recent: [String]
+    @Published private(set) var pinned: Set<String>
+    private let defaults: UserDefaults
+    private var settingsObservers: [AnyCancellable] = []
     private static let shortcutKey = "MacPocket.commandBar.shortcut"
+    private static let recentKey = "MacPocket.commandBar.recent"
+    private static let pinnedKey = "MacPocket.commandBar.pinned"
 
-    private init() {}
+    /// The app uses `shared`; tests pass their own preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        shortcut = Self.storedShortcut(in: defaults)
+        recent = Self.storedRecent(in: defaults)
+        pinned = Self.storedPinned(in: defaults)
+        // Follows Settings › Import and Reset, so the next pin or run does not save the older list over them.
+        settingsObservers = [
+            DefaultsKeyObserver.shared.follow([Self.shortcutKey], in: defaults, into: self, \.shortcut, load: Self.storedShortcut(in:)),
+            DefaultsKeyObserver.shared.follow([Self.recentKey], in: defaults, into: self, \.recent, load: Self.storedRecent(in:)),
+            DefaultsKeyObserver.shared.follow([Self.pinnedKey], in: defaults, into: self, \.pinned, load: Self.storedPinned(in:)),
+        ]
+    }
+
+    private static func storedShortcut(in defaults: UserDefaults) -> KeyCombo? {
+        guard let data = defaults.data(forKey: shortcutKey) else { return KeyCombo(keyCode: 49, modifiers: [.option]) }
+        return (try? JSONDecoder().decode(KeyCombo?.self, from: data)) ?? nil
+    }
+
+    private static func storedRecent(in defaults: UserDefaults) -> [String] { defaults.stringArray(forKey: recentKey) ?? [] }
+
+    private static func storedPinned(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: pinnedKey) ?? []) }
 
     func start(model: PocketModel) {
         guard !moduleRunning, PocketModule.commandBar.isAvailable() else { return }
@@ -114,7 +137,7 @@ final class CommandBarService: ObservableObject {
 
     func clearRecent() {
         recent = []
-        UserDefaults.standard.removeObject(forKey: "MacPocket.commandBar.recent")
+        defaults.removeObject(forKey: Self.recentKey)
         updateResults(reset: false)
     }
 
@@ -323,7 +346,7 @@ final class CommandBarService: ObservableObject {
     func togglePin(_ row: Entry) {
         guard row.canRemember else { return }
         if !pinned.insert(row.id).inserted { pinned.remove(row.id) }
-        UserDefaults.standard.set(pinned.sorted(), forKey: "MacPocket.commandBar.pinned")
+        defaults.set(pinned.sorted(), forKey: Self.pinnedKey)
         updateResults(reset: false)
     }
 
@@ -348,7 +371,7 @@ final class CommandBarService: ObservableObject {
         guard moduleRunning else { return }
         if row.canRemember {
             recent = Array(([row.id] + recent.filter { $0 != row.id }).prefix(30))
-            UserDefaults.standard.set(recent, forKey: "MacPocket.commandBar.recent")
+            defaults.set(recent, forKey: Self.recentKey)
         }
         close()
         switch row.target {
