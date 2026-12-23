@@ -213,7 +213,7 @@ struct ApplicationsView: View {
             ApplicationUpdateSourcesView(model: model, working: working)
             HStack(spacing: PocketSpacing.s) {
                 if let checked = model.updatesCheckedAt {
-                    Text("Son kontrol \(checked.formatted(date: .abbreviated, time: .shortened))")
+                    Text("Son kontrol \(checked.dayAndTime(date: .abbreviated, time: .shortened))")
                 } else { Text("Henüz kontrol edilmedi") }
                 Spacer(minLength: 0)
                 if model.availableUpdateCount > 0 { Text("\(model.availableUpdateCount) güncelleme") }

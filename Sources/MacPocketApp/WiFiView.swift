@@ -464,7 +464,7 @@ struct WiFiView: View {
         return VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Çevredeki ağlar", icon: "antenna.radiowaves.left.and.right") {
                 if let at = model.scannedAt {
-                    Text("\(model.networks.count) ağ · \(at.formatted(date: .omitted, time: .shortened))")
+                    Text("\(model.networks.count) ağ · \(at.dayAndTime(date: .omitted, time: .shortened))")
                 }
             }
             HStack(spacing: PocketSpacing.m) {

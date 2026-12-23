@@ -506,7 +506,7 @@ struct ConnectionVerdictCard: View {
                             .help(page.absoluteString)
                     }
                     if let measuredAt {
-                        Text("Ölçüm \(measuredAt.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary)
+                        Text("Ölçüm \(measuredAt.dayAndTime(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             } else {
@@ -595,7 +595,7 @@ struct ConnectionOutageCard: View {
                 PocketMessage("Bildirim izni yok. Sistem Ayarları › Bildirimler’den MacPocket’e izin ver.", tone: .warning)
             }
             if let since = watch.log.ongoingSince {
-                Label("Şu an çevrimdışı · \(since.formatted(date: .omitted, time: .shortened)) itibarıyla", systemImage: "wifi.slash")
+                Label("Şu an çevrimdışı · \(since.dayAndTime(date: .omitted, time: .shortened)) itibarıyla", systemImage: "wifi.slash")
                     .foregroundStyle(PocketTone.critical.readableTextColor)
             }
             if watch.log.outages.isEmpty {
@@ -681,7 +681,7 @@ private struct OutageRow: View {
     var body: some View {
         HStack {
             Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange).accessibilityHidden(true)
-            Text(outage.start.formatted(date: .abbreviated, time: .shortened))
+            Text(outage.start.dayAndTime(date: .abbreviated, time: .shortened))
             Spacer()
             Text(Duration.seconds(outage.duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))
                 .monospacedDigit().foregroundStyle(.secondary)

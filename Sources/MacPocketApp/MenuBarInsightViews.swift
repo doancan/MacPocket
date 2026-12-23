@@ -413,7 +413,7 @@ struct TimelineMenuDetail: View {
                 if let detail = event.detail { Text(verbatim: detail).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer(minLength: PocketSpacing.s)
-            Text(event.date.formatted(date: .omitted, time: .shortened)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            Text(event.date.dayAndTime(date: .omitted, time: .shortened)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }

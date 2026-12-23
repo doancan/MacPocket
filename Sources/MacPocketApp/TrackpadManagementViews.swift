@@ -36,7 +36,7 @@ struct TrackpadPauseBanner: View {
         if let end = pause.end {
             TimelineView(.everyMinute) { context in
                 let remaining = TrackpadGesturePause.remainingText(until: end, now: max(context.date, .now))
-                Text("Kalan süre: \(remaining) · Bitiş: \(end.formatted(date: .omitted, time: .shortened))")
+                Text("Kalan süre: \(remaining) · Bitiş: \(end.dayAndTime(date: .omitted, time: .shortened))")
             }
         } else {
             Text("Sen sürdürene dek hiçbir hareket çalışmaz.")

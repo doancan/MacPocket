@@ -370,7 +370,7 @@ public enum AIUsageText {
         formatter.maximumUnitCount = 2
         formatter.allowedUnits = end.timeIntervalSince(start) < 60 ? [.second] : [.day, .hour, .minute]
         formatter.zeroFormattingBehavior = .dropAll
-        return formatter.string(from: start, to: end) ?? end.formatted(date: .omitted, time: .shortened)
+        return formatter.string(from: start, to: end) ?? clockTime(end)
     }
     /// The reading failed because the network was down or did not answer, which passes by itself.
     static func isNetworkProblem(_ reason: String) -> Bool { reason.lowercased().contains("network") }

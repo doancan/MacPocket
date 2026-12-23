@@ -19,6 +19,16 @@ public enum AppLocale {
         components.languageComponents.languageCode = Locale.LanguageCode(language)
         return Locale(components: components)
     }()
+
+    /// `current` for every text that holds a time of day.
+    public static let twentyFourHour = current.withTwentyFourHourClock
+}
+
+public extension Date {
+    /// A day and a time of day in the app language, on the 24-hour clock.
+    func dayAndTime(date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle, locale: Locale = AppLocale.twentyFourHour) -> String {
+        formatted(Date.FormatStyle(date: date, time: time, locale: locale.withTwentyFourHourClock))
+    }
 }
 
 /// The app-wide language choice. "System" follows the macOS language order; the others pin the app

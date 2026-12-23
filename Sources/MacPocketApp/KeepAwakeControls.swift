@@ -87,6 +87,7 @@ struct AwakeDurationButtons: View {
             if choiceID == Self.untilID {
                 DatePicker("Şu saate kadar", selection: time, displayedComponents: .hourAndMinute)
                     .labelsHidden().datePickerStyle(.field).fixedSize()
+                    .environment(\.locale, AppLocale.twentyFourHour)
             }
             if spread { Spacer(minLength: PocketSpacing.xs) }
             Button("Başlat", action: start)

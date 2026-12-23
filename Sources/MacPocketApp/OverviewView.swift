@@ -754,7 +754,7 @@ private struct SystemTile: View {
                     .help("Son 1, 5 ve 15 dakikada çalışmayı bekleyen iş sayısı")
                 // Minute precision: the start moment itself does not move, only the sampling time does.
                 row("Son açılış", system.map { ($0.capturedAt - $0.uptimeSeconds)
-                        .formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(pocketLocale)) } ?? "—")
+                        .formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(AppLocale.twentyFourHour)) } ?? "—")
             }
         }
     }

@@ -396,7 +396,7 @@ struct PowerHistoryPanel: View {
                         HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                             Image(systemName: icon(item.kind)).foregroundStyle(tint(item.kind)).frame(width: 18)
                                 .accessibilityHidden(true)
-                            Text(item.date.formatted(.dateTime.locale(pocketLocale).day().month(.abbreviated).hour().minute().second()))
+                            Text(item.date.formatted(.dateTime.locale(AppLocale.twentyFourHour).day().month(.abbreviated).hour().minute().second()))
                                 .monospacedDigit().frame(width: 150, alignment: .leading)
                             Text(item.kind.title).fontWeight(.medium).frame(width: 150, alignment: .leading)
                             Text(item.detail ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -449,7 +449,7 @@ struct PowerHistoryPanel: View {
                         PocketStatusBadge(text: "Düşük güç \(recent.filter(\.lowPower).count)" as LocalizedStringKey, tone: .warning)
                     }
                 }
-                Text("Kayıt tarihi: \(model.powerHistory.first?.date.formatted(date: .abbreviated, time: .shortened) ?? "—") – \(model.powerHistory.last?.date.formatted(date: .abbreviated, time: .shortened) ?? "—")")
+                Text("Kayıt tarihi: \(model.powerHistory.first?.date.dayAndTime(date: .abbreviated, time: .shortened) ?? "—") – \(model.powerHistory.last?.date.dayAndTime(date: .abbreviated, time: .shortened) ?? "—")")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         }

@@ -788,7 +788,7 @@ private struct SystemDataHistoryTab: View {
                             case .skipped: PocketStatusBadge(text: "Atlandı", tone: .warning)
                             case .failed: PocketStatusBadge(text: "Başarısız", tone: .critical)
                             }
-                            Text(deletion.date, format: .dateTime.day().month().hour().minute()).foregroundStyle(Color.readableSecondary)
+                            Text(verbatim: deletion.date.formatted(.dateTime.day().month().hour().minute().locale(AppLocale.twentyFourHour))).foregroundStyle(Color.readableSecondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -954,7 +954,7 @@ private struct SystemDataAutomationTab: View {
     @ViewBuilder private func lastRun(_ title: LocalizedStringKey, _ date: Date?) -> some View {
         HStack {
             Text(title)
-            if let date { Text(date, format: .dateTime.day().month().hour().minute()) } else { Text("henüz yok") }
+            if let date { Text(verbatim: date.formatted(.dateTime.day().month().hour().minute().locale(AppLocale.twentyFourHour))) } else { Text("henüz yok") }
         }
     }
 }
