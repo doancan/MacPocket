@@ -4091,6 +4091,7 @@
 "Bağlantı listesi okunamadı." = "Could not read the connection list.";
 "Bağlantıları Yenile" = "Refresh Connections";
 "Bu kullanıcıya görünür TCP/UDP bağlantıları gösterilir; sistem süreçlerinin bir kısmı görünmeyebilir." = "Shows TCP/UDP connections visible to this user; some system processes may be unavailable.";
+"Filtre hâlâ önceki kuralları uyguluyor. Buradaki hali göndermek için Kuralları Uygula’yı kullan." = "The filter still uses the previous rules. Use Apply Rules to send what is shown here.";
 "Bu kurallar henüz filtreye uygulanmadı." = "These rules have not been applied to the filter yet.";
 "Bu simge açılamadı. Listeyi yenileyip yeniden dene." = "Could not open this item. Refresh the list and try again.";
 "Simge gösterilemedi; macOS menü çubuğunu güncellemedi. Biraz sonra yeniden aç." = "The icon couldn’t be shown; macOS didn’t update the menu bar. Try opening it again in a moment.";
