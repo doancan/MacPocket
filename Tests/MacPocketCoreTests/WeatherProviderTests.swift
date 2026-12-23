@@ -85,6 +85,17 @@ final class WeatherProviderTests: XCTestCase {
         XCTAssertEqual(snapshot.source, .ecmwf)
         XCTAssertEqual(snapshot.attributions.map(\.title), ["Open-Meteo", "ECMWF"])
     }
+    /// WeatherAPI's `date_epoch` is midnight in UTC, which is still the day before in the Americas.
+    func testWeatherAPIDaysStartAtThePlacesOwnMidnight() throws {
+        // The second place skips the hour after midnight on that day: its day starts at 01:00.
+        for (zone, date, epoch, start) in [("America/New_York", "2026-11-09", 1_794_182_400, "2026-11-09T05:00:00Z"),
+                                           ("Asia/Tokyo", "2026-11-09", 1_794_182_400, "2026-11-08T15:00:00Z"),
+                                           ("Africa/Cairo", "2024-04-26", 1_714_089_600, "2024-04-25T22:00:00Z")] {
+            let json = #"{"location":{"tz_id":"\#(zone)"},"current":{"temp_c":10},"forecast":{"forecastday":[{"date":"\#(date)","date_epoch":\#(epoch),"day":{"mintemp_c":2,"maxtemp_c":12}}]}}"#
+            let expected = try XCTUnwrap(ISO8601DateFormatter().date(from: start)).timeIntervalSince1970
+            XCTAssertEqual(try decode(json, .weatherAPI).forecast.map(\.start), [expected], zone)
+        }
+    }
     // A place saved with the wrong zone (the search can return none) must not shift the hours: Open-Meteo picks the
     // zone from the coordinates and sends times as instants.
     func testOpenMeteoTakesTheZoneFromThePlaceNotFromTheSavedLocation() throws {
