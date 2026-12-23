@@ -46,6 +46,8 @@ final class VolumeMixerRenderTests: XCTestCase {
                                          buildPath: { _, gain, _ in RenderStubPath(gain) })
         addTeardownBlock { @MainActor in service.stopForModule() }
         service.start()
+        // A render has no window on screen, so the page itself asks for nothing.
+        service.setViewVisible(true)
         for _ in 0..<200 where service.apps.isEmpty || service.refreshing { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(service.apps.count, 2)
         return service
