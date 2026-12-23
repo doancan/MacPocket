@@ -374,8 +374,14 @@ final class ShelfService: ObservableObject {
 
     private func addDeliveredFiles(_ urls: [URL]) {
         let result = add(urls.compactMap { (try? ShelfFileReference(url: $0)).map(ShelfContent.file) })
-        let retained = Set(result.added.compactMap { item -> URL? in if case .file(let file) = item.content { return file.originalURL }; return nil })
-        Self.discardManaged(urls.filter { !retained.contains($0) }, root: filesDirectory)
+        Self.discardManaged(Self.unused(urls, by: result.added), root: filesDirectory)
+    }
+
+    /// The delivered files no item took. An item holds the file's real path, which differs from the delivered one when
+    /// a folder on the way is a link.
+    nonisolated static func unused(_ urls: [URL], by items: [ShelfItem]) -> [URL] {
+        let retained = Set(items.compactMap { item -> URL? in if case .file(let file) = item.content { return file.originalURL }; return nil })
+        return urls.filter { !retained.contains($0.standardizedFileURL.resolvingSymlinksInPath()) }
     }
 
     func cancelPreparation() {
