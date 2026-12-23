@@ -5,15 +5,19 @@ public struct WeatherLocation: Codable, Equatable, Sendable, Identifiable {
     public var latitude: Double
     public var longitude: Double
     public var timeZone: String
+    /// The city alone, as the map search names it; nil for places saved before it was kept.
+    public var city: String?
     public var id: String { "\(latitude),\(longitude)" }
-    public init(name: String, latitude: Double, longitude: Double, timeZone: String = "Europe/Istanbul") {
+    public init(name: String, latitude: Double, longitude: Double, timeZone: String = "Europe/Istanbul", city: String? = nil) {
         self.name = name
         self.latitude = latitude
         self.longitude = longitude
         self.timeZone = timeZone
+        self.city = city
     }
-    /// MapKit addresses can repeat the place ("Ankara Ankara, Türkiye"); shown with the repeat dropped.
-    public var displayName: String { Self.collapsingRepeatedPrefix(name) }
+    /// MapKit addresses can repeat the place ("Ankara Ankara, Türkiye"); shown with the repeat dropped. A city
+    /// whose own name repeats a word ("Walla Walla") keeps it.
+    public var displayName: String { Self.collapsingRepeatedPrefix(name, city: city) }
 
     /// The place alone, for tight spots (menu bar, popover title): "Izmir İzmir Türkiye" → "İzmir". A catalog city
     /// named first and lying near the coordinate gives its own spelling; otherwise the part before the first comma.
@@ -33,12 +37,13 @@ public struct WeatherLocation: Codable, Equatable, Sendable, Identifiable {
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    static func collapsingRepeatedPrefix(_ text: String) -> String {
+    static func collapsingRepeatedPrefix(_ text: String, city: String? = nil) -> String {
+        let cityWords = city.map { $0.split(separator: " ").map(folded) }
         let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
         func bare(_ word: String) -> String { folded(word) }
         for length in stride(from: words.count / 2, through: 1, by: -1) {
             let head = words[0..<length].map(bare), next = words[length..<(2 * length)].map(bare)
-            if head == next { return words[length...].joined(separator: " ") }
+            if head == next, head + next != cityWords { return words[length...].joined(separator: " ") }
         }
         return text
     }
