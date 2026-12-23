@@ -48,7 +48,7 @@ public enum SystemDataAutoCleanMessage {
             return [freed, trashedSentence(tally, size: size)].compactMap { $0 }.joined(separator: " ")
         }
         if tally.trashedCount > 0 {
-            return String(localized: "Boş alan \(free) kalmıştı; \(size(tally.trashedBytes)) Çöp’e taşındı ama henüz yer açılmadı. Çöp boşaltılınca yer açılır.")
+            return String(localized: "Boş alan \(free) kalmıştı; \(size(tally.trashedBytes)) Çöp Sepeti’ne taşındı ama henüz yer açılmadı. Çöp Sepeti boşaltılınca yer açılır.")
         }
         return anyNotRemoved
             ? String(localized: "Boş alan \(free) kaldı; hiçbir güvenli öğe kaldırılmadı.")
@@ -60,6 +60,6 @@ public enum SystemDataAutoCleanMessage {
     }
 
     private static func trashedSentence(_ tally: SystemDataAutoCleanTally, size: SizeText) -> String? {
-        tally.trashedCount > 0 ? String(localized: "\(size(tally.trashedBytes)) Çöp’e taşındı; Çöp boşaltılınca yer açılır.") : nil
+        tally.trashedCount > 0 ? String(localized: "\(size(tally.trashedBytes)) Çöp Sepeti’ne taşındı; Çöp Sepeti boşaltılınca yer açılır.") : nil
     }
 }

@@ -647,13 +647,13 @@ final class SystemDataViewModel {
             && items.contains { $0.group == .snapshots }
         var summary: [String] = []
         if !movedToTrash.isEmpty {
-            summary.append(String(localized: "\(movedToTrash.count) öğe Çöp’e taşındı (\(text(movedToTrash))); alan Çöp boşaltılınca geri gelir."))
+            summary.append(String(localized: "\(movedToTrash.count) öğe Çöp Sepeti’ne taşındı (\(text(movedToTrash))); alan Çöp Sepeti boşaltılınca geri gelir."))
         }
         if !deleted.isEmpty {
             if movedToTrash.isEmpty {
                 summary.append(String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı."))
             } else if deleted.allSatisfy({ emptiedTrash.contains($0.itemID) }) {
-                summary.append(String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
+                summary.append(String(localized: "Çöp Sepeti boşaltıldı; \(text(deleted)) boşaldı."))
             } else {
                 summary.append(String(localized: "\(deleted.count) öğe kalıcı olarak silindi; \(text(deleted)) boşaldı."))
             }

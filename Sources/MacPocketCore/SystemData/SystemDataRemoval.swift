@@ -43,7 +43,7 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     /// some rows to the Trash and deletes others for good says that, rather than ask about the Trash alone.
     public var question: String {
         if movesToTrash && isPermanent { return String(localized: "Bazı öğeler kalıcı silinecek") }
-        return movesToTrash ? String(localized: "Seçilen öğeler Çöp’e taşınsın mı?") : String(localized: "Seçilen öğeler kalıcı olarak silinsin mi?")
+        return movesToTrash ? String(localized: "Seçilen öğeler Çöp Sepeti’ne taşınsın mı?") : String(localized: "Seçilen öğeler kalıcı olarak silinsin mi?")
     }
 
     /// The whole plan as plain text, for the pasteboard.
@@ -77,7 +77,7 @@ public enum SystemDataRemovalPlanner {
         /// `glob` appends an unquoted `/*` so the shell would expand it, as the permanent-delete line shows.
         func remove(_ path: String, glob: Bool = false) -> String {
             let prefix = needsAdmin(path) ? String(localized: "Yönetici olarak: ") : ""
-            if mode == .moveToTrash { return prefix + String(localized: "Çöp’e taşı: \(path)\(glob ? "/*" : "")") }
+            if mode == .moveToTrash { return prefix + String(localized: "Çöp Sepeti’ne taşı: \(path)\(glob ? "/*" : "")") }
             return prefix + "rm -rf -- " + SystemDataCommand.quoted(path) + (glob ? "/*" : "")
         }
         switch item.action {

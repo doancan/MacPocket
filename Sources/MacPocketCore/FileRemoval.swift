@@ -10,7 +10,7 @@ public enum RemovalMode: String, Codable, Sendable, CaseIterable, Identifiable {
     public var localizedTitle: String {
         switch self {
         case .deletePermanently: String(localized: "Kalıcı Olarak Sil")
-        case .moveToTrash: String(localized: "Çöp’e Taşı")
+        case .moveToTrash: String(localized: "Çöp Sepeti’ne Taşı")
         }
     }
 

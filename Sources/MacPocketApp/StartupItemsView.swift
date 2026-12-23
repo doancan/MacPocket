@@ -387,7 +387,7 @@ private struct StartupItemRow: View {
                 if item.keepsAlive { PocketStatusBadge(text: "Sürekli çalışır", systemImage: "arrow.triangle.2.circlepath", tone: .neutral) }
                 stateControl
                 if canRemove {
-                    Button("Çöpe Taşı…", role: .destructive, action: onRemove)
+                    Button("Çöp Sepeti’ne Taşı…", role: .destructive, action: onRemove)
                         .controlSize(.small)
                         .disabled(busy)
                         .accessibilityLabel(Text("\(item.displayName) Çöp Sepeti’ne taşı"))
@@ -440,7 +440,7 @@ private struct UnreadableStartupFileRow: View {
                 Spacer(minLength: PocketSpacing.s)
                 PocketStatusBadge(text: "Okunamadı", systemImage: "questionmark.folder", tone: .warning)
                 if canRemove {
-                    Button("Çöpe Taşı…", role: .destructive, action: onRemove)
+                    Button("Çöp Sepeti’ne Taşı…", role: .destructive, action: onRemove)
                         .controlSize(.small)
                         .disabled(busy)
                         .accessibilityLabel(Text("\(file.url.lastPathComponent) Çöp Sepeti’ne taşı"))

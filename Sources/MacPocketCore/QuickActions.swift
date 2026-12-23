@@ -14,7 +14,7 @@ public enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .toggleDarkMode: String(localized: "Karanlık / açık görünüm")
         case .toggleDesktopIcons: String(localized: "Masaüstü simgelerini gizle / göster")
         case .ejectDisks: String(localized: "Diskleri çıkar")
-        case .emptyTrash: String(localized: "Çöp’ü boşalt")
+        case .emptyTrash: String(localized: "Çöp Sepeti’ni boşalt")
         }
     }
 
@@ -26,7 +26,7 @@ public enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .toggleDarkMode: String(localized: "Sistem görünümünü karanlık ile açık arasında değiştirir.")
         case .toggleDesktopIcons: String(localized: "Masaüstünü temiz gösterir; Finder yeniden başlar.")
         case .ejectDisks: String(localized: "Takılı harici diskleri ve disk görüntülerini güvenle çıkarır.")
-        case .emptyTrash: String(localized: "Finder ile tüm Çöp kutularını kalıcı olarak boşaltır.")
+        case .emptyTrash: String(localized: "Finder ile tüm disklerin Çöp Sepeti’ni kalıcı olarak boşaltır.")
         }
     }
 

@@ -347,8 +347,8 @@ enum SystemDataCatalog {
     // MARK: Trash
 
     private static let trash: [SystemDataProbe] = [
-        .init(id: "trash.user", group: .trash, title: String(localized: "Çöp Kutusu"),
-              detail: String(localized: "Çöp’teki öğeler; boşaltılana kadar yer kaplar."),
+        .init(id: "trash.user", group: .trash, title: String(localized: "Çöp Sepeti"),
+              detail: String(localized: "Çöp Sepeti’ndeki öğeler; boşaltılana kadar yer kaplar."),
               safety: .safe, regeneration: .doesNotReturn, locations: [".Trash"], action: .removeContents),
     ]
 }
