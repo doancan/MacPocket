@@ -92,7 +92,7 @@ struct MouseButtonsView: View {
                     ForEach(MouseButtonInput.allCases.filter { !MouseButtonInput.common.contains($0) }) { input in
                         Text(input.localizedTitle).tag(input)
                     }
-                }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
+                }.labelsHidden().fixedSize()
                     .pocketMenuPicker()
                 Button("Satır Ekle") { service.settings.set(.init(.native), for: extra, application: application) }
                     .disabled(inputs.contains(extra))
@@ -120,16 +120,15 @@ struct MouseButtonsView: View {
         }
     }
 
-    /// The label column every row of the card shares, so pickers line up under each other.
     private func rowLabel(_ title: LocalizedStringKey) -> some View {
-        Text(title).frame(width: 130, alignment: .leading)
+        Text(title).frame(width: MouseView.labelWidth, alignment: .leading)
     }
     @ViewBuilder private func bindingRow(_ input: MouseButtonInput) -> some View {
         let explicit = service.settings.explicitBinding(for: input, application: application)
         let inherited = service.settings.bindings[input.key] ?? .init(.native)
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             ViewThatFits(in: .horizontal) {
-                HStack { Text(input.localizedTitle).frame(width: 130, alignment: .leading); actionPicker(input, explicit); Spacer(minLength: 4); removeRow(input) }
+                HStack { Text(input.localizedTitle).frame(width: MouseView.labelWidth, alignment: .leading); actionPicker(input, explicit); Spacer(minLength: 4); removeRow(input) }
                 VStack(alignment: .leading) { Text(input.localizedTitle); HStack { actionPicker(input, explicit); removeRow(input) } }
             }
             if explicit?.action == .shortcut {

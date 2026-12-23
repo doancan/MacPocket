@@ -217,8 +217,9 @@ struct AppProfilesCard<Owner: ObservableObject, Settings: AppProfileSettings & E
                 .accessibilityLabel(Text(verbatim: text.switchLabel(name)))
                 .accessibilityIdentifier(text.identifierPrefix + ".appSwitch." + id)
             } else {
-                // Keeps the global row's checkmark in the column the switches share.
-                Toggle("", isOn: .constant(true)).labelsHidden().pocketSwitch().hidden().accessibilityHidden(true)
+                // Keeps the global row's checkmark in the column the switches share; `hidden()` would lay it out wider.
+                Toggle(isOn: .constant(true)) { Text(verbatim: name) }.labelsHidden().pocketSwitch()
+                    .opacity(0).allowsHitTesting(false).disabled(true).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, PocketSpacing.s)

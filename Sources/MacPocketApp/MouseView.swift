@@ -40,6 +40,9 @@ extension MouseTab {
 /// Tools → Fare: buttons, scrolling and pointer of a mouse, one tab each. Each tab shows, in order, its module's
 /// state, the missing-mouse note, then its own switch and settings.
 struct MouseView: View {
+    /// The label column of every card on the page, so their controls start on one line.
+    static let labelWidth: CGFloat = 130
+
     @Binding var tab: MouseTab
     @ObservedObject private var devices = PointerDeviceMonitor.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
