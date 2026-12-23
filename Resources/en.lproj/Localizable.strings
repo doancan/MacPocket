@@ -2036,6 +2036,9 @@
 "Vurgulamak için alan sürükle" = "Drag an area to highlight";
 "Gizlemek için alan sürükle" = "Drag an area to hide";
 "Metin eklemek için tıkla; bitirince ↩" = "Click to add text; press ↩ when done";
+"Metni Kopyala" = "Copy Text";
+"Görüntüde metin bulunamadı" = "No text found in the screenshot";
+"Metin okunamadı: %@" = "Couldn’t read the text: %@";
 "%@ çek" = "Capture %@";
 "Kısayolu değiştir" = "Change shortcut";
 "%@ kısayolu" = "%@ shortcut";

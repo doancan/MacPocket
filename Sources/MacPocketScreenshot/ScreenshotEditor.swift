@@ -92,16 +92,18 @@ package final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var dirty = false
     @Published private(set) var outputBusy = false
     @Published private(set) var renderFailed = false
-    private var outputTask: Task<Void, Never>?
+    private(set) var outputTask: Task<Void, Never>?
     private var closed = false
     private var redoStack: [Annotation] = []
     private unowned let service: ScreenshotService
     private let onSave: (ScreenshotCapture) -> Void
+    private let textCopier: ScreenshotTextCopier
     weak var window: NSWindow?
 
-    init(capture: ScreenshotCapture, service: ScreenshotService, onSave: @escaping (ScreenshotCapture) -> Void) {
+    init(capture: ScreenshotCapture, service: ScreenshotService, textCopier: ScreenshotTextCopier = .live, onSave: @escaping (ScreenshotCapture) -> Void) {
         self.capture = capture
         self.service = service
+        self.textCopier = textCopier
         self.onSave = onSave
         rendered = capture.image
     }
@@ -171,6 +173,27 @@ package final class ScreenshotEditorModel: ObservableObject {
             } catch is CancellationError {} catch { self.showOutputError(error) }
         }
     }
+
+    /// Copies the text in the picture as it is shown, so text hidden by pixelation is not read.
+    func copyText() {
+        guard !outputBusy, !closed else { return }
+        commitText()
+        guard !renderFailed else { return }
+        let image = rendered
+        outputBusy = true
+        outputTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.outputBusy = false; self.outputTask = nil }
+            do {
+                let notice = try await self.textCopier.copy(from: image).notice
+                self.service.host.notify(notice.message, notice.symbol)
+            } catch is CancellationError {} catch {
+                guard !self.closed else { return }
+                self.service.host.notify(String(localized: "Metin okunamadı: \(error.localizedDescription)"), "exclamationmark.triangle")
+            }
+        }
+    }
+
     func pin() {
         guard !outputBusy, !closed else { return }
         commitText()
@@ -315,6 +338,7 @@ struct ScreenshotEditorView: View {
             Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
                 .disabled(!model.canRedo).help("Yinele (⇧⌘Z)").accessibilityLabel("Yinele")
             Button("Kopyala") { model.copy() }
+            Button("Metni Kopyala") { model.copyText() }
             Button("Sabitle") { model.pin() }
             Button("Farklı Kaydet…") { model.saveAs() }
             Button("Kaydet") { model.save() }
