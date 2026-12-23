@@ -1702,6 +1702,7 @@
 "Kayıt için MacPocket’e Ekran Kaydı izni ver; sonra tekrar dene." = "Give MacPocket Screen Recording access to record, then try again.";
 "Kayıt kaydedildi: %@" = "Recording saved: %@";
 "Kayıt klasörü" = "Recording folder";
+"Kayıt klasörü açılamadı: %@" = "Couldn’t open the recording folder: %@";
 "Mikrofonu kaydet" = "Record the microphone";
 "Mikrofon izni kapalı. Mikrofon iznini aç ya da mikrofon kaydını kapat." = "Microphone access is off. Turn on microphone access or stop recording the microphone.";
 "Seçilen mikrofon bağlı değil; sistemin mikrofonu kaydediliyor." = "The chosen microphone isn’t connected; recording the system’s microphone.";
@@ -1718,6 +1719,7 @@
 "Kaydı sürdür" = "Resume the recording";
 "Kayıt duraklatıldı" = "Recording paused";
 "Sistem sesi ve mikrofon tek ses kanalında birleştirilemedi; dosyada ayrı kanallarda: %@" = "System audio and the microphone couldn’t be mixed into one sound track; they are separate tracks in the file: %@";
+"Paylaş…" = "Share…";
 "Dosya türü" = "File type";
 "GIF sessizdir: ses ve mikrofon kaydedilmez. Kayıt bitince en fazla %lld piksel genişlikte, saniyede %lld kareyle hazırlanır ve sürekli döner." = "A GIF has no sound: system audio and the microphone aren’t recorded. It’s made when the recording ends, at most %lld pixels wide and %lld frames a second, and loops forever.";
 "GIF hazırlanıyor" = "Making the GIF";

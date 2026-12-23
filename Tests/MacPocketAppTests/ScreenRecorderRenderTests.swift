@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketUI
 import SwiftUI
 import XCTest
 import MacPocketTestSupport
@@ -40,5 +41,36 @@ final class ScreenRecorderRenderTests: XCTestCase {
         try PageRenderHarness.render(ScreenRecorderView(service: service), name: "recorder-output-gif", into: directory,
                                      variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
                                                 .init(name: "dark", width: 1_000, height: 900, dark: true)])
+    }
+
+    func testTheRecorderPageRendersTheLastRecording() async throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        PageRenderHarness.withPlainChrome(self)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("recorder-render-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let video = folder.appendingPathComponent("temporary.mov")
+        try await TestMovie.write(to: video, width: 64, height: 64, seconds: 1, framesPerSecond: 30)
+        var edges = ScreenRecorderEdges.system
+        edges.notifier = RecordingNotifier(show: { _ in }, dismiss: {})
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges)
+        await service.makeGIF(from: video, to: folder.appendingPathComponent("Ekran Kaydı 2026-12-23 18.05.44.gif"), note: nil)
+        try PageRenderHarness.render(ScreenRecorderView(service: service), name: "recorder-last-file", into: directory,
+                                     variants: [.init(name: "light", width: 1_000, height: 900, dark: false),
+                                                .init(name: "dark", width: 1_000, height: 900, dark: true)])
+    }
+
+    func testTheRecordingNoticesRender() throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        let action = PocketToast.Action(title: String(localized: "Finder’da Göster")) {}
+        let texts = ["saved": String(localized: "Kayıt kaydedildi: \("Ekran Kaydı 2026-12-23 18.05.44.mov")"),
+                     "note": String(localized: "Kaydedilen pencere kapandığı için kayıt durdu. O ana kadar kaydedilen kısım dosyada.")]
+        for (name, text) in texts {
+            let capsule = PocketToast.Capsule(text: text, symbol: "record.circle", action: action)
+            let size = PocketToast.capsuleSize(capsule)
+            try PageRenderHarness.render(capsule.frame(maxWidth: .infinity, maxHeight: .infinity), name: "recorder-notice-\(name)", into: directory,
+                                         variants: [.init(name: "light", width: size.width, height: size.height, dark: false),
+                                                    .init(name: "dark", width: size.width, height: size.height, dark: true)])
+        }
     }
 }

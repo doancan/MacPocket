@@ -505,7 +505,7 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             } else {
                 let text = String(localized: "GIF oluşturulamadı (\(error.localizedDescription)); kayıt video olarak saklandı: \(place)")
                 message = text
-                if !isPageInFront { edges.notifier.show(.failure(text)) }
+                if !isPageInFront { edges.notifier.show(.failure(text, file: kept)) }
             }
         }
     }
@@ -561,6 +561,17 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     }
 
     private static func shownPath(_ file: URL) -> String { (file.path as NSString).abbreviatingWithTildeInPath }
+
+    /// The recordings folder, made first when it is missing; nil with a message when it can't be.
+    func folderToOpen() -> URL? {
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder
+        } catch {
+            message = String(localized: "Kayıt klasörü açılamadı: \(error.localizedDescription)")
+            return nil
+        }
+    }
 
     func chooseFolder() {
         let panel = NSOpenPanel()
@@ -872,6 +883,8 @@ struct ScreenRecorderView: View {
     @State private var captureAllowed = CGPreflightScreenCaptureAccess()
     @State private var microphones: [RecordingMicrophone] = []
     @State private var microphoneAccess = RecordingMicrophoneAccess.granted
+    /// The last recording can be moved or deleted in Finder meanwhile.
+    @State private var lastFileExists = false
 
     /// `shared` in the app; tests render the page with a service on their own preferences.
     init(service: ScreenRecorderService = .shared) {
@@ -1000,6 +1013,12 @@ struct ScreenRecorderView: View {
                         HStack {
                             Text(service.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).foregroundStyle(.secondary).lineLimit(1)
                             Button("Değiştir…") { service.chooseFolder() }
+                            Button { if let folder = service.folderToOpen() { NSWorkspace.shared.open(folder) } } label: {
+                                Image(systemName: "arrow.up.forward.app")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Klasörü aç")
+                            .accessibilityLabel("Klasörü aç")
                         }
                     }
                     .settingsSearchAnchor(Self.folder)
@@ -1017,6 +1036,9 @@ struct ScreenRecorderView: View {
                         Text(file.lastPathComponent).lineLimit(1)
                         Spacer()
                         Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                        ShareLink("Paylaş…", item: file)
+                            .labelStyle(.titleOnly)
+                            .disabled(!lastFileExists || service.isSaving)
                         Button("Aç") { NSWorkspace.shared.open(file) }
                     }
                     .pocketCard()
@@ -1027,8 +1049,10 @@ struct ScreenRecorderView: View {
         .pocketPage()
         .background { MainWindowVisibility(changed: { service.pageVisible = $0 }) }
         .onAppear(perform: refreshDevicesAndAccess)
+        .onChange(of: service.lastFile, initial: true) { checkLastFile() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshDevicesAndAccess()
+            checkLastFile()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)) { _ in
             microphones = ScreenRecorderService.microphones()
@@ -1051,6 +1075,10 @@ struct ScreenRecorderView: View {
             Button("Durdur") { service.cancelGIF() }
                 .help("GIF yapmayı durdurur; kayıt video olarak saklanır.")
         }
+    }
+
+    private func checkLastFile() {
+        lastFileExists = service.lastFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 
     /// Reads permission states without asking for any.

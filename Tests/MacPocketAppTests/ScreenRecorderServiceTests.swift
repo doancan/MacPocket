@@ -21,7 +21,7 @@ final class ScreenRecorderServiceTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
         let message = try XCTUnwrap(service.message)
         XCTAssertTrue(message.contains(kept.path), message)
-        XCTAssertEqual(notices, [.failure(message)])
+        XCTAssertEqual(notices, [.failure(message, file: kept)])
     }
 
     func testAKeptVideoGoesToTheRecordingsFolderWhenItIsThere() throws {
@@ -54,6 +54,24 @@ final class ScreenRecorderServiceTests: XCTestCase {
                                                    fallback: video.appendingPathComponent("not-a-folder", isDirectory: true))
         XCTAssertEqual(kept, video)
         XCTAssertTrue(FileManager.default.fileExists(atPath: video.path))
+    }
+
+    func testOpeningAMissingRecordingsFolderMakesItFirst() throws {
+        let folder = try temporaryFolder().appendingPathComponent("Recordings", isDirectory: true)
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges())
+        service.settings.folder = folder.path
+        XCTAssertEqual(service.folderToOpen()?.path, folder.path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertNil(service.message)
+    }
+
+    func testAFolderThatCannotBeMadeIsNotOpened() throws {
+        let file = try temporaryFolder().appendingPathComponent("file")
+        try Data().write(to: file)
+        let service = ScreenRecorderService(defaults: temporaryDefaults(), edges: edges())
+        service.settings.folder = file.appendingPathComponent("Recordings").path
+        XCTAssertNil(service.folderToOpen())
+        XCTAssertNotNil(service.message)
     }
 
     // MARK: - What the person is told
