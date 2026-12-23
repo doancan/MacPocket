@@ -24,6 +24,12 @@ extension OnboardingPermission {
         }
     }
 
+    /// What the button that asks for the permission does: shows the system's prompt or opens System Settings.
+    func requestTitle(for state: OnboardingPermissionState) -> String {
+        // macOS shows its prompt once; after a refusal only System Settings can grant the permission.
+        return hasSystemPrompt && state != .denied ? String(localized: "İzin Ver") : String(localized: "Ayarlarda Aç")
+    }
+
     /// The title as text, for lists built in code.
     var localizedTitle: String {
         switch self {
@@ -835,10 +841,15 @@ struct OnboardingPermissionRow: View {
         case .unavailable:
             PocketStatusBadge(text: "Bu derlemede yok", tone: .neutral)
         case .denied:
-            Button("Ayarları Aç", action: request).buttonStyle(.pocketSecondary)
+            requestButton.buttonStyle(.pocketSecondary)
         case .notGranted:
-            Button(permission.hasSystemPrompt ? "İzin Ver" : "Ayarlarda Aç", action: request).buttonStyle(.pocketPrimary)
+            requestButton.buttonStyle(.pocketPrimary)
         }
+    }
+
+    private var requestButton: some View {
+        let action = permission.requestTitle(for: state)
+        return Button(action, action: request).accessibilityLabel(Text(verbatim: "\(permission.localizedTitle): \(action)"))
     }
 
     @ViewBuilder private var hint: some View {
@@ -950,9 +961,11 @@ private struct OnboardingFinish: View {
                     ForEach(model.missing) { permission in
                         HStack(spacing: PocketSpacing.s) {
                             PocketIconTile(symbol: permission.symbol, tint: permission.tint, size: PocketIconSize.compact)
-                            Text(permission.title).font(.callout.weight(.medium))
+                            Text(permission.title).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: PocketSpacing.m)
-                            Button("Şimdi Ver") { model.request(permission) }.buttonStyle(.pocketSecondary).controlSize(.small)
+                            let action = permission.requestTitle(for: model.state(permission))
+                            Button(action) { model.request(permission) }.buttonStyle(.pocketSecondary).controlSize(.small)
+                                .accessibilityLabel(Text(verbatim: "\(permission.localizedTitle): \(action)"))
                         }
                     }
                 }
