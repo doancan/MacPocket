@@ -244,6 +244,10 @@ final class ClipboardSettingsTests: XCTestCase {
         XCTAssertEqual(partial.retentionDays, 30)
         let forever = try JSONDecoder().decode(ClipboardSettings.self, from: Data(#"{"retentionDays":null}"#.utf8))
         XCTAssertNil(forever.retentionDays)
+        for days in [0, -30] {
+            let broken = try JSONDecoder().decode(ClipboardSettings.self, from: Data(#"{"retentionDays":\#(days)}"#.utf8))
+            XCTAssertEqual(broken.retentionDays, 30, "\(days) days would clear the whole history")
+        }
     }
 
     /// Settings saved before more password managers were excluded get the new ones, but an exclusion the person
