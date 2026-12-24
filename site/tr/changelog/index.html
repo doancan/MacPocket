@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.6.2<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.6.3<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-3">1.6.3</a></li>
           <li><a href="#v1-6-2">1.6.2</a></li>
           <li><a href="#v1-6-1">1.6.1</a></li>
           <li><a href="#v1-6-0">1.6.0</a></li>
@@ -162,8 +163,73 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-3">
+          <h2>1.6.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-24">24 Aralık 2026</time></h2>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li>Açık MacPocket sayfaları, ekranlar uyurken ölçüm yapmayı bırakıp güç harcamıyor.</li>
+            <li>Başka uygulamalar menü, ipucu ve küçük pencere açarken MacPocket daha az işlemci harcar.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li>Ekran görüntüsü düzenleyicisinde kaydetmek özgün dosyayı korur ve yanına düzenlenmiş bir kopya yazar; yeniden kaydetmek bu kopyayı günceller.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li>Görev Yöneticisi ve menü çubuğundaki CPU listesi, kısa süreli programlar dahil işlemciyi kimin kullandığını gösterir ve toplamla tutar.</li>
+            <li>İşlemci uyarısı ve sağlık metni, hiçbir liste açık değilken de işlemciyi meşgul eden programları adıyla söylüyor.</li>
+            <li>Saklama günü hatalı olan bir ayar dosyası artık pano geçmişini silmiyor.</li>
+            <li>Birden fazla sabit bağlantısı olan bir dosyanın küçültülmesi yarıda kalırsa Disk Temizleyici tüm adları geri alır; alamadıklarını adıyla söyler.</li>
+            <li>MacPocket yanıt vermezse fanlar, Mac saati değiştirilmiş olsa da otomatiğe dönüyor.</li>
+            <li>Eski kodlama kayıtlarını temizlemek, okuyamadığı proje klasörünü içindeki asistan notlarıyla birlikte korur ve bunu söyler.</li>
+            <li>Disk Temizleyici’de klasör küçültme, büyük bir dosya karşılaştırılırken de durdurulabilir; o sıradaki dosyanın özgünü kalır.</li>
+            <li>Okunamayan çekim geçmişi saklanır, kaydedilemeyen geçmiş ise bildirilir.</li>
+            <li>Disk Temizleyici, çift tıklamada bir klasörü iki kez arşivlemez ya da küçültmez; tarama sürerken bunları ve silmeyi başlatmaz.</li>
+            <li>Enerji listesi bir programı başladığı andan itibaren gösterir.</li>
+            <li>AI kullanımı, hesap ararken kapatılıp yeniden açılırsa oturum açılmış hesapları hemen buluyor.</li>
+            <li>Çok parçalı RAR arşivi açılırken diski çıkarılırsa arşiv bozuk demek yerine parçaların okunamadığını söylüyor.</li>
+            <li>İçe aktarılan ölçüm ve stres testi seçimleri, birini değiştirdiğinde kaybolmaz.</li>
+            <li>Mac saati geri alınınca AI kullanımı, Bluetooth, Wi-Fi taraması, hava durumu ve Disk Temizleyici’nin otomatik kontrolleri sürüyor.</li>
+            <li>Komut Çubuğu’na içe aktarılan sabitlenenler, yeni bir şey sabitlediğinde kaybolmaz.</li>
+            <li>Disk Temizleyici’nin bir klasör için gösterdiği en büyük girdiler, taramadan ya da küçültmeden sonra güncel.</li>
+            <li>En küçük boyutu olan bir pencere, Dock önizlemesinden yerleştirilince ekranın dışına taşmıyor.</li>
+            <li>AI Hesabı Ekle: sağlayıcı düğmelerinin hepsi aynı yükseklikte.</li>
+            <li>İngilizcede tek olan sayılar “1 events” yerine “1 event” diye yazılıyor.</li>
+            <li>Ses Mikseri, Yerel Ağ, Araç Zinciri ve USB sayfalarındaki soluk notlar daha rahat okunuyor.</li>
+            <li>Yerel Ağ: dar pencerede bir cihazın ayrıntıları açılınca sayfa artık sıkışmıyor.</li>
+            <li>Yerel Ağ: filtreler ve arama alanı dar pencerede artık kesilmiyor.</li>
+            <li>Yerel Ağ, yalnız ping’e yanıt vermeyen yönlendirici için artık uykuda olabilir demiyor.</li>
+            <li>Menü çubuğundaki saat, Mac uyandıktan veya sistem saati değiştikten sonra dakikayı geç değiştirmiyor.</li>
+            <li>İstatistik Çubuğu ayarlarındaki menü çubuğu önizlemesi, Görüntü menüsünü macOS’teki adıyla gösterir.</li>
+            <li>Geliştirici sayfaları: “…” düğmesi yanındaki düğmeyle aynı yükseklikte.</li>
+            <li>Güç Zamanlaması’nın İngilizcesi Start ve Stop yerine Startup ve Shutdown diyor.</li>
+            <li>Güç Zamanlaması: gün düğmeleri dar pencerede artık kenardan taşmıyor.</li>
+            <li>Güç Zamanlaması: VoiceOver gün düğmelerini tam gün adıyla okur.</li>
+            <li>Bir projenin rozetleri dar pencerede tek satırda kalır: üst üste dizilmek yerine adının altına geçer.</li>
+            <li>Geliştirici sayfasındaki Projeler, dar pencerede arama ipucunun tamamını ve özeti tek satırda gösterir.</li>
+            <li>Hareketi Azalt açıkken kurulum penceresi ve İstatistik Çubuğu listesi artık yaylanıp kaymıyor.</li>
+            <li>Kurulumun son sayfası izin adlarını tam gösterir; düğmeler izin mi isteyeceğini, Sistem Ayarları’nı mı açacağını söyler.</li>
+            <li>Metin Kısayolları: henüz kısayol yokken kart sayfanın genişliğini doldurur.</li>
+            <li>Pencere Geçişi: iki izin kartı üstten hizalı.</li>
+            <li>Sayfa yüklenirken uzantıyı etkinleştirince İnternet Kontrolü artık meşgul kalmıyor.</li>
+            <li>İnternet Kontrolü, daha fazla kural eklenemediğinde sessiz kalmak yerine bunu söylüyor.</li>
+            <li>Kalıntı taraması, okuyamadığı veya yalnız bir kısmını okuduğu klasörleri söyler.</li>
+            <li>Bağlantı temizleme, seçili Instagram fotoğrafını ve Trendyol ile Hepsiburada bağlantılarındaki satıcıyı korur.</li>
+            <li>Gece modu, bütün günü gece saydığı Samoa, Tonga ve Kiribati’de artık güneşi izliyor.</li>
+            <li>Gece modu, konum ilk denemede alınamazsa yeniden soruyor.</li>
+            <li>Raf, içe aktarılan veya sıfırlanan ayarları yeniden başlatmadan hemen kullanır.</li>
+            <li>Görev Yöneticisi, bellek sütununun RSS değil süreçlerin ayak izini gösterdiğini söylüyor.</li>
+            <li>WeatherAPI günlük tahmini Amerika kıtasındaki yerlerde doğru günleri gösteriyor.</li>
+            <li>Walla Walla gibi adı yinelenen bir şehir, hava durumunda seçilince tam adıyla görünüyor.</li>
+            <li>Parçalı bulutlu gecede hava durumu ve menü çubuğu güneş yerine ay gösteriyor.</li>
+            <li>Tomorrow.io ile açık gecede güneş yerine ay görünüyor.</li>
+            <li>macOS genişliğini bildirmeyince Wi-Fi kanalı artık 20 MHz olarak gösterilmiyor.</li>
+            <li>Boyutu değiştirilemeyen bir pencere taşınınca artık uygulama reddetti denmiyor.</li>
+            <li>Pencere yerleri kaydedilirken ekranlar değişirse 0 pencere kaydedildi demek yerine kaydedilmediğini söylüyor.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-6-2">
-          <h2>1.6.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-23">23 Aralık 2026</time></h2>
+          <h2>1.6.2 <time datetime="2026-12-23">23 Aralık 2026</time></h2>
           <h3 class="kind-improved">İyileştirmeler</h3>
           <ul>
             <li>Görev Yöneticisi’nin sütunları ve görünüm seçimleri artık Tüm Ayarları Sıfırla’ya ve ayar dosyasına dahil.</li>
@@ -1992,7 +2058,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.2<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.3<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

@@ -5,6 +5,67 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.6.3 — December 24, 2026
+
+### Improved
+- Open MacPocket pages stop their readings while the displays sleep, which saves power.
+- MacPocket uses less processor time while other apps open menus, tooltips and small windows.
+
+### Changed
+- Saving in the screenshot editor keeps the original and writes an edited copy next to it; saving again updates that copy.
+
+### Fixed
+- Task Manager and the menu bar’s CPU list name what really uses the CPU, short-lived programs included, and add up to the total.
+- The CPU alert and the health text name the programs that keep the processor busy, even with no list open.
+- A settings file with a wrong number of days to keep no longer clears the clipboard history.
+- When shrinking a file with several hard links stops halfway, Disk Cleaner puts every name back, or names those it could not.
+- Fans return to automatic when MacPocket stops responding, also after the clock of the Mac is changed.
+- Cleaning old coding records keeps a project folder it cannot read, together with the assistant’s notes in it, and says so.
+- Shrinking a folder in Disk Cleaner can be stopped, also while a large file is compared; the file in progress keeps its original.
+- A screenshot history that can’t be read is kept, and one that can’t be saved is reported.
+- Disk Cleaner no longer archives or shrinks a folder twice after a double click, and starts neither those nor a removal during a scan.
+- The energy list includes a program from the moment it starts.
+- AI usage finds signed-in accounts right away when tracking was turned off and on again during the search.
+- Extracting a multi-part RAR archive says that its parts could not be read when their disk is ejected, not that the archive is damaged.
+- Imported Benchmark and stress test choices stay when you change one of them.
+- AI usage, Bluetooth, Wi-Fi scanning, the weather and Disk Cleaner’s automatic checks go on after the clock of the Mac is set back.
+- Pins imported into the Command Bar stay when you pin something else.
+- The largest items Disk Cleaner lists for a folder are up to date after a scan or a shrink.
+- A window with a minimum size stays fully on the screen when it is placed from its Dock preview.
+- Add AI Account: the provider buttons all have the same height.
+- English counts of one read “1 event” and “1 device” instead of “1 events” and “1 devices”.
+- Faint notes on the Volume Mixer, Local Network, Toolchain and USB pages are easier to read.
+- Local Network: opening a device’s details in a narrow window no longer squeezes the page.
+- Local Network: the filters and the search field are no longer cut off in a narrow window.
+- Local Network no longer says the router may be asleep when it only ignores pings.
+- The menu bar clock turns the minute on time after the Mac wakes or the system time changes.
+- The menu bar preview in the Stats Bar settings names the View menu as macOS does.
+- Developer pages: the “…” button is as tall as the button beside it.
+- Power Schedule in English says Startup and Shutdown instead of Start and Stop.
+- Power Schedule: the day buttons no longer run past the edge in a narrow window.
+- Power Schedule: VoiceOver reads the day buttons with the full day name.
+- The badges of a project stay on one line in a narrow window: they go under its name instead of on top of each other.
+- In a narrow window, Projects on the Developer page shows its whole search hint and the summary on one line.
+- With Reduce Motion on, the setup window and the Stats Bar list no longer spring and slide.
+- Setup’s last page shows permission names in full, and each button says whether it asks or opens System Settings.
+- Text Snippets: the card fills the page when there are no snippets yet.
+- Window Switcher: the two permission cards line up at the top.
+- Internet Control no longer stays busy when you activate the extension while the page is loading.
+- Internet Control says so when no more rules can be added, instead of doing nothing.
+- The leftovers scan names the folders it couldn’t read or read only in part.
+- Link cleaning keeps the chosen Instagram photo and the seller in Trendyol and Hepsiburada links.
+- Night mode follows the sun in Samoa, Tonga and Kiribati, where it treated the whole day as night.
+- Night mode asks for the location again when the first try fails.
+- Shelf uses imported or reset settings right away, without a restart.
+- Task Manager says that its memory column shows each process’s footprint, not RSS.
+- The daily forecast from WeatherAPI shows the right days in the Americas.
+- A city with a doubled name, such as Walla Walla, keeps its full name when you pick it in the weather.
+- A partly cloudy night shows a moon instead of a sun in the weather and the menu bar.
+- A clear night from Tomorrow.io shows a moon instead of a sun.
+- A Wi-Fi channel whose width macOS does not report is no longer shown as 20 MHz.
+- Moving a window that cannot be resized no longer reports that the app refused.
+- Saving window places while displays change says that nothing was saved, instead of saved 0 windows.
+
 ## 1.6.2 — December 23, 2026
 
 ### Improved

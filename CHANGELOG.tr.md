@@ -7,6 +7,67 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.6.3 — December 24, 2026
+
+### Improved
+- Açık MacPocket sayfaları, ekranlar uyurken ölçüm yapmayı bırakıp güç harcamıyor.
+- Başka uygulamalar menü, ipucu ve küçük pencere açarken MacPocket daha az işlemci harcar.
+
+### Changed
+- Ekran görüntüsü düzenleyicisinde kaydetmek özgün dosyayı korur ve yanına düzenlenmiş bir kopya yazar; yeniden kaydetmek bu kopyayı günceller.
+
+### Fixed
+- Görev Yöneticisi ve menü çubuğundaki CPU listesi, kısa süreli programlar dahil işlemciyi kimin kullandığını gösterir ve toplamla tutar.
+- İşlemci uyarısı ve sağlık metni, hiçbir liste açık değilken de işlemciyi meşgul eden programları adıyla söylüyor.
+- Saklama günü hatalı olan bir ayar dosyası artık pano geçmişini silmiyor.
+- Birden fazla sabit bağlantısı olan bir dosyanın küçültülmesi yarıda kalırsa Disk Temizleyici tüm adları geri alır; alamadıklarını adıyla söyler.
+- MacPocket yanıt vermezse fanlar, Mac saati değiştirilmiş olsa da otomatiğe dönüyor.
+- Eski kodlama kayıtlarını temizlemek, okuyamadığı proje klasörünü içindeki asistan notlarıyla birlikte korur ve bunu söyler.
+- Disk Temizleyici’de klasör küçültme, büyük bir dosya karşılaştırılırken de durdurulabilir; o sıradaki dosyanın özgünü kalır.
+- Okunamayan çekim geçmişi saklanır, kaydedilemeyen geçmiş ise bildirilir.
+- Disk Temizleyici, çift tıklamada bir klasörü iki kez arşivlemez ya da küçültmez; tarama sürerken bunları ve silmeyi başlatmaz.
+- Enerji listesi bir programı başladığı andan itibaren gösterir.
+- AI kullanımı, hesap ararken kapatılıp yeniden açılırsa oturum açılmış hesapları hemen buluyor.
+- Çok parçalı RAR arşivi açılırken diski çıkarılırsa arşiv bozuk demek yerine parçaların okunamadığını söylüyor.
+- İçe aktarılan ölçüm ve stres testi seçimleri, birini değiştirdiğinde kaybolmaz.
+- Mac saati geri alınınca AI kullanımı, Bluetooth, Wi-Fi taraması, hava durumu ve Disk Temizleyici’nin otomatik kontrolleri sürüyor.
+- Komut Çubuğu’na içe aktarılan sabitlenenler, yeni bir şey sabitlediğinde kaybolmaz.
+- Disk Temizleyici’nin bir klasör için gösterdiği en büyük girdiler, taramadan ya da küçültmeden sonra güncel.
+- En küçük boyutu olan bir pencere, Dock önizlemesinden yerleştirilince ekranın dışına taşmıyor.
+- AI Hesabı Ekle: sağlayıcı düğmelerinin hepsi aynı yükseklikte.
+- İngilizcede tek olan sayılar “1 events” yerine “1 event” diye yazılıyor.
+- Ses Mikseri, Yerel Ağ, Araç Zinciri ve USB sayfalarındaki soluk notlar daha rahat okunuyor.
+- Yerel Ağ: dar pencerede bir cihazın ayrıntıları açılınca sayfa artık sıkışmıyor.
+- Yerel Ağ: filtreler ve arama alanı dar pencerede artık kesilmiyor.
+- Yerel Ağ, yalnız ping’e yanıt vermeyen yönlendirici için artık uykuda olabilir demiyor.
+- Menü çubuğundaki saat, Mac uyandıktan veya sistem saati değiştikten sonra dakikayı geç değiştirmiyor.
+- İstatistik Çubuğu ayarlarındaki menü çubuğu önizlemesi, Görüntü menüsünü macOS’teki adıyla gösterir.
+- Geliştirici sayfaları: “…” düğmesi yanındaki düğmeyle aynı yükseklikte.
+- Güç Zamanlaması’nın İngilizcesi Start ve Stop yerine Startup ve Shutdown diyor.
+- Güç Zamanlaması: gün düğmeleri dar pencerede artık kenardan taşmıyor.
+- Güç Zamanlaması: VoiceOver gün düğmelerini tam gün adıyla okur.
+- Bir projenin rozetleri dar pencerede tek satırda kalır: üst üste dizilmek yerine adının altına geçer.
+- Geliştirici sayfasındaki Projeler, dar pencerede arama ipucunun tamamını ve özeti tek satırda gösterir.
+- Hareketi Azalt açıkken kurulum penceresi ve İstatistik Çubuğu listesi artık yaylanıp kaymıyor.
+- Kurulumun son sayfası izin adlarını tam gösterir; düğmeler izin mi isteyeceğini, Sistem Ayarları’nı mı açacağını söyler.
+- Metin Kısayolları: henüz kısayol yokken kart sayfanın genişliğini doldurur.
+- Pencere Geçişi: iki izin kartı üstten hizalı.
+- Sayfa yüklenirken uzantıyı etkinleştirince İnternet Kontrolü artık meşgul kalmıyor.
+- İnternet Kontrolü, daha fazla kural eklenemediğinde sessiz kalmak yerine bunu söylüyor.
+- Kalıntı taraması, okuyamadığı veya yalnız bir kısmını okuduğu klasörleri söyler.
+- Bağlantı temizleme, seçili Instagram fotoğrafını ve Trendyol ile Hepsiburada bağlantılarındaki satıcıyı korur.
+- Gece modu, bütün günü gece saydığı Samoa, Tonga ve Kiribati’de artık güneşi izliyor.
+- Gece modu, konum ilk denemede alınamazsa yeniden soruyor.
+- Raf, içe aktarılan veya sıfırlanan ayarları yeniden başlatmadan hemen kullanır.
+- Görev Yöneticisi, bellek sütununun RSS değil süreçlerin ayak izini gösterdiğini söylüyor.
+- WeatherAPI günlük tahmini Amerika kıtasındaki yerlerde doğru günleri gösteriyor.
+- Walla Walla gibi adı yinelenen bir şehir, hava durumunda seçilince tam adıyla görünüyor.
+- Parçalı bulutlu gecede hava durumu ve menü çubuğu güneş yerine ay gösteriyor.
+- Tomorrow.io ile açık gecede güneş yerine ay görünüyor.
+- macOS genişliğini bildirmeyince Wi-Fi kanalı artık 20 MHz olarak gösterilmiyor.
+- Boyutu değiştirilemeyen bir pencere taşınınca artık uygulama reddetti denmiyor.
+- Pencere yerleri kaydedilirken ekranlar değişirse 0 pencere kaydedildi demek yerine kaydedilmediğini söylüyor.
+
 ## 1.6.2 — December 23, 2026
 
 ### Improved
