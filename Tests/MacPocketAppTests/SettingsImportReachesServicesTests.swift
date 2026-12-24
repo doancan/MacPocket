@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketBenchmark
 import MacPocketCore
 import MacPocketNetworkPolicy
 import MacPocketTestSupport
@@ -566,6 +567,24 @@ final class SettingsImportReachesServicesTests: XCTestCase {
         bar.togglePin(CommandBarService.Entry(search: .init(id: "tool:awake", title: "Awake", kind: .tool), symbol: "cup.and.saucer", target: .tool("awake")))
         XCTAssertEqual(defaults.stringArray(forKey: "MacPocket.commandBar.pinned"), ["tool:awake", "tool:clipboard"],
                        "pinning one more row must not drop the imported pins")
+    }
+
+    func testBenchmarkKeepsTheImportedPlanAfterTheNextEdit() {
+        let folder = temporaryFile("benchmark")
+        let model = BenchmarkModel(store: BenchmarkHistoryStore(url: folder), stressStore: StressHistoryStore(url: folder), defaults: defaults)
+        defaults.set(["cpu"], forKey: "MacPocket.benchmark.categories")
+        defaults.set(false, forKey: "MacPocket.stress.cpu")
+        defaults.set(true, forKey: "MacPocket.stress.gpu")
+        XCTAssertEqual(model.selectedCategories.map(\.rawValue), ["cpu"])
+
+        var plan = model.stressPlan
+        plan.memory = true
+        plan.durationSeconds = 60
+        model.stressPlan = plan
+        XCTAssertEqual(model.stressPlan, plan, "saving several values at once keeps all of them")
+        XCTAssertEqual(defaults.object(forKey: "MacPocket.stress.cpu") as? Bool, false, "the edit must not save the older plan")
+        XCTAssertEqual(defaults.object(forKey: "MacPocket.stress.gpu") as? Bool, true)
+        XCTAssertEqual(defaults.double(forKey: "MacPocket.stress.duration"), 60)
     }
 
     func testLauncherKeepsImportedFavoritesAfterTheNextChange() throws {
