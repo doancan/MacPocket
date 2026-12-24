@@ -522,15 +522,16 @@ struct LinkCleaner: Sendable {
         "ref_src", "ref_url", "wickedid", "epik", "srsltid",
     ]
     static let trackingPrefixes = ["utm_", "pk_", "piwik_", "matomo_", "mtm_"]
-    /// Host suffix → parameters that track only there.
+    /// Host suffix → parameters that track only there. One that chooses what the link opens (a photo of a post, a
+    /// seller's offer) is not tracking.
     static let siteParameters: [String: Set<String>] = [
         "youtube.com": ["si", "feature", "pp"], "youtu.be": ["si", "feature"],
-        "spotify.com": ["si", "context"], "instagram.com": ["igsh", "img_index"],
+        "spotify.com": ["si", "context"], "instagram.com": ["igsh"],
         "x.com": ["s", "t", "ref_src"], "twitter.com": ["s", "t", "ref_src"],
         "amazon.com": ["ref", "ref_", "pd_rd_r", "pd_rd_w", "pd_rd_wg", "pd_rd_i", "pf_rd_r", "pf_rd_p", "psc", "content-id", "th"],
         "amazon.com.tr": ["ref", "ref_", "pd_rd_r", "pd_rd_w", "pd_rd_wg", "pd_rd_i", "pf_rd_r", "pf_rd_p", "psc", "content-id", "th"],
         "linkedin.com": ["trk", "trackingId", "lipi", "midToken", "midSig", "trkEmail", "eid"],
-        "trendyol.com": ["boutiqueId", "merchantId", "sav"], "hepsiburada.com": ["magaza", "wt_int"],
+        "trendyol.com": ["boutiqueId", "sav"], "hepsiburada.com": ["wt_int"],
     ]
 
     let extraParameters: Set<String>
