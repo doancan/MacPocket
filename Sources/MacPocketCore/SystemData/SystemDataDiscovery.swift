@@ -230,9 +230,15 @@ extension SystemDataScanner {
             let paths = cacheSplit?.remainder ?? [canonical]
             guard !paths.isEmpty else { return rows.isEmpty ? nil : rows }
             // Out of time, a found project is still listed, but as checked by no one: never Safe, size unknown.
-            let measurements = inTime()
-                ? await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
-                : nil
+            // A Cargo `target` is measured part by part, so an active project's parts can be rows of their own.
+            let layout = entry.kind.folderName == CargoTargetLayout.folderName && inTime()
+                ? CargoTargetLayout.read(canonical, flags: env.fileFlags) : nil
+            var cargo: CargoTargetMeasurement?
+            if let layout { cargo = await StorageWork.run(control) { CargoTargetMeasurement.measure(layout, control: control, links: links) } }
+            var measurements = cargo?.all
+            if measurements == nil, inTime() {
+                measurements = await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
+            }
             var measurement = StorageMeasurement()
             for part in measurements ?? [] { measurement.add(part); completeness.note(part) }
             let cutShort = measurements.map { $0.contains(where: \.truncated) } ?? true
@@ -245,6 +251,11 @@ extension SystemDataScanner {
                                                           ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil, cacheSplit?.item.lastActivity) },
                                                       env: env, editors: editors, mergedWorktrees: merged)
             let quiet = verdict == .quiet
+            if !quiet, !cutShort, let cargo {
+                var suffix = ""
+                if case .unverified(let reason) = verdict { suffix = " " + String(localized: "Doğrulanamadı: \(reason)") }
+                if let parts = cargoRows(entry: entry, folder: canonical, measured: cargo, detailSuffix: suffix, env: env) { return rows + parts }
+            }
             let downloads = entry.kind.rebuildCost == .downloadsAgain
             var detail = downloads
                 ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")

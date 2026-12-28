@@ -6777,6 +6777,15 @@
 "Metro ve Expo önbelleği" = "Metro and Expo cache";
 "React Native ve Expo’nun paketleyicisi Metro’nun geçici klasördeki önbelleği; en az bir gündür kullanılmıyor. Sonraki paketlemede yeniden oluşur, ilk paketleme yavaş olur." = "The cache of Metro, the bundler of React Native and Expo, in the temporary folder; it has not been used for at least a day. It is rebuilt on the next bundle, and that first bundle is slower.";
 "Next.js önbelleği — %@" = "Next.js cache — %@";
+"Rust artımlı önbelleği — %@" = "Rust incremental cache — %@";
+"Derleyicinin projenin kendi kodu için tuttuğu ara sonuçlar; eski sürümleri birikir. Bağımlılıkların derlenmiş halleri kalır." = "Intermediate results the compiler keeps for the project’s own code; old versions pile up. Compiled dependencies stay.";
+"Projenin kendi kodu bir sonraki derlemede baştan derlenir; bağımlılıklar derlenmez." = "The project’s own code compiles from scratch next time; its dependencies don’t.";
+"Bu Rust profilinin derlenmiş bağımlılıkları ve programları; proje yeniden derlenince oluşur." = "Compiled dependencies and programs of this Rust profile; recreated when the project is built again.";
+"target’taki diğer dosyalar — %@" = "Other files in target — %@";
+"Cargo’nun belge, paket ve test çıktıları; komutları yeniden çalıştırınca oluşur." = "Cargo’s documentation, package and test output; recreated when those commands run again.";
+"Cargo’nun derleme çıktısı olmayan dosyalar; projenin betikleri ya da başka araçlar koymuş olabilir." = "Files that are not Cargo’s build output; the project’s scripts or other tools may have put them there.";
+"Belgeler ve paketler gerekince yeniden üretilir." = "Documentation and packages are made again when needed.";
+"Yeniden derlemek bu dosyaları geri getirmeyebilir; silmeden önce içine bak." = "Building again may not bring these files back; look inside before you delete them.";
 "Next.js’in derleme önbelleği; iki haftadır dokunulmadı. Sonraki derlemede yeniden oluşur, ilk derleme yavaş olur." = "Next.js’s build cache; untouched for two weeks. It is rebuilt on the next build, and that first build is slower.";
 "%@ yeniden indirilir." = "%@ will be downloaded again.";
 "Silinenler gerekince yeniden indirilir." = "What is removed is downloaded again when needed.";

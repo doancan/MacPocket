@@ -650,6 +650,7 @@ extension SystemDataToolchainRules {
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if let parent = legacyParents[id], hidden.contains(parent) { return true }
         if let folder = nextFolder(ofCacheRowID: id), hidden.contains("project." + folder) { return true }
+        if SystemDataCargoRows.isHidden(id, in: hidden) { return true }
         return legacyPrefixes.contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 }

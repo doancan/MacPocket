@@ -215,14 +215,18 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     /// instead of being deleted. An app's own folder (`.other`) is never one: the app may be writing to it, and
     /// nothing tells whether it is running.
     public var isArchivable: Bool {
+        guard !isCompilerCache else { return false }
         guard case .removeFolder = action, paths.count == 1, safety == .review, sizeKnown, busyBundleIDs.isEmpty else { return false }
         return group == .projects || group == .xcode || group == .toolchains || group == .android
     }
 
+    /// Rust's incremental cache is rewritten by every build, so keeping it packed would never pay off.
+    private var isCompilerCache: Bool { id.hasPrefix(SystemDataCargoRows.incrementalPrefix) }
+
     /// Folders that are only ever read can be stored compressed instead of deleted, so every path keeps
     /// working. Not an app's own folder or an emulator's disk images: files there may be written at any time.
     public var isShrinkable: Bool {
-        guard safety == .review, sizeKnown, !paths.isEmpty, busyBundleIDs.isEmpty, id != SystemDataCatalog.androidDevicesID else { return false }
+        guard !isCompilerCache, safety == .review, sizeKnown, !paths.isEmpty, busyBundleIDs.isEmpty, id != SystemDataCatalog.androidDevicesID else { return false }
         switch action {
         case .removeFolder, .removeContents: break
         default: return false

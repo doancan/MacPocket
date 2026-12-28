@@ -308,6 +308,21 @@ import Testing
                 "the folder lies in the row's own project")
     }
 
+    @Test func aQuietRustProjectKeepsItsTargetAsOneSafeRow() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("tool", in: home)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/tool/node_modules"))
+        for file in ["Cargo.toml", "Cargo.lock", "target/debug/.cargo-lock"] { try write("Projects/tool/" + file, in: home, age: 45) }
+        try write("Projects/tool/target/debug/deps/a.rlib", in: home, megabytes: 25)
+        try write("Projects/tool/target/debug/incremental/a/b", in: home, megabytes: 25)
+        try age("Projects/tool/target", in: home, days: 45)
+        let target = home.path + "/Projects/tool/target"
+        let found = await scan(home: home).items.filter { $0.group == .projects }
+        #expect(found.map(\.id) == ["project." + target] && found.first?.paths == [target])
+        #expect(found.first?.safety == .safe && (found.first?.sizeBytes ?? 0) >= 50_000_000)
+    }
+
     @Test func aProjectItsEnclosingRepositoryDoesNotTrackIsNeverQuiet() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
