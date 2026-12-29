@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketGhostty
 @testable import MacPocketHomebrew
 import MacPocketHomebrewTestSupport
 import MacPocketTestSupport
@@ -87,6 +88,69 @@ final class DeveloperRenderTests: XCTestCase {
         .environment(\.pocketTint, PocketPage.developer.tint)
         .buttonStyle(.pocketSecondary)
         .pocketPage(), name: "developer-simulators", into: directory)
+    }
+
+    /// Reads the installed Ghostty's themes and settings, with a config in a temporary home. Nothing is saved.
+    func testGhosttyTabRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory(for: self)
+        PageRenderHarness.withPlainChrome(self)
+        let home = FileManager.default.temporaryDirectory.appending(path: "ghostty-render-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appending(path: "Library/Application Support/com.mitchellh.ghostty", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("""
+        # Theme
+        theme = Catppuccin Mocha
+        background-opacity = 0.94
+        font-size = 13.5
+        cursor-style = bar
+        shell-integration-features = cursor,sudo,no-cursor
+        scrollback-limit = 100000
+        window-padding-x = 12
+        window-padding-y = 10
+        keybind = cmd+shift+d=new_split:right
+        keybind = cmd+d=new_split:down
+
+        """.utf8).write(to: folder.appending(path: "config"))
+        let backups = home.appending(path: "backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        for name in ["20261228-201530-000", "20261227-091204-000"] { try Data("font-size = 12\n".utf8).write(to: backups.appending(path: name + ".ghostty")) }
+        let model = GhosttyConfigModel(store: GhosttyConfigStore(home: home, backups: backups))
+        await model.load()
+        guard model.phase == .loaded else { throw XCTSkip("Ghostty is not installed.") }
+        model.set("font-size", to: "15")
+        for section in GhosttyConfigModel.Section.allCases {
+            model.section = section
+            try renderGhostty(model, name: section.rawValue, into: directory)
+        }
+        let empty = GhosttyConfigModel(store: GhosttyConfigStore(home: home.appending(path: "empty"), backups: home.appending(path: "none")))
+        await empty.load()
+        try renderGhostty(empty, name: "first-config", into: directory)
+        let missing = GhosttyConfigModel(store: GhosttyConfigStore(home: home, backups: backups), controller: MissingGhostty())
+        await missing.load()
+        try renderGhostty(missing, name: "not-installed", into: directory)
+    }
+
+    private struct MissingGhostty: GhosttyControlling {
+        func installation() async -> GhosttyInstallation? { nil }
+        func run(_ arguments: [String], of installation: GhosttyInstallation) async throws -> BoundedProcess.Result { throw CancellationError() }
+        func reload(_ installation: GhosttyInstallation) async -> GhosttyReload { .notRunning }
+        func fontFamilies() async -> [GhosttyFontFamily] { [] }
+    }
+
+    private func renderGhostty(_ model: GhosttyConfigModel, name: String, into directory: URL) throws {
+        try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.ghostty.subtitle, icon: PocketPage.developer.icon) {
+                DeveloperGhosttyActions(model: model)
+            }
+            .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                selection: .constant(DeveloperTab.ghostty), label: "Bölüm")
+            DeveloperGhosttyView(model: model)
+        }
+        .environment(\.pocketTint, PocketPage.developer.tint)
+        .buttonStyle(.pocketSecondary)
+        .pocketPage(), name: "developer-ghostty-\(name)", into: directory,
+        variants: [.init(name: "medium", width: 1_000, height: 1_500, dark: false), .init(name: "narrow-dark", width: 720, height: 1_100, dark: true)])
     }
 
     func testProjectsTabRenders() async throws {

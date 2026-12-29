@@ -50,12 +50,14 @@ let package = Package(
         .target(name: "MacPocketClipboard", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         // A feature module: the Task Manager's screens, finish notices and the forgotten-process guard with its core logic (ADR 0033).
         .target(name: "MacPocketProcesses", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
+        // A feature module: the Ghostty config editor's document, checks, state and screens (ADR 0033).
+        .target(name: "MacPocketGhostty", dependencies: ["MacPocketShared", "MacPocketCore", "MacPocketUI"]),
         .target(name: "MacPocketSSH", dependencies: ["MacPocketShared", .product(name: "SSHConfigKit", package: "SSHConfigKit"), "KeyboardShortcuts"]),
         .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore", "MacPocketBenchmark"]),
         // The app is a library with a one-file executable on top, so `swift build --build-tests` compiles it once for both
         // the MacPocket product and the test bundle (an executable target is compiled a second time as a testable module).
         .executableTarget(name: "MacPocketMain", dependencies: ["MacPocketApp"]),
-        .target(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", "MacPocketUI", "MacPocketWindowSwitcher", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", .product(name: "Sparkle", package: "Sparkle")]),
+        .target(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", "MacPocketUI", "MacPocketWindowSwitcher", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", "MacPocketGhostty", .product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "MacPocketHelper", dependencies: ["MacPocketShared", "MacPocketCore"]),
         .target(name: "MacPocketTestSupport", path: "Tests/MacPocketTestSupport"),
         .target(name: "MacPocketHomebrewTestSupport", dependencies: ["MacPocketHomebrew", "MacPocketCore"], path: "Tests/MacPocketHomebrewTestSupport"),
@@ -63,13 +65,14 @@ let package = Package(
         .testTarget(name: "MacPocketCoreTests", dependencies: ["MacPocketCore", "MacPocketTestSupport"], exclude: ["Fixtures"]),
         .testTarget(name: "MacPocketBenchmarkTests", dependencies: ["MacPocketBenchmark", "MacPocketCore", "CCoreMark", "CBenchKernels"]),
         .testTarget(name: "MacPocketWidgetTests", dependencies: ["MacPocketWidgetUI", "MacPocketShared", "MacPocketTestSupport"]),
-        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketUI", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", "MacPocketSSH", "MacPocketTestSupport", "MacPocketHomebrewTestSupport"], exclude: ["Fixtures"]),
+        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketUI", "MacPocketMenuBarOrganizer", "MacPocketHomebrew", "MacPocketScreenshot", "MacPocketClipboard", "MacPocketProcesses", "MacPocketGhostty", "MacPocketSSH", "MacPocketTestSupport", "MacPocketHomebrewTestSupport"], exclude: ["Fixtures"]),
         .testTarget(name: "MacPocketWindowSwitcherTests", dependencies: ["MacPocketWindowSwitcher", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketMenuBarOrganizerTests", dependencies: ["MacPocketMenuBarOrganizer", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketScreenshotTests", dependencies: ["MacPocketScreenshot", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketClipboardTests", dependencies: ["MacPocketClipboard", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketProcessesTests", dependencies: ["MacPocketProcesses", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketHomebrewTests", dependencies: ["MacPocketHomebrew", "MacPocketCore", "MacPocketTestSupport", "MacPocketHomebrewTestSupport"]),
+        .testTarget(name: "MacPocketGhosttyTests", dependencies: ["MacPocketGhostty", "MacPocketCore", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketAIUsageTests", dependencies: ["MacPocketAIUsage", "MacPocketTestSupport", .product(name: "UsageCore", package: "AIUsageKit")]),
         .testTarget(name: "MacPocketSSHTests", dependencies: ["MacPocketSSH", .product(name: "SSHConfigKit", package: "SSHConfigKit")]),
     ]

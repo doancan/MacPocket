@@ -127,6 +127,7 @@ enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
     case storageLocation = "developer-storage-location", simulators = "developer-simulators", projects = "developer-projects"
     case containers = "developer-containers"
     case toolchain = "developer-toolchain", homebrew = "developer-homebrew"
+    case ghostty = "developer-ghostty"
     var id: String { rawValue }
 
     var symbol: String {
@@ -137,6 +138,7 @@ enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
         case .containers: "shippingbox"
         case .toolchain: "wrench.and.screwdriver"
         case .homebrew: "mug"
+        case .ghostty: "terminal"
         }
     }
     var localizedTitle: String {
@@ -147,6 +149,7 @@ enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
         case .containers: String(localized: "Konteynerler")
         case .toolchain: String(localized: "Araç Zinciri")
         case .homebrew: "Homebrew"
+        case .ghostty: "Ghostty"
         }
     }
 }
