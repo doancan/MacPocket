@@ -1,4 +1,5 @@
 import MacPocketCore
+import MacPocketGhostty
 import MacPocketHomebrew
 import MacPocketUI
 import SwiftUI
@@ -12,6 +13,7 @@ extension DeveloperTab {
         case .containers: "Docker, OrbStack ve Colima konteynerlerini compose projesine göre gör; başlat, durdur ve son günlüklerini oku."
         case .toolchain: "Hangi Xcode ve Swift’in seçili olduğu, yeni bir kabuğun PATH’i ve komutların nereden çalıştığı."
         case .homebrew: "Homebrew paketlerini güncelle, kaldır ve servislerini yönet; bakım komutlarını önce önizle."
+        case .ghostty: "Ghostty terminalinin config’ini görsel olarak oluştur, denetle ve geliştir."
         }
     }
 
@@ -24,6 +26,7 @@ extension DeveloperTab {
         case .containers: String(localized: "Docker konteynerleri: durum, portlar, CPU, bellek, başlat, durdur ve günlükler")
         case .toolchain: String(localized: "Kurulu Xcode’lar, xcode-select, Swift sürümü ve PATH denetimi")
         case .homebrew: String(localized: "Homebrew paketleri, güncellemeler, servisler ve bakım")
+        case .ghostty: String(localized: "Ghostty config düzenleyicisi: tema, yazı tipi, kısayollar, denetim ve yedekler")
         }
     }
 
@@ -36,8 +39,14 @@ extension DeveloperTab {
         case .containers: "konteyner container docker compose orbstack colima image imaj servis service başlat start durdur stop yeniden başlat restart günlük log logs"
         case .toolchain: "araç zinciri toolchain xcode xcode-select command line tools komut satırı araçları swift sürüm version path ortam environment which homebrew brew nvm asdf mise pyenv rbenv node python ruby java"
         case .homebrew: "homebrew brew paket package formül formula cask güncelleme upgrade outdated servis service doctor cleanup temizlik autoremove pin sabitle kaldır uninstall"
+        case .ghostty: "ghostty terminal config yapılandırma ayar settings tema theme yazı tipi font kısayol keybind shortcut quick terminal hızlı terminal catppuccin"
         }
     }
+}
+
+extension GhosttyConfigModel {
+    /// The app's Ghostty tab state: a draft survives leaving the page.
+    static let shared = GhosttyConfigModel()
 }
 
 /// Geliştirici: the tools a developer reaches for every day, one tab per job.
@@ -73,6 +82,7 @@ struct DeveloperView: View {
             case .containers: DeveloperContainersView(model: containers)
             case .toolchain: DeveloperToolchainView(model: toolchain)
             case .homebrew: DeveloperHomebrewView(model: HomebrewModel.shared)
+            case .ghostty: DeveloperGhosttyView(model: .shared)
             }
         }
         .pocketPage()
@@ -85,6 +95,7 @@ struct DeveloperView: View {
         case .containers: DeveloperContainersActions(model: containers)
         case .toolchain: DeveloperToolchainActions(model: toolchain)
         case .homebrew: DeveloperHomebrewActions(model: HomebrewModel.shared)
+        case .ghostty: DeveloperGhosttyActions(model: .shared)
         case .storageLocation: EmptyView()
         }
     }

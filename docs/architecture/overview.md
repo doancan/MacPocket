@@ -22,6 +22,7 @@ in `Package.swift`.
 | `MacPocketHomebrew` | library | Feature module: the Homebrew tab's model, screens, unattended updates and password prompt, with Discover's popular list ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketScreenshot` | library | Feature module: the screenshot tool's capture service, selection overlay, preview cards, pins and editor, with scrolling capture, the pin limits and the file writer ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketClipboard` | library | Feature module: the clipboard history's service, screens, panel, paste stack, pause menu and search model, with the history, archive, image encoding, search index and credential detection ([ADR 0033](../decisions/0033-feature-modules.md)) |
+| `MacPocketGhostty` | library | Feature module: the Ghostty config editor's document, option reference, checks, file store, model and screens ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketProcesses` | library | Feature module: the Task Manager's page, process table, grouping and finish notices, and the forgotten-process guard's service, sampler, screens and settings, with the guard's detector, stopper and presets, the long-command list, the command line and working folder readers ([ADR 0033](../decisions/0033-feature-modules.md)) |
 | `MacPocketWidgetUI` | library | Widget views and timeline logic |
 | `MacPocketApp` | library | The app: SwiftUI views, panels, services, menu bar ([ADR 0035](../decisions/0035-the-app-builds-as-a-library.md)) |
@@ -50,12 +51,13 @@ in-app updates.
 MacPocketMain          ──► MacPocketApp
 MacPocketApp           ──► MacPocketCore, MacPocketBenchmark, MacPocketNetworkPolicy, MacPocketSSH, MacPocketAIUsage,
                            MacPocketUI, MacPocketWindowSwitcher, MacPocketMenuBarOrganizer, MacPocketHomebrew,
-                           MacPocketScreenshot, MacPocketClipboard, MacPocketProcesses, Sparkle
+                           MacPocketScreenshot, MacPocketClipboard, MacPocketProcesses, MacPocketGhostty, Sparkle
 MacPocketWindowSwitcher ─► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketMenuBarOrganizer ─► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketHomebrew      ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketScreenshot    ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketClipboard     ──► MacPocketShared, MacPocketCore, MacPocketUI
+MacPocketGhostty       ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketProcesses     ──► MacPocketShared, MacPocketCore, MacPocketUI
 MacPocketUI            ──► MacPocketShared, MacPocketCore
 MacPocketCore          ──► MacPocketShared
@@ -74,7 +76,7 @@ MacPocketWidget        ──► MacPocketWidgetUI ──► MacPocketShared
 - Feature modules (`SSH`, `AIUsage`) depend only on the public surface of the
   packages they wrap.
 - A feature module that holds a slice of the app (`WindowSwitcher`, `MenuBarOrganizer`, `Homebrew`, `Screenshot`,
-  `Clipboard`, `Processes`) never imports `MacPocketApp`; the app passes in the services it needs (`WindowSwitcherHost`,
+  `Clipboard`, `Processes`, `Ghostty`) never imports `MacPocketApp`; the app passes in the services it needs (`WindowSwitcherHost`,
   `MenuBarOrganizerHost`, `ScreenshotHost`, `ClipboardHost`, `ProcessesHost`, and the Homebrew model's and updater's
   init parameters).
   Its API is `package`, not `public` ([ADR 0033](../decisions/0033-feature-modules.md)).

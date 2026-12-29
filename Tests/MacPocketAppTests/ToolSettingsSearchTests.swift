@@ -33,6 +33,7 @@ final class ToolSettingsSearchTests: XCTestCase {
         (.developer(.simulators), "a list of simulators"),
         (.developer(.containers), "a list of containers"),
         (.developer(.toolchain), "installed tools and actions"),
+        (.developer(.ghostty), "the settings of Ghostty's own config, none of MacPocket"),
         (.network(.hosts), "the lines of the hosts file"),
         (.network(.internetControl), "a list of rules"),
         (.page(.ssh), "hosts and keys; its few settings are in a page of the SSH manager itself"),

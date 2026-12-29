@@ -6,7 +6,7 @@ either opt-in (below) or asserts only what holds on every Mac.
 
 ## What runs by default
 
-- **App, core, benchmark, SSH, network-policy, widget, AI-usage, Window Switcher, Menu Bar Organizer, Homebrew, Screenshot, Clipboard and Processes tests** (`make verify-app`): unit tests with
+- **App, core, benchmark, SSH, network-policy, widget, AI-usage, Window Switcher, Menu Bar Organizer, Homebrew, Screenshot, Clipboard, Processes and Ghostty tests** (`make verify-app`): unit tests with
   temporary folders, injected clocks and fake command runners. Mocks sit only at the system's edge: processes,
   the network, the clock, third-party services.
 - **Swift Testing suites on one task thread** (`make verify-app-one-thread`, run by CI's app job on main): the same suites with the shared task pool cut to a single thread. A test or code path that parks a
@@ -36,6 +36,7 @@ Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --fi
 | `MACPOCKET_USB_EJECT_IMAGE_TESTS=1` | Eject tests against isolated HFS+ and APFS disk images (the APFS one covers the container that lives on the physical disk) |
 | `MACPOCKET_LIVE_SECURITY=1` | Reads this Mac's FileVault, System Integrity Protection, Gatekeeper, firewall, update, XProtect, sharing and Time Machine state with the same read-only commands as Security Status |
 | `MACPOCKET_LIVE_HOMEBREW=1` | Reads this Mac's Homebrew with read-only commands (lists, doctor, cleanup and autoremove dry runs); never changes it |
+| `MACPOCKET_LIVE_GHOSTTY=1` | Asks the installed Ghostty whether it accepts everything the config editor can write; only temporary files, never the real config or a running Ghostty |
 | `MACPOCKET_LIVE_DOCKER=1` | Reads this Mac's containers and usage through `docker` and checks them against `docker ps --quiet`; with `MACPOCKET_LIVE_DOCKER_CONTAINER=<name>` it also stops, starts and restarts that container and reads its logs, so name a disposable one |
 | `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
 | `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |

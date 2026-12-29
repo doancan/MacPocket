@@ -64,7 +64,7 @@ extension CatalogTarget {
         case .developer(.homebrew): DeveloperHomebrewView.searchItems
         case .developer(.storageLocation): DeveloperStorageLocationView.searchItems
         case .developer(.projects): DeveloperProjectsActions.searchItems
-        case .developer(.simulators), .developer(.containers), .developer(.toolchain): []
+        case .developer(.simulators), .developer(.containers), .developer(.toolchain), .developer(.ghostty): []
         case .applications(.updates): ApplicationUpdateSourcesView.searchItems
         case .applications(.installed), .applications(.leftovers): []
         case .menuBar(let module): MenuBarModuleInspector.searchItems(for: module)
