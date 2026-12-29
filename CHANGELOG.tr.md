@@ -7,6 +7,17 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.6.4 — December 29, 2026
+
+### Features
+- Geliştirici › Ghostty, Ghostty terminalinin config’ini görsel olarak oluşturur ve düzenler: önizlemeyle tema, yazı tipi, pencere, davranış ve kısayollar.
+- Ghostty config’inde göründüğü gibi çalışmayan ayarları bulur ve tek tıkla düzeltir.
+- Her değişikliği kaydetmeden önce Ghostty denetler, eski dosya yedeklenir ve açık olan Ghostty 1.4 veya sonrası ayarları hemen yeniden yükler.
+- Disk Temizleyici Rust projelerinin target klasörünü parça parça listeler; artımlı önbellek silinirken derlenmiş bağımlılıklar kalabilir.
+
+### Improved
+- Disk Temizleyici, cargo ya da Rust derleyicisi çalışırken target klasörlerine dokunmaz.
+
 ## 1.6.3 — December 24, 2026
 
 ### Improved

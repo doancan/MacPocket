@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.6.3<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.6.4<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-4">1.6.4</a></li>
           <li><a href="#v1-6-3">1.6.3</a></li>
           <li><a href="#v1-6-2">1.6.2</a></li>
           <li><a href="#v1-6-1">1.6.1</a></li>
@@ -163,8 +164,22 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-4">
+          <h2>1.6.4 <span class="badge-latest">En yeni</span> <time datetime="2026-12-29">29 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li>Geliştirici › Ghostty, Ghostty terminalinin config’ini görsel olarak oluşturur ve düzenler: önizlemeyle tema, yazı tipi, pencere, davranış ve kısayollar.</li>
+            <li>Ghostty config’inde göründüğü gibi çalışmayan ayarları bulur ve tek tıkla düzeltir.</li>
+            <li>Her değişikliği kaydetmeden önce Ghostty denetler, eski dosya yedeklenir ve açık olan Ghostty 1.4 veya sonrası ayarları hemen yeniden yükler.</li>
+            <li>Disk Temizleyici Rust projelerinin target klasörünü parça parça listeler; artımlı önbellek silinirken derlenmiş bağımlılıklar kalabilir.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li>Disk Temizleyici, cargo ya da Rust derleyicisi çalışırken target klasörlerine dokunmaz.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-6-3">
-          <h2>1.6.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-24">24 Aralık 2026</time></h2>
+          <h2>1.6.3 <time datetime="2026-12-24">24 Aralık 2026</time></h2>
           <h3 class="kind-improved">İyileştirmeler</h3>
           <ul>
             <li>Açık MacPocket sayfaları, ekranlar uyurken ölçüm yapmayı bırakıp güç harcamıyor.</li>
@@ -2058,7 +2073,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.3<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.6.4<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
