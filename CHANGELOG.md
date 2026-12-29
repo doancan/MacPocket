@@ -5,6 +5,17 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.6.4 — December 29, 2026
+
+### Features
+- Developer › Ghostty creates and edits the Ghostty terminal’s config visually: themes, fonts, window, behavior and shortcuts with a preview.
+- It checks your Ghostty config for settings that do not do what they seem to and fixes them in one click.
+- Ghostty checks every change before it is saved, the old file is backed up, and a running Ghostty 1.4 or later reloads at once.
+- Disk Cleaner lists a Rust project’s target folder by part, so its incremental cache can go while compiled dependencies stay.
+
+### Improved
+- Disk Cleaner leaves Rust target folders alone while cargo or the Rust compiler is running.
+
 ## 1.6.3 — December 24, 2026
 
 ### Improved

@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.6.3<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.6.4<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-6-4">1.6.4</a></li>
           <li><a href="#v1-6-3">1.6.3</a></li>
           <li><a href="#v1-6-2">1.6.2</a></li>
           <li><a href="#v1-6-1">1.6.1</a></li>
@@ -163,8 +164,22 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-6-4">
+          <h2>1.6.4 <span class="badge-latest">Latest</span> <time datetime="2026-12-29">December 29, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li>Developer › Ghostty creates and edits the Ghostty terminal’s config visually: themes, fonts, window, behavior and shortcuts with a preview.</li>
+            <li>It checks your Ghostty config for settings that do not do what they seem to and fixes them in one click.</li>
+            <li>Ghostty checks every change before it is saved, the old file is backed up, and a running Ghostty 1.4 or later reloads at once.</li>
+            <li>Disk Cleaner lists a Rust project’s target folder by part, so its incremental cache can go while compiled dependencies stay.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li>Disk Cleaner leaves Rust target folders alone while cargo or the Rust compiler is running.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-6-3">
-          <h2>1.6.3 <span class="badge-latest">Latest</span> <time datetime="2026-12-24">December 24, 2026</time></h2>
+          <h2>1.6.3 <time datetime="2026-12-24">December 24, 2026</time></h2>
           <h3 class="kind-improved">Improved</h3>
           <ul>
             <li>Open MacPocket pages stop their readings while the displays sleep, which saves power.</li>
@@ -2058,7 +2073,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.6.3<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.6.4<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
